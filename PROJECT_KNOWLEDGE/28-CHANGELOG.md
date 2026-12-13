@@ -1,5 +1,20 @@
 # Evidence-based changelog
 
+## 13 December 2026 · Onboarding analytics, code-flow tests, new copy and release scripts
+
+- First-party drop-off events: `public.onboarding_events` (migration `onboarding_events_v1`), `POST /api/events`, `src/lib/onboarding-analytics.ts`. No email or code is stored; see [the table reference](DATABASE-REFERENCE/public.onboarding_events.md). `google_completed` is defined but not wired (Google deferred).
+- Playwright: new `tests/onboarding.spec.ts` (funnel events, hourly send limits per email and IP, expired code, too many tries, 360 px phone, returning user) and `tests/customer.spec.ts` moved to the email-code flow; all pass on desktop and mobile. `tests/auth.spec.ts` keeps the `/auth/*` password pages for operators; email-link verify and password reset now return to `/auth/sign-in`.
+- Copy: sign-up heading "Find new jobs while they’re fresh" with the problem shown under it (`AuthCard showSubtitle`), sign-in "Welcome back", spam hint on the code screen, role and preferences hints, "Newest jobs for …" on first results.
+- Release scripts in `scripts/deploy/` (database backup, build in a new release folder, migrate, switch, health check with automatic switch-back; `rollback.sh`) and a GitHub workflow for a `deploy` branch (needs the `DEPLOY_SSH_KEY` secret; not active yet).
+- Not run: a full-suite comparison against the previous commit (many admin/ingestion specs already failed before this change).
+
+## 13 December 2026 · Email-code sign-up and three-step onboarding
+
+- `/signup` and `/login` now use a 6-digit email code (Better Auth email-OTP) or Google when configured; new `/verify` screen with paste, auto-submit, tries left, expiry and a 60 s resend timer. Code email has the code only, no links.
+- Onboarding replaced with Name → Role → Preferences (skippable) screens, `PATCH /api/customer/onboarding/step`, server-side `profile.onboarding_next`, and a routing guard; finishes on Explore "Jobs for you". Old `OnboardingPage.tsx` removed.
+- Per-email/IP code limits in the existing rateLimit table; no migration.
+- Verified once locally with a real disposable inbox (see [14](14-CUSTOMER-APPLICATION.md)). Found and fixed: after a wrong code, focus stayed on the last box. Not verified: Google, Playwright suites. Also removed an unused `Check` import in `src/App.tsx` that was failing lint. `src/admin/desktop.css` still fails the Prettier check (already the case before this change).
+
 ## 13 December 2026 · Blue full homepage (v10) and sign-in lands on jobs
 
 - **Homepage:** `marketing-site/` was rebuilt in blue, following the founder's reference layout. The page has these sections:

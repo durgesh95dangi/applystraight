@@ -26,13 +26,17 @@ async function signIn(page: Page, email: string, pass: string) {
   await page.goto("/auth/sign-in");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(pass);
+  const settled = async () =>
+    expect
+      .poll(
+        async () =>
+          (await page.getByRole("alert").count()) > 0 ||
+          !page.url().includes("/auth/sign-in"),
+      )
+      .toBe(true);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   // Consecutive password checks deliberately exercise the same real IP limiter.
-  await expect(
-    page
-      .getByRole("alert")
-      .or(page.getByRole("heading", { name: "Your account" })),
-  ).toBeVisible();
+  await settled();
   if (
     (await page.getByRole("alert").allTextContents()).some((text) =>
       text.includes("Too many requests"),
@@ -40,6 +44,15 @@ async function signIn(page: Page, email: string, pass: string) {
   ) {
     await page.waitForTimeout(11000);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await settled();
+  }
+  // A signed-in person who hasn't finished onboarding is sent to it; the
+  // account page this test checks is still reachable directly.
+  if (!page.url().includes("/auth/sign-in")) {
+    await page.goto("/account");
+    await expect(
+      page.getByRole("heading", { name: "Your account" }),
+    ).toBeVisible();
   }
 }
 
@@ -61,8 +74,10 @@ test("verified registration, profile persistence, session, sign-out, password ch
   await expect(page).toHaveURL(/auth\/sign-in/);
   expect((await page.request.get("/api/profile")).status()).toBe(401);
 
-  await page.goto("/");
-  await page.getByRole("link", { name: "Create your free account" }).click();
+  // Customers sign up with an email code (tests/onboarding.spec.ts). The
+  // /auth/* password pages remain for the operator and admin setup, and are
+  // what this test covers.
+  await page.goto("/auth/sign-up");
   await page.getByLabel("Name", { exact: true }).fill("Test User");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(initial);

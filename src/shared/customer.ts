@@ -75,6 +75,107 @@ export const customerEmploymentLabels: Record<CustomerEmploymentType, string> =
 
 export type OnboardingStatus = "not_started" | "in_progress" | "completed";
 
+/**
+ * The one onboarding screen a signed-in person belongs on. Worked out on the
+ * server from customer_profiles.onboarding_current_step (1 name, 2 role,
+ * 3 preferences, 6 done) and the account name, so the browser never guesses.
+ */
+export type OnboardingNext = "name" | "role" | "preferences" | "done";
+
+export const onboardingPaths: Record<OnboardingNext, string> = {
+  name: "/onboarding/name",
+  role: "/onboarding/role",
+  preferences: "/onboarding/preferences",
+  done: "/explore",
+};
+
+/** The step a saved profile is on. Steps only move forward. */
+export function onboardingNextStep(profile: {
+  onboarding_status: OnboardingStatus;
+  onboarding_current_step: number;
+  name: string | null;
+  display_name: string | null;
+}): OnboardingNext {
+  if (profile.onboarding_status === "completed") return "done";
+  if (profile.onboarding_current_step >= 3) return "preferences";
+  if (profile.onboarding_current_step >= 2) return "role";
+  // Google sign-ups and older accounts already have a name: skip that screen.
+  return (profile.display_name ?? profile.name ?? "").trim() ? "role" : "name";
+}
+
+export type OnboardingStepInput =
+  | { step: "name"; name: string }
+  | { step: "role"; role: PreferredRoleInput }
+  | {
+      step: "preferences";
+      skip: boolean;
+      locations?: PreferredLocationInput[];
+      workplace_types?: CustomerWorkplaceType[];
+      experience_level?: CustomerExperienceLevel;
+    };
+
+/** Checks one onboarding screen's answer. */
+export function validateOnboardingStep(raw: unknown): OnboardingStepInput {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw))
+    throw new CustomerError(400, "INVALID_INPUT", "Submit an onboarding step.");
+  const source = raw as Record<string, unknown>;
+  if (source.step === "name") {
+    const name =
+      typeof source.name === "string"
+        ? source.name
+            .replace(/\u0000/g, "")
+            .replace(/\s+/g, " ")
+            .trim()
+        : "";
+    if (name.length < 1 || name.length > 60)
+      throw new CustomerError(
+        400,
+        "VALIDATION_FAILED",
+        "Enter a name between 1 and 60 characters.",
+        { name: "Enter a name between 1 and 60 characters." },
+      );
+    return { step: "name", name };
+  }
+  if (source.step === "role") {
+    const role = (source.role ?? {}) as Record<string, unknown>;
+    const parsed = validatePreferencesUpdate({ roles: [role] }).roles?.[0];
+    const custom = parsed?.custom_role_text ?? null;
+    if (
+      !parsed ||
+      (custom !== null && (custom.length < 2 || custom.length > 60))
+    )
+      throw new CustomerError(
+        400,
+        "VALIDATION_FAILED",
+        "Pick a role, or type one between 2 and 60 characters.",
+        { role: "Pick a role, or type one between 2 and 60 characters." },
+      );
+    return { step: "role", role: parsed };
+  }
+  if (source.step === "preferences") {
+    if (source.skip === true) return { step: "preferences", skip: true };
+    const { step: _step, skip: _skip, ...rest } = source;
+    const allowed = ["locations", "workplace_types", "experience_level"];
+    if (Object.keys(rest).some((key) => !allowed.includes(key)))
+      throw new CustomerError(
+        400,
+        "PROTECTED_FIELDS",
+        "Remove unsupported fields from preferences.",
+      );
+    const parsed = validatePreferencesUpdate(rest);
+    if ((parsed.locations?.length ?? 0) > 5)
+      throw new CustomerError(400, "VALIDATION_FAILED", "Pick up to 5 places.");
+    return {
+      step: "preferences",
+      skip: false,
+      locations: parsed.locations,
+      workplace_types: parsed.workplace_types,
+      experience_level: parsed.experience_level,
+    };
+  }
+  throw new CustomerError(400, "INVALID_STEP", "Unknown onboarding step.");
+}
+
 export type PreferredRoleInput = {
   normalized_role_id?: string | null;
   custom_role_text?: string | null;
@@ -121,6 +222,8 @@ export type CustomerProfile = {
   onboarding_status: OnboardingStatus;
   onboarding_current_step: number;
   onboarding_completed_at: string | null;
+  /** Where this person goes next; see onboardingNextStep. */
+  onboarding_next: OnboardingNext;
   created_at: string;
   updated_at: string;
 };

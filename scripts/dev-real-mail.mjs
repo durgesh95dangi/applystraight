@@ -28,6 +28,22 @@ function isReal(value) {
   return Boolean(value) && !/^YOUR_|<your/i.test(value);
 }
 
+/**
+ * Google sign-in for local development, from the environment or .env.
+ * Returns null (no Google button) unless both values are set. The Google
+ * client must list http://127.0.0.1:5173/api/auth/callback/google as an
+ * authorised redirect URI.
+ */
+export function googleConfig({ cwd = process.cwd() } = {}) {
+  const env = readEnvFile(join(cwd, ".env"));
+  const clientId = process.env.GOOGLE_CLIENT_ID ?? env.GOOGLE_CLIENT_ID;
+  const clientSecret =
+    process.env.GOOGLE_CLIENT_SECRET ?? env.GOOGLE_CLIENT_SECRET;
+  return isReal(clientId) && isReal(clientSecret)
+    ? { clientId, clientSecret }
+    : null;
+}
+
 /** Returns the Resend send function and a line for the startup log. */
 export function resendMail({ cwd = process.cwd() } = {}) {
   const env = readEnvFile(join(cwd, ".env"));

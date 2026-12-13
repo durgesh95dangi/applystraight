@@ -13,8 +13,10 @@ import {
   type CustomerRoleOption,
   type CustomerWorkplaceType,
   type CustomerEmploymentType,
+  type OnboardingStepInput,
   type PreferencesUpdateInput,
   type ProfileUpdateInput,
+  onboardingNextStep,
 } from "../../src/shared/customer.ts";
 
 const ISO_COUNTRIES: { code: string; name: string }[] = Object.entries(
@@ -101,6 +103,12 @@ export function createCustomerRepository(pool: Pool) {
       onboarding_completed_at: row.onboarding_completed_at
         ? (row.onboarding_completed_at as Date).toISOString()
         : null,
+      onboarding_next: onboardingNextStep({
+        onboarding_status: row.onboarding_status,
+        onboarding_current_step: row.onboarding_current_step,
+        name: row.auth_name,
+        display_name: row.display_name,
+      }),
       created_at: (row.created_at as Date).toISOString(),
       updated_at: (row.updated_at as Date).toISOString(),
     };
@@ -633,10 +641,83 @@ export function createCustomerRepository(pool: Pool) {
     return rows;
   }
 
+  /**
+   * Saves one onboarding screen (name, role or preferences) and moves the
+   * step forward. The step never moves back, so a refresh or a second tab
+   * cannot undo progress. Preferences (answered or skipped) finish onboarding.
+   */
+  async function saveOnboardingStep(
+    user: AuthenticatedUser,
+    input: OnboardingStepInput,
+  ): Promise<CustomerOnboardingData> {
+    return withCustomerTx(user.id, async (client) => {
+      await ensureRecords(client, user.id);
+      const advance = (step: number) =>
+        client.query(
+          `update public.customer_profiles
+           set onboarding_status = case when onboarding_status = 'completed' then 'completed' else 'in_progress' end,
+               onboarding_current_step = greatest(onboarding_current_step, $2),
+               updated_at = clock_timestamp()
+           where user_id = $1`,
+          [user.id, step],
+        );
+      if (input.step === "name") {
+        await client.query(
+          `update public.customer_profiles set display_name = $2, updated_at = clock_timestamp() where user_id = $1`,
+          [user.id, input.name],
+        );
+        await client.query(
+          `update directapply_auth."user" set name = $2, "updatedAt" = now() where id = $1`,
+          [user.id, input.name],
+        );
+        await advance(2);
+      } else if (input.step === "role") {
+        const current = await loadProfile(client, user);
+        if (current.onboarding_next === "name")
+          throw new CustomerError(
+            409,
+            "NAME_FIRST",
+            "Tell us your name first.",
+          );
+        await writePreferencesInTx(client, user.id, {
+          roles: [input.role],
+          open_to_any_role: false,
+        });
+        await advance(3);
+      } else {
+        const prefs = await loadPreferences(client, user.id);
+        if (!prefs.open_to_any_role && prefs.roles.length === 0)
+          throw new CustomerError(409, "ROLE_FIRST", "Pick a role first.");
+        if (!input.skip) {
+          await writePreferencesInTx(client, user.id, {
+            locations: input.locations ?? [],
+            open_to_any_location: !input.locations?.length,
+            workplace_types: input.workplace_types ?? [],
+            experience_level: input.experience_level ?? "open",
+          });
+        }
+        await client.query(
+          `update public.customer_profiles
+           set onboarding_status = 'completed',
+               onboarding_current_step = 6,
+               onboarding_completed_at = coalesce(onboarding_completed_at, clock_timestamp()),
+               updated_at = clock_timestamp()
+           where user_id = $1`,
+          [user.id],
+        );
+      }
+      return {
+        profile: await loadProfile(client, user),
+        preferences: await loadPreferences(client, user.id),
+      };
+    });
+  }
+
   return {
     getFullState,
     updateProfile,
     updatePreferences,
+    saveOnboardingStep,
     saveOnboardingProgress,
     completeOnboarding,
     searchRoles,

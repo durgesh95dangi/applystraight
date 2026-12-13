@@ -2,6 +2,12 @@
 
 [server/auth.ts](../server/auth.ts) createApi configures Better Auth 1.7.29, the Admin role plugin, Kysely PostgreSQL identity schema, forced user role on signup, required email verification and reset/session behavior. [server/authorization.ts](../server/authorization.ts) createAuthorization provides requireAuth and requireAdmin. It reads the signed session and then joins current session/user rows on each protected call with cookie caching disabled.
 
+## Customer email codes and Google
+
+The Better Auth `emailOTP` plugin handles customer sign-in. Codes are 6 digits, stored hashed in `directapply_auth.verification`, and valid for 10 minutes. A new code replaces the old one (`resendStrategy: "rotate"`), 5 wrong guesses end a code, and a used code is consumed. Only `type: "sign-in"` codes are sent. The plugin's password-reset, email-change, verify-email and check-code endpoints return 404 from the before hook. Send limits use the shared `directapply_auth."rateLimit"` table: one code per email per 60 s (`RESEND_TOO_SOON`), 5 per email per hour and 20 per IP per hour (`RATE_LIMITED`, audited as `auth.code_rate_limited`). Better Auth also caps each IP at 5 sends and 10 sign-in attempts a minute. Google uses `socialProviders.google` (openid, email, profile) with account linking to a same-email user. It is off unless both Google env values are set, and `/api/auth-options` tells the UI. Admin password sign-in (`/admin/login`, `/auth/*`) is unchanged.
+
+The per-IP limit uses the connection address: the local runtimes overwrite any client-sent `cf-connecting-ip` header with the socket address (scripts/dev.mjs, server/web-runtime.mjs), so a client cannot dodge it by sending its own header (checked in tests/onboarding.spec.ts). The verification-link and password-reset screens (`/auth/callback`, `/reset-password`, `/auth/reset-password`, change password) now return to `/auth/sign-in`, because `/login` is the customer code screen and has no password field. Funnel events (`POST /api/events`, `public.onboarding_events`) store no email or code; see [public.onboarding_events](DATABASE-REFERENCE/public.onboarding_events.md).
+
 ## Session and mutation policy
 
 - Seven-day session expiry and one-day update age are configured; revoked/expired/impersonated sessions fail live checks.

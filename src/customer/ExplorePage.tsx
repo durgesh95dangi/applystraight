@@ -1,6 +1,6 @@
 import { Compass, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -29,6 +29,7 @@ import {
 } from "@/lib/customer/discovery";
 import { useCustomerSession } from "@/lib/customer/session";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
+import { track } from "@/lib/onboarding-analytics";
 import {
   buildSearchQueryString,
   parseCustomerSearchParams,
@@ -163,10 +164,7 @@ function ExploreFilterBar({
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent
-          align="end"
-          className="w-80 max-w-full space-y-4 p-4"
-        >
+        <PopoverContent align="end" className="w-80 max-w-full space-y-4 p-4">
           <div className="space-y-1.5">
             <Label className="text-sm font-medium">Location</Label>
             <MultiSelectField
@@ -345,9 +343,20 @@ export function ExplorePage() {
     "employment",
     "discovered",
   ]);
+  // ?welcome=1 marks the first visit right after onboarding: remember it for
+  // the first_results_viewed event, then drop it from the address.
+  const firstVisit = useRef(searchParams.get("welcome") === "1");
+  useEffect(() => {
+    if (!searchParams.has("welcome")) return;
+    const cleaned = new URLSearchParams(searchParams);
+    cleaned.delete("welcome");
+    setSearchParams(cleaned, { replace: true });
+  }, [searchParams, setSearchParams]);
   const showMatches =
     status === "authenticated" &&
-    [...searchParams.keys()].every((key) => barOnlyKeys.has(key));
+    [...searchParams.keys()].every(
+      (key) => barOnlyKeys.has(key) || key === "welcome",
+    );
   useEffect(() => {
     setMatches([]);
     setBroaderMatches([]);
@@ -358,6 +367,14 @@ export function ExplorePage() {
         if (!controller.signal.aborted) {
           setMatches(result.exact_matches);
           setBroaderMatches(result.broader_matches);
+          if (firstVisit.current) {
+            firstVisit.current = false;
+            track("first_results_viewed", {
+              result_count:
+                result.exact_matches.length + result.broader_matches.length,
+              used_fallback: result.exact_matches.length === 0,
+            });
+          }
         }
       })
       .catch(() => {});
@@ -611,6 +628,16 @@ export function ExplorePage() {
         .slice(0, 10)
     : [];
   const hasMatches = forYou.length > 0;
+  // "Jobs for Product Designer in Bengaluru", from the saved preferences.
+  const prefs = data?.preferences;
+  const roleName =
+    prefs?.roles[0]?.role_name ?? prefs?.roles[0]?.custom_role_text ?? null;
+  const placeNames = (prefs?.locations ?? [])
+    .map((l) => l.city ?? l.state_or_region ?? l.country_name)
+    .filter(Boolean);
+  const matchSummary = roleName
+    ? `Newest jobs for ${roleName}${placeNames.length ? ` in ${placeNames.join(", ")}` : ""}.`
+    : null;
 
   return (
     <CustomerPageContainer className="max-w-feed space-y-6">
@@ -620,8 +647,8 @@ export function ExplorePage() {
             {signedIn ? "Your jobs" : "Find a job"}
           </h1>
           <p className="text-sm text-muted-foreground sm:text-base">
-            Open jobs from company career pages. You apply on the company’s own
-            site.
+            Newest first, straight from each company’s own careers page. You
+            apply on their site.
           </p>
         </div>
         <div className="rounded-xl border border-border bg-card p-3">
@@ -633,12 +660,35 @@ export function ExplorePage() {
         </div>
       </section>
 
+      {signedIn && showMatches && matchSummary && (
+        <p className="text-sm text-muted-foreground">
+          {matchSummary}{" "}
+          <Link className="text-link" to="/profile/preferences">
+            Change preferences
+          </Link>
+        </p>
+      )}
       {hasMatches && (
         <section aria-label="Jobs for you" className="space-y-3">
           <ListHeading title="Jobs for you" />
+          {matches.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              No exact matches yet, so these are close to your role.
+            </p>
+          )}
           <div className="space-y-3">
-            {forYou.map((job) => (
-              <JobCard key={job.id} job={job} sourceContext="for_you" />
+            {forYou.map((job, index) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                sourceContext="for_you"
+                onApply={() =>
+                  track("job_apply_clicked", {
+                    job_id: job.id,
+                    position_in_list: index + 1,
+                  })
+                }
+              />
             ))}
           </div>
         </section>
@@ -749,12 +799,22 @@ export function ExplorePage() {
                     (job) => !forYou.some((match) => match.id === job.id),
                   )
                 : items
-              ).map((job) => (
+              ).map((job, index) => (
                 <JobCard
                   key={job.id}
                   job={job}
                   sourceContext="explore"
                   density="comfortable"
+                  onApply={
+                    signedIn
+                      ? () =>
+                          track("job_apply_clicked", {
+                            job_id: job.id,
+                            position_in_list:
+                              (hasMatches ? forYou.length : 0) + index + 1,
+                          })
+                      : undefined
+                  }
                 />
               ))}
             </div>

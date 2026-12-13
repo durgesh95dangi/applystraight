@@ -108,6 +108,16 @@ export async function startWebRuntime({
     config.BETTER_AUTH_SECRET,
     mail,
     document,
+    undefined,
+    {
+      google:
+        env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+          ? {
+              clientId: env.GOOGLE_CLIENT_ID,
+              clientSecret: env.GOOGLE_CLIENT_SECRET,
+            }
+          : null,
+    },
   );
   let trustedProxy = { expires: 0, addresses: new Set() };
   async function clientAddress(incoming) {

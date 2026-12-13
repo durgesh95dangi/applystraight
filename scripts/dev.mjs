@@ -17,7 +17,7 @@ import { isPublicSeoPath } from "../server/customer/seo.ts";
 import { isAdminPath } from "../server/security.ts";
 import { migrate } from "./migrate.mjs";
 import { openMailbox } from "./local-mail.mjs";
-import { resendMail } from "./dev-real-mail.mjs";
+import { googleConfig, resendMail } from "./dev-real-mail.mjs";
 import { liveQaFetch } from "./qa-live-fetch.mjs";
 
 const fixturePublishedAt = currentFixturePublication();
@@ -296,6 +296,7 @@ const handle = toNodeHandler(
             return Response.json(body);
           }
         : undefined,
+    { google: usesLocalInbox ? null : googleConfig() },
   ),
 );
 const vite = await createServer({
@@ -364,7 +365,9 @@ const vite = await createServer({
   ],
 });
 await vite.listen();
-console.log(`DirectApply: ${origin}\nAuth emails: ${authMail.mode}`);
+console.log(
+  `DirectApply: ${origin}\nAuth emails: ${authMail.mode}\nGoogle sign-in: ${!usesLocalInbox && googleConfig() ? "on" : "off (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)"}`,
+);
 async function stop() {
   if (closing) return;
   closing = true;

@@ -4,6 +4,7 @@ import { AccessError } from "../security.ts";
 import { readJson } from "../input.ts";
 import {
   CustomerError,
+  validateOnboardingStep,
   validatePreferencesUpdate,
   validateProfileUpdate,
 } from "../../src/shared/customer.ts";
@@ -103,6 +104,29 @@ export function createCustomerService(
           { error: "Method not allowed" },
           { status: 405, headers: { Allow: "GET, PATCH" } },
         );
+      }
+
+      if (path === "/api/customer/onboarding/step") {
+        if (request.method !== "PATCH") {
+          return Response.json(
+            { error: "Method not allowed" },
+            { status: 405, headers: { Allow: "PATCH" } },
+          );
+        }
+        const input = validateOnboardingStep(await readJson(request));
+        const saved = await repository.saveOnboardingStep(user, input);
+        if (input.step === "preferences")
+          void recordCustomerSearchEvent(pool, {
+            eventType: "preference_updated",
+            userId: user.id,
+            filterMeta: {
+              source: input.skip
+                ? "onboarding_preferences_skipped"
+                : "onboarding_preferences_completed",
+            },
+            resultCount: saved.preferences.roles.length,
+          });
+        return Response.json(saved);
       }
 
       if (path === "/api/customer/onboarding/complete") {

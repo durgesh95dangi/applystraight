@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
-import { AUTH_LINK_MINUTES } from "./auth-email.ts";
+import { AUTH_LINK_MINUTES, SIGN_IN_CODE_MINUTES } from "./auth-email.ts";
 import { createAuthMiddleware } from "better-auth/api";
-import { admin } from "better-auth/plugins";
+import { admin, emailOTP } from "better-auth/plugins";
 import { userAc } from "better-auth/plugins/admin/access";
 import { PostgresDialect } from "kysely";
 import type { Pool } from "pg";
@@ -16,6 +16,11 @@ import { createNormalizationService } from "./normalization/service.ts";
 import { createIntelligenceService } from "./intelligence/service.ts";
 import { createCustomerService } from "./customer/service.ts";
 import { createPublicJobsService } from "./customer/public-service.ts";
+import { recordOnboardingEvent } from "./customer/onboarding-events.ts";
+import {
+  ANONYMOUS_ID_PATTERN,
+  cleanOnboardingEvent,
+} from "../src/shared/onboarding-events.ts";
 import { invalidatePublicDiscoveryCache } from "./customer/cache.ts";
 import {
   isPublicSeoPath,
@@ -38,13 +43,42 @@ import {
 export type AuthMail = {
   to: string;
   subject: string;
-  url: string;
+  /** Link for the verify and reset emails. The code email has no link. */
+  url?: string;
+  /** The 6-digit sign-in code, for kind "code" only. */
+  code?: string;
   /** Which email this is; picks the wording in server/auth-email.ts. */
-  kind?: "verify" | "reset";
+  kind?: "verify" | "reset" | "code";
   /** The person's name, for the greeting. */
   name?: string;
 };
+
+/** Optional sign-in providers. Google is on only when both values are set. */
+export type ApiOptions = {
+  google?: { clientId: string; clientSecret: string } | null;
+};
 export type SendMail = (message: AuthMail) => Promise<void>;
+
+/** Seconds before another code can be sent to the same email. */
+export const CODE_RESEND_SECONDS = 60;
+
+/** Code endpoints of the email-OTP plugin that this app does not use. */
+const BLOCKED_CODE_PATHS = new Set([
+  "/email-otp/check-verification-otp",
+  "/email-otp/verify-email",
+  "/email-otp/request-password-reset",
+  "/email-otp/reset-password",
+  "/forget-password/email-otp",
+  "/email-otp/request-email-change",
+  "/email-otp/change-email",
+]);
+
+type CodeCtx = {
+  error: (
+    status: "TOO_MANY_REQUESTS",
+    body: { code: string; message: string },
+  ) => Error;
+};
 
 export function createApi(
   pool: Pool,
@@ -54,9 +88,94 @@ export function createApi(
   serveAdminDocument: (request: Request) => Promise<Response> = async () =>
     new Response("Not found", { status: 404 }),
   atsFetch?: AtsFetch,
+  options: ApiOptions = {},
 ) {
   const audit = createAudit(pool);
   let authorization: ReturnType<typeof createAuthorization>;
+  const google =
+    options.google?.clientId && options.google.clientSecret
+      ? options.google
+      : null;
+
+  /**
+   * Per-email and per-IP limits for sign-in codes, kept in the same
+   * rateLimit table the rest of the API uses. Better Auth's own limiter only
+   * counts per IP and path, so it cannot express "one code per email a
+   * minute". Throws a 429 the sign-up screen shows as plain text.
+   */
+  // What the next code_sent event for an email should say: set by the send
+  // guard, read once the code has actually gone out.
+  const codeSendContext = new Map<
+    string,
+    { isResend: boolean; anonymousId: string | null }
+  >();
+
+  async function guardCodeSend(
+    email: string,
+    ip: string,
+    ctx: CodeCtx,
+    anonymousId: string | null,
+  ) {
+    const now = Date.now();
+    const keys = {
+      last: `email-code:last:${email}`,
+      hour: `email-code:hour:${email}`,
+      ip: `email-code:ip:${ip}`,
+    };
+    const { rows } = await pool.query<{
+      key: string;
+      count: number;
+      lastRequest: string;
+    }>(
+      `select key, count, "lastRequest" from directapply_auth."rateLimit" where key = any($1)`,
+      [Object.values(keys)],
+    );
+    const row = (key: string) => rows.find((r) => r.key === key);
+    const last = row(keys.last);
+    const sinceLast = last ? now - Number(last.lastRequest) : Infinity;
+    if (sinceLast < CODE_RESEND_SECONDS * 1000) {
+      const wait = Math.ceil((CODE_RESEND_SECONDS * 1000 - sinceLast) / 1000);
+      throw ctx.error("TOO_MANY_REQUESTS", {
+        code: "RESEND_TOO_SOON",
+        message: `Please wait ${wait} seconds before asking for another code.`,
+      });
+    }
+    const overHourly = (key: string, max: number) => {
+      const r = row(key);
+      return (
+        r && now - Number(r.lastRequest) < 3_600_000 && Number(r.count) >= max
+      );
+    };
+    if (overHourly(keys.hour, 5) || overHourly(keys.ip, 20)) {
+      await audit("auth.code_rate_limited", "denied");
+      throw ctx.error("TOO_MANY_REQUESTS", {
+        code: "RATE_LIMITED",
+        message: "Too many codes were sent. Please wait an hour and try again.",
+      });
+    }
+    codeSendContext.set(email, {
+      // A resend is a new code while the previous one could still be valid.
+      isResend: sinceLast < SIGN_IN_CODE_MINUTES * 60_000,
+      anonymousId,
+    });
+    if (codeSendContext.size > 1000) codeSendContext.clear();
+    await pool.query(
+      `insert into directapply_auth."rateLimit"(key, count, "lastRequest") values ($1, 1, $2)
+       on conflict (key) do update set count = directapply_auth."rateLimit".count + 1, "lastRequest" = $2`,
+      [keys.last, now],
+    );
+    // Hourly keys keep the window start in "lastRequest" and reset after it.
+    for (const key of [keys.hour, keys.ip]) {
+      await pool.query(
+        `insert into directapply_auth."rateLimit"(key, count, "lastRequest") values ($1, 1, $2)
+         on conflict (key) do update set
+           count = case when directapply_auth."rateLimit"."lastRequest" < $2 - 3600000 then 1 else directapply_auth."rateLimit".count + 1 end,
+           "lastRequest" = case when directapply_auth."rateLimit"."lastRequest" < $2 - 3600000 then $2 else directapply_auth."rateLimit"."lastRequest" end`,
+        [key, now],
+      );
+    }
+  }
+
   const auth = betterAuth({
     appName: "ApplyStraight",
     baseURL: origin,
@@ -72,7 +191,59 @@ export function createApi(
         adminRoles: ["admin"],
         roles: { admin: userAc, user: userAc },
       }),
+      // Customers sign up and sign in with a 6-digit email code. The same
+      // flow serves new and returning people; a new email becomes a verified
+      // account once its code is entered. Codes are stored hashed, a new code
+      // replaces the old one, and 5 wrong guesses end a code.
+      emailOTP({
+        otpLength: 6,
+        expiresIn: SIGN_IN_CODE_MINUTES * 60,
+        allowedAttempts: 5,
+        storeOTP: "hashed",
+        resendStrategy: "rotate",
+        sendVerificationOTP: async ({ email, otp, type }) => {
+          // Only sign-in codes are ever emailed; other code types are
+          // refused in the hook below before they get here.
+          if (type !== "sign-in") return;
+          await sendMail({
+            kind: "code",
+            to: email,
+            code: otp,
+            subject: "Your ApplyStraight code",
+          });
+          await audit("auth.code_sent", "success");
+          const sent = codeSendContext.get(email);
+          codeSendContext.delete(email);
+          await recordOnboardingEvent(
+            pool,
+            {
+              name: "code_sent",
+              anonymous_id: sent?.anonymousId ?? null,
+              properties: { is_resend: sent?.isResend ?? false },
+            },
+            null,
+          );
+        },
+      }),
     ],
+    ...(google
+      ? {
+          socialProviders: {
+            google: {
+              clientId: google.clientId,
+              clientSecret: google.clientSecret,
+              // openid, email and profile only.
+              scope: ["openid", "email", "profile"],
+              prompt: "select_account" as const,
+            },
+          },
+          account: {
+            // Someone who signed up with an email code and later uses Google
+            // with the same address keeps one account.
+            accountLinking: { enabled: true, trustedProviders: ["google"] },
+          },
+        }
+      : {}),
     session: {
       cookieCache: { enabled: false },
       expiresIn: 60 * 60 * 24 * 7,
@@ -87,6 +258,40 @@ export function createApi(
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (BLOCKED_CODE_PATHS.has(ctx.path)) {
+          // Codes are for signing in only: no code-based password reset,
+          // email change or separate verification emails.
+          throw ctx.error("NOT_FOUND", { message: "Not available." });
+        }
+        if (ctx.path === "/email-otp/send-verification-otp") {
+          const body = (ctx.body ?? {}) as { email?: unknown; type?: unknown };
+          if (body.type !== "sign-in")
+            throw ctx.error("BAD_REQUEST", { message: "Invalid code type." });
+          const email =
+            typeof body.email === "string"
+              ? body.email.trim().toLowerCase()
+              : "";
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
+            throw ctx.error("BAD_REQUEST", {
+              code: "INVALID_EMAIL",
+              message: "Enter a valid email address.",
+            });
+          ctx.body = { ...ctx.body, email };
+          const ip =
+            ctx.request?.headers.get("cf-connecting-ip") ??
+            ctx.headers?.get("cf-connecting-ip") ??
+            "unknown";
+          const aid =
+            ctx.request?.headers.get("x-applystraight-aid") ??
+            ctx.headers?.get("x-applystraight-aid") ??
+            "";
+          await guardCodeSend(
+            email,
+            ip,
+            ctx as unknown as CodeCtx,
+            ANONYMOUS_ID_PATTERN.test(aid) ? aid : null,
+          );
+        }
         // Hooks also apply to direct Better Auth server API calls. HTTP path
         // checks alone would leave those calls outside the authorization boundary.
         if (ctx.path === "/admin" || ctx.path.startsWith("/admin/")) {
@@ -147,6 +352,10 @@ export function createApi(
         "/sign-up/email": { window: 60, max: 10 },
         "/send-verification-email": { window: 60, max: 3 },
         "/request-password-reset": { window: 60, max: 3 },
+        // Per-email resend and hourly limits are in guardCodeSend; these are
+        // only a per-IP burst ceiling. Sign-in allows 5 wrong tries per code.
+        "/email-otp/send-verification-otp": { window: 60, max: 5 },
+        "/sign-in/email-otp": { window: 60, max: 10 },
       },
     },
     emailAndPassword: {
@@ -362,6 +571,54 @@ export function createApi(
         user.id,
       );
     }
+    if (path === "/api/auth-options" && request.method === "GET") {
+      // Tells the sign-up screen which sign-in buttons to show.
+      return Response.json({
+        google: Boolean(google),
+        code_resend_seconds: CODE_RESEND_SECONDS,
+        code_minutes: SIGN_IN_CODE_MINUTES,
+      });
+    }
+    if (path === "/api/events") {
+      // Sign-up and onboarding funnel events from the browser.
+      if (request.method !== "POST")
+        return Response.json(
+          { error: "Method not allowed" },
+          { status: 405, headers: { Allow: "POST" } },
+        );
+      await checkOrigin(request);
+      const ip =
+        request.headers.get("cf-connecting-ip")?.trim().slice(0, 64) ||
+        "127.0.0.1";
+      const now = Date.now();
+      const { rows } = await pool.query<{ count: number }>(
+        `insert into directapply_auth."rateLimit"(key, count, "lastRequest") values ($1, 1, $2)
+         on conflict (key) do update set
+           count = case when directapply_auth."rateLimit"."lastRequest" < $2 - 60000 then 1 else directapply_auth."rateLimit".count + 1 end,
+           "lastRequest" = case when directapply_auth."rateLimit"."lastRequest" < $2 - 60000 then $2 else directapply_auth."rateLimit"."lastRequest" end
+         returning count`,
+        [`onboarding-events:${ip}`, now],
+      );
+      if (Number(rows[0]?.count ?? 0) > 120)
+        return Response.json({ error: "Too many events." }, { status: 429 });
+      const text = await request.text();
+      let body: unknown = null;
+      if (text.length <= 4096) {
+        try {
+          body = JSON.parse(text);
+        } catch {
+          body = null;
+        }
+      }
+      const event = cleanOnboardingEvent(body);
+      if (!event)
+        return Response.json({ error: "Unknown event." }, { status: 400 });
+      const user = await authorization
+        .requireAuth(request.headers)
+        .catch(() => null);
+      await recordOnboardingEvent(pool, event, user?.id ?? null);
+      return new Response(null, { status: 204 });
+    }
     if (path.startsWith("/api/auth/")) {
       await checkOrigin(request);
       const actor =
@@ -372,7 +629,10 @@ export function createApi(
             })
           : null;
       result = await auth.handler(request);
-      if (path === "/api/auth/sign-in/email") {
+      if (
+        path === "/api/auth/sign-in/email" ||
+        path === "/api/auth/sign-in/email-otp"
+      ) {
         const body = await result
           .clone()
           .json()

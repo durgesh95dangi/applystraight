@@ -35,7 +35,11 @@ export async function openMailbox(port) {
           ? messages
               .map(
                 (m) =>
-                  `<article><h2>${escape(m.subject)}</h2><p>${escape(m.to)}</p><a href="${escape(m.url)}">Open email link</a></article>`,
+                  `<article><h2>${escape(m.subject)}</h2><p>${escape(m.to)}</p>${
+                    m.code
+                      ? `<p>Code: <strong data-code>${escape(m.code)}</strong></p>`
+                      : `<a href="${escape(m.url ?? "")}">Open email link</a>`
+                  }</article>`,
               )
               .join("")
           : "<p>No messages yet. Submit the signup or password reset form, then refresh this page.</p>"),

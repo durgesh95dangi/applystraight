@@ -13,6 +13,7 @@ export function AuthCard({
   footer,
   icon,
   admin = false,
+  showSubtitle = false,
 }: {
   title: string;
   subtitle: string;
@@ -20,6 +21,8 @@ export function AuthCard({
   footer?: ReactNode;
   icon?: ReactNode;
   admin?: boolean;
+  /** Show the subtitle under the heading instead of behind an info tip. */
+  showSubtitle?: boolean;
 }) {
   return (
     <main className={cn("auth-screen", admin && "adm-theme")}>
@@ -43,10 +46,19 @@ export function AuthCard({
                 {icon}
               </span>
             )}
-            <div className="flex items-center justify-center gap-2">
-              <h1>{title}</h1>
-              <InfoTip title={title}>{subtitle}</InfoTip>
-            </div>
+            {showSubtitle ? (
+              <>
+                <h1>{title}</h1>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {subtitle}
+                </p>
+              </>
+            ) : (
+              <div className="flex items-center justify-center gap-2">
+                <h1>{title}</h1>
+                <InfoTip title={title}>{subtitle}</InfoTip>
+              </div>
+            )}
           </div>
         </CardHeader>
         <CardContent className="auth-card-content">{children}</CardContent>

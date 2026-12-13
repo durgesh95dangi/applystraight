@@ -1,13 +1,40 @@
 import { createAuthClient } from "better-auth/react";
-import { adminClient } from "better-auth/client/plugins";
+import { adminClient, emailOTPClient } from "better-auth/client/plugins";
 
 export const authClient = createAuthClient({
   baseURL: window.location.origin,
-  plugins: [adminClient()],
+  plugins: [adminClient(), emailOTPClient()],
 });
 
+export type AuthOptions = {
+  google: boolean;
+  code_resend_seconds: number;
+  code_minutes: number;
+};
+
+/** Which sign-in buttons the server offers. */
+export async function fetchAuthOptions(): Promise<AuthOptions> {
+  const fallback = { google: false, code_resend_seconds: 60, code_minutes: 10 };
+  try {
+    const response = await fetch("/api/auth-options", {
+      credentials: "same-origin",
+    });
+    return response.ok ? { ...fallback, ...(await response.json()) } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function friendlyError(error: unknown) {
-  const { code, status } = (error ?? {}) as { code?: string; status?: number };
+  const { code, status, message } = (error ?? {}) as {
+    code?: string;
+    status?: number;
+    message?: string;
+  };
+  // Code sign-in limits carry their own plain message from the server.
+  if (code === "RESEND_TOO_SOON" || code === "RATE_LIMITED")
+    return message ?? "Too many codes were sent. Please try again later.";
+  if (code === "INVALID_EMAIL") return "Enter a valid email address.";
   if (code === "EMAIL_NOT_VERIFIED")
     return "Please verify your email before signing in. You can resend your verification below.";
   if (code === "INVALID_EMAIL_OR_PASSWORD")

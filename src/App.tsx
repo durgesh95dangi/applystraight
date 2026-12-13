@@ -19,7 +19,6 @@ import {
 import {
   ArrowUpRight,
   ArrowRight,
-  Check,
   CheckCheck,
   CircleCheck,
   Fingerprint,
@@ -37,6 +36,7 @@ import { Card } from "./components/ui/card";
 import { Alert, AlertDescription } from "./components/ui/alert";
 import { AuthCard as AuthLayout } from "./components/auth/AuthCard";
 import { PasswordInput } from "./components/auth/PasswordInput";
+import { EmailCodeSignUp, VerifyCode } from "./components/auth/EmailCodeAuth";
 
 const AdminApp = lazy(() => import("./admin/AdminApp"));
 const CustomerApp = lazy(() => import("./customer/CustomerApp"));
@@ -68,14 +68,14 @@ function Header() {
         </Link>
         <Link
           className="nav-signin"
-          to={session ? signedInHome(session.user) : "/auth/sign-in"}
+          to={session ? signedInHome(session.user) : "/login"}
         >
           {session ? "Dashboard" : "Sign in"}
         </Link>
         <Button asChild>
           <Link
             className="button button-small"
-            to={session ? signedInHome(session.user) : "/auth/sign-up"}
+            to={session ? signedInHome(session.user) : "/signup"}
           >
             {session ? "Open workspace" : "Get started"}
             <ArrowUpRight size={16} />
@@ -431,7 +431,9 @@ function Callback() {
     try {
       const { error } = await authClient.verifyEmail({ query: { token } });
       if (error) throw error;
-      navigate("/login?verified=1", { replace: true });
+      // Link verification belongs to the password pages (operators and
+      // admins); customers verify with a code at /verify instead.
+      navigate("/auth/sign-in?verified=1", { replace: true });
     } catch {
       setError(
         "This verification link is invalid or expired. Please request a new link.",
@@ -528,15 +530,9 @@ function PasswordUpdate({
         return;
       }
       finished = true;
-      window.location.replace(
-        recovery
-          ? customerFlow
-            ? "/login?reset=1"
-            : "/auth/sign-in?updated=1"
-          : safeNext === "/profile/settings"
-            ? "/login?updated=1"
-            : "/auth/sign-in?updated=1",
-      );
+      // /login is the customer email-code screen and has no password field,
+      // so a new password is always used at the password sign-in page.
+      window.location.replace("/auth/sign-in?updated=1");
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -770,6 +766,7 @@ export default function App() {
     pathname.startsWith("/auth/") ||
     pathname === "/login" ||
     pathname === "/signup" ||
+    pathname === "/verify" ||
     pathname === "/forgot-password" ||
     pathname === "/reset-password" ||
     pathname === "/account/change-password";
@@ -826,18 +823,16 @@ export default function App() {
           }
         />
         <Route path="/" element={<RootEntry />} />
+        {/* Customers sign up and sign in with an emailed code (or Google). */}
         <Route
           path="/login"
-          element={
-            <AuthForm key="customer-sign-in" mode="sign-in" customerFlow />
-          }
+          element={<EmailCodeSignUp key="customer-sign-in" mode="sign-in" />}
         />
         <Route
           path="/signup"
-          element={
-            <AuthForm key="customer-sign-up" mode="sign-up" customerFlow />
-          }
+          element={<EmailCodeSignUp key="customer-sign-up" mode="sign-up" />}
         />
+        <Route path="/verify" element={<VerifyCode />} />
         <Route
           path="/forgot-password"
           element={

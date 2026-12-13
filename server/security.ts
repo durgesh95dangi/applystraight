@@ -13,6 +13,8 @@ export class AccessError extends Error {
 export type AuditEvent =
   | "auth.sign_in"
   | "auth.sign_out"
+  | "auth.code_sent"
+  | "auth.code_rate_limited"
   | "admin.access"
   | "admin.denied"
   | "admin.operation_blocked"

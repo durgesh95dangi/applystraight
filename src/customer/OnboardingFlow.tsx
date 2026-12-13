@@ -1,0 +1,738 @@
+import { Check, Plus, Search } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { OnboardingProgress } from "@/components/customer/OnboardingControls";
+import { CustomerPageContainer } from "@/components/customer/PageHeader";
+import { customerRequest } from "@/lib/customer/api";
+import { fetchJobFilterFacets } from "@/lib/customer/discovery";
+import { useCustomerDocumentMeta } from "@/lib/customer/seo";
+import { useCustomerSession } from "@/lib/customer/session";
+import { track, trackView } from "@/lib/onboarding-analytics";
+import { cn } from "@/lib/utils";
+import {
+  onboardingPaths,
+  sanitizeCustomerRedirect,
+  type CustomerExperienceLevel,
+  type CustomerOnboardingData,
+  type CustomerRoleOption,
+  type CustomerWorkplaceType,
+  type OnboardingStepInput,
+  type PreferredLocationInput,
+  type PreferredRoleInput,
+} from "../shared/customer";
+
+/**
+ * New-user onboarding: Name, Role, Preferences, then matching jobs.
+ * Each screen has one job and one main button. The server keeps the step
+ * (see onboardingNextStep) and CustomerApp's guard keeps people on it.
+ */
+
+const TOTAL_STEPS = 3;
+
+function useNextParam() {
+  const [params] = useSearchParams();
+  const next = params.get("next");
+  return {
+    next,
+    withNext: (path: string) =>
+      next ? `${path}?next=${encodeURIComponent(next)}` : path,
+  };
+}
+
+async function saveStep(input: OnboardingStepInput) {
+  return customerRequest<CustomerOnboardingData>(
+    "/api/customer/onboarding/step",
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+/** /onboarding sends people to their current step (also Google's return). */
+export function OnboardingResume() {
+  const { data } = useCustomerSession();
+  const { next, withNext } = useNextParam();
+  const step = data?.profile.onboarding_next ?? "name";
+  if (step === "done")
+    return <Navigate to={sanitizeCustomerRedirect(next, "/explore")} replace />;
+  return <Navigate to={withNext(onboardingPaths[step])} replace />;
+}
+
+function StepShell({
+  step,
+  stepTitle,
+  title,
+  hint,
+  children,
+  footer,
+  error,
+}: {
+  step: number;
+  stepTitle: string;
+  title: string;
+  hint: string;
+  children: ReactNode;
+  footer: ReactNode;
+  error: string;
+}) {
+  return (
+    <CustomerPageContainer className="max-w-xl">
+      <Card>
+        <CardHeader divided className="space-y-4 pb-5">
+          <OnboardingProgress
+            currentStep={step}
+            totalSteps={TOTAL_STEPS}
+            stepTitle={stepTitle}
+          />
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              {title}
+            </h1>
+            <p className="text-sm text-muted-foreground">{hint}</p>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5 pt-5">{children}</CardContent>
+        <CardFooter className="flex flex-col items-stretch gap-3 border-t border-border pt-5">
+          {error && (
+            <Alert variant="destructive" role="alert">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          {footer}
+        </CardFooter>
+      </Card>
+    </CustomerPageContainer>
+  );
+}
+
+function Chip({
+  pressed,
+  disabled,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "min-h-10 gap-1.5 rounded-full px-4",
+        pressed &&
+          "border-primary bg-primary/10 text-foreground hover:bg-primary/15",
+      )}
+    >
+      {pressed && <Check className="size-3.5" aria-hidden="true" />}
+      {children}
+    </Button>
+  );
+}
+
+function ChipGroup({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+      {children}
+    </div>
+  );
+}
+
+function ChipSkeletons() {
+  return (
+    <div className="flex flex-wrap gap-2" aria-label="Loading roles">
+      {["w-28", "w-36", "w-24", "w-32", "w-40", "w-28", "w-32", "w-24"].map(
+        (width, i) => (
+          <Skeleton key={i} className={cn("h-10 rounded-full", width)} />
+        ),
+      )}
+    </div>
+  );
+}
+
+export function NameStep() {
+  useCustomerDocumentMeta({
+    title: "Your name",
+    description: "Set up your ApplyStraight job search.",
+    noindex: true,
+  });
+  const navigate = useNavigate();
+  const { withNext } = useNextParam();
+  const { data, setData } = useCustomerSession();
+  const [name, setName] = useState(
+    data?.profile.display_name ?? data?.profile.name ?? "",
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const clean = name.replace(/\s+/g, " ").trim();
+
+  async function save() {
+    if (!clean) return;
+    setError("");
+    setBusy(true);
+    try {
+      setData(await saveStep({ step: "name", name: clean }));
+      track("name_completed");
+      navigate(withNext(onboardingPaths.role));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <StepShell
+      step={1}
+      stepTitle="Your name"
+      title="What should we call you?"
+      hint="Just your first name is fine."
+      error={error}
+      footer={
+        <Button
+          type="submit"
+          form="onboarding-name"
+          loading={busy}
+          disabled={!clean || clean.length > 60}
+          className="min-h-11 w-full sm:ml-auto sm:w-auto sm:px-8"
+        >
+          Continue
+        </Button>
+      }
+    >
+      <form
+        id="onboarding-name"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+        className="space-y-1.5"
+      >
+        <Label htmlFor="onboarding-name-input">Name</Label>
+        <Input
+          id="onboarding-name-input"
+          autoComplete="given-name"
+          autoFocus
+          maxLength={60}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          disabled={busy}
+          placeholder="e.g. Priya"
+        />
+      </form>
+    </StepShell>
+  );
+}
+
+type RoleChoice = PreferredRoleInput & {
+  key: string;
+  label: string;
+  /** How it was picked, for the role_selected event. */
+  via?: "chip" | "search" | "free_text";
+};
+
+export function RoleStep() {
+  useCustomerDocumentMeta({
+    title: "Your role",
+    description: "Set up your ApplyStraight job search.",
+    noindex: true,
+  });
+  const navigate = useNavigate();
+  const { withNext } = useNextParam();
+  const { data, setData } = useCustomerSession();
+  const saved = data?.preferences.roles[0];
+  const [selected, setSelected] = useState<RoleChoice | null>(() =>
+    saved
+      ? {
+          key: saved.normalized_role_id
+            ? `norm:${saved.normalized_role_id}`
+            : `custom:${saved.custom_role_text}`,
+          label: saved.role_name ?? saved.custom_role_text ?? "",
+          normalized_role_id: saved.normalized_role_id,
+          custom_role_text: saved.custom_role_text,
+        }
+      : null,
+  );
+  const [popular, setPopular] = useState<RoleChoice[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<RoleChoice[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => trackView("role_viewed"), []);
+
+  // Popular roles = the roles with the most open jobs right now.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchJobFilterFacets(controller.signal)
+      .then((facets) =>
+        setPopular(
+          [...facets.roles]
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 10)
+            .map((r) => ({
+              key: `norm:${r.value}`,
+              label: r.label,
+              normalized_role_id: r.value,
+              custom_role_text: null,
+              via: "chip" as const,
+            })),
+        ),
+      )
+      .catch(() => {
+        if (!controller.signal.aborted) setPopular([]);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const term = query.trim();
+  useEffect(() => {
+    if (!term) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    let active = true;
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      void customerRequest<{ roles: CustomerRoleOption[] }>(
+        `/api/customer/taxonomy/roles?${new URLSearchParams({ q: term })}`,
+      )
+        .then((res) => {
+          if (!active) return;
+          const lower = term.toLowerCase();
+          setResults(
+            [...res.roles]
+              .sort(
+                (a, b) =>
+                  Number(!a.name.toLowerCase().startsWith(lower)) -
+                    Number(!b.name.toLowerCase().startsWith(lower)) ||
+                  a.name.length - b.name.length,
+              )
+              .slice(0, 8)
+              .map((r) => ({
+                key: `norm:${r.id}`,
+                label: r.name,
+                normalized_role_id: r.id,
+                custom_role_text: null,
+                via: "search" as const,
+              })),
+          );
+        })
+        .catch(() => {
+          if (active) setResults([]);
+        })
+        .finally(() => {
+          if (active) setSearching(false);
+        });
+    }, 200);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [term]);
+
+  const exactMatch = results.some(
+    (r) => r.label.toLowerCase() === term.toLowerCase(),
+  );
+
+  async function save() {
+    if (!selected) return;
+    setError("");
+    setBusy(true);
+    try {
+      setData(
+        await saveStep({
+          step: "role",
+          role: selected.normalized_role_id
+            ? { normalized_role_id: selected.normalized_role_id }
+            : { custom_role_text: selected.custom_role_text },
+        }),
+      );
+      track("role_selected", {
+        via: selected.via ?? "chip",
+        role: selected.label,
+      });
+      navigate(withNext(onboardingPaths.preferences));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  // Email sign-ups typed their name here; Google sign-ups never saw that step.
+  const canGoBack = Boolean(data?.profile.display_name);
+  const shown = term ? results : (popular ?? []);
+
+  return (
+    <StepShell
+      step={2}
+      stepTitle="Your role"
+      title="What job are you looking for?"
+      hint="Pick one role. We’ll show jobs for it first, so you don’t have to dig through everything else. You can change it later."
+      error={error}
+      footer={
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {canGoBack ? (
+            <Button asChild variant="ghost" className="min-h-11">
+              <Link to={withNext(onboardingPaths.name)}>Back</Link>
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button
+            type="button"
+            loading={busy}
+            disabled={!selected}
+            onClick={() => void save()}
+            className="min-h-11 w-full sm:w-auto sm:px-8"
+          >
+            Continue
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-1.5">
+        <Label htmlFor="role-search">Search roles</Label>
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            id="role-search"
+            type="search"
+            autoComplete="off"
+            autoFocus
+            placeholder="e.g. Product Designer"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            disabled={busy}
+            className="pl-9"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-foreground">
+          {term ? "Matching roles" : "Popular roles"}
+        </p>
+        {!term && popular === null ? (
+          <ChipSkeletons />
+        ) : (
+          <ChipGroup label={term ? "Matching roles" : "Popular roles"}>
+            {shown.map((role) => (
+              <Chip
+                key={role.key}
+                pressed={selected?.key === role.key}
+                disabled={busy}
+                onClick={() => setSelected(role)}
+              >
+                {role.label}
+              </Chip>
+            ))}
+            {selected &&
+              !shown.some((r) => r.key === selected.key) &&
+              !term && (
+                <Chip pressed disabled={busy} onClick={() => {}}>
+                  {selected.label}
+                </Chip>
+              )}
+          </ChipGroup>
+        )}
+        {term && !searching && results.length === 0 && (
+          <p className="text-sm text-muted-foreground" role="status">
+            No roles match “{term}”.
+          </p>
+        )}
+        {term.length >= 2 && !exactMatch && !searching && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy || term.length > 60}
+            onClick={() => {
+              setSelected({
+                key: `custom:${term.toLowerCase()}`,
+                label: term,
+                normalized_role_id: null,
+                custom_role_text: term,
+                via: "free_text",
+              });
+              setQuery("");
+            }}
+            className="min-h-10 gap-2"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Use “{term}”
+          </Button>
+        )}
+      </div>
+    </StepShell>
+  );
+}
+
+type CityChoice = PreferredLocationInput & { key: string; label: string };
+
+const WORK_MODES: { value: CustomerWorkplaceType; label: string }[] = [
+  { value: "remote", label: "Remote" },
+  { value: "hybrid", label: "Hybrid" },
+  { value: "onsite", label: "Office" },
+];
+
+const LEVELS: { value: CustomerExperienceLevel; label: string }[] = [
+  { value: "internship", label: "Intern" },
+  { value: "junior", label: "Junior" },
+  { value: "mid", label: "Mid" },
+  { value: "senior", label: "Senior" },
+  { value: "lead", label: "Lead" },
+];
+
+export function PreferencesStep() {
+  useCustomerDocumentMeta({
+    title: "Your preferences",
+    description: "Set up your ApplyStraight job search.",
+    noindex: true,
+  });
+  const { next } = useNextParam();
+  const { data, setData } = useCustomerSession();
+  const prefs = data?.preferences;
+  const [cities, setCities] = useState<CityChoice[] | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(
+    () =>
+      new Set(
+        (prefs?.locations ?? [])
+          .filter((l) => l.location_type === "city" && l.city)
+          .map((l) => `${l.country_code}|${l.city}`),
+      ),
+  );
+  const [modes, setModes] = useState<CustomerWorkplaceType[]>(
+    () => prefs?.workplace_types.filter((w) => w !== "flexible") ?? [],
+  );
+  const [level, setLevel] = useState<CustomerExperienceLevel | null>(() =>
+    LEVELS.some((l) => l.value === prefs?.experience_level)
+      ? (prefs?.experience_level ?? null)
+      : null,
+  );
+  const [busy, setBusy] = useState<"save" | "skip" | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => trackView("preferences_viewed"), []);
+
+  // Top cities in the jobs we have right now.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchJobFilterFacets(controller.signal)
+      .then((facets) => {
+        const seen = new Set<string>();
+        const top: CityChoice[] = [];
+        for (const c of [...facets.cities].sort((a, b) => b.count - a.count)) {
+          const key = `${c.country_code}|${c.value}`;
+          if (seen.has(key) || !c.country_code) continue;
+          seen.add(key);
+          const country =
+            c.label.split(", ").slice(1).join(", ") || c.country_code;
+          top.push({
+            key,
+            label: c.value,
+            city: c.value,
+            country_code: c.country_code,
+            country_name: country,
+            state_or_region: null,
+            location_type: "city",
+            normalized_location_id: null,
+          });
+          if (top.length === 6) break;
+        }
+        setCities(top);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCities([]);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const anywhere = picked.size === 0;
+  const chosenCities = useMemo(
+    () => (cities ?? []).filter((c) => picked.has(c.key)),
+    [cities, picked],
+  );
+
+  async function finish(skip: boolean) {
+    setError("");
+    setBusy(skip ? "skip" : "save");
+    try {
+      setData(
+        await saveStep(
+          skip
+            ? { step: "preferences", skip: true }
+            : {
+                step: "preferences",
+                skip: false,
+                locations: chosenCities.map(
+                  ({ key: _k, label: _l, ...loc }) => loc,
+                ),
+                workplace_types: modes,
+                experience_level: level ?? "open",
+              },
+        ),
+      );
+      if (skip) track("preferences_skipped");
+      else
+        track("preferences_completed", {
+          locations_count: chosenCities.length,
+          work_modes: modes,
+          level: level ?? "open",
+        });
+      // Full load so Explore fetches matches with the saved preferences.
+      window.location.replace(
+        sanitizeCustomerRedirect(next, "/explore?welcome=1"),
+      );
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(null);
+    }
+  }
+
+  const toggleCity = (key: string) =>
+    setPicked((curr) => {
+      const nextSet = new Set(curr);
+      if (nextSet.has(key)) nextSet.delete(key);
+      else if (nextSet.size < 5) nextSet.add(key);
+      return nextSet;
+    });
+
+  return (
+    <StepShell
+      step={3}
+      stepTitle="Preferences"
+      title="Where and how do you want to work?"
+      hint="All optional. Each answer means fewer jobs to scroll past that don’t fit you."
+      error={error}
+      footer={
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Button
+            type="button"
+            variant="link"
+            loading={busy === "skip"}
+            disabled={busy !== null}
+            onClick={() => void finish(true)}
+            className="min-h-11"
+          >
+            Skip for now
+          </Button>
+          <Button
+            type="button"
+            loading={busy === "save"}
+            disabled={busy !== null}
+            onClick={() => void finish(false)}
+            className="min-h-11 w-full sm:w-auto sm:px-8"
+          >
+            Show my jobs
+          </Button>
+        </div>
+      }
+    >
+      <section className="space-y-2" aria-labelledby="pref-location">
+        <h2 id="pref-location" className="text-sm font-medium text-foreground">
+          Location
+        </h2>
+        {cities === null ? (
+          <ChipSkeletons />
+        ) : (
+          <ChipGroup label="Location">
+            <Chip
+              pressed={anywhere}
+              disabled={busy !== null}
+              onClick={() => setPicked(new Set())}
+            >
+              Anywhere
+            </Chip>
+            {cities.map((city) => (
+              <Chip
+                key={city.key}
+                pressed={picked.has(city.key)}
+                disabled={busy !== null}
+                onClick={() => toggleCity(city.key)}
+              >
+                {city.label}
+              </Chip>
+            ))}
+          </ChipGroup>
+        )}
+      </section>
+
+      <section className="space-y-2" aria-labelledby="pref-mode">
+        <h2 id="pref-mode" className="text-sm font-medium text-foreground">
+          Remote or office
+        </h2>
+        <ChipGroup label="Remote or office">
+          {WORK_MODES.map((mode) => {
+            const on = modes.includes(mode.value);
+            return (
+              <Chip
+                key={mode.value}
+                pressed={on}
+                disabled={busy !== null}
+                onClick={() =>
+                  setModes((curr) =>
+                    on
+                      ? curr.filter((m) => m !== mode.value)
+                      : [...curr, mode.value],
+                  )
+                }
+              >
+                {mode.label}
+              </Chip>
+            );
+          })}
+        </ChipGroup>
+      </section>
+
+      <section className="space-y-2" aria-labelledby="pref-level">
+        <h2 id="pref-level" className="text-sm font-medium text-foreground">
+          Experience level
+        </h2>
+        <ChipGroup label="Experience level">
+          {LEVELS.map((item) => (
+            <Chip
+              key={item.value}
+              pressed={level === item.value}
+              disabled={busy !== null}
+              onClick={() =>
+                setLevel((curr) => (curr === item.value ? null : item.value))
+              }
+            >
+              {item.label}
+            </Chip>
+          ))}
+        </ChipGroup>
+      </section>
+    </StepShell>
+  );
+}

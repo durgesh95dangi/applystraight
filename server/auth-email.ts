@@ -19,6 +19,59 @@ const FONT =
 /** Both links expire after this many minutes (see server/auth.ts). */
 export const AUTH_LINK_MINUTES = 60;
 
+/** Sign-in codes expire after this many minutes (see server/auth.ts). */
+export const SIGN_IN_CODE_MINUTES = 10;
+
+/**
+ * The sign-in code email: the code and its expiry, nothing else. No links,
+ * no buttons and no marketing, so it cannot be mistaken for anything but
+ * the code the person just asked for.
+ */
+function renderCodeEmail(message: AuthMail) {
+  const code = message.code ?? "";
+  const expiry = `It expires in ${SIGN_IN_CODE_MINUTES} minutes.`;
+  const ignore =
+    "If you didn’t ask for this code, you can ignore this email. Nobody can sign in without it.";
+  const text = [
+    "Your ApplyStraight code",
+    "",
+    `Enter this code to continue: ${code}`,
+    "",
+    expiry,
+    ignore,
+    "",
+    "ApplyStraight",
+  ].join("\n");
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>${escapeHtml(message.subject)}</title>
+</head>
+<body style="margin:0;padding:0;background:${PAGE};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(`${code} is your ApplyStraight code. ${expiry}`)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${PAGE};">
+<tr><td align="center" style="padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+    <tr><td style="padding:0 4px 16px;font-family:${FONT};font-size:18px;line-height:24px;color:${INK};">
+      <span style="vertical-align:middle;font-weight:700;">Apply</span><span style="vertical-align:middle;">Straight</span>
+    </td></tr>
+    <tr><td style="background:#ffffff;border:1px solid ${LINE};border-radius:12px;padding:32px 28px;font-family:${FONT};">
+      <h1 style="margin:0 0 12px;font-size:22px;line-height:28px;font-weight:700;color:${INK};">Your sign-in code</h1>
+      <p style="margin:0 0 20px;font-size:15px;line-height:24px;color:${INK};">Enter this code on ApplyStraight to continue.</p>
+      <p style="margin:0 0 20px;font-size:34px;line-height:40px;font-weight:700;letter-spacing:8px;color:${INK};font-family:Menlo,Consolas,monospace;">${escapeHtml(code)}</p>
+      <p style="margin:0;font-size:13px;line-height:20px;color:${MUTED};">${escapeHtml(expiry)} ${escapeHtml(ignore)}</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>`;
+  return { subject: message.subject, text, html };
+}
+
 type Copy = {
   preview: string;
   heading: string;
@@ -63,9 +116,10 @@ export function renderAuthEmail(message: AuthMail): {
   text: string;
   html: string;
 } {
+  if (message.kind === "code") return renderCodeEmail(message);
   const copy = copyFor(message);
   const expiry = `The link works for ${AUTH_LINK_MINUTES / 60} hour.`;
-  const url = escapeHtml(message.url);
+  const url = escapeHtml(message.url ?? "");
 
   const text = [
     copy.heading,

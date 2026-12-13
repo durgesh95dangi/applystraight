@@ -22,10 +22,13 @@ import {
 export function JobCard({
   job,
   density = "comfortable",
+  onApply,
 }: {
   job: CustomerPublicJob | CustomerJobCardItem;
   sourceContext?: ApplicationSourceContext;
   density?: "comfortable" | "compact";
+  /** Called when Apply is pressed, before the details open. */
+  onApply?: () => void;
 }) {
   const openDetails = useContext(JobDetailsContext);
   const session = useOptionalCustomerSession();
@@ -110,7 +113,10 @@ export function JobCard({
         <Button asChild size="sm" className="min-h-11 shrink-0 sm:min-h-9">
           <Link
             to={jobPath}
-            onClick={showDetails}
+            onClick={(event) => {
+              onApply?.();
+              showDetails(event);
+            }}
             aria-haspopup={openDetails ? "dialog" : undefined}
             aria-label={`Apply for ${job.title} at ${job.company_name}: view job details`}
           >

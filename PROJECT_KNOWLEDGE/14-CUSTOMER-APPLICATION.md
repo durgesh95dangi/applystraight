@@ -4,8 +4,8 @@ CustomerApp.tsx composes CustomerSessionProvider, SavedJobsProvider, public/adap
 
 | Screen                            | Route                                        | Source                                    | API / state                                                                  |
 | --------------------------------- | -------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------- |
-| Landing/auth                      | /, /login, /signup, recovery/callback routes | src/App.tsx                               | Better Auth and safe redirect helpers                                        |
-| Onboarding                        | /onboarding                                  | OnboardingPage.tsx                        | Own /api/customer/onboarding and /complete                                   |
+| Landing/auth                      | /, /login, /signup, /verify, recovery routes | src/App.tsx; components/auth/EmailCodeAuth.tsx | Email code or Google (Better Auth) and safe redirect helpers           |
+| Onboarding                        | /onboarding, /onboarding/name, /role, /preferences | OnboardingFlow.tsx                  | Own PATCH /api/customer/onboarding/step                                      |
 | Home                              | /home                                        | CustomerHomePage.tsx                      | Recent/public feed and authenticated recommendations                         |
 | Explore                           | /explore                                     | ExplorePage.tsx                           | /api/jobs, filters, suggestions; URL state                                   |
 | Job details                       | /jobs/:slug                                  | JobDetailPage.tsx                         | /api/jobs/:slug; apply-click/report                                          |
@@ -15,6 +15,14 @@ CustomerApp.tsx composes CustomerSessionProvider, SavedJobsProvider, public/adap
 | Legal                             | /privacy, /terms                             | LegalPages.tsx                            | Existing policy content; approval/completeness not independently established |
 
 All paths above use the actual source tree under src/customer except the shared App/auth and lib components. FoundationPages is a facade exporting current concrete screens; its filename does not mean those screens are empty placeholders.
+
+## Sign-up and onboarding (13 December 2026)
+
+Customers sign up and sign in the same way: Google (only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set), or an email and a 6-digit code entered at `/verify`. There are no customer passwords. The only email sent in this flow is the code email (`kind: "code"` in server/auth-email.ts: code and expiry, no links). There are no welcome emails, job alerts, saved jobs or resume upload.
+
+Onboarding is three screens with a progress bar: Name (skipped when the account already has a name, e.g. from Google), Role (10 popular roles from live job counts in `/api/jobs/filters`, plus search over `/api/customer/taxonomy/roles` and a "Use …" free-text option), and Preferences (top 6 cities from live jobs plus Anywhere, Remote/Hybrid/Office, Intern–Lead; "Skip for now"). The step is stored in `customer_profiles.onboarding_current_step` (1 name, 2 role, 3 preferences, 6 done) and exposed as `profile.onboarding_next`. No migration was needed. The guard in CustomerApp.tsx sends a signed-in unfinished person to their step (keeping `next`), lets them go back to earlier steps, and sends finished people from onboarding to `/explore`. `/privacy` and `/terms` stay open. First results are Explore's "Jobs for you" (existing matching engine) with a "Jobs for {role} in {city}" line and a "Change preferences" link.
+
+Status: implemented and verified once locally on 13 December 2026, with a real disposable inbox through Resend. The run covered sign-up, a wrong code (4 tries left), the right code, the guard, Name, Role search, Preferences, results, the finished-user redirect, the 60-second resend limit (429), the hashed code in the database, and returning sign-in straight to jobs. Not verified: Google (no OAuth credentials), the 5/hour and 20/hour limits, the expired and locked states in the browser, phone width. The plan's funnel analytics are not implemented. Playwright suites that drive the old password `/signup` were not updated or re-run.
 
 ## Shared database selection
 

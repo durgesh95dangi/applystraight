@@ -1,0 +1,610 @@
+import { testMailOrigin, testOrigin } from "./qa-env";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import {
+  clearLimits,
+  codeBox,
+  completeOnboarding,
+  enterCode,
+  inboxCodes,
+  makeEmail,
+  noHorizontalOverflow,
+  signUpWithCode,
+  skipResendWait,
+  testDb,
+  waitForCode,
+} from "./code-auth";
+
+/**
+ * New-user onboarding from the implementation plan: email code sign-up,
+ * Name, Role, Preferences, first results, the routing guard, the code send
+ * limits, expired and locked codes, phone width and the funnel events.
+ */
+
+const origin = testOrigin;
+const db = testDb();
+
+test.beforeEach(async () => {
+  await clearLimits(db);
+});
+
+test.afterAll(async () => {
+  await db.end();
+});
+
+async function anonymousIdOf(page: Page) {
+  return page.evaluate(() => localStorage.getItem("applystraight.aid"));
+}
+
+type EventRow = {
+  event_name: string;
+  user_id: string | null;
+  properties: Record<string, unknown>;
+};
+
+async function eventsFor(anonymousId: string): Promise<EventRow[]> {
+  const { rows } = await db.query<EventRow>(
+    `select event_name, user_id, properties from public.onboarding_events
+     where anonymous_id = $1 order by created_at, id`,
+    [anonymousId],
+  );
+  return rows;
+}
+
+async function adminContext(context: BrowserContext) {
+  const email = `admin-${randomUUID()}@example.test`;
+  const password = `${randomUUID()}Aa1!`;
+  const signup = await context.request.post("/api/auth/sign-up/email", {
+    headers: { origin },
+    data: { name: "Onboarding Admin", email, password },
+  });
+  expect(signup.status()).toBe(200);
+  const { user } = await signup.json();
+  await db.query(
+    'update directapply_auth."user" set role=$1,"emailVerified"=true where id=$2',
+    ["admin", user.id],
+  );
+  const signin = await context.request.post("/api/auth/sign-in/email", {
+    headers: { origin },
+    data: { email, password },
+  });
+  expect(signin.status()).toBe(200);
+}
+
+/** Publishes one remote senior Product Designer job so results aren't empty. */
+async function publishDesignJob(browser: import("@playwright/test").Browser) {
+  const context = await browser.newContext({ baseURL: origin });
+  try {
+    await adminContext(context);
+    const unique = randomUUID().slice(0, 8);
+    const company = await context.request.post("/api/admin/companies", {
+      headers: { origin },
+      data: {
+        name: `Onboarding Co ${unique}`,
+        website_url: `https://onb-${unique}.example.test`,
+        careers_url: `https://onb-${unique}.example.test/careers`,
+        headquarters_country: "United States",
+        status: "active",
+      },
+    });
+    expect(company.status(), await company.text()).toBe(201);
+    const { rows } = await db.query<{ id: string }>(
+      `select id from public.job_roles where name = 'Product Designer' limit 1`,
+    );
+    const created = await context.request.post("/api/admin/jobs", {
+      headers: { origin },
+      data: {
+        company_id: (await company.json()).id,
+        input: {
+          title: `Senior Product Designer ${unique}`,
+          description_html: "<p>Design calm, useful product flows.</p>",
+          location_raw: "Remote",
+          apply_url: `https://careers.example.test/jobs/${randomUUID()}`,
+          source_published_at: new Date().toISOString(),
+        },
+        selections: {
+          workplace_type: "remote",
+          remote_eligibility: "worldwide",
+          remote_eligible_countries: [],
+          remote_eligible_regions: [],
+          employment_type: "full_time",
+          seniority_level: "senior",
+          ...(rows[0] ? { normalized_role_id: rows[0].id } : {}),
+        },
+        visibility_status: "draft",
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const job = (await created.json()).job;
+    const published = await context.request.post(
+      `/api/admin/jobs/${job.id}/actions`,
+      {
+        headers: { origin },
+        data: {
+          action: "publish",
+          expected_version: job.version,
+          reason: "Onboarding E2E results",
+        },
+      },
+    );
+    expect(published.status(), await published.text()).toBe(200);
+    return `Senior Product Designer ${unique}`;
+  } finally {
+    await context.close();
+  }
+}
+
+test("email code sign-up through onboarding to first results, with every funnel event once", async ({
+  page,
+  browser,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const jobTitle = await publishDesignJob(browser);
+  const email = makeEmail();
+
+  // Sign up: one wrong code first, then the right one.
+  await page.goto("/signup");
+  await expect(
+    page.getByRole("heading", { name: /^Find new jobs while they/ }),
+  ).toBeVisible();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page).toHaveURL(/\/verify$/);
+  await expect(page.getByText(/Resend code in \d+s/)).toBeVisible();
+  const code = await waitForCode(page.request, email);
+  const wrong = code === "000000" ? "111111" : "000000";
+  await enterCode(page, wrong);
+  await expect(page.getByRole("alert")).toContainText(
+    "That code didn’t work. 4 tries left.",
+  );
+  // Focus returns to the first box after a wrong code.
+  await expect(codeBox(page, 1)).toBeFocused();
+  await enterCode(page, code);
+  await expect(page).toHaveURL(/\/onboarding\/name$/);
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+
+  // The guard keeps an unfinished user on their step.
+  await page.goto("/explore");
+  await expect(page).toHaveURL(/\/onboarding\/name\?next=%2Fexplore$/);
+  await page.goto("/onboarding/preferences");
+  await expect(page).toHaveURL(/\/onboarding\/name/);
+  await page.goto("/onboarding/name");
+
+  await completeOnboarding(page, {
+    name: "Riya Tester",
+    roleSearch: "Product Designer",
+    workMode: "Remote",
+    level: "Senior",
+  });
+  // ?welcome=1 is dropped once read.
+  await expect(page).toHaveURL(/\/explore$/);
+  await expect(
+    page.getByText(/^Newest jobs for Product Designer\./),
+  ).toBeVisible();
+  const forYou = page.getByRole("region", { name: "Jobs for you" });
+  await expect(forYou.getByText(jobTitle)).toBeVisible({ timeout: 20000 });
+
+  // A finished user can't reopen onboarding.
+  await page.goto("/onboarding/role");
+  await expect(page).toHaveURL(/\/explore$/);
+  await forYou
+    .getByRole("link", { name: new RegExp(`Apply for ${jobTitle}`) })
+    .click();
+
+  // Funnel events: each once, in order, with the right properties, joined
+  // by the browser's anonymous id and, after sign-in, the account.
+  const aid = await anonymousIdOf(page);
+  expect(aid).toMatch(/^[A-Za-z0-9-]{8,64}$/);
+  const expected = [
+    "signup_viewed",
+    "signup_method_chosen",
+    "code_sent",
+    "code_failed",
+    "code_verified",
+    "name_completed",
+    "role_viewed",
+    "role_selected",
+    "preferences_viewed",
+    "preferences_completed",
+    "first_results_viewed",
+    "job_apply_clicked",
+  ];
+  let events: EventRow[] = [];
+  await expect(async () => {
+    events = await eventsFor(aid!);
+    expect(events.map((e) => e.event_name).sort()).toEqual(
+      [...expected].sort(),
+    );
+  }).toPass({ timeout: 15000 });
+  const order = events.map((e) => e.event_name);
+  // signup_method_chosen and code_sent are sent at the same moment, so only
+  // the steps a person takes one after another are checked for order.
+  for (const [before, after] of [
+    ["signup_viewed", "code_failed"],
+    ["code_sent", "code_failed"],
+    ["code_failed", "code_verified"],
+    ["code_verified", "name_completed"],
+    ["name_completed", "role_viewed"],
+    ["role_viewed", "role_selected"],
+    ["role_selected", "preferences_viewed"],
+    ["preferences_viewed", "preferences_completed"],
+    ["preferences_completed", "first_results_viewed"],
+    ["first_results_viewed", "job_apply_clicked"],
+  ])
+    expect(order.indexOf(before), `${before} before ${after}`).toBeLessThan(
+      order.indexOf(after),
+    );
+  const props = (name: string) =>
+    events.find((e) => e.event_name === name)!.properties;
+  expect(props("signup_viewed")).toEqual({ source: "direct", page: "signup" });
+  expect(props("signup_method_chosen")).toEqual({ method: "email" });
+  expect(props("code_sent")).toEqual({ is_resend: false });
+  expect(props("code_failed")).toEqual({ reason: "invalid_code" });
+  expect(props("code_verified")).toMatchObject({ attempts: 2 });
+  expect(props("role_selected")).toEqual({
+    via: "search",
+    role: "Product Designer",
+  });
+  expect(props("preferences_completed")).toEqual({
+    locations_count: 0,
+    work_modes: ["remote"],
+    level: "senior",
+  });
+  expect(props("first_results_viewed")).toMatchObject({
+    used_fallback: false,
+  });
+  expect(
+    Number(props("first_results_viewed").result_count),
+  ).toBeGreaterThanOrEqual(1);
+  expect(props("job_apply_clicked")).toMatchObject({ position_in_list: 1 });
+  // Before sign-in there is no account; after it, every event has one.
+  const { rows } = await db.query<{ id: string }>(
+    'select id from directapply_auth."user" where email = $1',
+    [email],
+  );
+  const userId = rows[0].id;
+  for (const event of events) {
+    const signedIn =
+      order.indexOf(event.event_name) >= order.indexOf("code_verified");
+    expect(event.user_id, event.event_name).toBe(signedIn ? userId : null);
+  }
+  // No email address or code is ever stored in an event.
+  expect(JSON.stringify(events)).not.toContain(email);
+  expect(JSON.stringify(events)).not.toContain(code);
+  // Only the code email was sent.
+  const html = await (await page.request.get(`${testMailOrigin}/`)).text();
+  const forThisEmail = html
+    .split("<article>")
+    .slice(1)
+    .filter((a) => a.includes(`<p>${email}</p>`));
+  expect(forThisEmail).toHaveLength(1);
+  expect(forThisEmail[0]).toContain("Your ApplyStraight code");
+  expect(errors).toEqual([]);
+});
+
+test("the events endpoint stores only known events and properties", async ({
+  request,
+}) => {
+  const aid = randomUUID();
+  const post = (data: unknown, headers: Record<string, string> = { origin }) =>
+    request.post("/api/events", { headers, data });
+  expect(
+    (
+      await post({ name: "made_up", anonymous_id: aid, properties: {} })
+    ).status(),
+  ).toBe(400);
+  // code_sent comes from the server only.
+  expect(
+    (
+      await post({ name: "code_sent", anonymous_id: aid, properties: {} })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await post(
+        { name: "role_viewed", anonymous_id: aid },
+        { origin: "https://untrusted.example" },
+      )
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await post({
+        name: "role_selected",
+        anonymous_id: aid,
+        properties: {
+          via: "free_text",
+          role: "  Underwater   welder  ",
+          email: "someone@example.test",
+        },
+      })
+    ).status(),
+  ).toBe(204);
+  const events = await eventsFor(aid);
+  expect(events).toEqual([
+    {
+      event_name: "role_selected",
+      user_id: null,
+      properties: { via: "free_text", role: "Underwater welder" },
+    },
+  ]);
+  expect((await request.get("/api/events")).status()).toBe(405);
+});
+
+test("code send limits: 60-second resend, 5 an hour per email, 20 an hour per IP, used code refused", async ({
+  request,
+  isMobile,
+}) => {
+  test.skip(isMobile, "API limits are the same on every screen size");
+  const email = makeEmail();
+  // The server takes the IP from the connection, not from a header the
+  // client sends, so a client can't dodge the per-IP limit.
+  const send = (to: string) =>
+    request.post("/api/auth/email-otp/send-verification-otp", {
+      headers: { origin, "cf-connecting-ip": "203.0.113.9" },
+      data: { email: to, type: "sign-in" },
+    });
+
+  expect((await send(email)).status()).toBe(200);
+  const tooSoon = await send(email);
+  expect(tooSoon.status()).toBe(429);
+  expect(await tooSoon.json()).toMatchObject({ code: "RESEND_TOO_SOON" });
+  expect((await tooSoon.json()).message).toMatch(/Please wait \d+ seconds/);
+
+  // Sends 2 to 5 in the hour are allowed once the minute has passed.
+  for (let i = 2; i <= 5; i++) {
+    await skipResendWait(db, email);
+    expect((await send(email)).status(), `send ${i}`).toBe(200);
+  }
+  await skipResendWait(db, email);
+  const sixth = await send(email);
+  expect(sixth.status()).toBe(429);
+  expect(await sixth.json()).toMatchObject({ code: "RATE_LIMITED" });
+  // The refused send emailed nothing.
+  await expect
+    .poll(async () => (await inboxCodes(request, email)).length)
+    .toBe(5);
+  // Only the newest code works: the older ones were replaced.
+  const codes = await inboxCodes(request, email);
+  const signIn = (otp: string) =>
+    request.post("/api/auth/sign-in/email-otp", {
+      headers: { origin },
+      data: { email, otp },
+    });
+  const old = await signIn(codes[1]);
+  expect(old.status()).toBe(400);
+  expect((await signIn(codes[0])).status()).toBe(200);
+  // A used code never works again.
+  const reused = await signIn(codes[0]);
+  expect(reused.status()).toBe(400);
+
+  // Per IP: the 21st send in an hour from one address is refused, whatever
+  // the email.
+  const ipKeys = await db.query<{ key: string; count: number }>(
+    `select key, count from directapply_auth."rateLimit" where key like 'email-code:ip:%'`,
+  );
+  expect(ipKeys.rows).toHaveLength(1);
+  const ipKey = ipKeys.rows[0].key;
+  expect(ipKey).not.toContain("203.0.113.9");
+  expect(Number(ipKeys.rows[0].count)).toBe(5);
+  // 15 more sends from other emails reach the limit of 20.
+  for (let i = 6; i <= 20; i++) {
+    await skipResendWait(db, email);
+    expect((await send(makeEmail())).status(), `IP send ${i}`).toBe(200);
+  }
+  await skipResendWait(db, email);
+  const fromBusyIp = await send(makeEmail());
+  expect(fromBusyIp.status()).toBe(429);
+  expect(await fromBusyIp.json()).toMatchObject({ code: "RATE_LIMITED" });
+  // An hour later the window resets.
+  await db.query(
+    `update directapply_auth."rateLimit" set "lastRequest" = $2 where key = $1`,
+    [ipKey, Date.now() - 3_700_000],
+  );
+  await skipResendWait(db, email);
+  expect((await send(makeEmail())).status()).toBe(200);
+
+  // Codes are stored hashed, never as the 6 digits.
+  const { rows } = await db.query<{ value: string }>(
+    `select value from directapply_auth.verification where identifier like 'sign-in-otp-%'`,
+  );
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) expect(row.value).not.toMatch(/^\d{6}(:|$)/);
+});
+
+test("expired code, too many tries and resend on the code screen", async ({
+  page,
+}) => {
+  // The page clock lets the 60-second resend wait pass without waiting.
+  await page.clock.install();
+  const email = makeEmail();
+  await page.goto("/signup");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page).toHaveURL(/\/verify$/);
+  const first = await waitForCode(page.request, email);
+
+  // Expired: the stored code passes its 10 minutes.
+  await db.query(
+    `update directapply_auth.verification set "expiresAt" = now() - interval '1 minute'
+     where identifier = $1`,
+    [`sign-in-otp-${email}`],
+  );
+  await enterCode(page, first);
+  await expect(page.getByRole("alert")).toContainText("This code expired");
+  await expect(codeBox(page)).toBeDisabled();
+  // The 60-second wait still applies, then a new code can be sent.
+  await expect(
+    page.getByText(/You can ask for a new code in \d+s/),
+  ).toBeVisible();
+  await skipResendWait(db, email);
+  await page.clock.fastForward("01:01");
+  await page.getByRole("button", { name: "Send a new code" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "A new code is on its way" }),
+  ).toBeVisible();
+  const second = await waitForCode(page.request, email, 2);
+  expect(second).not.toBe(first);
+
+  // Too many tries: five wrong codes lock this code.
+  const wrong = second === "000000" ? "111111" : "000000";
+  for (let left = 4; left >= 1; left--) {
+    await enterCode(page, wrong);
+    await expect(page.getByRole("alert")).toContainText(
+      `${left} ${left === 1 ? "try" : "tries"} left`,
+    );
+  }
+  await enterCode(page, wrong);
+  await expect(page.getByRole("alert")).toContainText("Too many tries");
+  await expect(codeBox(page)).toBeDisabled();
+  // The server agrees: even the right code no longer works.
+  const locked = await page.request.post("/api/auth/sign-in/email-otp", {
+    headers: { origin },
+    data: { email, otp: second },
+  });
+  expect(locked.status()).toBeGreaterThanOrEqual(400);
+  expect(JSON.stringify(await locked.json())).toMatch(
+    /TOO_MANY_ATTEMPTS|INVALID_OTP/,
+  );
+
+  // A fresh code still gets them in.
+  await skipResendWait(db, email);
+  await page.clock.fastForward("01:01");
+  await page.getByRole("button", { name: "Send a new code" }).click();
+  const third = await waitForCode(page.request, email, 3);
+  await enterCode(page, third);
+  await expect(page).toHaveURL(/\/onboarding\/name$/);
+
+  const events = await eventsFor((await anonymousIdOf(page))!);
+  const reasons = events
+    .filter((e) => e.event_name === "code_failed")
+    .map((e) => e.properties.reason);
+  expect(reasons).toContain("expired");
+  expect(
+    reasons.filter((r) => r === "invalid_code").length,
+  ).toBeGreaterThanOrEqual(4);
+  const sent = events.filter((e) => e.event_name === "code_sent");
+  expect(sent.map((e) => e.properties.is_resend)).toEqual([false, true, true]);
+});
+
+test("every onboarding screen works on a 360px phone, and skip lands on results", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const email = makeEmail();
+
+  await page.goto("/signup");
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  const sendButton = page.getByRole("button", { name: "Send code" });
+  expect((await sendButton.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  await page.getByLabel("Email address").fill(email);
+  await sendButton.click();
+  await expect(page).toHaveURL(/\/verify$/);
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  // All six code boxes sit side by side inside the screen.
+  const boxes = await Promise.all(
+    [1, 2, 3, 4, 5, 6].map((i) => codeBox(page, i).boundingBox()),
+  );
+  for (const box of boxes) {
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+    expect(Math.abs(box!.y - boxes[0]!.y)).toBeLessThan(1);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(codeBox(page)).toBeFocused();
+  await enterCode(page, await waitForCode(page.request, email));
+
+  await expect(page).toHaveURL(/\/onboarding\/name$/);
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  await expect(page.getByLabel("Name")).toBeFocused();
+  await page.getByLabel("Name").fill("Sam");
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page).toHaveURL(/\/onboarding\/role$/);
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  await expect(page.getByLabel("Search roles")).toBeFocused();
+  // A role with no match can still be used as typed.
+  await page.getByLabel("Search roles").fill("Underwater basket weaver");
+  await expect(page.getByText("No roles match")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Use “Underwater basket weaver”" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Underwater basket weaver" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page).toHaveURL(/\/onboarding\/preferences$/);
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  for (const name of ["Show my jobs", "Skip for now"]) {
+    const box = await page.getByRole("button", { name }).boundingBox();
+    expect(box!.x + box!.width, name).toBeLessThanOrEqual(360);
+    expect(box!.height, name).toBeGreaterThanOrEqual(44);
+  }
+  await page.reload();
+  await expect(page).toHaveURL(/\/onboarding\/preferences$/);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  await expect(
+    page.getByText(/^Newest jobs for Underwater basket weaver\./),
+  ).toBeVisible();
+
+  const events = await eventsFor((await anonymousIdOf(page))!);
+  const names = events.map((e) => e.event_name);
+  expect(names).toContain("preferences_skipped");
+  expect(names).not.toContain("preferences_completed");
+  expect(
+    events.find((e) => e.event_name === "role_selected")!.properties,
+  ).toEqual({ via: "free_text", role: "Underwater basket weaver" });
+
+  // The saved answers survive: the profile holds the name and custom role.
+  const profile = await (
+    await page.request.get("/api/customer/profile")
+  ).json();
+  expect(profile.profile.display_name).toBe("Sam");
+  expect(profile.preferences.roles[0].custom_role_text).toBe(
+    "Underwater basket weaver",
+  );
+  expect(profile.profile.onboarding_next).toBe("done");
+});
+
+test("returning user signs in with a new code and goes straight to jobs", async ({
+  page,
+  browser,
+}) => {
+  const email = makeEmail();
+  await signUpWithCode(page, email);
+  await completeOnboarding(page, {
+    name: "Return Tester",
+    roleSearch: "Software Engineer",
+    skipPreferences: true,
+  });
+  await page.context().clearCookies();
+
+  const fresh = await browser.newContext({ baseURL: origin });
+  try {
+    const again = await fresh.newPage();
+    await skipResendWait(db, email);
+    await again.goto("/login?next=%2Fcompanies");
+    await expect(
+      again.getByRole("heading", { name: "Welcome back" }),
+    ).toBeVisible();
+    await again.getByLabel("Email address").fill(email.toUpperCase());
+    await again.getByRole("button", { name: "Send code" }).click();
+    await expect(again).toHaveURL(/\/verify\?next=%2Fcompanies$/);
+    await enterCode(again, await waitForCode(again.request, email, 2));
+    // Onboarding is done, so they land on the page they came for.
+    await expect(again).toHaveURL(/\/companies$/);
+    const { rows } = await db.query(
+      'select count(*)::int as n from directapply_auth."user" where lower(email) = $1',
+      [email],
+    );
+    expect(rows[0].n).toBe(1);
+  } finally {
+    await fresh.close();
+  }
+});

@@ -79,6 +79,7 @@ A customer profile has a unique user relationship; it is not the illustrative on
 | public.monitoring_snapshots | table | true | 3 | [Details](DATABASE-REFERENCE/public.monitoring_snapshots.md) |
 | public.normalization_rule_versions | table | true | 4 | [Details](DATABASE-REFERENCE/public.normalization_rule_versions.md) |
 | public.normalization_rules | table | true | 12 | [Details](DATABASE-REFERENCE/public.normalization_rules.md) |
+| public.onboarding_events | table | true | 6 | [Details](DATABASE-REFERENCE/public.onboarding_events.md) |
 | public.operational_alerts | table | true | 19 | [Details](DATABASE-REFERENCE/public.operational_alerts.md) |
 | public.profiles | table | true | 2 | [Details](DATABASE-REFERENCE/public.profiles.md) |
 | public.role_aliases | table | true | 11 | [Details](DATABASE-REFERENCE/public.role_aliases.md) |

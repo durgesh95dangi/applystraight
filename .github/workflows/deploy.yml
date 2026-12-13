@@ -1,0 +1,92 @@
+# Deploys ApplyStraight to scraper-1 (applystraight.com).
+#
+# - Push to the `deploy` branch to release that commit.
+# - Actions → Deploy → Run workflow: deploy any branch, tag or commit, or
+#   roll back (to the previous release, or a release id from `list`).
+#
+# The server does the work (scripts/deploy/release.sh): database backup,
+# build in a new release folder, migrations, switch, health check, automatic
+# switch-back if the health check fails. The SSH key in the DEPLOY_SSH_KEY
+# secret can only run scripts/deploy/ssh-entry.sh on the server.
+name: Deploy
+
+on:
+  push:
+    branches: [deploy]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy, rollback or list"
+        type: choice
+        options: [deploy, rollback, list]
+        default: deploy
+      ref:
+        description: "For deploy: branch, tag or commit (default: this branch)"
+        required: false
+      release:
+        description: "For rollback: release id (empty = previous release)"
+        required: false
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: write # to tag each release
+
+env:
+  HOST: 34.100.170.249
+  HOST_KEY: "34.100.170.249 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHYd2XnJ484i4Y4ZdUNsz7kuhbKhReuH8mVqmky48UhB"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 1
+
+      - name: SSH setup
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$HOST_KEY" > ~/.ssh/known_hosts
+
+      - name: Deploy
+        if: ${{ github.event_name == 'push' || inputs.action == 'deploy' }}
+        run: |
+          id="$(date -u +%Y%m%d%H%M%S)-$(git rev-parse --short=12 HEAD)"
+          echo "RELEASE_ID=$id" >> "$GITHUB_ENV"
+          git archive --format=tar.gz HEAD |
+            ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o ServerAliveInterval=30 \
+              "deploy@$HOST" "deploy $id"
+
+      - name: Tag release
+        if: ${{ github.event_name == 'push' || inputs.action == 'deploy' }}
+        run: |
+          git tag "release-$RELEASE_ID"
+          git push origin "release-$RELEASE_ID"
+
+      - name: Roll back
+        if: ${{ inputs.action == 'rollback' }}
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes "deploy@$HOST" "rollback $RELEASE"
+
+      - name: List releases
+        if: ${{ inputs.action == 'list' }}
+        run: |
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes "deploy@$HOST" "list"
+
+      - name: Check the live site
+        if: ${{ inputs.action != 'list' }}
+        run: |
+          curl -fsS --max-time 20 https://applystraight.com/ > /dev/null
+          echo "applystraight.com answers."

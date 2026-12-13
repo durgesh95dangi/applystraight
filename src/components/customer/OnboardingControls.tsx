@@ -30,13 +30,13 @@ export function OnboardingProgress({
         aria-valuemax={totalSteps}
         aria-valuenow={safeStep}
         aria-label={`Onboarding step ${safeStep} of ${totalSteps}`}
-        className="grid grid-cols-6 gap-1.5"
+        className="flex gap-1.5"
       >
         {Array.from({ length: totalSteps }, (_, index) => (
           <span
             key={index}
             className={cn(
-              "h-2 rounded-full transition-colors",
+              "h-2 flex-1 rounded-full transition-colors",
               index < safeStep ? "bg-primary" : "bg-muted",
             )}
           />

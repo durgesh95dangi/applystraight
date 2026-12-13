@@ -14,8 +14,57 @@ import {
   JobDetailPage,
 } from "./FoundationPages";
 import { PrivacyPage, TermsPage } from "./LegalPages";
-import OnboardingPage from "./OnboardingPage";
+import {
+  NameStep,
+  OnboardingResume,
+  PreferencesStep,
+  RoleStep,
+} from "./OnboardingFlow";
 import { JobDetailsOverlay } from "./JobDetailsOverlay";
+import {
+  onboardingPaths,
+  sanitizeCustomerRedirect,
+  type CustomerOnboardingData,
+  type OnboardingNext,
+} from "../shared/customer";
+
+const STEP_ORDER: OnboardingNext[] = ["name", "role", "preferences", "done"];
+/** Pages a signed-in person may open before finishing onboarding. */
+const ALWAYS_OPEN = ["/privacy", "/terms"];
+
+/**
+ * Keeps a signed-in person on the onboarding screen that fits their saved
+ * step: no skipping ahead, and a finished person never sees onboarding
+ * again. Earlier steps stay open so Back works. The step itself lives on
+ * the server (profile.onboarding_next); the API also refuses out-of-order
+ * steps. Returns where to go, or null to stay.
+ */
+function onboardingRedirect(
+  data: CustomerOnboardingData | null,
+  pathname: string,
+  search: string,
+): string | null {
+  if (!data || data.profile.role === "admin") return null;
+  const next = data.profile.onboarding_next;
+  const params = new URLSearchParams(search);
+  if (pathname === "/onboarding" || pathname.startsWith("/onboarding/")) {
+    if (next === "done")
+      return sanitizeCustomerRedirect(params.get("next"), "/explore");
+    if (pathname === "/onboarding") return null;
+    const page = STEP_ORDER.find((s) => onboardingPaths[s] === pathname);
+    if (!page || STEP_ORDER.indexOf(page) > STEP_ORDER.indexOf(next)) {
+      const keep = params.get("next");
+      return (
+        onboardingPaths[next] +
+        (keep ? `?next=${encodeURIComponent(keep)}` : "")
+      );
+    }
+    return null;
+  }
+  if (next === "done" || ALWAYS_OPEN.includes(pathname)) return null;
+  // Remember where they were going and return there once done.
+  return `${onboardingPaths[next]}?next=${encodeURIComponent(pathname + search)}`;
+}
 import {
   AccountSettingsPage,
   PreferencesEditPage,
@@ -70,6 +119,9 @@ function ProtectedCustomer({
     return <Navigate to="/admin/dashboard" replace />;
   }
 
+  const redirect = onboardingRedirect(data, location.pathname, location.search);
+  if (redirect) return <Navigate to={redirect} replace />;
+
   return (
     <CustomerLayout
       session={data}
@@ -83,7 +135,14 @@ function ProtectedCustomer({
 
 function PublicOrCustomer({ children }: { children: ReactNode }) {
   const { status, data, signOut } = useCustomerSession();
+  const location = useLocation();
   const session = status === "authenticated" ? data : null;
+  const redirect = onboardingRedirect(
+    session,
+    location.pathname,
+    location.search,
+  );
+  if (redirect) return <Navigate to={redirect} replace />;
   return (
     <CustomerLayout session={session} onSignOut={session ? signOut : undefined}>
       {children}
@@ -101,14 +160,22 @@ export default function CustomerApp() {
     <CustomerSessionProvider>
       <JobDetailsOverlay>
         <Routes>
-          <Route
-            path="/onboarding"
-            element={
-              <ProtectedCustomer hideNavigation>
-                <OnboardingPage />
-              </ProtectedCustomer>
-            }
-          />
+          {(
+            [
+              ["/onboarding", <OnboardingResume />],
+              [onboardingPaths.name, <NameStep />],
+              [onboardingPaths.role, <RoleStep />],
+              [onboardingPaths.preferences, <PreferencesStep />],
+            ] as const
+          ).map(([path, page]) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <ProtectedCustomer hideNavigation>{page}</ProtectedCustomer>
+              }
+            />
+          ))}
           <Route path="/home" element={<JobsRedirect />} />
           <Route
             path="/profile"
