@@ -4,7 +4,7 @@
 
 - For Dodo Payments merchant review. New public pages `/pricing` (Free $0 and Premium $9/month, billed monthly, no annual plan, cancel anytime) and `/refund-policy`; `/terms` (now "Terms of Service") and `/privacy` rewritten to match: browsing free, Premium = early alerts and advanced matching, software service only, no placement fees, never applies for you, payments through Dodo's hosted checkout. All in `src/customer/LegalPages.tsx`.
 - No checkout yet: Premium buttons lead to sign-up / `/pricing` with "Checkout coming soon". Premium features themselves are not built.
-- **Placeholders to fill** in `BUSINESS` at the top of `LegalPages.tsx`: legal entity name, registered address, contact email, governing law/jurisdiction. The 7-day refund window, 2-business-day reply and 30-day price-change notice are proposed defaults for Durga to confirm.
+- Business details in `BUSINESS` at the top of `LegalPages.tsx` (sole proprietor, address, contact email, governing law India) were filled in by Durga on 13 Dec. Defaults kept: 7-day refund window, 2-business-day reply, 30-day price-change notice.
 - Footer: new `CustomerFooter` in `CustomerNavigation.tsx` (Pricing, Terms, Privacy, Refund) on every customer page; homepage footer links Pricing to `/pricing` and adds Refund Policy.
 - Homepage (`marketing-site/`): pricing section now two cards (Free, Premium $9/month); removed "$0 free, always", "That's the whole plan" and "you never pay"; FAQ "Is it free?" mentions optional Premium. Asset version 10.9 → 11.0.
 - Routes added to `customerAppPrefixes` (App.tsx), `ALWAYS_OPEN` (onboarding guard), sitemap (`server/customer/seo.ts`, `public/sitemap.xml`) and `robots.txt`.

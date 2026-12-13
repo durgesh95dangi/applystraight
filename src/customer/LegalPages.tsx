@@ -18,13 +18,14 @@ import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 
 /**
  * Business details shown on the pricing and policy pages.
- * PLACEHOLDERS: Durga fills these in before the payment provider review.
+ * Filled in by Durga on 13 Dec 2026.
  */
 export const BUSINESS = {
-  legalName: "[LEGAL ENTITY NAME]",
-  address: "[REGISTERED BUSINESS ADDRESS]",
-  contactEmail: "[CONTACT EMAIL]",
-  jurisdiction: "[GOVERNING LAW / JURISDICTION]",
+  legalName: "Durgaprasad Dangi (sole proprietor)",
+  address:
+    "323, Ward 14, Gain Barai, near Dongergaon, District Agar Malwa, Madhya Pradesh 465449, India",
+  contactEmail: "patel95durgesh@gmail.com",
+  jurisdiction: "India",
   lastUpdated: "13 December 2026",
 } as const;
 
