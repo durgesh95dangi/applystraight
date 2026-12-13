@@ -63,7 +63,7 @@ test.describe("Customer Step 13 Foundation", () => {
 
     await page.goto("/terms");
     await expect(
-      page.getByRole("heading", { name: /Terms of Use/i }),
+      page.getByRole("heading", { name: /Terms of Service/i }),
     ).toBeVisible();
 
     await page.goto("/explore");

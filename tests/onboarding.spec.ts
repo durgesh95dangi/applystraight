@@ -74,6 +74,23 @@ async function adminContext(context: BrowserContext) {
 
 /** Publishes one remote senior Product Designer job so results aren't empty. */
 async function publishDesignJob(browser: import("@playwright/test").Browser) {
+  return publishJob(browser, {
+    role: "Product Designer",
+    title: "Senior Product Designer",
+    location_raw: "Remote",
+    workplace_type: "remote",
+  });
+}
+
+async function publishJob(
+  browser: import("@playwright/test").Browser,
+  spec: {
+    role: string;
+    title: string;
+    location_raw: string;
+    workplace_type: "remote" | "onsite";
+  },
+) {
   const context = await browser.newContext({ baseURL: origin });
   try {
     await adminContext(context);
@@ -90,22 +107,24 @@ async function publishDesignJob(browser: import("@playwright/test").Browser) {
     });
     expect(company.status(), await company.text()).toBe(201);
     const { rows } = await db.query<{ id: string }>(
-      `select id from public.job_roles where name = 'Product Designer' limit 1`,
+      `select id from public.job_roles where name = $1 limit 1`,
+      [spec.role],
     );
     const created = await context.request.post("/api/admin/jobs", {
       headers: { origin },
       data: {
         company_id: (await company.json()).id,
         input: {
-          title: `Senior Product Designer ${unique}`,
-          description_html: "<p>Design calm, useful product flows.</p>",
-          location_raw: "Remote",
+          title: `${spec.title} ${unique}`,
+          description_html: "<p>Calm, useful work for real customers.</p>",
+          location_raw: spec.location_raw,
           apply_url: `https://careers.example.test/jobs/${randomUUID()}`,
           source_published_at: new Date().toISOString(),
         },
         selections: {
-          workplace_type: "remote",
-          remote_eligibility: "worldwide",
+          workplace_type: spec.workplace_type,
+          remote_eligibility:
+            spec.workplace_type === "remote" ? "worldwide" : "unknown",
           remote_eligible_countries: [],
           remote_eligible_regions: [],
           employment_type: "full_time",
@@ -129,7 +148,7 @@ async function publishDesignJob(browser: import("@playwright/test").Browser) {
       },
     );
     expect(published.status(), await published.text()).toBe(200);
-    return `Senior Product Designer ${unique}`;
+    return `${spec.title} ${unique}`;
   } finally {
     await context.close();
   }
@@ -648,4 +667,68 @@ test("returning user signs in with a new code and goes straight to jobs", async 
   } finally {
     await fresh.close();
   }
+});
+
+test("no jobs for the role in the chosen place: honest message and the same role elsewhere, never unrelated jobs", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Matching, not layout.");
+  const berlinJob = await publishJob(browser, {
+    role: "Management Consultant",
+    title: "Management Consultant",
+    location_raw: "Berlin, Germany",
+    workplace_type: "onsite",
+  });
+  const email = makeEmail();
+  await page.goto("/signup");
+  await completeOnboarding(page, {
+    name: "Meera Tester",
+    roleSearch: "Management Consultant",
+    skipPreferences: true,
+    signedOut: true,
+  });
+  await signUpWithCode(page, email, "/signup");
+  await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
+
+  // The person wants Bengaluru only, where there is no such job.
+  const { rows } = await db.query<{ id: string }>(
+    'select id from directapply_auth."user" where email = $1',
+    [email],
+  );
+  await db.query(
+    `insert into public.customer_preferred_locations
+       (user_id, country_code, country_name, city, location_type, preference_priority)
+     values ($1, 'IN', 'India', 'Bengaluru', 'city', 1)`,
+    [rows[0].id],
+  );
+  await page.reload();
+
+  await expect(
+    page.getByText("No Management Consultant jobs in Bengaluru right now."),
+  ).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole("region", { name: "Jobs for you" })).toHaveCount(
+    0,
+  );
+  const elsewhere = page.getByRole("region", {
+    name: "Management Consultant jobs in other places",
+  });
+  await expect(elsewhere.getByText(berlinJob)).toBeVisible();
+  // Nothing in the personal lists is another role.
+  const titles = await elsewhere.getByRole("heading").allTextContents();
+  for (const title of titles.filter(
+    (t) => t !== "Management Consultant jobs in other places",
+  ))
+    expect(title).toContain("Management Consultant");
+
+  const api = await (
+    await page.request.get("/api/customer/jobs/recommended?limit=30")
+  ).json();
+  expect(api.exact_matches).toHaveLength(0);
+  expect(api.recent_fallback).toHaveLength(0);
+  expect(
+    api.elsewhere_matches.map((j: { title: string }) => j.title),
+  ).toContain(berlinJob);
+  for (const job of [...api.elsewhere_matches, ...api.broader_matches])
+    expect(job.title).toMatch(/Consultant|Strategy|Analyst/);
 });
