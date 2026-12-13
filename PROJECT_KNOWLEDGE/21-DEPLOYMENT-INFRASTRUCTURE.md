@@ -48,3 +48,12 @@ First provisioned host, following [single-server setup](STANDALONE-POSTGRESQL.md
 ## Local-only database operation
 
 The current development setup connects directly to local PostgreSQL on loopback. Moving the active migration directory did not recreate or reset the existing cluster. A private pre-change custom-format PostgreSQL archive was validated with `pg_restore --list`, and the table-count inventory was captured under the user-local DirectApply migration-backups directory, outside the repository. Hosted production is still unverified and is outside this local-only change. See [local PostgreSQL independence](POSTGRESQL-INDEPENDENCE.md).
+
+## Source backup (GitHub)
+
+- Private repo: https://github.com/durgesh95dangi/applystraight (branch `main`). First pushed 13 Dec 2026.
+- Ignored and never pushed: `.env` / `.env.*` (except `.env.example`), `node_modules/`, `dist/`, `.claude-backup/`. Secrets live only on scraper-1 in the release `.env`.
+- Back up after each change: `git add -A`, `git commit`, `git push`.
+- The empty public repo `durgesh95dangi/directapply` (created 29 Nov 2026) is not used. Don't push code there.
+- Server: before the 13 Dec full sync, the old release source was saved to `/opt/directapply/src-backup-<timestamp>.tgz` on scraper-1.
+
