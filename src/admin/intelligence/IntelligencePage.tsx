@@ -60,6 +60,7 @@ import {
   type IntelligenceRow,
   type ClassificationResult,
 } from "../../shared/intelligence";
+import { RoleBuilder } from "./RoleBuilder";
 import "./intelligence.css";
 const base = "/api/admin/intelligence",
   root = "/admin/intelligence";
@@ -2399,7 +2400,8 @@ function Unmatched({
   );
 }
 export default function IntelligencePage() {
-  const { pathname } = useLocation(),
+  const { pathname, search } = useLocation(),
+    tableView = new URLSearchParams(search).get("view") === "table",
     navigate = useNavigate(),
     { id } = useParams(),
     section =
@@ -2453,16 +2455,39 @@ export default function IntelligencePage() {
   else if (section === "unmatched")
     content = <Unmatched config={config} changed={resource.reload} />;
   else if (section === "flagged") content = <Flagged />;
+  else if (section === "roles" && !tableView)
+    content = (
+      <>
+        <div className="rb-heading">
+          <AdminHeading
+            as="h2"
+            title="Roles"
+            description="Pick a role, then drag the job titles and skills that belong to it. Every change is versioned and recorded in activity history."
+          />
+          <Link className="adm-text-link" to={`${root}/roles?view=table`}>
+            Table view
+          </Link>
+        </div>
+        <RoleBuilder config={config} changed={resource.reload} />
+      </>
+    );
   else if (
     ["categories", "families", "roles", "skills", "rules"].includes(section)
   )
     content = (
       <>
-        <AdminHeading
-          as="h2"
-          title={names[section]}
-          description="Configure the shared job taxonomy. Changes are versioned and recorded in activity history."
-        />
+        <div className="rb-heading">
+          <AdminHeading
+            as="h2"
+            title={names[section]}
+            description="Configure the shared job taxonomy. Changes are versioned and recorded in activity history."
+          />
+          {section === "roles" && (
+            <Link className="adm-text-link" to={`${root}/roles`}>
+              Visual builder
+            </Link>
+          )}
+        </div>
         <Collection
           key={section}
           kind={section as IntelligenceKind}

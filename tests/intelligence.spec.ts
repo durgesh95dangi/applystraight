@@ -103,12 +103,12 @@ test("All nine Job Intelligence pages render with responsive layouts", async ({
 }, testInfo) => {
   await account(context);
   for (const [route, title] of [
-    ["", "Overview"],
-    ["categories", "Job Categories"],
-    ["families", "Role Families"],
-    ["roles", "Job Roles"],
-    ["skills", "Skills Library"],
-    ["rules", "Classification Rules"],
+    ["", "How Job Intelligence works"],
+    ["categories", "Categories"],
+    ["families", "Role families"],
+    ["roles", "Roles"],
+    ["skills", "Skills"],
+    ["rules", "Matching rules"],
     ["review", "Classification Review"],
     ["tester", "Classification Tester"],
     ["transfer", "Import and Export"],
@@ -127,31 +127,43 @@ test("All nine Job Intelligence pages render with responsive layouts", async ({
     ).toBeTruthy();
   }
   await page.goto("/admin/intelligence");
+  // Coverage, settings and activity are folded under "Technical details".
+  await page.getByRole("button", { name: "Technical details" }).click();
   await expect(
     page.getByRole("heading", { name: "Classification coverage", exact: true }),
   ).toBeVisible();
   const sidebar = page.locator(".adm-sidebar");
   await expect(sidebar.locator('a[href="/admin/intelligence"]')).toHaveCount(1);
-  for (const subLabel of [
-    "Job Categories",
-    "Role Families",
-    "Job Roles",
-    "Skills Library",
-    "Classification Rules",
-    "Classification Review",
-    "Classification Tester",
-    "Import and Export",
-  ]) {
+  const more = page.getByRole("navigation", {
+    name: "More Job Intelligence tools",
+  });
+  for (const [subLabel, kind] of [
+    ["Roles", "tab"],
+    ["Titles without a role", "tab"],
+    ["Test a title", "tab"],
+    ["Skills", "tab"],
+    ["Jobs to check", "link"],
+    ["Categories", "link"],
+    ["Role families", "link"],
+    ["Matching rules", "link"],
+    ["Import and export", "link"],
+  ] as const) {
     await expect(
       sidebar.getByRole("link", { name: subLabel, exact: true }),
     ).toHaveCount(0);
-    await page.getByRole("tab", { name: subLabel, exact: true }).click();
+    if (kind === "tab")
+      // .first(): the main tabs come before the role builder's library tabs.
+      await page
+        .getByRole("tab", { name: subLabel, exact: true })
+        .first()
+        .click();
+    else await more.getByRole("link", { name: subLabel, exact: true }).click();
     await expect(page.getByRole("tabpanel")).toBeVisible();
     await expect(
       sidebar.locator('a[href="/admin/intelligence"]'),
     ).toHaveAttribute("aria-current", "page");
   }
-  await page.getByRole("tab", { name: "Overview", exact: true }).click();
+  await page.getByRole("tab", { name: "Start here", exact: true }).click();
   await page.screenshot({
     path: `qa/step13-${testInfo.project.name}-overview.png`,
     fullPage: true,
@@ -185,8 +197,11 @@ test("Production tester disambiguates digital and industrial products without pe
   await page
     .getByRole("button", { name: "Test classification", exact: true })
     .click();
+  // Industrial Designer is switched off by tech_only_roles_and_companies_v1,
+  // so a manufacturing "Product Designer" now gets no role at all; it must
+  // still never be called a (digital) Product Designer.
   await expect(
-    page.getByText("Primary: Industrial Designer.", { exact: false }),
+    page.getByText("Primary: None.", { exact: false }),
   ).toBeVisible();
   await expect(
     page.getByText("Excluded", { exact: true }).first(),
@@ -205,9 +220,9 @@ test("Job Intelligence follows shared table, token, disclosure and settings rule
   context,
 }, testInfo) => {
   await account(context);
-  await page.goto("/admin/intelligence/roles");
+  await page.goto("/admin/intelligence/roles?view=table");
   const table = page.getByRole("table").first();
-  await expect(table.getByRole("columnheader")).toHaveCount(6);
+  await expect(table.getByRole("columnheader")).toHaveCount(7);
   const row = table.locator("tbody tr").first();
   await expect(row.getByRole("button")).toHaveCount(1);
   const details = row.getByRole("button", { name: /^Details/ });
@@ -215,7 +230,7 @@ test("Job Intelligence follows shared table, token, disclosure and settings rule
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();
   for (const name of [
-    "Family Id",
+    "Family",
     "Alias Count",
     "Related Count",
     "Skill Count",
@@ -240,6 +255,7 @@ test("Job Intelligence follows shared table, token, disclosure and settings rule
       .locator(".adm-page-header")
       .evaluate((element) => element.getBoundingClientRect().height),
   ).toBeLessThan(120);
+  await page.getByRole("button", { name: "Technical details" }).click();
   const operational = page.getByRole("button", {
     name: "Operational statistics",
     exact: true,
@@ -284,7 +300,7 @@ test("Job Intelligence follows shared table, token, disclosure and settings rule
   );
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await expect(coverage).not.toHaveCSS("color", light);
-  await expect(coverage).toHaveCSS("font-family", "Inter");
+  await expect(coverage).toHaveCSS("font-family", /^Satoshi,/);
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement)
       document.activeElement.blur();
@@ -317,9 +333,7 @@ test("Admin category creation and role detail tabs use existing controls", async
   await page
     .getByRole("button", { name: "Save configuration", exact: true })
     .click();
-  await expect(
-    page.getByText("Configuration saved.", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText(/^Configuration saved\./)).toBeVisible();
   await page.goto("/admin/intelligence/roles/ux-designer");
   for (const tab of [
     "Title Aliases",
@@ -450,4 +464,146 @@ test("Classification rule configuration rejects unsafe operators and invalid wei
       })
     ).status(),
   ).toBe(400);
+});
+
+test("Role builder: add a role, attach titles and skills by drag and drop, all audited and used by matching", async ({
+  page,
+  context,
+}) => {
+  const user = await account(context);
+  const tag = randomUUID().slice(0, 6);
+  const roleName = `QA Builder Role ${tag}`;
+  const roleId = roleName.toLowerCase().replaceAll(" ", "-");
+  const typedTitle = `QA Typed Title ${tag}`;
+  await page.goto("/admin/intelligence/roles");
+  await expect(page.getByRole("form", { name: "Add a role" })).toBeVisible();
+
+  // 1. Add a role: name, category, family.
+  const form = page.getByRole("form", { name: "Add a role" });
+  await form.getByLabel("New role").fill(roleName);
+  await form.getByRole("combobox", { name: "Category" }).click();
+  await page
+    .getByRole("option", { name: "Engineering and Technology" })
+    .click();
+  await form.getByRole("combobox", { name: "Family" }).click();
+  await page.getByRole("option").nth(1).click();
+  await form.getByRole("button", { name: "Add role" }).click();
+  await expect(page.locator(".rb-message")).toContainText(
+    `Created ${roleName}`,
+  );
+  const board = page.getByRole("region", { name: "Selected role" });
+  await expect(board.getByRole("heading", { name: roleName })).toBeVisible();
+
+  // 2. Type a job title under it.
+  await board.getByLabel("Type a job title").fill(typedTitle);
+  await board.getByRole("button", { name: "Add title" }).click();
+  const titles = board.getByRole("group", {
+    name: `Job titles under ${roleName}`,
+  });
+  await expect(titles.getByText(typedTitle)).toBeVisible();
+
+  // 3. Drag a skill from the library onto the role.
+  const library = page.getByRole("region", {
+    name: "Titles and skills to add",
+  });
+  await library.getByRole("tab", { name: "Skills" }).click();
+  await library.getByLabel("Find a skill").fill("Figma");
+  const skillChip = library
+    .locator(".rb-chip-source")
+    .filter({ hasText: /^Figma$/ })
+    .first();
+  const skills = board.getByRole("group", { name: `Skills of ${roleName}` });
+  // The whole role card takes drops; titles go to titles, skills to skills.
+  await skillChip.dragTo(board, { targetPosition: { x: 40, y: 20 } });
+  await expect(
+    skills.getByRole("button", { name: "Remove Figma" }),
+  ).toBeVisible();
+  await expect(
+    skills.getByRole("button", { name: /Figma: Core/ }),
+  ).toBeVisible();
+
+  // 4. Change its weight label: Core -> Supporting.
+  await skills.getByRole("button", { name: /Figma: Core/ }).click();
+  await expect(
+    skills.getByRole("button", { name: /Figma: Supporting/ }),
+  ).toBeVisible();
+
+  // 5. Drag the title onto another role in the list to move it there.
+  const roleList = page.getByRole("region", { name: "Roles" });
+  await roleList.getByLabel("Find a role").fill("UX Designer");
+  await titles
+    .locator(".rb-chip")
+    .filter({ hasText: typedTitle })
+    .dragTo(roleList.getByRole("button", { name: /^UX Designer/ }));
+  await expect(page.locator(".rb-message")).toContainText(
+    `Moved “${typedTitle}” to UX Designer`,
+  );
+  await expect(titles.getByText(typedTitle)).toHaveCount(0);
+
+  // Stored in the existing tables, by this admin.
+  const role = (
+    await db.query("select * from public.job_roles where id=$1", [roleId])
+  ).rows[0];
+  expect(role).toMatchObject({
+    name: roleName,
+    created_by: user.id,
+    is_enabled: true,
+    onboarding_enabled: true,
+  });
+  const alias = (
+    await db.query("select * from public.role_aliases where title=$1", [
+      typedTitle,
+    ])
+  ).rows[0];
+  expect(alias.role_id).toBe("ux-designer");
+  const link = (
+    await db.query(
+      "select rs.* from public.role_skills rs join public.skills s on s.id=rs.skill_id where rs.role_id=$1 and s.name='Figma'",
+      [roleId],
+    )
+  ).rows[0];
+  expect(link.indicator).toBe("supporting");
+  // Every change is in the Job Intelligence activity log with this admin as actor.
+  const events = (
+    await db.query(
+      "select event from public.classification_logs where actor_id=$1 order by created_at",
+      [user.id],
+    )
+  ).rows.map((r) => r.event);
+  expect(events).toEqual([
+    "roles.created",
+    "aliases.created",
+    "role_skills.created",
+    "role_skills.updated",
+    "aliases.updated",
+  ]);
+
+  // The job-title matcher now uses the attached title for a config role.
+  const { loadRoleRules } = await import("../server/roles/repository");
+  const { tagTitle } = await import("../server/roles/title-tagging");
+  expect(tagTitle(typedTitle, await loadRoleRules(db)).role_id).toBe(
+    "ux-designer",
+  );
+
+  // 6. Remove the skill again.
+  await skills.getByRole("button", { name: "Remove Figma" }).click();
+  await expect(
+    skills.getByRole("button", { name: "Remove Figma" }),
+  ).toHaveCount(0);
+  expect(
+    (
+      await db.query(
+        "select count(*)::int n from public.role_skills where id=$1",
+        [link.id],
+      )
+    ).rows[0].n,
+  ).toBe(0);
+  await db
+    .query("delete from public.role_aliases where id=$1", [alias.id])
+    .catch(() => {});
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  ).toBeTruthy();
 });

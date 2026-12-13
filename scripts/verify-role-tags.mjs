@@ -47,8 +47,9 @@ const titles = [
 
 try {
   await migrate(owner);
-  const existing = (await owner.query("select count(*)::int n from public.jobs"))
-    .rows[0].n;
+  const existing = (
+    await owner.query("select count(*)::int n from public.jobs")
+  ).rows[0].n;
   assert.equal(existing, 0, "Use an empty scratch database.");
   {
     const c = await owner.connect();
@@ -66,7 +67,13 @@ try {
       `insert into directapply_auth."user"(id,name,email,"emailVerified",role,"createdAt","updatedAt") values($1,$2,$3,true,$4,now(),now())`,
       [id, role, `${id}@example.test`, role],
     );
-    return { id, email: `${id}@example.test`, name: role, role, emailVerified: true };
+    return {
+      id,
+      email: `${id}@example.test`,
+      name: role,
+      role,
+      emailVerified: true,
+    };
   };
   const admin = await user("admin");
   const customer = await user("user");
@@ -146,23 +153,44 @@ try {
         [jobIds.get(title)],
       )
     ).rows[0];
-  assert.equal((await tag("Senior Graphic Designer")).role_id, "graphic-designer");
+  assert.equal(
+    (await tag("Senior Graphic Designer")).role_id,
+    "graphic-designer",
+  );
   assert.equal((await tag("UI/UX Designer II")).role_id, "ui-ux-designer");
   assert.equal((await tag("Designer")).match_source, "none");
   assert.equal((await tag("Senior Product Designer")).match_source, "rule");
-  console.log("backfill:", JSON.stringify(report.by_source), report.by_role.length, "roles");
+  console.log(
+    "backfill:",
+    JSON.stringify(report.by_source),
+    report.by_role.length,
+    "roles",
+  );
 
   // 2. /explore role filter uses stored role only.
   invalidatePublicDiscoveryCache();
   const search = async (qs) =>
-    (await searchPublicJobs(owner, parseCustomerSearchParams(new URLSearchParams(qs))))
-      .items.map((item) => item.title)
+    (
+      await searchPublicJobs(
+        owner,
+        parseCustomerSearchParams(new URLSearchParams(qs)),
+      )
+    ).items
+      .map((item) => item.title)
       .sort();
   const pd = await search("role=product-designer&limit=50");
   console.log("explore product-designer:", pd);
   for (const title of pd)
-    assert.ok(!/graphic|motion|visual|industrial/i.test(title), `leaked ${title}`);
-  for (const t of ["Senior Product Designer", "UI/UX Designer II", "UX Designer (Remote)", "Interaction Designer"])
+    assert.ok(
+      !/graphic|motion|visual|industrial/i.test(title),
+      `leaked ${title}`,
+    );
+  for (const t of [
+    "Senior Product Designer",
+    "UI/UX Designer II",
+    "UX Designer (Remote)",
+    "Interaction Designer",
+  ])
     assert.ok(pd.includes(t), `missing ${t}`);
   const pdAdj = await search("role=product-designer&adjacent=1&limit=50");
   console.log("explore product-designer + adjacent:", pdAdj);
@@ -196,13 +224,18 @@ try {
       limit: 50,
       adjacent,
     });
-    return [...r.exact_matches, ...r.broader_matches].map((i) => i.title).sort();
+    return [...r.exact_matches, ...r.broader_matches]
+      .map((i) => i.title)
+      .sort();
   };
   const recOff = await rec(false);
   console.log("recommendations:", recOff);
   assert.ok(recOff.length >= 4);
   for (const title of recOff)
-    assert.ok(!/graphic|motion|visual|industrial/i.test(title), `leaked ${title}`);
+    assert.ok(
+      !/graphic|motion|visual|industrial/i.test(title),
+      `leaked ${title}`,
+    );
   const recOn = await rec(true);
   console.log("recommendations + adjacent:", recOn);
   assert.ok(recOn.includes("Visual Designer"));
@@ -210,12 +243,25 @@ try {
 
   // 4. "Not relevant" flags and the admin list.
   assert.ok(
-    await saveRelevanceFlag(owner, customer.id, jobIds.get("Lead Visual Designer, Brand"), null),
+    await saveRelevanceFlag(
+      owner,
+      customer.id,
+      jobIds.get("Lead Visual Designer, Brand"),
+      null,
+    ),
   );
   assert.ok(
-    await saveRelevanceFlag(owner, customer.id, jobIds.get("Lead Visual Designer, Brand"), null),
+    await saveRelevanceFlag(
+      owner,
+      customer.id,
+      jobIds.get("Lead Visual Designer, Brand"),
+      null,
+    ),
   ); // idempotent
-  assert.equal(await saveRelevanceFlag(owner, customer.id, randomUUID(), null), false);
+  assert.equal(
+    await saveRelevanceFlag(owner, customer.id, randomUUID(), null),
+    false,
+  );
   const flagged = await mostFlaggedTitles(owner);
   assert.equal(flagged.length, 1);
   assert.equal(flagged[0].role_id, "product-designer");
@@ -226,30 +272,53 @@ try {
   let calls = 0;
   const fake = async ({ title }) => {
     calls++;
-    return { role_id: title === "Designer" ? "graphic-designer" : null, raw: "{}" };
+    return {
+      role_id: title === "Designer" ? "graphic-designer" : null,
+      raw: "{}",
+    };
   };
-  const first = await classifyUnclearJobs(owner, { classifier: fake, limit: 10 });
+  const first = await classifyUnclearJobs(owner, {
+    classifier: fake,
+    limit: 10,
+  });
   assert.equal(first.classified, 1);
   assert.equal((await tag("Designer")).match_source, "ai");
   await classifyUnclearJobs(owner, { classifier: fake, limit: 10 });
   assert.equal(calls, 1, "AI asked again for the same input");
   await saveRoleTags(
     owner,
-    [{ job_id: jobIds.get("Designer"), title: "Designer", description: "We are hiring a Designer. Work on digital products with designers and engineers." }],
+    [
+      {
+        job_id: jobIds.get("Designer"),
+        title: "Designer",
+        description:
+          "We are hiring a Designer. Work on digital products with designers and engineers.",
+      },
+    ],
     await loadRoleRules(owner),
   );
   assert.equal((await tag("Designer")).role_id, "graphic-designer");
   console.log("ai cache: ok");
 
   // 6. The web role can read and write the new tables.
-  const server = new Pool({ connectionString: url, options: "-c role=directapply_server" });
+  const server = new Pool({
+    connectionString: url,
+    options: "-c role=directapply_server",
+  });
   try {
     const r = await searchPublicJobs(
       server,
       parseCustomerSearchParams(new URLSearchParams("role=product-designer")),
     );
     assert.ok(r.total >= 4);
-    assert.ok(await saveRelevanceFlag(server, customer.id, jobIds.get("Graphic Designer"), "product-designer"));
+    assert.ok(
+      await saveRelevanceFlag(
+        server,
+        customer.id,
+        jobIds.get("Graphic Designer"),
+        "product-designer",
+      ),
+    );
   } finally {
     await server.end();
   }

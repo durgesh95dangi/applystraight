@@ -300,8 +300,9 @@ for (const [group, ids] of Object.entries(roleGroups))
 
 /**
  * Build the matcher. roles: the enabled roles in the database (or, in tests,
- * the config itself). Roles missing from the config fall back to their name and
- * aliases; config roles missing from the database are ignored.
+ * the config itself). Config roles add the database aliases to their include
+ * terms; roles missing from the config fall back to their name and aliases;
+ * config roles missing from the database are ignored.
  */
 export function compileRules(
   roles?: RoleSource[],
@@ -312,11 +313,18 @@ export function compileRules(
     Object.entries(config).map(([id, rule]) => ({ id, name: rule.name }));
   const compiled = source.map((role) => {
     const rule = config[role.id];
-    const include = rule ? rule.include : [role.name, ...(role.aliases ?? [])];
+    // Config roles use their curated terms plus any job titles an admin
+    // attached in Job Intelligence (role_aliases); the config's exclude terms
+    // still rule matches out. Other roles use their name and those titles.
+    // Attached titles are whole job titles, so they are cleaned exactly like
+    // incoming titles (codes, places, seniority removed); curated terms are
+    // phrases and only get prepareTerm.
+    const terms = (rule ? rule.include : [role.name]).map(prepareTerm);
+    const titles = (role.aliases ?? []).map(cleanTitle);
     return {
       id: role.id,
       name: rule?.name ?? role.name,
-      include: [...new Set(include.map(prepareTerm).filter(Boolean))],
+      include: [...new Set([...terms, ...titles].filter(Boolean))],
       exclude: [
         ...new Set((rule?.exclude ?? []).map(prepareTerm).filter(Boolean)),
       ],

@@ -200,3 +200,402 @@
   color: var(--adm-muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* Visual role builder (Roles tab). */
+.rb-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.rb {
+  display: grid;
+  gap: var(--space-field);
+  min-width: 0;
+}
+.rb-new {
+  display: grid;
+  grid-template-columns:
+    minmax(calc(var(--space-unit) * 48), 2fr) minmax(
+      calc(var(--space-unit) * 40),
+      1fr
+    )
+    minmax(calc(var(--space-unit) * 40), 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--adm-border);
+  border-radius: var(--radius);
+  background: var(--adm-surface);
+}
+.rb-field {
+  display: grid;
+  gap: var(--space-inline);
+  min-width: 0;
+}
+.rb-new-note {
+  grid-column: 1 / -1;
+}
+.rb-message {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--adm-active);
+  color: var(--adm-text);
+  font-size: var(--font-size-small);
+}
+.rb-message-error {
+  background: color-mix(in srgb, var(--adm-danger) 12%, transparent);
+  color: var(--adm-danger);
+}
+.rb-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(calc(var(--space-unit) * 56), 1fr) minmax(0, 2fr)
+    minmax(calc(var(--space-unit) * 64), 1.2fr);
+  gap: var(--space-field);
+  align-items: start;
+  min-width: 0;
+}
+.rb-panel {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--adm-border);
+  border-radius: var(--radius);
+  background: var(--adm-surface);
+}
+.rb-panel h3,
+.rb-panel h4 {
+  margin: 0;
+}
+.rb-panel h3 {
+  font-size: var(--font-size-body);
+  font-weight: var(--weight-600);
+}
+.rb-panel h4 {
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-600);
+}
+.rb-panel-head,
+.rb-drop-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.rb-muted {
+  color: var(--adm-muted);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+}
+.rb-hint {
+  margin: 0;
+  color: var(--adm-muted);
+  font-size: var(--font-size-caption);
+}
+.rb-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-400);
+}
+.rb-search {
+  position: relative;
+}
+.rb-search svg {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  width: calc(var(--space-unit) * 4);
+  height: calc(var(--space-unit) * 4);
+  transform: translateY(-50%);
+  color: var(--adm-muted);
+  pointer-events: none;
+}
+.rb-search input {
+  padding-left: calc(var(--space-3) * 2 + calc(var(--space-unit) * 2));
+}
+.rb-role-list,
+.rb-chips,
+.rb-source {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rb-role-list {
+  display: grid;
+  gap: var(--border-width-double);
+  max-height: calc(var(--space-unit) * 136);
+  overflow-y: auto;
+}
+.rb-role {
+  display: grid;
+  width: 100%;
+  gap: var(--border-width-double);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--adm-text);
+  text-align: left;
+  cursor: pointer;
+}
+.rb-role:hover {
+  background: var(--adm-soft);
+}
+.rb-role[aria-current="true"] {
+  border-color: var(--adm-accent);
+  background: var(--adm-active);
+}
+.rb-role[data-over="true"],
+.rb-drop[data-over="true"] {
+  border-color: var(--adm-accent);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--adm-accent) 10%, var(--adm-surface));
+}
+.rb-role-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-500);
+}
+.rb-off {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--adm-soft);
+  color: var(--adm-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-400);
+}
+.rb-board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.rb-board-head p {
+  margin: var(--border-width-double) 0 0;
+}
+.rb-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.rb-drop {
+  display: grid;
+  gap: var(--space-2);
+  min-height: calc(var(--space-unit) * 36);
+  padding: var(--space-3);
+  border: var(--border-width-double) dashed var(--adm-border);
+  border-radius: var(--radius);
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast);
+}
+.rb-chips,
+.rb-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-2);
+}
+.rb-source {
+  max-height: calc(var(--space-unit) * 120);
+  overflow-y: auto;
+}
+.rb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-unit) * 1.4);
+  max-width: 100%;
+  min-height: calc(var(--space-unit) * 8);
+  padding: calc(var(--space-unit) * 0.8) calc(var(--space-unit) * 1.2)
+    calc(var(--space-unit) * 0.8) calc(var(--space-unit) * 1.6);
+  border: var(--border-width) solid var(--adm-border);
+  border-radius: var(--radius-full);
+  background: var(--adm-surface);
+  color: var(--adm-text);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+.rb-chip[draggable="true"] {
+  cursor: grab;
+}
+.rb-chip[draggable="true"]:active {
+  cursor: grabbing;
+}
+.rb-chip[data-off="true"] {
+  opacity: 0.55;
+}
+.rb-chip-source {
+  width: 100%;
+  border-radius: var(--radius);
+}
+.rb-chip-text {
+  flex: 1;
+  min-width: 0;
+}
+.rb-chip[data-indicator="core"] {
+  border-color: color-mix(in srgb, var(--adm-accent) 55%, var(--adm-border));
+}
+.rb-chip[data-indicator="negative"] {
+  border-color: color-mix(in srgb, var(--adm-danger) 55%, var(--adm-border));
+}
+.rb-grip {
+  width: calc(var(--space-unit) * 3.6);
+  height: calc(var(--space-unit) * 3.6);
+  flex: none;
+  color: var(--adm-muted);
+}
+.rb-chip-x,
+.rb-chip-add,
+.rb-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--adm-muted);
+  cursor: pointer;
+}
+.rb-chip-x,
+.rb-chip-add {
+  width: calc(var(--space-unit) * 7);
+  height: calc(var(--space-unit) * 7);
+}
+.rb-chip-x svg,
+.rb-chip-add svg {
+  width: calc(var(--space-unit) * 3.6);
+  height: calc(var(--space-unit) * 3.6);
+}
+.rb-chip-x:hover {
+  background: color-mix(in srgb, var(--adm-danger) 12%, transparent);
+  color: var(--adm-danger);
+}
+.rb-chip-add {
+  background: var(--adm-soft);
+  color: var(--adm-text);
+}
+.rb-chip-add:hover {
+  background: var(--adm-accent);
+  color: var(--primary-foreground);
+}
+.rb-tag {
+  padding: calc(var(--space-unit) * 0.4) calc(var(--space-unit) * 2);
+  background: var(--adm-soft);
+  color: var(--adm-text);
+  font-size: var(--font-size-caption);
+}
+.rb-chip[data-indicator="core"] .rb-tag {
+  background: color-mix(in srgb, var(--adm-accent) 14%, transparent);
+}
+.rb-chip[data-indicator="negative"] .rb-tag {
+  background: color-mix(in srgb, var(--adm-danger) 12%, transparent);
+  color: var(--adm-danger);
+}
+.rb-chip-x:disabled,
+.rb-chip-add:disabled,
+.rb-tag:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.rb-chip-x:focus-visible,
+.rb-chip-add:focus-visible,
+.rb-tag:focus-visible,
+.rb-role:focus-visible,
+.rb-tab:focus-visible {
+  outline: var(--border-width-double) solid var(--adm-accent);
+  outline-offset: var(--border-width-double);
+}
+.rb-add {
+  display: flex;
+  gap: var(--space-2);
+}
+.rb-add input {
+  flex: 1;
+  min-width: 0;
+}
+.rb-tabs {
+  display: flex;
+  gap: var(--space-field);
+  border-bottom: var(--border-width) solid var(--adm-border);
+}
+.rb-tab {
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: var(--border-width-double) solid transparent;
+  background: transparent;
+  color: var(--adm-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-500);
+  cursor: pointer;
+}
+.rb-tab[aria-selected="true"] {
+  border-bottom-color: var(--adm-accent);
+  color: var(--adm-text);
+}
+@media (max-width: 1100px) {
+  .rb-grid {
+    grid-template-columns: minmax(calc(var(--space-unit) * 52), 1fr) minmax(
+        0,
+        2fr
+      );
+  }
+  .rb-library {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .rb-grid,
+  .rb-new {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rb-role-list {
+    max-height: calc(var(--space-unit) * 64);
+  }
+}
+.rb-board[data-over="true"] {
+  border-color: var(--adm-accent);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--adm-accent) 6%, var(--adm-surface));
+}
+.rb-board[data-over="true"] .rb-drop {
+  border-color: var(--adm-accent);
+}
+@media (min-width: 1101px) {
+  .rb-library,
+  .rb-roles {
+    position: sticky;
+    top: var(--space-3);
+  }
+}
+
+/* Role builder buttons use the shared Button; undo its fixed size here. */
+.rb .rb-role {
+  height: auto;
+  justify-content: start;
+  justify-items: start;
+  white-space: normal;
+  font-weight: var(--weight-400);
+}
+.rb .rb-tag,
+.rb .rb-tab {
+  height: auto;
+  font-weight: var(--weight-500);
+}
+.rb .rb-tab {
+  padding-inline: 0;
+  border-radius: 0;
+}
+.rb .rb-chip-x,
+.rb .rb-chip-add {
+  padding: 0;
+}

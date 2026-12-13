@@ -1,5 +1,21 @@
 # Evidence-based changelog
 
+## 14 December 2026 · Visual role builder in Job Intelligence
+
+- `/admin/intelligence/roles` now opens a visual builder (`src/admin/intelligence/RoleBuilder.tsx`). The old table is at `/admin/intelligence/roles?view=table`, with a link each way.
+- Add a role (name, category, family). Pick a role on the left, then drag job titles (from "Titles without a role" or typed) and skills onto it. Each item also has a + button for keyboard and touch. Click a skill's label to cycle Core, Supporting, Rules it out. Drag a title onto another role in the list to move it. Switches for On, In onboarding and Import new jobs.
+- No schema or API changes: it uses the existing `/api/admin/intelligence` roles, aliases and role_skills endpoints, so the admin check, `expected_version` check, version bump and activity log (`classification_logs`) apply to every change.
+- Matching (`server/roles/title-tagging.ts` `compileRules`): roles in `role-rules.config.ts` now also match the job titles attached to them in the database (`role_aliases`). Before, those titles were ignored for config roles. Attached titles are cleaned like incoming job titles; the config's exclude terms still win. On the local data (21,513 jobs, 27 attached titles) no job's role changed. The rules version changes when titles change, so the sync worker re-tags jobs.
+- Tests: new "Role builder…" test in `tests/intelligence.spec.ts` (desktop and mobile); the roles table test now opens `?view=table`.
+## 14 December 2026 · Tech-only roles and companies (migration `tech_only_roles_and_companies_v1`)
+
+- `database/migrations/20261214010000_tech_only_roles_and_companies.sql`, applied by `scripts/migrate.mjs` on every database at startup or release.
+- Roles: an explicit list of 317 role slugs gets `is_enabled`, `onboarding_enabled` and `import_enabled` false: exactly the roles off locally after Management Consultant was kept on. Roles not on the list (including roles that exist only on live, such as AI Product Manager) are not touched.
+- Companies: an explicit list of 2,546 companies (Jobgether, and companies whose role-tagged jobs were all in those roles on the local data) gets `status = 'inactive'`. Matched by id, or by slug when the id differs between databases. Companies not on the list, including ones added later, are not touched. Listed rows that do not exist are skipped; rows already off are not changed again.
+- Old values go to `public.job_roles_flags_backup` and `public.companies_status_backup` (batch `migration_tech_only_v1`), and each company change gets a `company.deactivated` audit row with actor type `system`. Undo by hand with `20261214010000_tech_only_roles_and_companies.down.sql` (not run automatically).
+- On a fresh copy of the local database, reset to before 14 December: 317 roles and 2,546 companies changed (the same sets as the local database), 2,546 audit rows; an added AI Product Manager role and a new company stayed on/active; a second run changed nothing; the undo restored all roles and companies.
+- Local database: Management Consultant switched back on and its 6 companies reactivated (`company.activated` audit rows; old values in batch `mc-back-on-2026-12-14`). Onboarding, sign-up and sign-in tests pass (24 passed, 2 skipped).
+
 ## 13 December 2026 · Any city or country in onboarding, no similar-roles switch
 
 - Preferences step: a "Search a city or country" box next to the popular city chips. Results come from the public `/api/customer/taxonomy/locations` (now open to signed-out visitors like role search; place names only). Names that start with the typed text come first. Up to 5 places; a place and Remote can be picked together.

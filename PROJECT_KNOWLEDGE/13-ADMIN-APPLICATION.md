@@ -37,7 +37,15 @@ The company list can be sorted by recently updated/added, company name A to Z or
 
 Issues already handled appear under "Review history" in the Overview tab.
 
-**Job Intelligence layout.** The main tabs are Start here, Roles, Titles without a role, Test a title and Skills. Jobs to check, Categories, Role families, Matching rules and Import and export are under "More". Start here explains the flow in three steps and has **Add a role** (`/admin/intelligence/roles?new=1` opens the create form), **Titles without a role** and **Test a title**. Backfill, coverage, settings and activity are folded under "Technical details".
+**Job Intelligence layout.** The main tabs are Start here, Roles, Titles without a role, Test a title and Skills. Jobs to check, Categories, Role families, Matching rules and Import and export are under "More". Start here explains the flow in three steps and has **Add a role** (`/admin/intelligence/roles?new=1` puts the cursor in the builder's "New role" box), **Titles without a role** and **Test a title**. Backfill, coverage, settings and activity are folded under "Technical details".
+
+**Roles: visual builder.** `/admin/intelligence/roles` opens the role builder (`src/admin/intelligence/RoleBuilder.tsx`); the full table is at `/admin/intelligence/roles?view=table`. Three panels:
+
+- **Roles (left):** search, an "Only roles that are on" switch, and title and skill counts for each role. Drop a job title on a role here to move it to that role.
+- **Selected role (middle):** On, In onboarding and Import new jobs switches; "Job titles under this role", with a box to type one; "Skills". Drop anything on this card. Click a skill's label to cycle Core, Supporting, Rules it out. × removes.
+- **Library (right):** "Titles without a role" (open job titles from the last 30 days that no role matches, with job counts) and "Skills". Drag onto the role, or press +.
+
+Above them, **Add a role** takes a name, category and family; the slug comes from the name. Every change goes through the existing `/api/admin/intelligence/{roles,aliases,role_skills}` endpoints, with the same admin check, `expected_version` check and activity history. A title can belong to one role only; the builder tells you which role has it. Attached titles feed job matching (`compileRules` in `server/roles/title-tagging.ts`) for every role, including roles curated in `role-rules.config.ts`.
 
 Open Job Intelligence → Roles, open a role, and set **Import new jobs for this role** under General. Save the role. UI/UX Designer and Product Designer are separate roles and can be switched independently. In the board’s Import Jobs dialog, choose **Preview import** for counts and up to three example titles per outcome. A partial response covers only extracted jobs. Import Jobs evaluates the current board again.
 
