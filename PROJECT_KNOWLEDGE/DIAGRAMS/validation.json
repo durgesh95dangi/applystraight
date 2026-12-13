@@ -1,0 +1,347 @@
+{
+  "checked_at": "2026-12-10T18:47:40.041Z",
+  "results": [
+    {
+      "diagram": "01-SYSTEM-CONTEXT",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "adfe43e7ddede5d0d51c72bb3c2ec2332c319750196a875985a843653a5d81f9"
+    },
+    {
+      "diagram": "02-COMPLETE-SYSTEM-ARCHITECTURE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "79370a3cef729c33758a785a4d3399fe7fe0e666905b4f4413e29a68caf74fbf"
+    },
+    {
+      "diagram": "03-FRONTEND-BACKEND-ARCHITECTURE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "2afce8a620f10c196c4ec4bfddeac0897033e1acff209a87b2ea7f4156634c75"
+    },
+    {
+      "diagram": "04-SHARED-SERVICES-ARCHITECTURE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "0759f8c3dd31f275eb1a000390d817a5b1f6eaf446358e80a627fe4cd4ed5fcc"
+    },
+    {
+      "diagram": "05-ADMIN-CUSTOMER-CONNECTION",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "cf754f02e042eb212961442d3083c5bc174efd89dbcb7b9ba9ba52b90946ef80"
+    },
+    {
+      "diagram": "06-PUBLIC-APPLICATION-SITEMAP",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "d4a11ac3bf1d3129547bccd072504b5fa24df6d6acfe276c5cdcf8705194213e"
+    },
+    {
+      "diagram": "07-ADMIN-INFORMATION-ARCHITECTURE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "c00ce530abee4119649376ee234af723b23622caf77c31387d5db6a227d4c648"
+    },
+    {
+      "diagram": "08-CUSTOMER-INFORMATION-ARCHITECTURE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "ecf72d1a46d156a3ce57f45cfd0cfd286a3445446153c70df0205ca6e3ab1eb1"
+    },
+    {
+      "diagram": "09-ROUTE-AND-LAYOUT-RELATIONSHIPS",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "8989977f13cf4312871cea5f65fbb3c01f18be4eb70288e3936ea8a223ed5c76"
+    },
+    {
+      "diagram": "10-DATABASE-ER-DIAGRAM",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "903da470174c63565c31485b77fb3db630366a1f732288bf3b9522413d58ac74"
+    },
+    {
+      "diagram": "11-INTERNAL-API-ARCHITECTURE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "bb5a2e47f598d77c3c300d46fdaa69a976004aac85cbb8a8b003fbd2cef5c831"
+    },
+    {
+      "diagram": "12-EXTERNAL-API-INTEGRATIONS",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "6cddb475e0be28abc7fd7fd4e66fa16fb6db57300415659bfbf46f7f04e9bbb0"
+    },
+    {
+      "diagram": "13-API-TO-DATABASE-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "495f31ff5e636797d2b0fa7f6c311b7a0a9b5ff41ad75a83d509fd98b11792c6"
+    },
+    {
+      "diagram": "14-COMPLETE-JOB-DATA-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "a881dd8657c52b1680ec5ad608001f2bb20402d05cb4c4a175dbab1ea6fff217"
+    },
+    {
+      "diagram": "15-GREENHOUSE-EXTRACTION",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "45df3da5d16efdbac8723e78201fd450729b1cc97b6a3df4c1188e16141be5a0"
+    },
+    {
+      "diagram": "16-LEVER-EXTRACTION",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "8a48dae9cebc0de45564b43abecbfa32db960d080acecbf609a4833ba577bee9"
+    },
+    {
+      "diagram": "17-ASHBY-EXTRACTION",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "0cf8ec56f710091046b8348a49c8d204a19c70d101f0d3ad69e2323a6d549f83"
+    },
+    {
+      "diagram": "18-NORMALIZATION-ENGINE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "8babe924b0c388278416bae6fa91e9b6e8b088184697a20011eda98a9908282c"
+    },
+    {
+      "diagram": "19-INGESTION-AND-DEDUPLICATION",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "b72e6c1a0eebd74e9a1d93fb8f92a8379ab8bdf5ef0aabc4e9b9fad004bdd8d3"
+    },
+    {
+      "diagram": "20-JOB-PUBLICATION-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "7bd6a0c94a4476d815edc546992d237a9a67014e2d9de2b3e6528fdff76e3bb8"
+    },
+    {
+      "diagram": "21-JOB-LIFECYCLE-STATE-MACHINE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "011f350efced0bac12ba7347caa80382136c5aa9527fe1792e5d00749adb743f"
+    },
+    {
+      "diagram": "22-ADMIN-OVERRIDE-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "d9a4fbb87e8ab89a01ddd942c2d92fdfc757940f3ff8bef0a59d7f12e017d2b1"
+    },
+    {
+      "diagram": "23-ADMIN-LOGIN-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "57235fd39af73d29e63a4c95ac219f812652d4a767daa7dd823726a50d77b4ff"
+    },
+    {
+      "diagram": "24-COMPANY-CREATION-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "577e10abecc0f5e8235789ac7a2e8ecd5b681492e4750d0da643f27d95ce63a7"
+    },
+    {
+      "diagram": "25-ATS-CONFIGURATION-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "a30eede64cd0d1d5880d0eedb7c2f8590ff788019fba98e39eb1e1e65f44bf38"
+    },
+    {
+      "diagram": "26-MANUAL-JOB-IMPORT-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "d264007ac3cc96cfa15250f293b38911cac3d7615f935d6a095a11d02be724e8"
+    },
+    {
+      "diagram": "27-BULK-COMPANY-IMPORT-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "54c7feab51f639bf9989db0b48ff92f0ba88ff93d67130783697d416e4ff8650"
+    },
+    {
+      "diagram": "28-ADMIN-JOB-MANAGEMENT-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "9eee0c32e4c8b26e0aec82a39dc275c449e62c9f8644c2b2033cd87023b59928"
+    },
+    {
+      "diagram": "29-MONITORING-AND-ALERTS-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "2f04d5d2c41d6e8d1a2118369d2eb0e66ab19f930fb2c0a41ac7d2c15bd12752"
+    },
+    {
+      "diagram": "30-CUSTOMER-REGISTRATION-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "d628c710e2939cde346a322fff0cef4ae9a8a6372a55bccf73b9c6bf3995128c"
+    },
+    {
+      "diagram": "31-CUSTOMER-LOGIN-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "c0b0b7faf4927d56a5a7861f2e1cc252d7121f427eb873f89ea3b65bb7da8b25"
+    },
+    {
+      "diagram": "32-CUSTOMER-ONBOARDING-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "9f57d4aeded2de08912ab0dee3ec909c11a7a6876f196420b295725090f5f327"
+    },
+    {
+      "diagram": "33-CUSTOMER-DISCOVERY-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "218ddf04a339f2ef1de79e3b4bc86caac7957e72a0d9cff2fe7a8ff33151a679"
+    },
+    {
+      "diagram": "34-JOB-SEARCH-AND-FILTERING",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "fbbc3e126cdf4d2194abe1bf1cca178c6bf20e9caca74e49c9ca07a664de71a3"
+    },
+    {
+      "diagram": "35-PERSONALIZED-MATCHING",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "3d3f658a736afdc957899da3d1f9f3b22de81d526d3c07f7b0424ccb7dc4b324"
+    },
+    {
+      "diagram": "36-JOB-DETAIL-AND-APPLICATION",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "f9764448aaf5c8904cbde5a5f2c30d464edb2b7b121a0b03b3e710d5f5a8b59e"
+    },
+    {
+      "diagram": "37-SAVED-JOB-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "96d0542e4de850607db29d6dc71d1c6514841f2888f762afd08c79803f469b51"
+    },
+    {
+      "diagram": "38-COMPANY-DISCOVERY-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "475995c483243d7d0016d248c08aec417066b40d0c109df1c801319769d2c7b7"
+    },
+    {
+      "diagram": "39-CUSTOMER-REPORT-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "50b51579054f080a33f28e845e9712b770adfac0af33af1957b2741d018af996"
+    },
+    {
+      "diagram": "40-WORKER-ARCHITECTURE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "c6803ede5d805ebd2142875154116da44e14b2431456c99df99a4aabfa48b607"
+    },
+    {
+      "diagram": "41-SCHEDULER-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "009a0f24c051371db8843e1579dc43dba1282d17ef625106e1e7a7788f859cfd"
+    },
+    {
+      "diagram": "42-QUEUE-PROCESSING-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "263f55913aed2808e465689f55133695689313704f3a1ab61a23c091dcd16e71"
+    },
+    {
+      "diagram": "43-AUTOMATED-SYNCHRONIZATION",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "120ef12fe69de8d6ccb0dc096c26519360751813a23eaeb5483a8ceee2b73c53"
+    },
+    {
+      "diagram": "44-RETRY-AND-FAILURE-RECOVERY",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "56209d44fd387712e31c233f16a82be0aa527b378a2748cfe7e7fd259f948977"
+    },
+    {
+      "diagram": "45-JOB-CLOSURE-AND-REOPENING",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "062f54437ca13023a9169fa3ece969b351a273366153fbdca990fa2021e36d6b"
+    },
+    {
+      "diagram": "46-AUTHENTICATION-ARCHITECTURE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "bc34e8fc314e303fb4c416e952ecf96c0960c456c9d1629402ca9b19859776d5"
+    },
+    {
+      "diagram": "47-AUTHORIZATION-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "2e678018b6ab04e4ec4f9be49683cc120e95f97a21d37233240ae232d040a6b8"
+    },
+    {
+      "diagram": "48-SESSION-LIFECYCLE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "811aca20171ec0894bfa936acef54d3d47dea82d7397dd1b9ce7e0df3a541eaa"
+    },
+    {
+      "diagram": "49-SECURITY-TRUST-BOUNDARIES",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "54b85e9e2cbf8b81f88c62ce15ae3ab38d9f707ab07a3b72ef1b7bb8bd6a08cf"
+    },
+    {
+      "diagram": "50-LOCAL-DEVELOPMENT-ARCHITECTURE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "7298b610e9be4477d86b0be30e3dab2320913f41071f304ac58215888cc8a89b"
+    },
+    {
+      "diagram": "51-PRODUCTION-DEPLOYMENT",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "30e59351d3eef0c866b2dd870ee438331bc7f1c7c8682d16a3d402dfdc944444"
+    },
+    {
+      "diagram": "52-DOCKER-SERVICE-ARCHITECTURE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "1442944bb5371646dcd852e575c2d9c23d316fc50dfef15d909e548bc4d1b9a1"
+    },
+    {
+      "diagram": "53-CICD-DEPLOYMENT-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "c3e7ce279c9db8fe0453663a864b07e78c963989eeb9dfd29068ee235efe8280"
+    },
+    {
+      "diagram": "54-DATABASE-BACKUP-RESTORE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "f087bb87c9576abc773f44df25488a46d464d7d04f51b9a69c4c84698f5a60d6"
+    },
+    {
+      "diagram": "55-TESTING-REGRESSION-FLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "98b64dd0ab879f09a4a1005bac5e8ac9650c2814a44c4b0698fa54b1e0d77233"
+    },
+    {
+      "diagram": "56-DEVELOPER-WORKFLOW",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "37cd41c0ad6d3f0a6d32d9f1a052fda94ba6d6ace4a85ad2272e45eef5f177c4"
+    },
+    {
+      "diagram": "57-DOCUMENTATION-MAINTENANCE",
+      "status": "passed",
+      "rendered": true,
+      "source_sha256": "5461cb23e6ecf5a8d5a695031ae23418a92f3807b573c013c241f1bde7a88dec"
+    }
+  ]
+}

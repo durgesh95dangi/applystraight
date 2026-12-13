@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- tests/design-system.spec.ts tests/intelligence.spec.ts --grep CSS token enforcement|shared table, token --reporter=line",
+  "started_at": "2026-12-05T15:00:37.220Z",
+  "completed_at": "2026-12-05T15:01:00.412Z",
+  "duration_ms": 23192,
+  "exit_code": 0,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0
+}

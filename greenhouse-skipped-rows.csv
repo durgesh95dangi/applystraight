@@ -1,0 +1,90 @@
+sheet_row,company_name,website_url,ats_board_identifier,status,reason
+2,testjobpost,,1,invalid,website_url: Official website URL is required.
+5,The Mint Agency,https://themintagency.com/,12345,invalid,Use a board URL or a supported job URL containing a reliable board identifier.
+6,14 Technology Holdings,,14technology,invalid,website_url: Official website URL is required.
+11,2026 Summer Intern Program,,2026_summer_intern_program,invalid,website_url: Official website URL is required.
+17,4 Paws Animal Clinic,,4paws,invalid,website_url: Official website URL is required.
+20,540,https://540.co/,540,invalid,Use a board URL or a supported job URL containing a reliable board identifier.
+21,Form3 (via Otta),https://form3.tech/,541,invalid,Use a board URL or a supported job URL containing a reliable board identifier.
+22,550 Madison,https://gracioushm.com/,550,invalid,Use a board URL or a supported job URL containing a reliable board identifier.
+38,A Bright Beginning Childcare,,abrightbeginnings,invalid,website_url: Official website URL is required.
+51,Acme Lock & Door,,acmelock&door,invalid,website_url: Official website URL is required.
+59,Adapter,,adapter,invalid,website_url: Official website URL is required.
+83,AI Foundry,,aifoundry,invalid,website_url: Official website URL is required.
+157,Aperture Labs,,aperture,invalid,website_url: Official website URL is required.
+193,Aptos,https://aptoslabs.com/,aptoslabs,conflict,This ATS board belongs to a different company.
+250,Athena Group Advisors,,athena,invalid,website_url: Official website URL is required.
+396,Blue Cube Services,,bluecubeservices,invalid,website_url: Official website URL is required.
+557,The Children's Corner Learning Center,,childrenscorner,invalid,website_url: Official website URL is required.
+623,Commercial Real Estate Company,,commercialrealestatecompany,invalid,website_url: Official website URL is required.
+646,Internal External,,contract,invalid,website_url: Official website URL is required.
+651,Converted Board Dana,,converted,invalid,website_url: Official website URL is required.
+696,"Cornerstone Wireless, LLC.",,csw,invalid,website_url: Official website URL is required.
+734,Deja & Brew Coffee,,dejabrewcoffeesandbox,invalid,website_url: Official website URL is required.
+750,Di Rezze Family Office,,dfo,invalid,website_url: Official website URL is required.
+751,DFO Referrals,,dforeferrals,invalid,website_url: Official website URL is required.
+766,DISCO Sandbox,,discosandbox,invalid,website_url: Official website URL is required.
+928,EXTERNAL AGENT REFERRAL,,externalagentreferral,invalid,website_url: Official website URL is required.
+967,FIND Healthcareers,,find,invalid,website_url: Official website URL is required.
+1002,Family Office,,fo,invalid,website_url: Official website URL is required.
+1057,Test Job Board,,gaptestjobboard,invalid,website_url: Official website URL is required.
+1063,GDPR test,,gdpr,invalid,website_url: Official website URL is required.
+1132,Greencube Corp,,greencubesandbox,invalid,website_url: Official website URL is required.
+1201,College Recruitment,,hogwarts,invalid,website_url: Official website URL is required.
+1267,Inbound Application Test,,inbound,invalid,website_url: Official website URL is required.
+1356,Jackie Robinson Training Center,,jrtc,invalid,website_url: Official website URL is required.
+1486,LINK,,link,invalid,website_url: Official website URL is required.
+1499,"Live, Love, Adele",,liveloveadele,invalid,website_url: Official website URL is required.
+1519,Lovable,https://lovable.it/,lovable,conflict,This ATS board belongs to a different company.
+1533,LV's Number 1 Company,,lv,invalid,website_url: Official website URL is required.
+1552,Mallards Support Services,,mallardssupportservices,invalid,website_url: Official website URL is required.
+1560,Dalio Family Office,,marinomanagementllc,invalid,website_url: Official website URL is required.
+1610,Merge API Integration Sandbox,,mergeapiintegrationsandbox,invalid,website_url: Official website URL is required.
+1661,Job Board for MojoRank,,mojorank,invalid,website_url: Official website URL is required.
+1732,Sonja Inc.,,new,invalid,website_url: Official website URL is required.
+1869,OSPN,,ospn,invalid,website_url: Official website URL is required.
+1879,Outsiders,,outsiders,invalid,website_url: Official website URL is required.
+1921,People Tech,,peopletech,invalid,website_url: Official website URL is required.
+2041,Pearson Spectre Litt,,psl,invalid,website_url: Official website URL is required.
+2053,Quantitative Marketing,,qmleads,invalid,website_url: Official website URL is required.
+2081,Ravenwake Games,,ravenwakegames,invalid,website_url: Official website URL is required.
+2159,Rohan's Recruiters Sandbox,,rohansrecruiterssandbox,invalid,website_url: Official website URL is required.
+2160,Testing Purposes,,rohanstest,invalid,website_url: Official website URL is required.
+2161,Rooted,,rooted,invalid,website_url: Official website URL is required.
+2163,Rosebud Hotel Organization,,rosebud,invalid,website_url: Official website URL is required.
+2172,Ruvilla Solutions LLC,,ruvillasolutionsllc,invalid,website_url: Official website URL is required.
+2282,Shop Around the Corner,,shoparoundthecorner,invalid,website_url: Official website URL is required.
+2343,Sony Playstation Workday Sandbox,,sonyplaystationworkdaysandbox,invalid,website_url: Official website URL is required.
+2348,South Star Software Private Limited,,southstarcareers,invalid,website_url: Official website URL is required.
+2384,Stealth,,stealthjobs,invalid,website_url: Official website URL is required.
+2402,Studio Ghibli TEST 1234567,,studioghiblitest,invalid,website_url: Official website URL is required.
+2446,Talent Pool,,talentpool,invalid,website_url: Official website URL is required.
+2484,Test,,test1,invalid,website_url: Official website URL is required.
+2485,Tester,,tester,invalid,website_url: Official website URL is required.
+2486,Termfront job board,,testio,invalid,website_url: Official website URL is required.
+2631,United Capital,,unitedcapital,invalid,website_url: Official website URL is required.
+2862,5280 Veterinary Care,https://5280vet.com/,5280,invalid,Use a board URL or a supported job URL containing a reliable board identifier.
+2866,84.51°,https://8451.com/,8451,invalid,Use a board URL or a supported job URL containing a reliable board identifier.
+2872,,https://abnormal.ai/,abnormalsecurity,invalid,name: Company name is required.
+2954,Alethea,https://alethea.com/,Alethea,duplicate,This board is repeated in the uploaded CSV.
+3078,,https://avela.org/,avela,invalid,name: Company name is required.
+3412,,https://cribl.io/,cribl,invalid,name: Company name is required.
+3604,,https://exadel.com/,externaljobboards,invalid,name: Company name is required.
+4143,Lume Deodorant,https://lumedeodorant.com/,103644278,invalid,Use a board URL or a supported job URL containing a reliable board identifier.
+4241,M+A,https://mna.co/,m+a,invalid,"Use a board identifier with 1–128 letters, numbers, hyphens or underscores. Paths and URLs are not identifiers."
+4680,Rocket Lab Corporation,https://rocketlabcorp.com/,rocketlab,conflict,This ATS board belongs to a different company.
+5212,Agility Robotics,https://www.agilityrobotics.com/,AgilityRobotics,duplicate,This board is repeated in the uploaded CSV.
+5232,,https://www.amcaexams.com/,amca,invalid,name: Company name is required.
+5244,,https://www.apollo.io/,apolloio,invalid,name: Company name is required.
+5251,Aptos,https://www.aptos.com/,AptosLabs,conflict,This ATS board belongs to a different company.
+5287,Babylist,https://www.babylist.com/,Babylist,duplicate,This board is repeated in the uploaded CSV.
+5310,,https://www.blueshift.com/,blueshift,invalid,name: Company name is required.
+5348,Coast,https://www.calcoastcu.org/,coast,conflict,This ATS board belongs to a different company.
+5399,,https://www.comet.com/,comet,invalid,name: Company name is required.
+5500,,https://www.etched.com/,etchedai,invalid,name: Company name is required.
+5592,,https://www.headspace.com/,hs,invalid,name: Company name is required.
+5665,,https://www.jetzero.aero/,jetzero,invalid,name: Company name is required.
+5700,,https://www.liberate.ai/,liberate,invalid,name: Company name is required.
+5724,,https://www.marqvision.com/,marqvision,invalid,name: Company name is required.
+5819,Pacaso,https://www.pacaso.com/,Pacaso,duplicate,This board is repeated in the uploaded CSV.
+6076,TransferGo,https://www.transfergo.com/,TransferGo,duplicate,This board is repeated in the uploaded CSV.

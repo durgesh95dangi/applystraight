@@ -1,0 +1,10 @@
+{
+  "command": "npm exec -- playwright test",
+  "started_at": "2026-12-02T08:27:13.024Z",
+  "completed_at": "2026-12-02T08:32:48.229Z",
+  "duration_ms": 335205,
+  "exit_code": 0,
+  "passed": 206,
+  "failed": 0,
+  "skipped": 0
+}

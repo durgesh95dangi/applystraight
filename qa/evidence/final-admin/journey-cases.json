@@ -1,0 +1,1061 @@
+[
+  {
+    "id": "FQA-LOGIN",
+    "phase": "2",
+    "prd_requirement": "Actual administrator login persists through refresh",
+    "title": "Actual administrator login persists through refresh",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open admin login",
+      "Fill generated QA credentials",
+      "Submit",
+      "Refresh protected dashboard"
+    ],
+    "expected": "Verified administrator dashboard and persistent session",
+    "actual": {
+      "email": "final.qa@directapply.test",
+      "login_url": "http://127.0.0.1:5175/admin/login",
+      "persistent": true
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:31:56.457Z",
+    "duration_ms": 1602,
+    "evidence": "qa/evidence/final-admin/FQA-LOGIN.png"
+  },
+  {
+    "id": "FQA-COMPANY-cloudflare",
+    "phase": "4",
+    "prd_requirement": "Register Cloudflare through company forms",
+    "title": "Register Cloudflare through company forms",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open Companies",
+      "Add company",
+      "Fill official website and career URL",
+      "Save",
+      "Read PostgreSQL"
+    ],
+    "expected": "One active company with correct domain and actual persistent identity",
+    "actual": {
+      "id": "2e622778-d91f-4357-906e-97b841c401ad",
+      "name": "Cloudflare",
+      "domain": "cloudflare.com"
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:31:58.075Z",
+    "duration_ms": 251,
+    "evidence": "qa/evidence/final-admin/FQA-COMPANY-cloudflare.png"
+  },
+  {
+    "id": "FQA-BOARD-cloudflare",
+    "phase": "5",
+    "prd_requirement": "Configure and verify Cloudflare live ATS",
+    "title": "Configure and verify Cloudflare live ATS",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open ATS Configuration",
+      "Add board",
+      "Detect official provider",
+      "Test connection against live API",
+      "Save verified board"
+    ],
+    "expected": "Correct provider, region, identifier and connected persisted board",
+    "actual": {
+      "id": "ce1c21fb-1be3-4e7f-a5d2-13d049052f26",
+      "provider": "greenhouse",
+      "region": "global",
+      "last_tested_at": "2026-12-02T16:22:31.917Z",
+      "jobs": 544
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:31:58.334Z",
+    "duration_ms": 637,
+    "evidence": "qa/evidence/final-admin/FQA-BOARD-cloudflare.png"
+  },
+  {
+    "id": "FQA-EXTRACT-cloudflare",
+    "phase": "6",
+    "prd_requirement": "Fetch and normalize Cloudflare live jobs",
+    "title": "Fetch and normalize Cloudflare live jobs",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open board actions",
+      "Fetch Jobs",
+      "Inspect actual preview",
+      "Normalize Jobs",
+      "Inspect normalized preview"
+    ],
+    "expected": "Complete source snapshot, valid preview and normalized data without fabricated optional fields",
+    "actual": {
+      "status": "success",
+      "received": 547,
+      "extracted": 547,
+      "preview_rows": 58,
+      "normalized": 27,
+      "normalization_version": "1.0.0:1",
+      "complete": true
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:31:58.978Z",
+    "duration_ms": 3482,
+    "evidence": "qa/evidence/final-admin/FQA-EXTRACT-cloudflare.png"
+  },
+  {
+    "id": "FQA-IMPORT-cloudflare",
+    "phase": "8",
+    "prd_requirement": "Import Cloudflare jobs through administrator UI",
+    "title": "Import Cloudflare jobs through administrator UI",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Board actions",
+      "Import Jobs",
+      "Confirm import",
+      "Inspect permanent job identities and history"
+    ],
+    "expected": "Actual accepted source jobs permanently stored with correct company and board",
+    "actual": {
+      "ingestion": {
+        "excluded_records": 0,
+        "eligible_records": 547,
+        "id": "2270d588-3111-45a3-9451-e624798d4f06",
+        "company_id": "2e622778-d91f-4357-906e-97b841c401ad",
+        "board_id": "ce1c21fb-1be3-4e7f-a5d2-13d049052f26",
+        "source_provider": "greenhouse",
+        "triggered_by": "f1a9e21b-c45e-4035-af62-aa829f36faa5",
+        "trigger_type": "manual",
+        "status": "completed",
+        "started_at": "2026-12-02T17:32:02.724Z",
+        "completed_at": "2026-12-02T17:32:10.404Z",
+        "duration_ms": 7681,
+        "source_records_received": 547,
+        "extracted_records": 547,
+        "normalized_records": 547,
+        "new_jobs": 0,
+        "updated_jobs": 0,
+        "normalization_only_updates": 0,
+        "unchanged_jobs": 547,
+        "skipped_jobs": 0,
+        "failed_jobs": 0,
+        "duplicate_source_records": 0,
+        "potential_duplicate_candidates": 0,
+        "normalization_version": "1.0.0:1",
+        "snapshot_complete": true,
+        "error_code": null,
+        "error_message": null,
+        "warnings": [],
+        "company_name": "Cloudflare",
+        "board_name": "Cloudflare careers",
+        "triggered_by_name": "Final QA Administrator"
+      },
+      "counts": {
+        "total": 548,
+        "identities": 548,
+        "wrong_company": 0
+      }
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:32:02.468Z",
+    "duration_ms": 8169,
+    "evidence": "qa/evidence/final-admin/FQA-IMPORT-cloudflare.png"
+  },
+  {
+    "id": "FQA-COMPANY-spotify",
+    "phase": "4",
+    "prd_requirement": "Register Spotify through company forms",
+    "title": "Register Spotify through company forms",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open Companies",
+      "Add company",
+      "Fill official website and career URL",
+      "Save",
+      "Read PostgreSQL"
+    ],
+    "expected": "One active company with correct domain and actual persistent identity",
+    "actual": {
+      "id": "a56f3522-d685-40e3-8eee-b1157782104b",
+      "name": "Spotify",
+      "domain": "spotify.com"
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:32:41.658Z",
+    "duration_ms": 146,
+    "evidence": "qa/evidence/final-admin/FQA-COMPANY-spotify.png"
+  },
+  {
+    "id": "FQA-BOARD-spotify",
+    "phase": "5",
+    "prd_requirement": "Configure and verify Spotify live ATS",
+    "title": "Configure and verify Spotify live ATS",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open ATS Configuration",
+      "Add board",
+      "Detect official provider",
+      "Test connection against live API",
+      "Save verified board"
+    ],
+    "expected": "Correct provider, region, identifier and connected persisted board",
+    "actual": {
+      "id": "68edfc20-c0f6-4602-bf82-fe2d9f75e7f6",
+      "provider": "lever",
+      "region": "global",
+      "last_tested_at": "2026-12-02T16:27:17.858Z",
+      "jobs": 104
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:32:41.811Z",
+    "duration_ms": 652,
+    "evidence": "qa/evidence/final-admin/FQA-BOARD-spotify.png"
+  },
+  {
+    "id": "FQA-EXTRACT-spotify",
+    "phase": "10",
+    "prd_requirement": "Fetch and normalize Spotify live jobs",
+    "title": "Fetch and normalize Spotify live jobs",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open board actions",
+      "Fetch Jobs",
+      "Inspect actual preview",
+      "Normalize Jobs",
+      "Inspect normalized preview"
+    ],
+    "expected": "Complete source snapshot, valid preview and normalized data without fabricated optional fields",
+    "actual": {
+      "status": "success",
+      "received": 104,
+      "extracted": 104,
+      "preview_rows": 99,
+      "normalized": 52,
+      "normalization_version": "1.0.0:1",
+      "complete": true
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:32:42.470Z",
+    "duration_ms": 3929,
+    "evidence": "qa/evidence/final-admin/FQA-EXTRACT-spotify.png"
+  },
+  {
+    "id": "FQA-IMPORT-spotify",
+    "phase": "8",
+    "prd_requirement": "Import Spotify jobs through administrator UI",
+    "title": "Import Spotify jobs through administrator UI",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Board actions",
+      "Import Jobs",
+      "Confirm import",
+      "Inspect permanent job identities and history"
+    ],
+    "expected": "Actual accepted source jobs permanently stored with correct company and board",
+    "actual": {
+      "ingestion": {
+        "excluded_records": 0,
+        "eligible_records": 104,
+        "id": "eed41df7-5bea-470a-96ca-8ef64161e234",
+        "company_id": "a56f3522-d685-40e3-8eee-b1157782104b",
+        "board_id": "68edfc20-c0f6-4602-bf82-fe2d9f75e7f6",
+        "source_provider": "lever",
+        "triggered_by": "f1a9e21b-c45e-4035-af62-aa829f36faa5",
+        "trigger_type": "manual",
+        "status": "completed",
+        "started_at": "2026-12-02T17:32:46.638Z",
+        "completed_at": "2026-12-02T17:32:47.724Z",
+        "duration_ms": 1086,
+        "source_records_received": 104,
+        "extracted_records": 104,
+        "normalized_records": 104,
+        "new_jobs": 0,
+        "updated_jobs": 0,
+        "normalization_only_updates": 0,
+        "unchanged_jobs": 104,
+        "skipped_jobs": 0,
+        "failed_jobs": 0,
+        "duplicate_source_records": 0,
+        "potential_duplicate_candidates": 0,
+        "normalization_version": "1.0.0:1",
+        "snapshot_complete": true,
+        "error_code": null,
+        "error_message": null,
+        "warnings": [],
+        "company_name": "Spotify",
+        "board_name": "Spotify careers",
+        "triggered_by_name": "Final QA Administrator"
+      },
+      "counts": {
+        "total": 105,
+        "identities": 105,
+        "wrong_company": 0
+      }
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:32:46.405Z",
+    "duration_ms": 1515,
+    "evidence": "qa/evidence/final-admin/FQA-IMPORT-spotify.png"
+  },
+  {
+    "id": "FQA-COMPANY-notion",
+    "phase": "4",
+    "prd_requirement": "Register Notion through company forms",
+    "title": "Register Notion through company forms",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open Companies",
+      "Add company",
+      "Fill official website and career URL",
+      "Save",
+      "Read PostgreSQL"
+    ],
+    "expected": "One active company with correct domain and actual persistent identity",
+    "actual": {
+      "id": "e09b92ee-95e5-4e50-99a4-80f3f842991c",
+      "name": "Notion",
+      "domain": "notion.com"
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:33:18.944Z",
+    "duration_ms": 115,
+    "evidence": "qa/evidence/final-admin/FQA-COMPANY-notion.png"
+  },
+  {
+    "id": "FQA-BOARD-notion",
+    "phase": "5",
+    "prd_requirement": "Configure and verify Notion live ATS",
+    "title": "Configure and verify Notion live ATS",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open ATS Configuration",
+      "Add board",
+      "Detect official provider",
+      "Test connection against live API",
+      "Save verified board"
+    ],
+    "expected": "Correct provider, region, identifier and connected persisted board",
+    "actual": {
+      "id": "8698849f-3f26-4b27-b7aa-422b8a3ebe24",
+      "provider": "ashby",
+      "region": "global",
+      "last_tested_at": "2026-12-02T16:27:38.163Z",
+      "jobs": 179
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:33:19.067Z",
+    "duration_ms": 1092,
+    "evidence": "qa/evidence/final-admin/FQA-BOARD-notion.png"
+  },
+  {
+    "id": "FQA-EXTRACT-notion",
+    "phase": "10",
+    "prd_requirement": "Fetch and normalize Notion live jobs",
+    "title": "Fetch and normalize Notion live jobs",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open board actions",
+      "Fetch Jobs",
+      "Inspect actual preview",
+      "Normalize Jobs",
+      "Inspect normalized preview"
+    ],
+    "expected": "Complete source snapshot, valid preview and normalized data without fabricated optional fields",
+    "actual": {
+      "status": "success",
+      "received": 179,
+      "extracted": 179,
+      "preview_rows": 64,
+      "normalized": 29,
+      "normalization_version": "1.0.0:1",
+      "complete": true
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:33:20.168Z",
+    "duration_ms": 1859,
+    "evidence": "qa/evidence/final-admin/FQA-EXTRACT-notion.png"
+  },
+  {
+    "id": "FQA-IMPORT-notion",
+    "phase": "8",
+    "prd_requirement": "Import Notion jobs through administrator UI",
+    "title": "Import Notion jobs through administrator UI",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Board actions",
+      "Import Jobs",
+      "Confirm import",
+      "Inspect permanent job identities and history"
+    ],
+    "expected": "Actual accepted source jobs permanently stored with correct company and board",
+    "actual": {
+      "ingestion": {
+        "excluded_records": 0,
+        "eligible_records": 179,
+        "id": "6abb5253-d0c7-4b7c-99d4-df836080dc0a",
+        "company_id": "e09b92ee-95e5-4e50-99a4-80f3f842991c",
+        "board_id": "8698849f-3f26-4b27-b7aa-422b8a3ebe24",
+        "source_provider": "ashby",
+        "triggered_by": "f1a9e21b-c45e-4035-af62-aa829f36faa5",
+        "trigger_type": "manual",
+        "status": "completed",
+        "started_at": "2026-12-02T17:33:22.237Z",
+        "completed_at": "2026-12-02T17:33:24.282Z",
+        "duration_ms": 2045,
+        "source_records_received": 179,
+        "extracted_records": 179,
+        "normalized_records": 179,
+        "new_jobs": 0,
+        "updated_jobs": 0,
+        "normalization_only_updates": 0,
+        "unchanged_jobs": 179,
+        "skipped_jobs": 0,
+        "failed_jobs": 0,
+        "duplicate_source_records": 0,
+        "potential_duplicate_candidates": 0,
+        "normalization_version": "1.0.0:1",
+        "snapshot_complete": true,
+        "error_code": null,
+        "error_message": null,
+        "warnings": [],
+        "company_name": "Notion",
+        "board_name": "Notion careers",
+        "triggered_by_name": "Final QA Administrator"
+      },
+      "counts": {
+        "total": 179,
+        "identities": 179,
+        "wrong_company": 0
+      }
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:33:22.034Z",
+    "duration_ms": 2424,
+    "evidence": "qa/evidence/final-admin/FQA-IMPORT-notion.png"
+  },
+  {
+    "id": "FQA-COMPANY-prima",
+    "phase": "4",
+    "prd_requirement": "Register Prima through company forms",
+    "title": "Register Prima through company forms",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open Companies",
+      "Add company",
+      "Fill official website and career URL",
+      "Save",
+      "Read PostgreSQL"
+    ],
+    "expected": "One active company with correct domain and actual persistent identity",
+    "actual": {
+      "id": "c5e6bba8-a14b-43b8-8d6d-26b26de4cf8a",
+      "name": "Prima",
+      "domain": "helloprima.com"
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:33:55.481Z",
+    "duration_ms": 158,
+    "evidence": "qa/evidence/final-admin/FQA-COMPANY-prima.png"
+  },
+  {
+    "id": "FQA-BOARD-prima",
+    "phase": "5",
+    "prd_requirement": "Configure and verify Prima live ATS",
+    "title": "Configure and verify Prima live ATS",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open ATS Configuration",
+      "Add board",
+      "Detect official provider",
+      "Test connection against live API",
+      "Save verified board"
+    ],
+    "expected": "Correct provider, region, identifier and connected persisted board",
+    "actual": {
+      "id": "244f0ef2-0fc8-4573-acf3-2c7ce6a126f8",
+      "provider": "lever",
+      "region": "eu",
+      "last_tested_at": "2026-12-02T16:51:12.693Z",
+      "jobs": 88
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:33:55.648Z",
+    "duration_ms": 1151,
+    "evidence": "qa/evidence/final-admin/FQA-BOARD-prima.png"
+  },
+  {
+    "id": "FQA-EXTRACT-prima",
+    "phase": "10",
+    "prd_requirement": "Fetch and normalize Prima live jobs",
+    "title": "Fetch and normalize Prima live jobs",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open board actions",
+      "Fetch Jobs",
+      "Inspect actual preview",
+      "Normalize Jobs",
+      "Inspect normalized preview"
+    ],
+    "expected": "Complete source snapshot, valid preview and normalized data without fabricated optional fields",
+    "actual": {
+      "status": "success",
+      "received": 90,
+      "extracted": 90,
+      "preview_rows": 90,
+      "normalized": 49,
+      "normalization_version": "1.0.0:1",
+      "complete": true
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:33:56.808Z",
+    "duration_ms": 1732,
+    "evidence": "qa/evidence/final-admin/FQA-EXTRACT-prima.png"
+  },
+  {
+    "id": "FQA-IMPORT-prima",
+    "phase": "8",
+    "prd_requirement": "Import Prima jobs through administrator UI",
+    "title": "Import Prima jobs through administrator UI",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Board actions",
+      "Import Jobs",
+      "Confirm import",
+      "Inspect permanent job identities and history"
+    ],
+    "expected": "Actual accepted source jobs permanently stored with correct company and board",
+    "actual": {
+      "ingestion": {
+        "excluded_records": 0,
+        "eligible_records": 90,
+        "id": "513a420c-a9ea-461c-b8e1-b9d11f78f9bf",
+        "company_id": "c5e6bba8-a14b-43b8-8d6d-26b26de4cf8a",
+        "board_id": "244f0ef2-0fc8-4573-acf3-2c7ce6a126f8",
+        "source_provider": "lever",
+        "triggered_by": "f1a9e21b-c45e-4035-af62-aa829f36faa5",
+        "trigger_type": "manual",
+        "status": "completed",
+        "started_at": "2026-12-02T17:33:58.740Z",
+        "completed_at": "2026-12-02T17:33:59.765Z",
+        "duration_ms": 1025,
+        "source_records_received": 90,
+        "extracted_records": 90,
+        "normalized_records": 90,
+        "new_jobs": 0,
+        "updated_jobs": 0,
+        "normalization_only_updates": 0,
+        "unchanged_jobs": 90,
+        "skipped_jobs": 0,
+        "failed_jobs": 0,
+        "duplicate_source_records": 0,
+        "potential_duplicate_candidates": 0,
+        "normalization_version": "1.0.0:1",
+        "snapshot_complete": true,
+        "error_code": null,
+        "error_message": null,
+        "warnings": [],
+        "company_name": "Prima",
+        "board_name": "Prima careers",
+        "triggered_by_name": "Final QA Administrator"
+      },
+      "counts": {
+        "total": 90,
+        "identities": 90,
+        "wrong_company": 0
+      }
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:33:58.548Z",
+    "duration_ms": 1420,
+    "evidence": "qa/evidence/final-admin/FQA-IMPORT-prima.png"
+  },
+  {
+    "id": "FQA-PUBLISH",
+    "phase": "9",
+    "prd_requirement": "Publish hide and restore a real eligible job",
+    "title": "Publish hide and restore a real eligible job",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open actual stored job",
+      "Publish with reason",
+      "Check eligibility",
+      "Hide",
+      "Check ineligibility",
+      "Restore draft"
+    ],
+    "expected": "Visibility and customer eligibility follow verified effective data",
+    "actual": {
+      "id": "006d57ca-ce83-4a32-9e25-ba453efd4d82",
+      "published_then_hidden_then_draft": true
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:34:31.034Z",
+    "duration_ms": 1849,
+    "evidence": "qa/evidence/final-admin/FQA-PUBLISH.png"
+  },
+  {
+    "id": "FQA-OVERRIDE",
+    "phase": "9",
+    "prd_requirement": "Correct effective title while preserving original source",
+    "title": "Correct effective title while preserving original source",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Edit real stored job",
+      "Save correction reason",
+      "Compare source and effective title"
+    ],
+    "expected": "Source original unchanged and effective title corrected",
+    "actual": {
+      "title_original": "Software Engineer (Threat Intelligence), Cloudforce One",
+      "title": "QA reviewed QA reviewed QA reviewed Software Engineer (Threat Intelligence), Cloudforce One"
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:34:32.895Z",
+    "duration_ms": 718,
+    "evidence": "qa/evidence/final-admin/FQA-OVERRIDE.png"
+  },
+  {
+    "id": "FQA-MANUAL",
+    "phase": "9",
+    "prd_requirement": "Create publish close and reopen a fictional manual QA job",
+    "title": "Create publish close and reopen a fictional manual QA job",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Create manual job",
+      "Normalize",
+      "Save draft",
+      "Publish",
+      "Close",
+      "Reopen"
+    ],
+    "expected": "Manual source identity remains distinct and lifecycle works",
+    "actual": {
+      "id": "06c41f6a-d192-4303-bd94-409ea6595017",
+      "source": "manual",
+      "reopened": true
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:34:33.619Z",
+    "duration_ms": 2297,
+    "evidence": "qa/evidence/final-admin/FQA-MANUAL.png"
+  },
+  {
+    "id": "FQA-SYNC-cloudflare",
+    "phase": "11",
+    "prd_requirement": "Live Sync Now for Cloudflare",
+    "title": "Live Sync Now for Cloudflare",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open actual board schedule",
+      "Click Sync Now",
+      "Leave page",
+      "Observe independent worker",
+      "Return to run history"
+    ],
+    "expected": "Persistent task completes with no duplicate identities and corrections retained",
+    "actual": {
+      "id": "05dc1aef-e0a6-4814-9cff-0f2789883c91",
+      "status": "completed",
+      "new_jobs": 0,
+      "updated_jobs": 0,
+      "unchanged_jobs": 547,
+      "failed_jobs": 0,
+      "snapshot_complete": true,
+      "worker_id": "26f4efec-8df6-4e63-bfd9-a281885fc8c6",
+      "started_at": "2026-12-02T17:34:36.842Z",
+      "completed_at": "2026-12-02T17:34:46.761Z"
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:34:35.931Z",
+    "duration_ms": 11658,
+    "evidence": "qa/evidence/final-admin/FQA-SYNC-cloudflare.png"
+  },
+  {
+    "id": "FQA-SYNC-spotify",
+    "phase": "11",
+    "prd_requirement": "Live Sync Now for Spotify",
+    "title": "Live Sync Now for Spotify",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open actual board schedule",
+      "Click Sync Now",
+      "Leave page",
+      "Observe independent worker",
+      "Return to run history"
+    ],
+    "expected": "Persistent task completes with no duplicate identities and corrections retained",
+    "actual": {
+      "id": "e80ead91-682c-49f8-852c-f029461f4799",
+      "status": "completed",
+      "new_jobs": 0,
+      "updated_jobs": 0,
+      "unchanged_jobs": 103,
+      "failed_jobs": 0,
+      "snapshot_complete": true,
+      "worker_id": "26f4efec-8df6-4e63-bfd9-a281885fc8c6",
+      "started_at": "2026-12-02T17:34:49.033Z",
+      "completed_at": "2026-12-02T17:34:56.558Z"
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:34:47.600Z",
+    "duration_ms": 10170,
+    "evidence": "qa/evidence/final-admin/FQA-SYNC-spotify.png"
+  },
+  {
+    "id": "FQA-SYNC-notion",
+    "phase": "11",
+    "prd_requirement": "Live Sync Now for Notion",
+    "title": "Live Sync Now for Notion",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open actual board schedule",
+      "Click Sync Now",
+      "Leave page",
+      "Observe independent worker",
+      "Return to run history"
+    ],
+    "expected": "Persistent task completes with no duplicate identities and corrections retained",
+    "actual": {
+      "id": "8a460994-f1eb-46cb-ba9c-a37f58edde89",
+      "status": "completed",
+      "new_jobs": 0,
+      "updated_jobs": 0,
+      "unchanged_jobs": 179,
+      "failed_jobs": 0,
+      "snapshot_complete": true,
+      "worker_id": "26f4efec-8df6-4e63-bfd9-a281885fc8c6",
+      "started_at": "2026-12-02T17:34:58.674Z",
+      "completed_at": "2026-12-02T17:35:01.756Z"
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:34:57.778Z",
+    "duration_ms": 4609,
+    "evidence": "qa/evidence/final-admin/FQA-SYNC-notion.png"
+  },
+  {
+    "id": "FQA-SYNC-prima",
+    "phase": "11",
+    "prd_requirement": "Live Sync Now for Prima",
+    "title": "Live Sync Now for Prima",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open actual board schedule",
+      "Click Sync Now",
+      "Leave page",
+      "Observe independent worker",
+      "Return to run history"
+    ],
+    "expected": "Persistent task completes with no duplicate identities and corrections retained",
+    "actual": {
+      "id": "785bdc65-0492-46be-a764-3d211a93bbf5",
+      "status": "completed",
+      "new_jobs": 0,
+      "updated_jobs": 0,
+      "unchanged_jobs": 90,
+      "failed_jobs": 0,
+      "snapshot_complete": true,
+      "worker_id": "26f4efec-8df6-4e63-bfd9-a281885fc8c6",
+      "started_at": "2026-12-02T17:35:03.860Z",
+      "completed_at": "2026-12-02T17:35:05.811Z"
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:35:02.395Z",
+    "duration_ms": 4576,
+    "evidence": "qa/evidence/final-admin/FQA-SYNC-prima.png"
+  },
+  {
+    "id": "FQA-STABILITY",
+    "phase": "8,9,11",
+    "prd_requirement": "Live synchronization preserves source identity discovery dates overrides and manual jobs",
+    "title": "Live synchronization preserves source identity discovery dates overrides and manual jobs",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Compare pre/post job identity rows",
+      "Read effective override",
+      "Read manual source state"
+    ],
+    "expected": "No duplicate identity or discovery-date change; correction/manual state preserved",
+    "actual": {
+      "before": 922,
+      "after": 922,
+      "override_preserved": true,
+      "manual_preserved": true
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:35:06.979Z",
+    "duration_ms": 621,
+    "evidence": "qa/evidence/final-admin/FQA-STABILITY.png"
+  },
+  {
+    "id": "FQA-CSV-REPEAT",
+    "phase": "12",
+    "prd_requirement": "Upload real-company CSV and reuse companies boards and stored jobs",
+    "title": "Upload real-company CSV and reuse companies boards and stored jobs",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open import UI",
+      "Download template",
+      "Upload real-company fixture",
+      "Map and validate",
+      "Confirm preserving defaults",
+      "Observe worker history"
+    ],
+    "expected": "No duplicate companies boards or jobs; accurate reused counts",
+    "actual": {
+      "id": "7725e641-07ee-4456-a668-ce8cbcbfb260",
+      "status": "completed",
+      "companies_created": 0,
+      "companies_reused": 3,
+      "boards_created": 0,
+      "boards_reused": 3,
+      "failed_rows": 0
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:35:07.613Z",
+    "duration_ms": 5358,
+    "evidence": "qa/evidence/final-admin/FQA-CSV-REPEAT.png"
+  },
+  {
+    "id": "FQA-MODULES",
+    "phase": "3,12",
+    "prd_requirement": "Explore every administrator module and verify actual statistics",
+    "title": "Explore every administrator module and verify actual statistics",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open all ten modules",
+      "Compare monitoring and dashboard counts to PostgreSQL",
+      "Exercise viewport sizes"
+    ],
+    "expected": "Functional protected pages, consistent real counts, no obsolete placeholders or horizontal viewport overflow",
+    "actual": {
+      "actual_jobs": 924,
+      "displayed_jobs": 924,
+      "viewports": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        390
+      ],
+      "modules": 10
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:35:12.982Z",
+    "duration_ms": 12486,
+    "evidence": "qa/evidence/final-admin/FQA-MODULES.png"
+  },
+  {
+    "id": "FQA-LOGOUT",
+    "phase": "2",
+    "prd_requirement": "Logout revokes the browser session",
+    "title": "Logout revokes the browser session",
+    "category": "Live browser / API / database",
+    "preconditions": "Isolated live environment, authenticated QA administrator, verified public company sources",
+    "data": [
+      "Cloudflare",
+      "Spotify",
+      "Notion",
+      "Prima"
+    ],
+    "steps": [
+      "Open account menu",
+      "Sign out",
+      "Attempt protected API"
+    ],
+    "expected": "Session no longer authorizes administrator APIs",
+    "actual": {
+      "unauthenticated_status": 401
+    },
+    "status": "Passed",
+    "started_at": "2026-12-02T17:35:25.477Z",
+    "duration_ms": 324,
+    "evidence": "qa/evidence/final-admin/FQA-LOGOUT.png"
+  }
+]

@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/admin-completion.spec.ts tests/ats.spec.ts tests/job-management.spec.ts tests/normalization-integration.spec.ts tests/synchronization.spec.ts --grep CSV preview|administrator configures|manual creation.*browser|administrator edits|board schedule",
+  "started_at": "2026-12-03T14:38:34.025Z",
+  "completed_at": "2026-12-03T14:39:15.848Z",
+  "duration_ms": 41822,
+  "exit_code": 1,
+  "passed": 3,
+  "failed": 3,
+  "skipped": 0
+}

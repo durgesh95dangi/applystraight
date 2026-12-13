@@ -1,0 +1,850 @@
+{
+  "scope": "Historical public job samples from December 2–3 evidence; not fresh live requests, no private accounts or credentials",
+  "source": "qa/evidence/final-admin/live/source-normalization-samples.json",
+  "samples": [
+    {
+      "company": "Cloudflare",
+      "received": 544,
+      "extracted": 544,
+      "complete": true,
+      "sample": {
+        "external_id": "7695702",
+        "title": "Account Executive, FedCiv",
+        "location": "Hybrid",
+        "normalized": {
+          "title": "Account Executive, FedCiv",
+          "role": "Account Executive",
+          "category": "Sales and Customer Success",
+          "seniority": "unknown",
+          "locations": [
+            {
+              "original_location": "Hybrid",
+              "city": null,
+              "state_or_region": null,
+              "country": null,
+              "country_code": null,
+              "location_type": "remote",
+              "normalization_status": "normalized"
+            },
+            {
+              "original_location": "Washington, DC, United States",
+              "city": null,
+              "state_or_region": null,
+              "country": "United States of America",
+              "country_code": "US",
+              "location_type": "unknown",
+              "normalization_status": "needs_review"
+            }
+          ],
+          "workplace": "hybrid",
+          "remote": "unknown",
+          "employment": "unknown",
+          "contract": "unknown",
+          "hours": "unknown",
+          "salary": [],
+          "status": "needs_review",
+          "version": "1.0.0:1",
+          "warnings": [
+            "City or state remains unresolved: Washington, DC, United States"
+          ],
+          "provenance": {
+            "title_normalized": {
+              "source": "title",
+              "evidence": "Account Executive, FedCiv",
+              "rule_ids": []
+            },
+            "normalized_role": {
+              "source": "title",
+              "evidence": "Account Executive, FedCiv",
+              "rule_ids": [
+                "seed-role-39"
+              ]
+            },
+            "job_category": {
+              "source": "role taxonomy",
+              "evidence": "account-executive",
+              "rule_ids": [
+                "seed-role-39"
+              ]
+            },
+            "role_family": {
+              "source": "role taxonomy",
+              "evidence": "account-executive",
+              "rule_ids": [
+                "seed-role-39"
+              ]
+            },
+            "seniority_level": {
+              "source": "job-specific metadata",
+              "evidence": "",
+              "rule_ids": []
+            },
+            "locations": {
+              "source": "job-specific location and office fields",
+              "evidence": "Hybrid",
+              "rule_ids": []
+            },
+            "workplace_type": {
+              "source": "title/location",
+              "evidence": "Hybrid",
+              "rule_ids": [
+                "seed-workplace-132"
+              ]
+            },
+            "remote_eligibility": {
+              "source": "explicit remote geography",
+              "evidence": "Hybrid",
+              "rule_ids": []
+            },
+            "employment_type": {
+              "source": "job-specific metadata",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "contract_type": {
+              "source": "explicit employment evidence",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "working_hours_type": {
+              "source": "explicit employment evidence",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "departments_normalized": {
+              "source": "source_departments",
+              "evidence": "Field Sales",
+              "rule_ids": []
+            },
+            "teams_normalized": {
+              "source": "job-specific team fields",
+              "evidence": "",
+              "rule_ids": []
+            },
+            "description_html_sanitized": {
+              "source": "description_html or description_text",
+              "evidence": "Explicit HTML tag, attribute and URL-scheme allowlist",
+              "rule_ids": []
+            },
+            "description_text": {
+              "source": "sanitized description",
+              "evidence": "Paragraph-preserving plain text",
+              "rule_ids": []
+            },
+            "salary_ranges": {
+              "source": "explicit compensation fields or job-specific metadata",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "source_job_url": {
+              "source": "source field",
+              "evidence": "https://boards.greenhouse.io/cloudflare/jobs/7695702?gh_jid=7695702",
+              "rule_ids": []
+            },
+            "apply_url": {
+              "source": "source field",
+              "evidence": "https://boards.greenhouse.io/cloudflare/jobs/7695702?gh_jid=7695702",
+              "rule_ids": []
+            },
+            "source_published_at": {
+              "source": "source field",
+              "evidence": "2026-03-09T20:05:19.000Z",
+              "rule_ids": []
+            },
+            "source_updated_at": {
+              "source": "source field",
+              "evidence": "2026-11-24T05:05:55.000Z",
+              "rule_ids": []
+            },
+            "extracted_at": {
+              "source": "source field",
+              "evidence": "2026-12-02T08:33:57.580Z",
+              "rule_ids": []
+            },
+            "normalized_at": {
+              "source": "normalization clock",
+              "evidence": "2026-12-02T08:33:57.763Z",
+              "rule_ids": []
+            }
+          }
+        },
+        "fields": [
+          {
+            "field": "title_original",
+            "source": "Account Executive, FedCiv",
+            "extracted": "Account Executive, FedCiv",
+            "normalized": "Account Executive, FedCiv",
+            "pass": true
+          },
+          {
+            "field": "application_url",
+            "source": "https://boards.greenhouse.io/cloudflare/jobs/7695702?gh_jid=7695702",
+            "extracted": "https://boards.greenhouse.io/cloudflare/jobs/7695702?gh_jid=7695702",
+            "normalized": "https://boards.greenhouse.io/cloudflare/jobs/7695702?gh_jid=7695702",
+            "pass": true
+          },
+          {
+            "field": "source_published_at",
+            "source": "2026-03-09T16:05:19-04:00",
+            "extracted": "2026-03-09T20:05:19.000Z",
+            "normalized": "2026-03-09T20:05:19.000Z",
+            "pass": true
+          },
+          {
+            "field": "source_updated_at",
+            "source": "2026-11-24T00:05:55-05:00",
+            "extracted": "2026-11-24T05:05:55.000Z",
+            "normalized": "2026-11-24T05:05:55.000Z",
+            "pass": true
+          },
+          {
+            "field": "missing_salary",
+            "source": null,
+            "normalized": [],
+            "pass": true
+          },
+          {
+            "field": "safe_html",
+            "normalized_length": 8974,
+            "pass": true
+          }
+        ]
+      }
+    },
+    {
+      "company": "Spotify",
+      "received": 104,
+      "extracted": 104,
+      "complete": true,
+      "sample": {
+        "external_id": "2a55d6c9-c564-443a-be3e-a3851db5a93b",
+        "title": "Account Executive - Commercial, Spotify Technology",
+        "location": "New York, NY",
+        "normalized": {
+          "title": "Account Executive - Commercial, Spotify Technology",
+          "role": "Account Executive",
+          "category": "Sales and Customer Success",
+          "seniority": "unknown",
+          "locations": [
+            {
+              "original_location": "New York, NY",
+              "city": null,
+              "state_or_region": null,
+              "country": "United States of America",
+              "country_code": "US",
+              "location_type": "unknown",
+              "normalization_status": "needs_review"
+            }
+          ],
+          "workplace": "hybrid",
+          "remote": "unknown",
+          "employment": "unknown",
+          "contract": "permanent",
+          "hours": "unknown",
+          "salary": [],
+          "status": "needs_review",
+          "version": "1.0.0:1",
+          "warnings": [
+            "City or state remains unresolved: New York, NY",
+            "City or state remains unresolved: New York, NY",
+            "City or state remains unresolved: New York, NY"
+          ],
+          "provenance": {
+            "title_normalized": {
+              "source": "title",
+              "evidence": "Account Executive - Commercial, Spotify Technology",
+              "rule_ids": []
+            },
+            "normalized_role": {
+              "source": "title",
+              "evidence": "Account Executive - Commercial, Spotify Technology",
+              "rule_ids": [
+                "seed-role-39"
+              ]
+            },
+            "job_category": {
+              "source": "role taxonomy",
+              "evidence": "account-executive",
+              "rule_ids": [
+                "seed-role-39"
+              ]
+            },
+            "role_family": {
+              "source": "role taxonomy",
+              "evidence": "account-executive",
+              "rule_ids": [
+                "seed-role-39"
+              ]
+            },
+            "seniority_level": {
+              "source": "job-specific metadata",
+              "evidence": "",
+              "rule_ids": []
+            },
+            "locations": {
+              "source": "job-specific location and office fields",
+              "evidence": "New York, NY",
+              "rule_ids": []
+            },
+            "workplace_type": {
+              "source": "structured workplace",
+              "evidence": "hybrid",
+              "rule_ids": [
+                "seed-workplace-132"
+              ]
+            },
+            "remote_eligibility": {
+              "source": "explicit remote geography",
+              "evidence": "New York, NY hybrid",
+              "rule_ids": []
+            },
+            "employment_type": {
+              "source": "employment_type_raw",
+              "evidence": "Permanent",
+              "rule_ids": [
+                "seed-contract-125"
+              ]
+            },
+            "contract_type": {
+              "source": "explicit employment evidence",
+              "evidence": "Permanent",
+              "rule_ids": [
+                "seed-contract-125"
+              ]
+            },
+            "working_hours_type": {
+              "source": "explicit employment evidence",
+              "evidence": "Permanent",
+              "rule_ids": [
+                "seed-contract-125"
+              ]
+            },
+            "departments_normalized": {
+              "source": "source_departments",
+              "evidence": "Operations and Business Support",
+              "rule_ids": []
+            },
+            "teams_normalized": {
+              "source": "job-specific team fields",
+              "evidence": "Platform",
+              "rule_ids": []
+            },
+            "description_html_sanitized": {
+              "source": "description_html or description_text",
+              "evidence": "Explicit HTML tag, attribute and URL-scheme allowlist",
+              "rule_ids": []
+            },
+            "description_text": {
+              "source": "sanitized description",
+              "evidence": "Paragraph-preserving plain text",
+              "rule_ids": []
+            },
+            "salary_ranges": {
+              "source": "explicit compensation fields or job-specific metadata",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "source_job_url": {
+              "source": "source field",
+              "evidence": "https://jobs.lever.co/spotify/2a55d6c9-c564-443a-be3e-a3851db5a93b",
+              "rule_ids": []
+            },
+            "apply_url": {
+              "source": "source field",
+              "evidence": "https://jobs.lever.co/spotify/2a55d6c9-c564-443a-be3e-a3851db5a93b/apply",
+              "rule_ids": []
+            },
+            "source_published_at": {
+              "source": "source field",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "source_updated_at": {
+              "source": "source field",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "extracted_at": {
+              "source": "source field",
+              "evidence": "2026-12-02T08:33:57.790Z",
+              "rule_ids": []
+            },
+            "normalized_at": {
+              "source": "normalization clock",
+              "evidence": "2026-12-02T08:33:57.853Z",
+              "rule_ids": []
+            }
+          }
+        },
+        "fields": [
+          {
+            "field": "title_original",
+            "source": "Account Executive - Commercial, Spotify Technology",
+            "extracted": "Account Executive - Commercial, Spotify Technology",
+            "normalized": "Account Executive - Commercial, Spotify Technology",
+            "pass": true
+          },
+          {
+            "field": "application_url",
+            "source": "https://jobs.lever.co/spotify/2a55d6c9-c564-443a-be3e-a3851db5a93b/apply",
+            "extracted": "https://jobs.lever.co/spotify/2a55d6c9-c564-443a-be3e-a3851db5a93b/apply",
+            "normalized": "https://jobs.lever.co/spotify/2a55d6c9-c564-443a-be3e-a3851db5a93b/apply",
+            "pass": true
+          },
+          {
+            "field": "source_published_at",
+            "source": null,
+            "extracted": null,
+            "normalized": null,
+            "pass": true
+          },
+          {
+            "field": "source_updated_at",
+            "source": null,
+            "extracted": null,
+            "normalized": null,
+            "pass": true
+          },
+          {
+            "field": "missing_salary",
+            "source": null,
+            "normalized": [],
+            "pass": true
+          },
+          {
+            "field": "safe_html",
+            "normalized_length": 4736,
+            "pass": true
+          }
+        ]
+      }
+    },
+    {
+      "company": "Notion",
+      "received": 180,
+      "extracted": 180,
+      "complete": true,
+      "sample": {
+        "external_id": "939da8ac-3f55-4e23-8b13-ed4867a8f4e0",
+        "title": "Head of Global Security Assurance",
+        "location": "San Francisco, California",
+        "normalized": {
+          "title": "Head of Global Security Assurance",
+          "role": null,
+          "category": "Unclassified",
+          "seniority": "unknown",
+          "locations": [
+            {
+              "original_location": "San Francisco, California",
+              "city": "San Francisco",
+              "state_or_region": "California",
+              "country": "United States of America",
+              "country_code": "US",
+              "location_type": "city",
+              "normalization_status": "normalized"
+            }
+          ],
+          "workplace": "hybrid",
+          "remote": "unknown",
+          "employment": "full_time",
+          "contract": "unknown",
+          "hours": "full_time",
+          "salary": [],
+          "status": "needs_review",
+          "version": "1.0.0:1",
+          "warnings": [
+            "No reliable role rule matched; review the original title."
+          ],
+          "provenance": {
+            "title_normalized": {
+              "source": "title",
+              "evidence": "Head of Global Security Assurance",
+              "rule_ids": []
+            },
+            "normalized_role": {
+              "source": "title",
+              "evidence": "Head of Global Security Assurance",
+              "rule_ids": []
+            },
+            "job_category": {
+              "source": "role taxonomy",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "role_family": {
+              "source": "role taxonomy",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "seniority_level": {
+              "source": "job-specific metadata",
+              "evidence": "",
+              "rule_ids": []
+            },
+            "locations": {
+              "source": "job-specific location and office fields",
+              "evidence": "San Francisco, California",
+              "rule_ids": []
+            },
+            "workplace_type": {
+              "source": "structured workplace",
+              "evidence": "Hybrid",
+              "rule_ids": [
+                "seed-workplace-132"
+              ]
+            },
+            "remote_eligibility": {
+              "source": "explicit remote geography",
+              "evidence": "San Francisco, California Hybrid",
+              "rule_ids": []
+            },
+            "employment_type": {
+              "source": "employment_type_raw",
+              "evidence": "FullTime",
+              "rule_ids": [
+                "seed-employment-114"
+              ]
+            },
+            "contract_type": {
+              "source": "explicit employment evidence",
+              "evidence": "FullTime",
+              "rule_ids": [
+                "seed-employment-114"
+              ]
+            },
+            "working_hours_type": {
+              "source": "explicit employment evidence",
+              "evidence": "FullTime",
+              "rule_ids": [
+                "seed-employment-114"
+              ]
+            },
+            "departments_normalized": {
+              "source": "source_departments",
+              "evidence": "Security",
+              "rule_ids": []
+            },
+            "teams_normalized": {
+              "source": "job-specific team fields",
+              "evidence": "Security",
+              "rule_ids": []
+            },
+            "description_html_sanitized": {
+              "source": "description_html or description_text",
+              "evidence": "Explicit HTML tag, attribute and URL-scheme allowlist",
+              "rule_ids": []
+            },
+            "description_text": {
+              "source": "sanitized description",
+              "evidence": "Paragraph-preserving plain text",
+              "rule_ids": []
+            },
+            "salary_ranges": {
+              "source": "explicit compensation fields or job-specific metadata",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "source_job_url": {
+              "source": "source field",
+              "evidence": "https://jobs.ashbyhq.com/notion/939da8ac-3f55-4e23-8b13-ed4867a8f4e0",
+              "rule_ids": []
+            },
+            "apply_url": {
+              "source": "source field",
+              "evidence": "https://jobs.ashbyhq.com/notion/939da8ac-3f55-4e23-8b13-ed4867a8f4e0/application",
+              "rule_ids": []
+            },
+            "source_published_at": {
+              "source": "source field",
+              "evidence": "2026-11-25T20:53:40.125Z",
+              "rule_ids": []
+            },
+            "source_updated_at": {
+              "source": "source field",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "extracted_at": {
+              "source": "source field",
+              "evidence": "2026-12-02T08:33:57.858Z",
+              "rule_ids": []
+            },
+            "normalized_at": {
+              "source": "normalization clock",
+              "evidence": "2026-12-02T08:33:57.962Z",
+              "rule_ids": []
+            }
+          }
+        },
+        "fields": [
+          {
+            "field": "title_original",
+            "source": "Head of Global Security Assurance",
+            "extracted": "Head of Global Security Assurance",
+            "normalized": "Head of Global Security Assurance",
+            "pass": true
+          },
+          {
+            "field": "application_url",
+            "source": "https://jobs.ashbyhq.com/notion/939da8ac-3f55-4e23-8b13-ed4867a8f4e0/application",
+            "extracted": "https://jobs.ashbyhq.com/notion/939da8ac-3f55-4e23-8b13-ed4867a8f4e0/application",
+            "normalized": "https://jobs.ashbyhq.com/notion/939da8ac-3f55-4e23-8b13-ed4867a8f4e0/application",
+            "pass": true
+          },
+          {
+            "field": "source_published_at",
+            "source": "2026-11-25T20:53:40.125+00:00",
+            "extracted": "2026-11-25T20:53:40.125Z",
+            "normalized": "2026-11-25T20:53:40.125Z",
+            "pass": true
+          },
+          {
+            "field": "source_updated_at",
+            "source": null,
+            "extracted": null,
+            "normalized": null,
+            "pass": true
+          },
+          {
+            "field": "missing_salary",
+            "source": [],
+            "normalized": [],
+            "pass": true
+          },
+          {
+            "field": "safe_html",
+            "normalized_length": 12517,
+            "pass": true
+          }
+        ]
+      }
+    },
+    {
+      "company": "Prima",
+      "received": 88,
+      "extracted": 88,
+      "complete": true,
+      "sample": {
+        "external_id": "6938df9f-ef16-4afc-838f-39936127c139",
+        "title": "Agente de Retención (Seguros Auto)",
+        "location": "Madrid",
+        "normalized": {
+          "title": "Agente de Retención (Seguros Auto)",
+          "role": null,
+          "category": "Unclassified",
+          "seniority": "unknown",
+          "locations": [
+            {
+              "original_location": "Madrid",
+              "city": null,
+              "state_or_region": null,
+              "country": "Spain",
+              "country_code": "ES",
+              "location_type": "unknown",
+              "normalization_status": "needs_review"
+            }
+          ],
+          "workplace": "hybrid",
+          "remote": "unknown",
+          "employment": "unknown",
+          "contract": "permanent",
+          "hours": "unknown",
+          "salary": [
+            {
+              "min": 21000,
+              "max": 21000,
+              "currency": "EUR",
+              "period": "annual",
+              "location": null
+            }
+          ],
+          "status": "needs_review",
+          "version": "1.0.0:1",
+          "warnings": [
+            "City or state remains unresolved: Madrid",
+            "City or state remains unresolved: Madrid",
+            "City or state remains unresolved: Madrid",
+            "No reliable role rule matched; review the original title."
+          ],
+          "provenance": {
+            "title_normalized": {
+              "source": "title",
+              "evidence": "Agente de Retención (Seguros Auto)",
+              "rule_ids": []
+            },
+            "normalized_role": {
+              "source": "title",
+              "evidence": "Agente de Retención (Seguros Auto)",
+              "rule_ids": []
+            },
+            "job_category": {
+              "source": "role taxonomy",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "role_family": {
+              "source": "role taxonomy",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "seniority_level": {
+              "source": "job-specific metadata",
+              "evidence": "",
+              "rule_ids": []
+            },
+            "locations": {
+              "source": "job-specific location and office fields",
+              "evidence": "Madrid",
+              "rule_ids": []
+            },
+            "workplace_type": {
+              "source": "structured workplace",
+              "evidence": "hybrid",
+              "rule_ids": [
+                "seed-workplace-132"
+              ]
+            },
+            "remote_eligibility": {
+              "source": "explicit remote geography",
+              "evidence": "Madrid hybrid",
+              "rule_ids": []
+            },
+            "employment_type": {
+              "source": "employment_type_raw",
+              "evidence": "Permanent Employment",
+              "rule_ids": [
+                "seed-contract-125"
+              ]
+            },
+            "contract_type": {
+              "source": "explicit employment evidence",
+              "evidence": "Permanent Employment",
+              "rule_ids": [
+                "seed-contract-125"
+              ]
+            },
+            "working_hours_type": {
+              "source": "explicit employment evidence",
+              "evidence": "Permanent Employment",
+              "rule_ids": [
+                "seed-contract-125"
+              ]
+            },
+            "departments_normalized": {
+              "source": "source_departments",
+              "evidence": "Customer Care",
+              "rule_ids": []
+            },
+            "teams_normalized": {
+              "source": "job-specific team fields",
+              "evidence": "Customer Care Spain",
+              "rule_ids": []
+            },
+            "description_html_sanitized": {
+              "source": "description_html or description_text",
+              "evidence": "Explicit HTML tag, attribute and URL-scheme allowlist",
+              "rule_ids": []
+            },
+            "description_text": {
+              "source": "sanitized description",
+              "evidence": "Paragraph-preserving plain text",
+              "rule_ids": []
+            },
+            "salary_ranges": {
+              "source": "explicit compensation fields or job-specific metadata",
+              "evidence": "{\"min\":21000,\"max\":21000,\"currency\":\"EUR\",\"interval\":\"per-year-salary\"}",
+              "rule_ids": []
+            },
+            "source_job_url": {
+              "source": "source field",
+              "evidence": "https://jobs.eu.lever.co/prima/6938df9f-ef16-4afc-838f-39936127c139",
+              "rule_ids": []
+            },
+            "apply_url": {
+              "source": "source field",
+              "evidence": "https://jobs.eu.lever.co/prima/6938df9f-ef16-4afc-838f-39936127c139/apply",
+              "rule_ids": []
+            },
+            "source_published_at": {
+              "source": "source field",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "source_updated_at": {
+              "source": "source field",
+              "evidence": null,
+              "rule_ids": []
+            },
+            "extracted_at": {
+              "source": "source field",
+              "evidence": "2026-12-02T08:33:57.968Z",
+              "rule_ids": []
+            },
+            "normalized_at": {
+              "source": "normalization clock",
+              "evidence": "2026-12-02T08:33:57.999Z",
+              "rule_ids": []
+            }
+          }
+        },
+        "fields": [
+          {
+            "field": "title_original",
+            "source": "Agente de Retención (Seguros Auto)",
+            "extracted": "Agente de Retención (Seguros Auto)",
+            "normalized": "Agente de Retención (Seguros Auto)",
+            "pass": true
+          },
+          {
+            "field": "application_url",
+            "source": "https://jobs.eu.lever.co/prima/6938df9f-ef16-4afc-838f-39936127c139/apply",
+            "extracted": "https://jobs.eu.lever.co/prima/6938df9f-ef16-4afc-838f-39936127c139/apply",
+            "normalized": "https://jobs.eu.lever.co/prima/6938df9f-ef16-4afc-838f-39936127c139/apply",
+            "pass": true
+          },
+          {
+            "field": "source_published_at",
+            "source": null,
+            "extracted": null,
+            "normalized": null,
+            "pass": true
+          },
+          {
+            "field": "source_updated_at",
+            "source": null,
+            "extracted": null,
+            "normalized": null,
+            "pass": true
+          },
+          {
+            "field": "missing_salary",
+            "source": [
+              {
+                "min": 21000,
+                "max": 21000,
+                "currency": "EUR",
+                "period": "annual",
+                "location": null
+              }
+            ],
+            "normalized": [
+              {
+                "min": 21000,
+                "max": 21000,
+                "currency": "EUR",
+                "period": "annual",
+                "location": null
+              }
+            ],
+            "pass": true
+          },
+          {
+            "field": "safe_html",
+            "normalized_length": 4094,
+            "pass": true
+          }
+        ]
+      }
+    }
+  ]
+}

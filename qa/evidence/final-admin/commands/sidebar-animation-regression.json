@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/admin-foundation.spec.ts --grep sidebar animation|collapsed sidebar|sidebar preference",
+  "started_at": "2026-12-03T14:30:25.968Z",
+  "completed_at": "2026-12-03T14:30:44.083Z",
+  "duration_ms": 18115,
+  "exit_code": 0,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0
+}

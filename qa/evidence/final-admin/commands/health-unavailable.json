@@ -1,0 +1,10 @@
+{
+  "command": "node scripts/sync-health.mjs",
+  "started_at": "2026-12-03T02:42:06.962Z",
+  "completed_at": "2026-12-03T02:42:07.085Z",
+  "duration_ms": 123,
+  "exit_code": 1,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0
+}

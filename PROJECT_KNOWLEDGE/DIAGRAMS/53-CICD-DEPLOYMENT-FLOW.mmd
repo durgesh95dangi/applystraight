@@ -1,0 +1,15 @@
+flowchart LR
+ code["Reviewed code change"]:::infra --> lint["Local lint and type checks"]:::service
+ lint --> tests["Isolated regression and runtime verification"]:::service
+ tests --> build["Build and packaging dry run"]:::service
+ build --> approval{Explicit release approval and verified backup?}:::service
+ approval -->|No| stop["Do not deploy"]:::error
+ approval -->|Yes - future| future["Hosted migration and release - NOT EXECUTED"]:::infra
+ future --> health["Production smoke and rollback gate - unverified"]:::infra
+ classDef ui fill:#e7f0ff,stroke:#4d7ec4,color:#111;
+ classDef service fill:#f0e8fc,stroke:#8d72ab,color:#111;
+ classDef external fill:#fff0e1,stroke:#bc8650,color:#111;
+ classDef db fill:#e4f3e8,stroke:#62a47c,color:#111;
+ classDef worker fill:#fff4d5,stroke:#c2a45b,color:#111;
+ classDef error fill:#fbe7e7,stroke:#bd6b6b,color:#111;
+ classDef infra fill:#eceff2,stroke:#87929d,color:#111;

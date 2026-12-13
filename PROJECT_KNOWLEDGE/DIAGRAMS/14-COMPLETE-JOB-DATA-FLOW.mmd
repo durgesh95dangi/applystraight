@@ -1,0 +1,23 @@
+flowchart TB
+ careers["Official career page identifies board"]:::external --> config["Verified board config"]:::service
+ config --> ats["Public ATS API"]:::external
+ ats --> extract["extractJobs and adapter validation"]:::service
+ extract --> admission{"Known identity or both active posting date and enabled role match?"}
+ admission -->|Yes| normal["Normalizer.normalizeJob"]:::service
+ admission -->|No| excluded["Count as excluded"]:::service
+ normal --> store["Idempotent transactional ingestion"]:::service
+ store --> source[(jobs - locations - salaries - private payload)]:::db
+ source --> effective["resolveEffectiveJob plus active overrides"]:::service
+ effective --> publish["Publication and quality policy"]:::service
+ publish --> eligible["Public eligibility"]:::service
+ eligible --> search["Search and matching"]:::service
+ search --> card["JobCard and JobDetailPage"]:::ui
+ card --> employer["Official employer application"]:::external
+ extract --> partial["Partial or failed snapshot - no missing-job closure"]:::error
+ classDef ui fill:#e7f0ff,stroke:#4d7ec4,color:#111;
+ classDef service fill:#f0e8fc,stroke:#8d72ab,color:#111;
+ classDef external fill:#fff0e1,stroke:#bc8650,color:#111;
+ classDef db fill:#e4f3e8,stroke:#62a47c,color:#111;
+ classDef worker fill:#fff4d5,stroke:#c2a45b,color:#111;
+ classDef error fill:#fbe7e7,stroke:#bd6b6b,color:#111;
+ classDef infra fill:#eceff2,stroke:#87929d,color:#111;

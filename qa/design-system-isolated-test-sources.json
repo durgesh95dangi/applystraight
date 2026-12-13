@@ -1,0 +1,12 @@
+{
+  "canonical_test": "tests/customer-completion.spec.ts",
+  "canonical_sha256": "a9f993c5c584302a34dd404b8c4cac9b13b728f666dbda06ac4078a4980eae71",
+  "isolated_sha256": "6be781b7c4110bf8433b81a9288d1837ce81edb0311d896fa81fea5999c8fc4c",
+  "changes": [
+    "Application test port 5174 -> 5194",
+    "Database test port 55434 -> 55454",
+    "Mail test port 8026 -> 8046",
+    "Sibling-directory imports in temporary server copy"
+  ],
+  "same_test_assertions": true
+}

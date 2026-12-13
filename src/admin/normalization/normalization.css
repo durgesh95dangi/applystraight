@@ -1,0 +1,163 @@
+@reference "../../theme.css";
+.norm-tabs {
+  @apply flex;
+  @apply flex-wrap;
+  gap: var(--dimension-25) var(--dimension-21);
+  padding: 0;
+  margin-bottom: var(--dimension-8);
+  border-bottom: var(--dimension-3) solid var(--adm-border);
+}
+.norm-tabs button {
+  white-space: nowrap;
+  padding: var(--dimension-9) var(--dimension-25);
+  margin-bottom: var(--dimension-4);
+  border: 0;
+  border-bottom: var(--dimension-1) solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--adm-muted);
+}
+.norm-tabs [aria-selected="true"] {
+  background: transparent;
+  color: var(--adm-accent);
+  border-bottom-color: var(--adm-accent);
+  font-weight: var(--weight-600);
+}
+.norm-columns {
+  @apply grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dimension-20);
+}
+.norm-form,
+.norm-filters {
+  @apply flex;
+  @apply flex-wrap;
+  gap: var(--dimension-19);
+  margin: var(--dimension-38) 0;
+  align-items: end;
+}
+.norm-form label,
+.norm-filters label {
+  @apply grid;
+  gap: var(--dimension-31);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  min-width: 0;
+}
+.norm-form label {
+  flex: 1 1 var(--dimension-94);
+}
+.norm-form .norm-wide {
+  flex-basis: 100%;
+}
+.norm-form input,
+.norm-form select,
+.norm-form textarea,
+.norm-filters input,
+.norm-filters select {
+  width: 100%;
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-30);
+  padding: var(--dimension-62) var(--dimension-27);
+  background: var(--adm-surface);
+  color: var(--adm-text);
+  min-width: 0;
+}
+.norm-form textarea {
+  min-height: var(--dimension-91);
+}
+.norm-config-list {
+  max-height: var(--dimension-141);
+  overflow: auto;
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-68);
+}
+.norm-config-row {
+  @apply flex;
+  @apply items-center;
+  @apply justify-between;
+  gap: var(--dimension-19);
+  padding: var(--dimension-24);
+  border-bottom: var(--dimension-3) solid var(--adm-border);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  overflow-wrap: anywhere;
+}
+.norm-config-row small {
+  display: block;
+  color: var(--adm-muted);
+}
+.norm-status {
+  padding: var(--dimension-24) var(--dimension-38);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-68);
+  margin: var(--dimension-19) 0;
+}
+.norm-preview {
+  margin-top: var(--dimension-20);
+  min-width: 0;
+}
+.norm-preview .cmp-table {
+  min-width: var(--dimension-142);
+  table-layout: auto;
+}
+.norm-preview .cmp-table th,
+.norm-preview .cmp-table td {
+  max-width: var(--dimension-99);
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+.norm-preview h3,
+.norm-detail h4 {
+  margin: var(--dimension-48) 0 var(--dimension-9);
+}
+.norm-detail {
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-112);
+  padding: var(--dimension-48);
+  margin-top: var(--dimension-48);
+  overflow-wrap: anywhere;
+}
+.norm-detail dl div {
+  margin: var(--dimension-42) 0;
+}
+.norm-detail dt {
+  color: var(--adm-muted);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+  margin-top: var(--dimension-9);
+}
+.norm-description {
+  line-height: var(--line-height-prose);
+  overflow-wrap: anywhere;
+}
+.norm-description ul,
+.norm-description ol {
+  padding-left: var(--dimension-20);
+  list-style: revert;
+}
+.norm-description table {
+  display: block;
+  max-width: 100%;
+  overflow: auto;
+}
+.norm-detail pre,
+.norm-source {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+  max-height: var(--dimension-125);
+  overflow: auto;
+}
+.norm-detail ul {
+  padding-left: var(--dimension-21);
+  list-style: disc;
+}
+@media (max-width: 900px) {
+  .norm-columns {
+    grid-template-columns: 1fr;
+  }
+}

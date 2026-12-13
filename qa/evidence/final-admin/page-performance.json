@@ -1,0 +1,182 @@
+[
+  {
+    "path": "/admin/companies/2e622778-d91f-4357-906e-97b841c401ad?tab=ats",
+    "load_ms": 520
+  },
+  {
+    "path": "/admin/companies/a56f3522-d685-40e3-8eee-b1157782104b?tab=ats",
+    "load_ms": 531
+  },
+  {
+    "path": "/admin/companies/e09b92ee-95e5-4e50-99a4-80f3f842991c?tab=ats",
+    "load_ms": 1020
+  },
+  {
+    "path": "/admin/companies/c5e6bba8-a14b-43b8-8d6d-26b26de4cf8a?tab=ats",
+    "load_ms": 1027
+  },
+  {
+    "path": "/admin/jobs/006d57ca-ce83-4a32-9e25-ba453efd4d82",
+    "load_ms": 973
+  },
+  {
+    "path": "/admin/jobs/new?company_id=2e622778-d91f-4357-906e-97b841c401ad",
+    "load_ms": 1055
+  },
+  {
+    "path": "/admin/sync?board=ce1c21fb-1be3-4e7f-a5d2-13d049052f26",
+    "load_ms": 497
+  },
+  {
+    "path": "/admin/dashboard",
+    "load_ms": 461
+  },
+  {
+    "path": "/admin/sync?tab=History&board_id=ce1c21fb-1be3-4e7f-a5d2-13d049052f26",
+    "load_ms": 458
+  },
+  {
+    "path": "/admin/sync?board=68edfc20-c0f6-4602-bf82-fe2d9f75e7f6",
+    "load_ms": 1032
+  },
+  {
+    "path": "/admin/dashboard",
+    "load_ms": 505
+  },
+  {
+    "path": "/admin/sync?tab=History&board_id=68edfc20-c0f6-4602-bf82-fe2d9f75e7f6",
+    "load_ms": 472
+  },
+  {
+    "path": "/admin/sync?board=8698849f-3f26-4b27-b7aa-422b8a3ebe24",
+    "load_ms": 530
+  },
+  {
+    "path": "/admin/dashboard",
+    "load_ms": 451
+  },
+  {
+    "path": "/admin/sync?tab=History&board_id=8698849f-3f26-4b27-b7aa-422b8a3ebe24",
+    "load_ms": 442
+  },
+  {
+    "path": "/admin/sync?board=244f0ef2-0fc8-4573-acf3-2c7ce6a126f8",
+    "load_ms": 525
+  },
+  {
+    "path": "/admin/dashboard",
+    "load_ms": 490
+  },
+  {
+    "path": "/admin/sync?tab=History&board_id=244f0ef2-0fc8-4573-acf3-2c7ce6a126f8",
+    "load_ms": 417
+  },
+  {
+    "path": "/admin/companies/import",
+    "load_ms": 519
+  },
+  {
+    "path": "/admin/dashboard",
+    "load_ms": 493
+  },
+  {
+    "path": "/admin/companies/import/7725e641-07ee-4456-a668-ce8cbcbfb260",
+    "load_ms": 446
+  },
+  {
+    "path": "/admin/dashboard",
+    "load_ms": 598
+  },
+  {
+    "path": "/admin/companies",
+    "load_ms": 405
+  },
+  {
+    "path": "/admin/jobs",
+    "load_ms": 444
+  },
+  {
+    "path": "/admin/integrations",
+    "load_ms": 472
+  },
+  {
+    "path": "/admin/sync",
+    "load_ms": 421
+  },
+  {
+    "path": "/admin/normalization",
+    "load_ms": 442
+  },
+  {
+    "path": "/admin/monitoring",
+    "load_ms": 423
+  },
+  {
+    "path": "/admin/users",
+    "load_ms": 945
+  },
+  {
+    "path": "/admin/audit-logs",
+    "load_ms": 464
+  },
+  {
+    "path": "/admin/settings",
+    "load_ms": 429
+  },
+  {
+    "path": "/admin/monitoring?tab=Overview",
+    "load_ms": 435
+  },
+  {
+    "path": "/admin/monitoring?tab=Providers",
+    "load_ms": 403
+  },
+  {
+    "path": "/admin/monitoring?tab=Queue",
+    "load_ms": 427
+  },
+  {
+    "path": "/admin/monitoring?tab=Workers",
+    "load_ms": 434
+  },
+  {
+    "path": "/admin/monitoring?tab=Freshness",
+    "load_ms": 426
+  },
+  {
+    "path": "/admin/monitoring?tab=Quality",
+    "load_ms": 418
+  },
+  {
+    "path": "/admin/monitoring?tab=Imports",
+    "load_ms": 424
+  },
+  {
+    "path": "/admin/monitoring?tab=Alerts",
+    "load_ms": 426
+  },
+  {
+    "path": "/admin/companies",
+    "load_ms": 467
+  },
+  {
+    "path": "/admin/companies",
+    "load_ms": 446
+  },
+  {
+    "path": "/admin/companies",
+    "load_ms": 430
+  },
+  {
+    "path": "/admin/companies",
+    "load_ms": 448
+  },
+  {
+    "path": "/admin/companies",
+    "load_ms": 436
+  },
+  {
+    "path": "/admin/companies",
+    "load_ms": 449
+  }
+]

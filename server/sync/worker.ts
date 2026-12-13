@@ -1,0 +1,834 @@
+// Node-only. This module is intentionally outside the web request dependency graph.
+import { randomUUID } from "node:crypto";
+import type { Pool, PoolClient } from "pg";
+import { PgBoss, type JobWithMetadata } from "pg-boss";
+import { createSyncRepository, event } from "./repository.ts";
+import { createBoardRepository } from "../ats/repository.ts";
+import { importLookup } from "../ats/extraction/import-lookup.ts";
+import { extractJobs } from "../ats/extraction/engine.ts";
+import type { AtsFetch } from "../ats/http.ts";
+import { createNormalizationRepository } from "../normalization/repository.ts";
+import { Normalizer } from "../normalization/engine.ts";
+import { createJobRepository } from "../jobs/repository.ts";
+import { refreshEffectiveJobs } from "../jobs/effective.ts";
+import type { RunContext } from "../jobs/runs.ts";
+import type { SyncSettings } from "../../src/shared/sync.ts";
+import { createOperationsWorker } from "../imports/worker.ts";
+import { createMonitoringRepository } from "../monitoring/repository.ts";
+import { withProviderSlot } from "../ats/provider-slots.ts";
+import { createClassificationWorker } from "../intelligence/worker.ts";
+import { connectGuarded } from "../pg-client.ts";
+import { createListingIndex } from "../jobs/listings.ts";
+import { publicationRequirementSql } from "../jobs/publication-rules.ts";
+export const queueName = "board-sync";
+type Task = JobWithMetadata<{ run_id: string }>;
+export async function fence(client: PoolClient, id: string, token: string) {
+  await client.query(
+    "select set_config('directapply.sync_run_id',$1,true),set_config('directapply.sync_token',$2,true)",
+    [id, token],
+  );
+  await client.query("select directapply_auth.assert_sync_lease()");
+}
+export function createSyncWorker(
+  pool: Pool,
+  fetcher: AtsFetch = fetch,
+  checkpoints: {
+    checkpoint?: (name: string, id: string) => Promise<void>;
+  } = {},
+) {
+  const repository = createSyncRepository(pool),
+    workerId = randomUUID();
+  const boss = new PgBoss({
+    db: { executeSql: (sql, values) => pool.query(sql, values) },
+    schema: "directapply_queue",
+    migrate: false,
+    createSchema: false,
+    schedule: false,
+    supervise: true,
+    superviseIntervalSeconds: 10,
+  });
+  boss.on("error", () =>
+    console.error(
+      JSON.stringify({
+        event: "sync.queue_error",
+        worker_id: workerId,
+        code: "QUEUE_ERROR",
+      }),
+    ),
+  );
+  const running = new Map<string, { task: Task; token: string }>();
+  const operations = createOperationsWorker(pool, boss, workerId, fetcher),
+    monitoring = createMonitoringRepository(pool);
+  const classification = createClassificationWorker(pool, boss);
+  const listings = createListingIndex(pool);
+  let lastMonitoring = 0,
+    lastTierRefresh = 0;
+  let stopping = false;
+  async function start(kind = "worker") {
+    await boss.start();
+    await pool.query("insert into public.sync_workers(id,kind) values($1,$2)", [
+      workerId,
+      kind,
+    ]);
+    await event(pool, "worker.started", null, workerId);
+  }
+  async function heartbeat() {
+    await operations.heartbeat();
+    await pool.query(
+      "update public.sync_workers set heartbeat_at=clock_timestamp() where id=$1",
+      [workerId],
+    );
+    for (const [id, { task, token }] of running) {
+      const lease = (
+        await pool.query(
+          "select 1 from public.sync_runs where id=$1 and lease_token=$2 and status='running' and not cancel_requested and lease_expires_at>clock_timestamp()",
+          [id, token],
+        )
+      ).rowCount;
+      if (!lease) {
+        await boss.fail(queueName, task, { code: "LEASE_LOST" });
+        continue;
+      }
+      const touched = await boss.touch(queueName, task);
+      if (!touched.affected) continue;
+      await pool.query(
+        "update public.sync_runs set lease_expires_at=clock_timestamp()+interval '60 seconds' where id=$1 and lease_token=$2 and status='running' and not cancel_requested and lease_expires_at>clock_timestamp()",
+        [id, token],
+      );
+    }
+  }
+  async function dispatch() {
+    // An intent and its native queue job commit together; a restart can safely replay.
+    const { client, guard } = await connectGuarded(pool);
+    let open = false;
+    try {
+      await client.query("begin");
+      open = true;
+      await client.query("set local statement_timeout='15s'");
+      const intents = (
+        await client.query(
+          "select * from public.sync_runs where enqueued_at is null and status='pending' order by priority desc,scheduled_at limit 100 for update skip locked",
+        )
+      ).rows;
+      const cfg = (await repository.settings()).configuration;
+      for (const row of intents) {
+        if (row.cancel_requested) {
+          await client.query(
+            "update public.sync_runs set status='cancelled',completed_at=clock_timestamp() where id=$1",
+            [row.id],
+          );
+          continue;
+        }
+        await boss.send(
+          queueName,
+          { run_id: row.id },
+          {
+            id: row.id,
+            singletonKey: row.board_id,
+            priority: row.priority,
+            group: { id: row.provider },
+            retryLimit: cfg.max_attempts - 1,
+            retryDelay: cfg.retry_first_minutes * 60,
+            retryBackoff: true,
+            retryDelayMax: cfg.retry_third_minutes * 60,
+            expireInSeconds: 180,
+            heartbeatSeconds: 60,
+            deleteAfterSeconds: cfg.retention_days * 86400,
+            retentionSeconds: cfg.retention_days * 86400,
+            db: { executeSql: (sql, values) => client.query(sql, values) },
+          },
+        );
+        await client.query(
+          "update public.sync_runs set enqueued_at=clock_timestamp(),max_attempts=$2 where id=$1",
+          [row.id, cfg.max_attempts],
+        );
+      }
+      await client.query("commit");
+      open = false;
+    } finally {
+      await guard.release(open);
+    }
+    // Native pg-boss state is authoritative for queue recovery/settlement.
+    await pool.query(
+      "update public.sync_runs r set status=case when j.state='failed' then 'failed' when j.state='cancelled' then 'cancelled' else 'retry' end,completed_at=case when j.state in ('failed','cancelled') then clock_timestamp() else null end,error_code=case when j.state='failed' then coalesce(r.error_code,'WORKER_LOST') else r.error_code end from directapply_queue.job j where r.id=j.id and j.name='board-sync' and r.status in ('running','retry','pending') and j.state in ('retry','failed','cancelled') and (r.lease_expires_at is null or r.lease_expires_at<clock_timestamp())",
+    );
+    const cancelled = (
+      await pool.query(
+        "select r.id from public.sync_runs r where r.cancel_requested and r.status in ('pending','retry') and r.enqueued_at is not null",
+      )
+    ).rows;
+    for (const row of cancelled) {
+      await boss.cancel(queueName, row.id);
+      await pool.query(
+        "update public.sync_runs set status='cancelled',completed_at=clock_timestamp() where id=$1 and status in ('pending','retry')",
+        [row.id],
+      );
+    }
+    // A lost process may leave an ingestion lease behind until native recovery.
+    await pool.query(
+      "update public.job_ingestion_runs i set status=case when i.new_jobs+i.updated_jobs+i.unchanged_jobs>0 then 'partial' else 'failed' end,completed_at=clock_timestamp(),error_code='WORKER_LOST' from public.sync_runs r where i.sync_run_id=r.id and i.status='running' and r.status in ('retry','failed','cancelled')",
+    );
+  }
+  async function retain() {
+    await operations.retain();
+    const monitorConfiguration = await monitoring.configuration();
+    if (
+      Date.now() - lastMonitoring >
+      monitorConfiguration.monitor_poll_seconds * 1000
+    ) {
+      await monitoring.sample();
+      lastMonitoring = Date.now();
+    }
+    const config = (await repository.settings()).configuration;
+    // Job deletion is disabled (11 Dec 2026, Durga): jobs are kept and closed by
+    // disappearance only. Do not re-enable prune_expired_jobs without approval.
+    try {
+      // Taxonomy changes reclassify stored listing titles (no re-scrape needed).
+      await listings.reclassify();
+      if (Date.now() - lastTierRefresh > 6 * 3_600_000) {
+        await pool.query("select directapply_auth.refresh_company_tiers()");
+        lastTierRefresh = Date.now();
+      }
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: "listings.maintenance_failed",
+          worker_id: workerId,
+          code: (error as Error).message.slice(0, 200),
+        }),
+      );
+    }
+    for (const table of [
+      "sync_events",
+      "sync_observations",
+      "sync_job_results",
+    ]) {
+      const condition =
+        table === "sync_events"
+          ? "created_at<clock_timestamp()-make_interval(days=>$1) and (run_id is null or exists(select 1 from public.sync_runs r where r.id=run_id and r.status not in ('pending','running','retry')))"
+          : "exists(select 1 from public.sync_runs r where r.id=run_id and r.completed_at<clock_timestamp()-make_interval(days=>$1) and r.status not in ('pending','running','retry'))";
+      await pool.query(
+        `delete from public.${table} where ctid in(select ctid from public.${table} where ${condition} limit 1000)`,
+        [config.log_retention_days],
+      );
+    }
+  }
+  async function claim(config: SyncSettings) {
+    const { client, guard } = await connectGuarded(pool);
+    let open = false;
+    try {
+      await client.query("begin");
+      open = true;
+      await client.query("select pg_advisory_xact_lock(681430131)");
+      if (
+        stopping ||
+        (
+          await client.query(
+            "select ((select count(*) from public.sync_runs where status='running' and lease_expires_at>clock_timestamp())+(select count(*) from public.admin_tasks where status='running' and lease_expires_at>clock_timestamp()))::int n",
+          )
+        ).rows[0].n >= config.concurrency
+      ) {
+        await client.query("commit");
+        open = false;
+        return null;
+      }
+      const tasks = await boss.fetch<{ run_id: string }>(queueName, {
+        batchSize: 1,
+        includeMetadata: true,
+        groupConcurrency: config.provider_concurrency,
+        db: { executeSql: (sql, values) => client.query(sql, values) },
+      });
+      const task = tasks[0];
+      if (!task) {
+        await client.query("commit");
+        open = false;
+        return null;
+      }
+      if (task.data?.run_id !== task.id) throw new Error("INVALID_TASK");
+      const token = randomUUID(),
+        row = (
+          await client.query(
+            "update public.sync_runs set status='running',worker_id=$2,lease_token=$3,lease_expires_at=clock_timestamp()+interval '60 seconds',attempt=$4,started_at=coalesce(started_at,clock_timestamp()) where id=$1 returning *",
+            [task.id, workerId, token, task.retryCount + 1],
+          )
+        ).rows[0];
+      await event(client, "task.started", task.id, workerId);
+      await client.query("commit");
+      open = false;
+      return { task, token, row };
+    } finally {
+      await guard.release(open);
+    }
+  }
+  async function settle(
+    id: string,
+    token: string,
+    task: Task,
+    status: string,
+    complete: boolean,
+  ) {
+    const { client, guard } = await connectGuarded(pool);
+    let open = false;
+    try {
+      await client.query("begin");
+      open = true;
+      await fence(client, id, token);
+      const row = (
+        await client.query(
+          "select * from public.sync_runs where id=$1 for update",
+          [id],
+        )
+      ).rows[0];
+      await client.query(
+        "update public.job_ingestion_runs set status=$2,completed_at=clock_timestamp(),duration_ms=greatest(0,extract(epoch from clock_timestamp()-started_at)*1000)::int where id=$1",
+        [row.ingestion_run_id, status],
+      );
+      const done = await boss.complete(queueName, task, null, {
+        db: { executeSql: (sql, values) => client.query(sql, values) },
+      });
+      if (!done.affected) throw new Error("LEASE_LOST");
+      await client.query(
+        "update public.sync_runs set status=$3,completed_at=clock_timestamp(),error_code=null where id=$1 and lease_token=$2",
+        [id, token, status],
+      );
+      await client.query(
+        "update public.sync_board_settings set last_completed_at=clock_timestamp(),last_success_at=case when $2 then clock_timestamp() else last_success_at end,last_complete_snapshot_at=case when $2 then clock_timestamp() else last_complete_snapshot_at end,consecutive_failures=0,consecutive_empty=case when $3=0 then consecutive_empty+1 else 0 end where board_id=$1",
+        [row.board_id, complete, row.observed_count],
+      );
+      await client.query(
+        "update public.sync_workers set completed=completed+1 where id=$1",
+        [workerId],
+      );
+      await event(client, "task.completed", id, workerId);
+      await client.query("commit");
+      open = false;
+    } finally {
+      await guard.release(open);
+    }
+  }
+  async function reconcile(
+    context: RunContext,
+    ids: string[],
+    complete: boolean,
+    config: SyncSettings,
+    policy: string,
+  ) {
+    const { client, guard } = await connectGuarded(pool);
+    let open = false;
+    try {
+      await client.query("begin");
+      open = true;
+      await fence(client, context.sync!.id, context.sync!.token);
+      const run = (
+        await client.query(
+          "select * from public.sync_runs where id=$1 for update",
+          [context.sync!.id],
+        )
+      ).rows[0];
+      if (run.reconciled_at) {
+        await client.query("commit");
+        open = false;
+        return;
+      }
+      const eligibility = (
+        await client.query(
+          "select b.version,b.is_enabled,b.connection_status,c.status from public.company_boards b join public.companies c on c.id=b.company_id where b.id=$1 for share of b,c",
+          [context.board.id],
+        )
+      ).rows[0];
+      if (
+        !eligibility?.is_enabled ||
+        eligibility.connection_status !== "connected" ||
+        eligibility.status !== "active" ||
+        eligibility.version !== context.board.version
+      )
+        throw new Error("SOURCE_CHANGED");
+      if (
+        (
+          await client.query(
+            "select max(version)::integer v from public.normalization_rule_versions",
+          )
+        ).rows[0].v !== run.processing_version
+      )
+        throw new Error("NORMALIZATION_CHANGED");
+      await client.query(
+        "insert into public.sync_observations(run_id,external_job_id) select $1,unnest($2::text[]) on conflict do nothing",
+        [run.id, ids],
+      );
+      // Even invalid content with a trustworthy identity is an observation, never an absence.
+      const seen = (
+        await client.query(
+          "update public.jobs set consecutive_missing=0,first_missing_at=null,last_missing_at=null,last_seen_sync_run_id=$1 where board_id=$2 and external_job_id=any($3::text[]) returning id",
+          [run.id, context.board.id, ids],
+        )
+      ).rows.map((r) => r.id);
+      let missing: string[] = [],
+        closed: string[] = [],
+        anomaly = false;
+      if (complete) {
+        missing = (
+          await client.query(
+            "update public.jobs set consecutive_missing=consecutive_missing+1,first_missing_at=coalesce(first_missing_at,clock_timestamp()),last_missing_at=clock_timestamp(),last_missing_sync_run_id=$1 where board_id=$2 and source_status='active' and external_job_id<>all($3::text[]) and last_missing_sync_run_id is distinct from $1 returning id",
+            [run.id, context.board.id, ids],
+          )
+        ).rows.map((r) => r.id);
+        const total = (
+          await client.query(
+            "select count(*)::int n from public.jobs where board_id=$1 and source_status='active'",
+            [context.board.id],
+          )
+        ).rows[0].n;
+        anomaly =
+          missing.length > 0 &&
+          ((ids.length === 0 && config.empty_snapshot_protection) ||
+            (missing.length * 100) / Math.max(1, total) >=
+              config.mass_closure_percent);
+        const approval = (
+          await client.query(
+            "select anomaly_ids,anomaly_approved_at from public.sync_runs where board_id=$1 and anomaly_approved_at>clock_timestamp()-interval '24 hours' and scheduled_at<(select scheduled_at from public.sync_runs where id=$2) order by anomaly_approved_at desc limit 1",
+            [context.board.id, run.id],
+          )
+        ).rows[0];
+        const allowed = anomaly
+          ? missing.filter((id) => approval?.anomaly_ids.includes(id))
+          : missing;
+        closed = (
+          await client.query(
+            "update public.jobs set source_status='closed',closed_at=clock_timestamp(),closure_reason='missing_from_confirmed_complete_snapshots' where id=any($1::uuid[]) and consecutive_missing>=$2 and first_missing_at<=clock_timestamp()-make_interval(hours=>$3) and ($4::timestamptz is null or first_missing_at<=$4) returning id",
+            [
+              allowed,
+              config.missing_confirmations,
+              config.missing_hours,
+              anomaly ? (approval?.anomaly_approved_at ?? null) : null,
+            ],
+          )
+        ).rows.map((r) => r.id);
+        if (closed.length)
+          await client.query(
+            "insert into public.job_activity_logs(job_id,actor_type,action,sync_run_id,worker_id) select unnest($1::uuid[]),'system','sync.closed',$2,$3",
+            [closed, run.id, workerId],
+          );
+      }
+      await refreshEffectiveJobs(client, [...seen, ...closed]);
+      let published: string[] = [];
+      if (policy === "auto") {
+        await client.query(
+          "select set_config('directapply.job_operation','sync_publish',true)",
+        );
+        // Completeness rule: any never-published, never-admin-edited draft on
+        // this board that has the required fields is published (not only jobs
+        // created by this run). Others stay draft with review warnings.
+        published = (
+          await client.query(
+            `update public.jobs j set visibility_status='published',published_at=clock_timestamp()
+               from public.job_effective_values e
+              where e.job_id=j.id and j.board_id=$1 and j.published_at is null and j.last_admin_modified_at is null and j.visibility_status='draft' and j.source_status='active' and j.effective_publication_valid and not j.admin_blocked and not j.duplicate_suppressed
+                and ${publicationRequirementSql(config.publication_requirements)}
+            returning j.id`,
+            [context.board.id],
+          )
+        ).rows.map((r) => r.id);
+        if (published.length)
+          await client.query(
+            "insert into public.job_activity_logs(job_id,actor_type,action,sync_run_id,worker_id) select unnest($1::uuid[]),'system','sync.published',$2,$3",
+            [published, run.id, workerId],
+          );
+      }
+      await client.query(
+        "update public.sync_runs set reconciled_at=case when $7 then clock_timestamp() else null end,missing_jobs=$2,closed_jobs=$3,anomaly=$4,anomaly_ids=$5,published_jobs=$6 where id=$1",
+        [
+          run.id,
+          missing.length,
+          closed.length,
+          anomaly,
+          anomaly ? missing : [],
+          published.length,
+          complete,
+        ],
+      );
+      await event(
+        client,
+        complete ? "snapshot.reconciled" : "snapshot.incomplete",
+        run.id,
+        workerId,
+        null,
+        anomaly ? "ANOMALY_REVIEW_REQUIRED" : null,
+      );
+      await client.query("commit");
+      open = false;
+    } finally {
+      await guard.release(open);
+    }
+  }
+  async function processTask(
+    item: NonNullable<Awaited<ReturnType<typeof claim>>>,
+    config: SyncSettings,
+  ) {
+    const { task, token, row } = item,
+      id = task.id,
+      { client: lock, guard: lockGuard } = await connectGuarded(pool);
+    let lockOpen = false;
+    running.set(id, { task, token });
+    const ensure = async () => {
+      lockGuard.assertHealthy();
+      // Keep the lock transaction active during multi-chunk work while preserving 240s dead-worker reaping.
+      await lock.query("select 1");
+      const r = (
+        await pool.query(
+          "select id from public.sync_runs where id=$1 and lease_token=$2 and status='running' and lease_expires_at>clock_timestamp() and not cancel_requested",
+          [id, token],
+        )
+      ).rows[0];
+      if (!r) throw new Error("CANCELLED_OR_LEASE_LOST");
+    };
+    let context: RunContext | undefined;
+    try {
+      await lock.query("begin");
+      lockOpen = true;
+      await lock.query("set local idle_in_transaction_session_timeout='240s'");
+      const acquired = (
+        await lock.query(
+          "select pg_try_advisory_xact_lock(681430117,hashtext($1)) locked",
+          [row.board_id],
+        )
+      ).rows[0].locked;
+      if (!acquired) throw new Error("BOARD_BUSY");
+      if (row.reconciled_at) {
+        await settle(id, token, task, "completed", true);
+        return;
+      }
+      await ensure();
+      const board = await createBoardRepository(pool).get(row.board_id),
+        bs = (
+          await pool.query(
+            "select s.*,coalesce(cs.enabled,false) effective_enabled from public.sync_board_settings s join public.company_boards b on b.id=s.board_id left join public.company_sync_schedules cs on cs.company_id=b.company_id where s.board_id=$1",
+            [row.board_id],
+          )
+        ).rows[0];
+      if (
+        !board.is_enabled ||
+        board.company_status !== "active" ||
+        board.connection_status !== "connected" ||
+        (row.trigger_type === "scheduled" && !bs.effective_enabled)
+      ) {
+        await pool.query(
+          "update public.sync_runs set status='skipped',error_code='SOURCE_INELIGIBLE',completed_at=clock_timestamp() where id=$1 and lease_token=$2",
+          [id, token],
+        );
+        await boss.complete(queueName, task);
+        return;
+      }
+      await pool.query(
+        "update public.sync_board_settings set last_started_at=clock_timestamp() where board_id=$1",
+        [row.board_id],
+      );
+      const { client, guard: irGuard } = await connectGuarded(pool);
+      let ir,
+        irOpen = false;
+      try {
+        await client.query("begin");
+        irOpen = true;
+        await client.query("select pg_advisory_xact_lock(681430120)");
+        await client.query(
+          "update public.job_ingestion_runs set status='partial',completed_at=clock_timestamp(),error_code='WORKER_LOST' where sync_run_id=$1 and status='running'",
+          [id],
+        );
+        await client.query(
+          "update public.job_ingestion_runs set status='failed',completed_at=clock_timestamp(),error_code='LEASE_EXPIRED' where board_id=$1 and status in ('pending','running') and lease_expires_at<clock_timestamp()",
+          [board.id],
+        );
+        if (
+          (
+            await client.query(
+              "select 1 from public.job_ingestion_runs where board_id=$1 and status in ('pending','running')",
+              [board.id],
+            )
+          ).rowCount
+        )
+          throw new Error("BOARD_BUSY");
+        ir = (
+          await client.query(
+            "insert into public.job_ingestion_runs(company_id,board_id,source_provider,trigger_type,status,sync_run_id) values($1,$2,$3,$4,'running',$5) returning id,lease_token",
+            [board.company_id, board.id, board.provider, row.trigger_type, id],
+          )
+        ).rows[0];
+        await client.query(
+          "update public.sync_runs set ingestion_run_id=$2 where id=$1",
+          [id, ir.id],
+        );
+        await client.query("commit");
+        irOpen = false;
+      } finally {
+        await irGuard.release(irOpen);
+      }
+      context = {
+        id: ir.id,
+        token: ir.lease_token,
+        actor: null,
+        board,
+        sync: { id, token },
+      };
+      const normalizer = new Normalizer(
+        (await createNormalizationRepository(pool).configuration()).snapshot,
+      );
+      await pool.query(
+        "update public.sync_runs set processing_version=$2 where id=$1 and lease_token=$3",
+        [id, normalizer.snapshot.version, token],
+      );
+      await event(pool, "extraction.started", id, workerId);
+      const lookup = importLookup(pool, board);
+      const extraction = await withProviderSlot(
+        pool,
+        board.provider,
+        config.provider_concurrency,
+        () =>
+          extractJobs(board, fetcher, {
+            timeoutMs: config.request_timeout_seconds * 1000,
+            greenhouseExistingIds: lookup.existingIds,
+            greenhouseKnownUpdatedAt: lookup.knownUpdatedAt,
+            greenhouseListingContext: lookup.listingContext,
+            needsPostingDate: lookup.needsPostingDate,
+          }),
+      );
+      await event(
+        pool,
+        "extraction.completed",
+        id,
+        workerId,
+        null,
+        extraction.error?.code ?? null,
+      );
+      if (extraction.incremental) {
+        const stats = extraction.incremental;
+        await event(
+          pool,
+          "extraction.incremental",
+          id,
+          workerId,
+          null,
+          `listed=${extraction.received ?? 0};new_in_window=${stats.new_in_window};outside_window=${stats.outside_window};unknown_date=${stats.unknown_date};tracked_unchanged_skipped=${stats.tracked_unchanged_skipped};indexed_no_role_skipped=${stats.indexed_no_role_skipped};tracked_refreshed=${stats.tracked_refreshed};detail_requests=${stats.detail_requests}`,
+        );
+      }
+      await ensure();
+      await pool.query(
+        "update public.sync_runs set source_records=$2,observed_count=$3,extracted_count=$4,snapshot_complete=$5,identity_complete=$6,warnings=$7,request_count=$9,response_bytes=$10,retrieval_ms=$11 where id=$1 and lease_token=$8",
+        [
+          id,
+          extraction.received,
+          new Set(extraction.observed_ids).size,
+          extraction.extracted,
+          extraction.snapshot_complete,
+          extraction.identity_complete,
+          JSON.stringify(extraction.warnings.slice(0, 20)),
+          token,
+          extraction.request_count,
+          extraction.response_bytes,
+          extraction.retrieval_ms,
+        ],
+      );
+      await pool.query(
+        "update public.job_ingestion_runs set source_records_received=$2,extracted_records=$3,normalization_version=$4,snapshot_complete=$5,excluded_records=$6,lease_expires_at=clock_timestamp()+interval '2 minutes' where id=$1",
+        [
+          ir.id,
+          extraction.received,
+          extraction.extracted,
+          normalizer.snapshot.version,
+          extraction.snapshot_complete,
+          extraction.excluded_records,
+        ],
+      );
+      // Thin index of every listed job (all roles), before role admission.
+      // A failure here must not block ingestion of admitted jobs.
+      try {
+        await listings.record(
+          board,
+          extraction.jobs,
+          extraction.observed_ids,
+          extraction.status === "success" &&
+            extraction.snapshot_complete &&
+            extraction.identity_complete,
+        );
+      } catch (error) {
+        await event(
+          pool,
+          "listings.failed",
+          id,
+          workerId,
+          null,
+          (error as Error).message.slice(0, 200),
+        );
+      }
+      await createJobRepository(pool).ingestJobs(
+        context,
+        extraction.jobs,
+        normalizer,
+        ensure,
+      );
+      await checkpoints.checkpoint?.("after_ingestion", id);
+      await event(pool, "normalization.completed", id, workerId);
+      await event(pool, "ingestion.completed", id, workerId);
+      await ensure();
+      const counts = (
+        await pool.query(
+          "select * from public.job_ingestion_runs where id=$1",
+          [ir.id],
+        )
+      ).rows[0];
+      await pool.query(
+        "update public.sync_runs set new_jobs=(select count(*) from public.sync_job_results where run_id=$1 and outcome='new'),updated_jobs=(select count(*) from public.sync_job_results where run_id=$1 and outcome='updated'),normalization_only_updates=(select count(*) from public.sync_job_results where run_id=$1 and outcome='normalization'),unchanged_jobs=(select count(*) from public.sync_job_results where run_id=$1 and outcome='unchanged'),skipped_jobs=$5,failed_jobs=$6 where id=$1 and lease_token=$7 and $2::int>=0 and $3::int>=0 and $4::int>=0",
+        [
+          id,
+          counts.new_jobs,
+          counts.updated_jobs,
+          counts.unchanged_jobs,
+          counts.skipped_jobs + extraction.skipped,
+          counts.failed_jobs,
+          token,
+        ],
+      );
+      // Mapping failures need not hide observations, but storage failures/configuration
+      // changes prevent a snapshot being used to close other records.
+      const complete =
+        extraction.snapshot_complete &&
+        extraction.identity_complete &&
+        counts.failed_jobs === 0 &&
+        counts.skipped_jobs === 0;
+      await pool.query(
+        "update public.sync_runs set snapshot_complete=$3 where id=$1 and lease_token=$2",
+        [id, token, complete],
+      );
+      if (extraction.status !== "failed")
+        await reconcile(
+          context,
+          [...new Set(extraction.observed_ids)],
+          complete,
+          config,
+          bs.publication_policy === "inherit"
+            ? config.publication_policy
+            : bs.publication_policy,
+        );
+      await checkpoints.checkpoint?.("after_reconciliation", id);
+      const partial = extraction.status !== "success" || !complete;
+      await pool.query(
+        "update public.job_ingestion_runs set status=$2,completed_at=clock_timestamp(),duration_ms=greatest(0,extract(epoch from clock_timestamp()-started_at)*1000)::int,error_code=$3 where id=$1",
+        [
+          ir.id,
+          partial ? "partial" : "completed",
+          extraction.error?.code ?? null,
+        ],
+      );
+      if (extraction.error)
+        throw Object.assign(new Error(extraction.error.code), {
+          retryAfterMs: extraction.error.retry_after_ms,
+        });
+      await ensure();
+      await settle(
+        id,
+        token,
+        task,
+        partial ? "partial" : "completed",
+        complete,
+      );
+    } catch (error) {
+      const candidate =
+        (error as { code?: string }).code ?? (error as Error).message;
+      const code = /^[A-Z][A-Z_]{1,59}$/.test(candidate)
+        ? candidate
+        : /^[0-9A-Z]{5}$/.test(candidate)
+          ? "DATABASE_" + candidate
+          : "SYNC_FAILED";
+      const current = (
+        await pool.query(
+          "select cancel_requested,lease_token from public.sync_runs where id=$1",
+          [id],
+        )
+      ).rows[0];
+      if (current?.lease_token === token) {
+        if (current.cancel_requested) {
+          await boss.cancel(queueName, task);
+          await pool.query(
+            "update public.sync_runs set status='cancelled',completed_at=clock_timestamp() where id=$1 and lease_token=$2",
+            [id, token],
+          );
+        } else {
+          const retry = task.retryCount < task.retryLimit;
+          await boss.fail(queueName, task, { code });
+          const delay = Math.max(
+            (error as { retryAfterMs?: number }).retryAfterMs ?? 0,
+            [
+              config.retry_first_minutes * 60000,
+              config.retry_second_minutes * 60000,
+              config.retry_third_minutes * 60000,
+            ][Math.min(task.retryCount, 2)] *
+              (0.9 + Math.random() * 0.2),
+          );
+          if (retry)
+            await pool.query(
+              "update directapply_queue.job set start_after=greatest(start_after,clock_timestamp()+$2*interval '1 millisecond') where name=$3 and id=$1 and state='retry'",
+              [id, delay, queueName],
+            );
+          await pool.query(
+            "update public.sync_runs set status=$3,error_code=$4,snapshot_complete=case when reconciled_at is null then false else snapshot_complete end,completed_at=case when $3='failed' then clock_timestamp() else null end,lease_expires_at=clock_timestamp() where id=$1 and lease_token=$2",
+            [id, token, retry ? "retry" : "failed", code],
+          );
+        }
+        if (context)
+          await pool.query(
+            "update public.job_ingestion_runs set status=case when new_jobs+updated_jobs+unchanged_jobs>0 then 'partial' else 'failed' end,error_code=$2,completed_at=clock_timestamp() where id=$1 and status='running'",
+            [context.id, code],
+          );
+        await pool.query(
+          "update public.sync_board_settings set last_completed_at=clock_timestamp(),last_failed_at=clock_timestamp(),consecutive_failures=consecutive_failures+1 where board_id=$1",
+          [row.board_id],
+        );
+        await pool.query(
+          "update public.sync_workers set failed=failed+1 where id=$1",
+          [workerId],
+        );
+        await event(pool, "task.failed", id, workerId, null, code);
+        if (task.retryCount < task.retryLimit)
+          await event(pool, "task.retry_scheduled", id, workerId, null, code);
+      }
+    } finally {
+      running.delete(id);
+      await lockGuard.release(lockOpen);
+    }
+  }
+  async function tick() {
+    await dispatch();
+    const config = (await repository.settings()).configuration;
+    const tasks: Promise<void>[] = [];
+    for (let i = 0; i < config.concurrency; i++) {
+      const item = await claim(config);
+      if (!item) break;
+      tasks.push(processTask(item, config));
+    }
+    await Promise.all(tasks);
+    await operations.tick();
+    await classification.tick();
+    return tasks.length;
+  }
+  async function stop() {
+    stopping = true;
+    await pool.query(
+      "update public.sync_workers set stopped_at=clock_timestamp() where id=$1",
+      [workerId],
+    );
+    await event(pool, "worker.stopped", null, workerId);
+    await boss.stop({ graceful: true, timeout: 30000 });
+  }
+  return {
+    workerId,
+    boss,
+    start,
+    heartbeat,
+    dispatch,
+    tick,
+    stop,
+    repository,
+    retain,
+    operations,
+    monitoring,
+    classification,
+  };
+}

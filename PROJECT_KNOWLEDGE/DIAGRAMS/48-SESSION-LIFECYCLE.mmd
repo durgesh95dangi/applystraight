@@ -1,0 +1,9 @@
+stateDiagram-v2
+ [*] --> Guest
+ Guest --> Authenticated: verified email and successful sign-in
+ Authenticated --> Authenticated: permitted refresh and live state checks
+ Authenticated --> Guest: logout or expiry or revocation
+ Authenticated --> Restricted: ban or verification restriction
+ Restricted --> Authenticated: authorized restoration and valid session
+ note right of Authenticated: Session duration 7 days, cookie caching disabled
+ note right of Guest: Password reset revokes sessions by configured policy

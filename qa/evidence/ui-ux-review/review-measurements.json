@@ -1,0 +1,141 @@
+{
+  "reviewed_at": "2026-12-03T04:34:29.169Z",
+  "companiesDesktop": {
+    "controlBlocks": [
+      {
+        "height": 104.8000030517578,
+        "top": 373.3000183105469
+      },
+      {
+        "height": 182.8000030517578,
+        "top": 598.7000122070312
+      }
+    ],
+    "pageHeight": 1221,
+    "tableTop": 781.5,
+    "targetsBelow44px": [
+      {
+        "height": 40,
+        "text": "Activate companiesDeactivate companiesQueue connection verificationEnable recurring synchronizationDisable recurring synchronizationChange synchronization frequencyQueue Sync Now"
+      },
+      {
+        "height": 40,
+        "text": "interval"
+      },
+      {
+        "height": 18,
+        "text": "confirmed"
+      },
+      {
+        "height": 34,
+        "text": "Apply company action"
+      },
+      {
+        "height": 40,
+        "text": "q"
+      },
+      {
+        "height": 40,
+        "text": "All statusesActiveInactive"
+      },
+      {
+        "height": 40,
+        "text": "industry"
+      },
+      {
+        "height": 40,
+        "text": "country"
+      },
+      {
+        "height": 40,
+        "text": "Any availabilityAvailableNot provided"
+      },
+      {
+        "height": 40,
+        "text": "Company nameRecently addedRecently updated"
+      },
+      {
+        "height": 40,
+        "text": "102550100"
+      },
+      {
+        "height": 34,
+        "text": "Apply filters"
+      },
+      {
+        "height": 34,
+        "text": "Reset"
+      },
+      {
+        "height": 13,
+        "text": "Select company Prima"
+      },
+      {
+        "height": 36,
+        "text": "Actions for Prima"
+      },
+      {
+        "height": 13,
+        "text": "Select company Notion"
+      },
+      {
+        "height": 36,
+        "text": "Actions for Notion"
+      },
+      {
+        "height": 13,
+        "text": "Select company Spotify"
+      },
+      {
+        "height": 36,
+        "text": "Actions for Spotify"
+      },
+      {
+        "height": 13,
+        "text": "Select company Cloudflare"
+      },
+      {
+        "height": 36,
+        "text": "Actions for Cloudflare"
+      },
+      {
+        "height": 34,
+        "text": "Previous"
+      },
+      {
+        "height": 34,
+        "text": "Next"
+      }
+    ],
+    "viewport": {
+      "height": 1000,
+      "width": 1440
+    }
+  },
+  "companiesMobile": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "tableTop": 1703,
+    "pageHeight": 2180
+  },
+  "dashboardDesktop": {
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "pageHeight": 4757
+  },
+  "dashboardMobile": {
+    "firstOverviewTop": 1747.550048828125,
+    "horizontalOverflow": false,
+    "pageHeight": 7816,
+    "viewport": {
+      "height": 844,
+      "width": 390
+    }
+  },
+  "keyboardCheck": "Tab from company search moves to labeled Status control",
+  "scope": "Visual/DOM spot review; not a full accessibility conformance audit; no app code/data edited"
+}

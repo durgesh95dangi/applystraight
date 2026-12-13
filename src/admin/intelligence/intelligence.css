@@ -1,0 +1,202 @@
+.ji-workspace,
+.ji-stack {
+  display: grid;
+  gap: var(--space-section);
+  min-width: 0;
+}
+.ji-form,
+.ji-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-field);
+}
+.ji-form label {
+  display: grid;
+  gap: var(--space-inline);
+  align-content: start;
+}
+.ji-full {
+  grid-column: 1 / -1;
+}
+.ji-toolbar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+.ji-toolbar label {
+  display: grid;
+  gap: var(--space-inline);
+  min-width: var(--filter-field-min-width);
+}
+.ji-toolbar > span:first-child {
+  margin-right: auto;
+}
+.ji-toolbar > .ji-search {
+  flex: 1;
+  max-width: var(--dimension-115);
+}
+.ji-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  height: auto;
+  justify-content: start;
+  margin-bottom: var(--space-4);
+}
+/* Secondary tools under the main tabs. */
+.ji-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: calc(var(--space-4) * -0.5) 0 var(--space-4);
+  font-size: var(--font-size-caption);
+  color: var(--muted-foreground);
+}
+.ji-more a {
+  color: var(--muted-foreground);
+  text-underline-offset: var(--dimension-2);
+}
+.ji-more a:hover,
+.ji-more a[aria-current="page"] {
+  color: var(--primary);
+  text-decoration: underline;
+}
+/* "How Job Intelligence works" steps on Start here. */
+.ji-start-steps {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  counter-reset: ji-step;
+}
+.ji-start-steps li {
+  display: grid;
+  gap: var(--space-inline);
+  padding-left: var(--space-4);
+  position: relative;
+  counter-increment: ji-step;
+}
+.ji-start-steps li::before {
+  content: counter(ji-step);
+  position: absolute;
+  left: 0;
+  font-weight: var(--weight-700);
+  color: var(--primary);
+}
+.ji-start-steps span {
+  color: var(--muted-foreground);
+}
+.ji-help {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+}
+.ji-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-inline);
+  margin-block: var(--space-4);
+}
+.ji-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  padding-block: var(--dimension-31);
+}
+.ji-options {
+  max-height: var(--picker-max-height);
+  overflow: auto;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin-top: var(--space-inline);
+}
+.ji-description {
+  max-height: var(--description-max-height);
+  overflow: auto;
+  white-space: pre-wrap;
+  line-height: var(--line-height-prose);
+  color: var(--muted-foreground);
+}
+.ji-coverage {
+  font-size: var(--type-metric);
+  line-height: var(--line-height-metric);
+  letter-spacing: var(--tracking-metric);
+  font-variant-numeric: var(--font-numeric-table);
+}
+.ji-workspace td {
+  max-width: var(--table-cell-max-width);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ji-workspace form {
+  min-width: 0;
+}
+.adm-theme .ji-workspace .cmp-table {
+  table-layout: auto;
+  min-width: 100%;
+}
+.adm-theme .ji-workspace .cmp-table.ji-wide {
+  min-width: var(--table-comparison-min-width);
+}
+.adm-theme .ji-workspace .cmp-table.ji-evidence {
+  min-width: var(--table-evidence-min-width);
+}
+.adm-theme .ji-workspace .cmp-table td {
+  min-width: var(--table-cell-min-width);
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.ji-evidence-list {
+  min-width: var(--evidence-min-width);
+  max-width: var(--evidence-max-width);
+  line-height: var(--line-height-caption);
+}
+.ji-evidence-list p {
+  margin: var(--space-1) 0 var(--space-3);
+  white-space: normal;
+}
+.adm-theme .ji-workspace .cmp-table th {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+@media (max-width: 760px) {
+  .ji-form,
+  .ji-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ji-toolbar label {
+    width: 100%;
+  }
+  .ji-tabs {
+    gap: var(--space-1);
+  }
+}
+.ji-settings {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1023px) {
+  .ji-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .ji-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Roles table: "Jobs · 24h" / "Jobs · all time" open the jobs list filtered to the role. */
+.adm-theme .ji-count-link {
+  color: var(--adm-accent);
+  font-weight: var(--weight-700);
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-underline-offset: var(--dimension-3);
+}
+.adm-theme .ji-count-zero {
+  color: var(--adm-muted);
+  font-variant-numeric: tabular-nums;
+}

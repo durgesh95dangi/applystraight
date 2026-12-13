@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-03",
+  "status": "PASS",
+  "definition": "Unique stored jobs with first_seen_at in the rolling last 24 hours; includes ATS and manual records; excludes repeat observations and edits of older records.",
+  "checks": {
+    "acceptance": {
+      "command": "npm test -- --project=desktop tests/job-management.spec.ts tests/desktop-admin.spec.ts --grep rolling 24-hour discovery|desktop admin tables",
+      "started_at": "2026-12-03T15:37:10.673Z",
+      "completed_at": "2026-12-03T15:37:46.212Z",
+      "duration_ms": 35539,
+      "exit_code": 0,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "command": "npm run lint",
+      "started_at": "2026-12-03T15:37:27.771Z",
+      "completed_at": "2026-12-03T15:37:44.895Z",
+      "duration_ms": 17124,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "build": {
+      "command": "npm run build",
+      "started_at": "2026-12-03T15:37:27.769Z",
+      "completed_at": "2026-12-03T15:37:40.602Z",
+      "duration_ms": 12833,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "gray_fill": "rgb(146, 153, 159)",
+  "screenshot": "dashboard-24h.png",
+  "qa_url": "http://127.0.0.1:5175/admin/dashboard",
+  "qa_backend": "Restarted with existing database preserved"
+}

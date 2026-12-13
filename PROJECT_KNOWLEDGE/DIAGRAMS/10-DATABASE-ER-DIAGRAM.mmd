@@ -1,0 +1,1292 @@
+erDiagram
+  directapply_auth_account {
+    uuid id PK
+    uuid userId FK
+    text accountId
+    text providerId
+    text password
+    text accessToken
+    text refreshToken
+    text idToken
+    timestamp_with_time_zone accessTokenExpiresAt
+    timestamp_with_time_zone refreshTokenExpiresAt
+    text scope
+    timestamp_with_time_zone createdAt
+    timestamp_with_time_zone updatedAt
+  }
+  directapply_auth_job_source_payloads {
+    uuid job_id PK
+    text source_provider
+    jsonb raw_source_data
+    jsonb source_metadata
+    jsonb accepted_input
+    text payload_hash
+    text source_content_hash
+    timestamp_with_time_zone source_updated_at
+    timestamp_with_time_zone captured_at
+    timestamp_with_time_zone updated_at
+  }
+  directapply_auth_rateLimit {
+    uuid id PK
+    text key
+    integer count
+    bigint lastRequest
+  }
+  directapply_auth_schema_migrations {
+    text version PK
+  }
+  directapply_auth_security_audit_log {
+    uuid id PK
+    timestamp_with_time_zone created_at
+    text event
+    text outcome
+    uuid actor_id
+    uuid target_id
+    text database_actor
+    text old_role
+    text new_role
+    text actor_type
+    text entity_type
+    text__ changed_fields
+    jsonb previous_values
+    jsonb new_values
+    text reason
+    uuid correlation_id
+  }
+  directapply_auth_session {
+    uuid id PK
+    uuid userId FK
+    text token
+    timestamp_with_time_zone expiresAt
+    text ipAddress
+    text userAgent
+    timestamp_with_time_zone createdAt
+    timestamp_with_time_zone updatedAt
+    text impersonatedBy
+  }
+  directapply_auth_user {
+    uuid id PK
+    text name
+    text email
+    boolean emailVerified
+    text image
+    timestamp_with_time_zone createdAt
+    timestamp_with_time_zone updatedAt
+    text role
+    boolean banned
+    text banReason
+    timestamp_with_time_zone banExpires
+  }
+  directapply_auth_verification {
+    uuid id PK
+    text identifier
+    text value
+    timestamp_with_time_zone expiresAt
+    timestamp_with_time_zone createdAt
+    timestamp_with_time_zone updatedAt
+  }
+  directapply_queue_bam {
+    uuid id PK
+    text name
+    integer version
+    text status
+    text queue
+    text table_name
+    text command
+    text error
+    timestamp_with_time_zone created_on
+    timestamp_with_time_zone started_on
+    timestamp_with_time_zone completed_on
+  }
+  directapply_queue_instance {
+    uuid id PK
+    text name
+    text host
+    integer pid
+    text version
+    text node_version
+    text application_name
+    integer heartbeat_seconds
+    boolean supervise
+    boolean schedule
+    boolean migrate
+    boolean persist_queue_stats
+    boolean persist_warnings
+    integer pool_max
+    integer pool_total
+    integer pool_idle
+    integer pool_waiting
+    jsonb workers
+    jsonb metrics
+    jsonb config
+    integer crash_restarts
+    timestamp_with_time_zone crash_restarts_since
+    timestamp_with_time_zone started_on
+    timestamp_with_time_zone heartbeat_on
+    timestamp_with_time_zone stopped_on
+  }
+  directapply_queue_job {
+    uuid id PK
+    text name PK
+    integer priority
+    jsonb data
+    directapply_queue_job_state state
+    integer retry_limit
+    integer retry_count
+    integer retry_delay
+    boolean retry_backoff
+    integer retry_delay_max
+    integer expire_seconds
+    integer deletion_seconds
+    text singleton_key
+    timestamp_without_time_zone singleton_on
+    text group_id
+    text group_tier
+    timestamp_with_time_zone start_after
+    timestamp_with_time_zone created_on
+    timestamp_with_time_zone started_on
+    timestamp_with_time_zone completed_on
+    timestamp_with_time_zone keep_until
+    jsonb output
+    text dead_letter
+    text policy
+    timestamp_with_time_zone heartbeat_on
+    integer heartbeat_seconds
+    boolean blocked
+    boolean blocking
+    integer pending_dependencies
+    text source_name
+    uuid source_id
+    timestamp_with_time_zone source_created_on
+    integer source_retry_count
+    jsonb source_output
+    uuid source_root_id
+    jsonb trace_context
+    boolean upsert_by_key
+  }
+  directapply_queue_job_common {
+    uuid id PK
+    text name PK
+    integer priority
+    jsonb data
+    directapply_queue_job_state state
+    integer retry_limit
+    integer retry_count
+    integer retry_delay
+    boolean retry_backoff
+    integer retry_delay_max
+    integer expire_seconds
+    integer deletion_seconds
+    text singleton_key
+    timestamp_without_time_zone singleton_on
+    text group_id
+    text group_tier
+    timestamp_with_time_zone start_after
+    timestamp_with_time_zone created_on
+    timestamp_with_time_zone started_on
+    timestamp_with_time_zone completed_on
+    timestamp_with_time_zone keep_until
+    jsonb output
+    text dead_letter FK
+    text policy
+    timestamp_with_time_zone heartbeat_on
+    integer heartbeat_seconds
+    boolean blocked
+    boolean blocking
+    integer pending_dependencies
+    text source_name
+    uuid source_id
+    timestamp_with_time_zone source_created_on
+    integer source_retry_count
+    jsonb source_output
+    uuid source_root_id
+    jsonb trace_context
+    boolean upsert_by_key
+  }
+  directapply_queue_job_dependency {
+    text child_name PK
+    uuid child_id PK
+    text parent_name PK
+    uuid parent_id PK
+  }
+  directapply_queue_queue {
+    text name PK
+    text policy
+    integer retry_limit
+    integer retry_delay
+    boolean retry_backoff
+    integer retry_delay_max
+    integer expire_seconds
+    integer retention_seconds
+    integer deletion_seconds
+    text dead_letter FK
+    boolean partition
+    text table_name
+    integer deferred_count
+    integer blocked_count
+    integer queued_count
+    integer ready_count
+    integer warning_queued
+    integer active_count
+    integer failed_count
+    integer total_count
+    integer retained_count
+    timestamp_with_time_zone retained_on
+    integer created_delta
+    integer completed_delta
+    integer failed_delta
+    timestamp_with_time_zone delta_on
+    integer delta_seconds
+    integer__ wait_bins
+    integer__ run_bins
+    integer ready_oldest_seconds
+    integer__ ready_history
+    integer heartbeat_seconds
+    boolean notify
+    timestamp_with_time_zone paused_on
+    text__ singletons_active
+    timestamp_with_time_zone monitor_claim_on
+    timestamp_with_time_zone monitor_on
+    timestamp_with_time_zone maintain_on
+    timestamp_with_time_zone created_on
+    timestamp_with_time_zone updated_on
+  }
+  directapply_queue_queue_stats {
+    uuid id PK
+    text name
+    integer deferred_count
+    integer queued_count
+    integer ready_count
+    integer active_count
+    integer failed_count
+    integer total_count
+    integer created_delta
+    integer completed_delta
+    integer failed_delta
+    integer delta_seconds
+    timestamp_with_time_zone delta_on
+    integer__ wait_bins
+    integer__ run_bins
+    integer ready_oldest_seconds
+    timestamp_with_time_zone captured_on PK
+  }
+  directapply_queue_queue_stats_20261206 {
+    uuid id PK
+    text name
+    integer deferred_count
+    integer queued_count
+    integer ready_count
+    integer active_count
+    integer failed_count
+    integer total_count
+    integer created_delta
+    integer completed_delta
+    integer failed_delta
+    integer delta_seconds
+    timestamp_with_time_zone delta_on
+    integer__ wait_bins
+    integer__ run_bins
+    integer ready_oldest_seconds
+    timestamp_with_time_zone captured_on PK
+  }
+  directapply_queue_queue_stats_20261207 {
+    uuid id PK
+    text name
+    integer deferred_count
+    integer queued_count
+    integer ready_count
+    integer active_count
+    integer failed_count
+    integer total_count
+    integer created_delta
+    integer completed_delta
+    integer failed_delta
+    integer delta_seconds
+    timestamp_with_time_zone delta_on
+    integer__ wait_bins
+    integer__ run_bins
+    integer ready_oldest_seconds
+    timestamp_with_time_zone captured_on PK
+  }
+  directapply_queue_schedule {
+    text name PK
+    text key PK
+    text kind
+    text cron
+    text timezone
+    jsonb data
+    jsonb options
+    timestamp_with_time_zone created_on
+    timestamp_with_time_zone updated_on
+    uuid last_job_id
+    timestamp_with_time_zone sent_on
+  }
+  directapply_queue_subscription {
+    text event PK
+    text name PK
+    timestamp_with_time_zone created_on
+    timestamp_with_time_zone updated_on
+  }
+  directapply_queue_version {
+    integer version PK
+    timestamp_with_time_zone cron_on
+    timestamp_with_time_zone bam_on
+    timestamp_with_time_zone flow_on
+    timestamp_with_time_zone reindex_on
+    timestamp_with_time_zone monitor_backoff_on
+  }
+  directapply_queue_warning {
+    uuid id PK
+    text type
+    text message
+    jsonb data
+    timestamp_with_time_zone created_on
+  }
+  public_admin_settings {
+    boolean id PK
+    integer version
+    jsonb configuration
+    uuid updated_by FK
+    timestamp_with_time_zone updated_at
+  }
+  public_admin_tasks {
+    uuid id PK
+    text kind
+    uuid batch_id FK
+    uuid board_id FK
+    uuid row_id FK
+    uuid requested_by FK
+    text status
+    integer priority
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone enqueued_at
+    timestamp_with_time_zone started_at
+    timestamp_with_time_zone completed_at
+    uuid worker_id FK
+    uuid lease_token
+    timestamp_with_time_zone lease_expires_at
+    integer attempt
+    boolean cancel_requested
+    text error_code
+    jsonb result
+  }
+  public_classification_batch_jobs {
+    uuid batch_id PK
+    uuid job_id PK
+    text status
+  }
+  public_classification_batches {
+    uuid id PK
+    jsonb scope
+    integer total
+    text status
+    uuid requested_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone completed_at
+  }
+  public_classification_logs {
+    uuid id PK
+    uuid job_id FK
+    uuid actor_id FK
+    text event
+    text entity_id
+    jsonb details
+    timestamp_with_time_zone created_at
+  }
+  public_classification_overrides {
+    uuid job_id PK
+    text__ role_ids
+    text__ skill_ids
+    text reason
+    uuid actor_id FK
+    timestamp_with_time_zone updated_at
+  }
+  public_classification_rules {
+    text id PK
+    text name
+    text description
+    text role_id FK
+    integer priority
+    jsonb conditions
+    jsonb actions
+    boolean is_enabled
+    integer version
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_classification_settings {
+    boolean id PK
+    integer version
+    integer matching_version
+    jsonb configuration
+    timestamp_with_time_zone updated_at
+  }
+  public_classification_tasks {
+    uuid job_id PK
+    integer generation
+    uuid queue_id
+    integer enqueued_generation
+    text status
+    integer attempts
+    text error_code
+    timestamp_with_time_zone requested_at
+    timestamp_with_time_zone completed_at
+  }
+  public_companies {
+    uuid id PK
+    text name
+    text slug
+    text website_url
+    text website_domain
+    text careers_url
+    text logo_url
+    text description
+    text industry
+    text company_size
+    text headquarters_city
+    text headquarters_country
+    text linkedin_url
+    text status
+    text internal_notes
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+    integer version
+    uuid created_import_batch_id FK
+  }
+  public_company_boards {
+    uuid id PK
+    uuid company_id FK
+    text board_name
+    text provider
+    text board_identifier
+    text api_region
+    text board_url
+    text api_url
+    boolean is_enabled
+    text connection_status
+    timestamp_with_time_zone last_tested_at
+    timestamp_with_time_zone last_successful_test_at
+    text last_error_code
+    text last_error_message
+    integer last_test_job_count
+    integer last_http_status
+    integer last_response_time_ms
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+    integer version
+    uuid created_import_batch_id FK
+  }
+  public_company_import_batches {
+    uuid id PK
+    text filename
+    text status
+    integer version
+    integer total_rows
+    integer valid_rows
+    integer invalid_rows
+    integer processed_rows
+    integer companies_created
+    integer companies_updated
+    integer companies_reused
+    integer boards_created
+    integer boards_reused
+    integer skipped_rows
+    integer failed_rows
+    jsonb headers
+    jsonb column_mapping
+    jsonb import_configuration
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone confirmed_at
+    timestamp_with_time_zone started_at
+    timestamp_with_time_zone completed_at
+    boolean cancel_requested
+    text error_summary
+    integer parse_ms
+    integer validation_ms
+    integer duplicate_ms
+  }
+  public_company_import_rows {
+    uuid id PK
+    uuid batch_id FK
+    integer row_number
+    jsonb source_values
+    jsonb validated_input
+    text domain_key
+    text board_key
+    text identity_hash
+    uuid company_id FK
+    uuid board_id FK
+    text validation_status
+    text processing_status
+    boolean is_excluded
+    text company_action
+    text board_action
+    text error_code
+    text error_message
+    jsonb warnings
+    timestamp_with_time_zone processed_at
+  }
+  public_company_sync_schedules {
+    uuid company_id PK
+    boolean enabled
+    text timezone
+    time_without_time_zone__ daily_times
+    timestamp_with_time_zone next_run_at
+    timestamp_with_time_zone last_queued_at
+    integer version
+    timestamp_with_time_zone updated_at
+    uuid updated_by FK
+  }
+  public_customer_job_preferences {
+    uuid id PK
+    uuid user_id FK
+    text experience_level
+    boolean open_to_any_role
+    boolean open_to_any_location
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_customer_matching_settings {
+    boolean id PK
+    integer version
+    jsonb weights
+    uuid updated_by FK
+    timestamp_with_time_zone updated_at
+  }
+  public_customer_preferred_employment_types {
+    uuid user_id PK
+    text employment_type PK
+    timestamp_with_time_zone created_at
+  }
+  public_customer_preferred_locations {
+    uuid id PK
+    uuid user_id FK
+    text country_code
+    text country_name
+    text state_or_region
+    text city
+    text location_type
+    text normalized_location_id
+    integer preference_priority
+    timestamp_with_time_zone created_at
+  }
+  public_customer_preferred_roles {
+    uuid id PK
+    uuid user_id FK
+    text normalized_role_id FK
+    text custom_role_text
+    integer preference_priority
+    timestamp_with_time_zone created_at
+  }
+  public_customer_preferred_workplace_types {
+    uuid user_id PK
+    text workplace_type PK
+    timestamp_with_time_zone created_at
+  }
+  public_customer_profiles {
+    uuid id PK
+    uuid user_id FK
+    text display_name
+    text avatar_url
+    text current_job_title
+    text current_country_code
+    text current_city
+    text experience_level
+    text onboarding_status
+    integer onboarding_current_step
+    timestamp_with_time_zone onboarding_completed_at
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_customer_search_events {
+    uuid id PK
+    text event_type
+    uuid user_id FK
+    jsonb filter_meta
+    integer result_count
+    timestamp_with_time_zone created_at
+  }
+  public_job_activity_logs {
+    uuid id PK
+    uuid job_id FK
+    uuid actor_id FK
+    text actor_type
+    text action
+    text__ changed_fields
+    jsonb previous_values
+    jsonb new_values
+    text reason
+    timestamp_with_time_zone created_at
+    uuid sync_run_id FK
+    uuid worker_id FK
+  }
+  public_job_application_clicks {
+    uuid id PK
+    uuid job_id FK
+    uuid user_id FK
+    text source_context
+    text session_key
+    timestamp_with_time_zone clicked_at
+  }
+  public_job_categories {
+    text id PK
+    text name
+    text slug
+    text description
+    boolean is_enabled
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+    integer display_order
+  }
+  public_job_classifications {
+    uuid job_id PK
+    text fingerprint
+    integer taxonomy_version
+    text status
+    jsonb result
+    timestamp_with_time_zone last_classified_at
+  }
+  public_job_departments {
+    uuid id PK
+    uuid job_id FK
+    text kind
+    text__ original_names
+    text normalized_name
+  }
+  public_job_duplicate_candidates {
+    uuid id PK
+    uuid job_id FK
+    uuid candidate_job_id FK
+    integer match_score
+    text__ matched_signals
+    text detection_rule_version
+    text review_status
+    timestamp_with_time_zone detected_at
+    timestamp_with_time_zone reviewed_at
+    uuid reviewed_by FK
+    uuid canonical_job_id FK
+    integer version
+    text review_reason
+  }
+  public_job_effective_locations {
+    uuid job_id PK
+    integer ordinal PK
+    text original_location
+    text city
+    text state_or_region
+    text country
+    text country_code
+    text location_type
+    text normalization_status
+  }
+  public_job_effective_values {
+    uuid job_id PK
+    text title_normalized
+    text normalized_role_id FK
+    text job_category_id FK
+    text seniority_level
+    text workplace_type
+    text employment_type
+    text contract_type
+    text remote_eligibility
+    integer data_quality_score
+    text normalization_status
+    boolean has_overrides
+    integer override_conflicts
+    boolean needs_review
+    text__ publication_errors
+    jsonb data
+    tsvector search_document
+    timestamp_with_time_zone updated_at
+  }
+  public_job_ingestion_runs {
+    uuid id PK
+    uuid company_id FK
+    uuid board_id FK
+    text source_provider FK
+    uuid triggered_by FK
+    text trigger_type
+    text status
+    timestamp_with_time_zone started_at
+    timestamp_with_time_zone completed_at
+    integer duration_ms
+    integer source_records_received
+    integer extracted_records
+    integer normalized_records
+    integer new_jobs
+    integer updated_jobs
+    integer normalization_only_updates
+    integer unchanged_jobs
+    integer skipped_jobs
+    integer failed_jobs
+    integer duplicate_source_records
+    integer potential_duplicate_candidates
+    text normalization_version
+    boolean snapshot_complete
+    text error_code
+    text error_message
+    jsonb warnings
+    uuid lease_token
+    timestamp_with_time_zone lease_expires_at
+    timestamp_with_time_zone created_at
+    integer excluded_records
+    uuid sync_run_id FK
+  }
+  public_job_locations {
+    uuid id PK
+    uuid job_id FK
+    text original_location
+    text city
+    text state_or_region
+    text country
+    text country_code
+    text location_type
+    text normalization_status
+    text normalized_location_key
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_job_overrides {
+    uuid id PK
+    uuid job_id FK
+    text field_name
+    jsonb override_value
+    jsonb source_value_at_creation
+    text reason
+    boolean is_active
+    boolean needs_review
+    uuid created_by FK
+    uuid updated_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+    timestamp_with_time_zone removed_at
+  }
+  public_job_reports {
+    uuid id PK
+    uuid job_id FK
+    uuid reported_by_user_id FK
+    text reporter_key
+    text reason
+    text description
+    text status
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone reviewed_at
+    uuid reviewed_by FK
+    text resolution_notes
+    integer version
+  }
+  public_job_review_issues {
+    uuid id PK
+    uuid job_id FK
+    text issue_key
+    text severity
+    text message
+    text signature
+    text status
+    text reason
+    uuid reviewed_by FK
+    timestamp_with_time_zone reviewed_at
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_job_role_mappings {
+    uuid job_id PK
+    text role_id PK
+    boolean is_primary
+    numeric score
+    text method
+    jsonb evidence
+    integer taxonomy_version
+    timestamp_with_time_zone classified_at
+  }
+  public_job_roles {
+    text id PK
+    text category_id FK
+    text role_family
+    text name
+    text slug
+    text description
+    boolean is_enabled
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+    text family_id FK
+    boolean onboarding_enabled
+    jsonb settings
+  }
+  public_job_salary_ranges {
+    uuid id PK
+    uuid job_id FK
+    numeric_20_4_ minimum_amount
+    numeric_20_4_ maximum_amount
+    text currency
+    text period
+    text location_reference
+    text compensation_type
+    text original_value
+  }
+  public_job_skills {
+    uuid job_id PK
+    text skill_id PK
+    numeric confidence
+    text requirement
+    jsonb evidence
+    text method
+  }
+  public_jobs {
+    uuid id PK
+    uuid company_id FK
+    uuid board_id FK
+    text source_provider FK
+    text external_job_id
+    text source_internal_job_id
+    text requisition_id
+    text title_original
+    text title_normalized
+    text normalized_role_id FK
+    text job_category_id FK
+    text role_family
+    text seniority_level
+    text location_raw
+    text description_html_sanitized
+    text description_text
+    text workplace_type
+    text remote_eligibility
+    text__ remote_eligible_countries
+    text__ remote_eligible_regions
+    text employment_type_original
+    text employment_type
+    text contract_type
+    text working_hours_type
+    text salary_original
+    numeric_20_4_ salary_min
+    numeric_20_4_ salary_max
+    text salary_currency
+    text salary_period
+    text source_job_url
+    text apply_url
+    text source_status
+    timestamp_with_time_zone source_published_at
+    timestamp_with_time_zone source_updated_at
+    timestamp_with_time_zone first_seen_at
+    timestamp_with_time_zone last_seen_at
+    timestamp_with_time_zone last_source_observed_at
+    timestamp_with_time_zone last_content_change_at
+    timestamp_with_time_zone closed_at
+    text visibility_status
+    timestamp_with_time_zone published_at
+    timestamp_with_time_zone hidden_at
+    text normalization_version
+    text normalization_status
+    jsonb normalization_warnings
+    text__ matched_rule_ids
+    jsonb field_provenance
+    text__ missing_fields
+    text__ invalid_fields
+    integer data_quality_score
+    text source_content_hash
+    text normalized_content_hash
+    text locations_hash
+    text departments_hash
+    text salary_hash
+    uuid last_ingestion_run_id FK
+    tsvector search_document
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+    integer admin_version
+    text internal_notes
+    text manual_source_reference
+    timestamp_with_time_zone last_admin_modified_at
+    boolean admin_blocked
+    boolean duplicate_suppressed
+    uuid canonical_job_id FK
+    boolean effective_publication_valid
+    boolean is_customer_eligible
+    uuid last_seen_sync_run_id FK
+    uuid last_missing_sync_run_id FK
+    timestamp_with_time_zone first_missing_at
+    timestamp_with_time_zone last_missing_at
+    integer consecutive_missing
+    text closure_reason
+    timestamp_with_time_zone last_reopened_at
+    integer reopen_count
+    uuid created_sync_run_id FK
+  }
+  public_monitoring_snapshots {
+    boolean id PK
+    timestamp_with_time_zone sampled_at
+    jsonb data
+  }
+  public_normalization_rule_versions {
+    integer version PK
+    jsonb configuration_snapshot
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+  }
+  public_normalization_rules {
+    text id PK
+    text category
+    text name
+    text match_type
+    text input_pattern
+    jsonb normalized_output
+    integer priority
+    boolean is_enabled
+    text description
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_operational_alerts {
+    uuid id PK
+    text dedup_key
+    text type
+    text severity
+    text status
+    text message
+    uuid company_id FK
+    uuid board_id FK
+    uuid task_id
+    timestamp_with_time_zone first_detected_at
+    timestamp_with_time_zone last_detected_at
+    integer occurrences
+    timestamp_with_time_zone last_notified_at
+    uuid acknowledged_by FK
+    timestamp_with_time_zone acknowledged_at
+    uuid resolved_by FK
+    timestamp_with_time_zone resolved_at
+    text resolution_note
+    integer version
+  }
+  public_profiles {
+    uuid id PK
+    timestamp_with_time_zone created_at
+  }
+  public_role_aliases {
+    text id PK
+    text role_id FK
+    text title
+    text normalized_title
+    text match_type
+    text context
+    integer priority
+    boolean is_enabled
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_role_families {
+    text id PK
+    text category_id FK
+    text name
+    text slug
+    text description
+    boolean is_enabled
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_role_relationships {
+    text id PK
+    text role_id FK
+    text related_role_id FK
+    integer weight
+    boolean is_enabled
+    text description
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_role_skills {
+    text id PK
+    text role_id FK
+    text skill_id FK
+    text indicator
+    integer weight
+    boolean mandatory
+    boolean is_enabled
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_saved_jobs {
+    uuid id PK
+    uuid user_id FK
+    uuid job_id FK
+    timestamp_with_time_zone saved_at
+  }
+  public_skill_aliases {
+    text id PK
+    text skill_id FK
+    text name
+    text normalized_name
+    text context
+    boolean is_enabled
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_skill_categories {
+    text id PK
+    text name
+    text slug
+    text description
+    boolean is_enabled
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_skills {
+    text id PK
+    text name
+    text slug
+    text category_id FK
+    text description
+    text skill_type
+    text context
+    boolean is_enabled
+    uuid created_by FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  public_sync_board_settings {
+    uuid board_id PK
+    integer version
+    boolean sync_enabled
+    integer interval_minutes
+    integer priority
+    text publication_policy
+    timestamp_with_time_zone next_sync_at
+    timestamp_with_time_zone last_started_at
+    timestamp_with_time_zone last_completed_at
+    timestamp_with_time_zone last_success_at
+    timestamp_with_time_zone last_complete_snapshot_at
+    timestamp_with_time_zone last_failed_at
+    integer consecutive_failures
+    integer consecutive_empty
+    text paused_reason
+    uuid updated_by FK
+    timestamp_with_time_zone paused_at
+  }
+  public_sync_events {
+    bigint id PK
+    uuid run_id FK
+    uuid worker_id FK
+    uuid actor_id FK
+    text event
+    text code
+    timestamp_with_time_zone created_at
+  }
+  public_sync_job_results {
+    uuid run_id PK
+    text external_job_id PK
+    text outcome
+  }
+  public_sync_observations {
+    uuid run_id PK
+    text external_job_id PK
+  }
+  public_sync_runs {
+    uuid id PK
+    uuid board_id FK
+    uuid company_id FK
+    text provider
+    text trigger_type
+    uuid requested_by FK
+    integer priority
+    text status
+    timestamp_with_time_zone enqueued_at
+    timestamp_with_time_zone scheduled_at
+    timestamp_with_time_zone started_at
+    timestamp_with_time_zone completed_at
+    integer attempt
+    uuid worker_id FK
+    uuid lease_token
+    timestamp_with_time_zone lease_expires_at
+    boolean cancel_requested
+    uuid ingestion_run_id
+    integer source_records
+    integer observed_count
+    integer extracted_count
+    integer new_jobs
+    integer updated_jobs
+    integer unchanged_jobs
+    integer skipped_jobs
+    integer failed_jobs
+    integer missing_jobs
+    integer closed_jobs
+    integer reopened_jobs
+    integer published_jobs
+    boolean snapshot_complete
+    boolean identity_complete
+    timestamp_with_time_zone reconciled_at
+    boolean anomaly
+    uuid__ anomaly_ids
+    uuid anomaly_approved_by FK
+    timestamp_with_time_zone anomaly_approved_at
+    text review_reason
+    text error_code
+    jsonb warnings
+    integer normalization_only_updates
+    integer processing_version
+    integer max_attempts
+    timestamp_with_time_zone observation_completed_at
+    uuid import_batch_id FK
+    integer request_count
+    bigint response_bytes
+    double_precision retrieval_ms
+  }
+  public_sync_settings {
+    boolean id PK
+    integer version
+    jsonb configuration
+    timestamp_with_time_zone updated_at
+    uuid updated_by FK
+  }
+  public_sync_workers {
+    uuid id PK
+    text kind
+    timestamp_with_time_zone started_at
+    timestamp_with_time_zone heartbeat_at
+    timestamp_with_time_zone stopped_at
+    integer completed
+    integer failed
+    timestamp_with_time_zone scheduler_last_at
+    integer scheduler_duration_ms
+    timestamp_with_time_zone scheduler_next_at
+    integer configured_concurrency
+  }
+  directapply_auth_user ||--o{ directapply_auth_account : "userId"
+  public_jobs ||--o| directapply_auth_job_source_payloads : "job_id"
+  directapply_auth_user ||--o{ directapply_auth_session : "userId"
+  directapply_queue_queue o|--o{ directapply_queue_job_common : "dead_letter"
+  directapply_queue_queue ||--o{ directapply_queue_job_common : "name"
+  directapply_queue_queue o|--o{ directapply_queue_queue : "dead_letter"
+  directapply_queue_queue ||--o{ directapply_queue_schedule : "name"
+  directapply_queue_queue ||--o{ directapply_queue_subscription : "name"
+  directapply_auth_user o|--o{ public_admin_settings : "updated_by"
+  public_company_import_batches o|--o{ public_admin_tasks : "batch_id"
+  public_company_boards o|--o{ public_admin_tasks : "board_id"
+  directapply_auth_user ||--o{ public_admin_tasks : "requested_by"
+  public_company_import_rows o|--o{ public_admin_tasks : "row_id"
+  public_sync_workers o|--o{ public_admin_tasks : "worker_id"
+  public_classification_batches ||--o{ public_classification_batch_jobs : "batch_id"
+  public_jobs ||--o{ public_classification_batch_jobs : "job_id"
+  directapply_auth_user ||--o{ public_classification_batches : "requested_by"
+  directapply_auth_user o|--o{ public_classification_logs : "actor_id"
+  public_jobs o|--o{ public_classification_logs : "job_id"
+  directapply_auth_user ||--o{ public_classification_overrides : "actor_id"
+  public_jobs ||--o| public_classification_overrides : "job_id"
+  directapply_auth_user o|--o{ public_classification_rules : "created_by"
+  public_job_roles ||--o{ public_classification_rules : "role_id"
+  public_jobs ||--o| public_classification_tasks : "job_id"
+  directapply_auth_user ||--o{ public_companies : "created_by"
+  public_company_import_batches o|--o{ public_companies : "created_import_batch_id"
+  public_companies ||--o{ public_company_boards : "company_id"
+  directapply_auth_user ||--o{ public_company_boards : "created_by"
+  public_company_import_batches o|--o{ public_company_boards : "created_import_batch_id"
+  directapply_auth_user ||--o{ public_company_import_batches : "created_by"
+  public_company_import_batches ||--o{ public_company_import_rows : "batch_id"
+  public_company_boards o|--o{ public_company_import_rows : "board_id"
+  public_companies o|--o{ public_company_import_rows : "company_id"
+  public_companies ||--o| public_company_sync_schedules : "company_id"
+  directapply_auth_user o|--o{ public_company_sync_schedules : "updated_by"
+  directapply_auth_user ||--o| public_customer_job_preferences : "user_id"
+  directapply_auth_user o|--o{ public_customer_matching_settings : "updated_by"
+  directapply_auth_user ||--o{ public_customer_preferred_employment_types : "user_id"
+  directapply_auth_user ||--o{ public_customer_preferred_locations : "user_id"
+  public_job_roles o|--o{ public_customer_preferred_roles : "normalized_role_id"
+  directapply_auth_user ||--o{ public_customer_preferred_roles : "user_id"
+  directapply_auth_user ||--o{ public_customer_preferred_workplace_types : "user_id"
+  directapply_auth_user ||--o| public_customer_profiles : "user_id"
+  directapply_auth_user o|--o{ public_customer_search_events : "user_id"
+  directapply_auth_user o|--o{ public_job_activity_logs : "actor_id"
+  public_jobs ||--o{ public_job_activity_logs : "job_id"
+  public_sync_runs o|--o{ public_job_activity_logs : "sync_run_id"
+  public_sync_workers o|--o{ public_job_activity_logs : "worker_id"
+  public_jobs ||--o{ public_job_application_clicks : "job_id"
+  directapply_auth_user o|--o{ public_job_application_clicks : "user_id"
+  directapply_auth_user o|--o{ public_job_categories : "created_by"
+  public_jobs ||--o| public_job_classifications : "job_id"
+  public_jobs ||--o{ public_job_departments : "job_id"
+  public_jobs ||--o{ public_job_duplicate_candidates : "candidate_job_id"
+  public_jobs o|--o{ public_job_duplicate_candidates : "canonical_job_id"
+  public_jobs ||--o{ public_job_duplicate_candidates : "job_id"
+  directapply_auth_user o|--o{ public_job_duplicate_candidates : "reviewed_by"
+  public_jobs ||--o{ public_job_effective_locations : "job_id"
+  public_job_categories ||--o{ public_job_effective_values : "job_category_id"
+  public_jobs ||--o| public_job_effective_values : "job_id"
+  public_job_roles o|--o{ public_job_effective_values : "normalized_role_id"
+  public_company_boards o|--o{ public_job_ingestion_runs : "board_id, company_id, source_provider"
+  public_companies o|--o{ public_job_ingestion_runs : "company_id"
+  public_sync_runs o|--o{ public_job_ingestion_runs : "sync_run_id"
+  directapply_auth_user o|--o{ public_job_ingestion_runs : "triggered_by"
+  public_jobs ||--o{ public_job_locations : "job_id"
+  directapply_auth_user ||--o{ public_job_overrides : "created_by"
+  public_jobs ||--o{ public_job_overrides : "job_id"
+  directapply_auth_user ||--o{ public_job_overrides : "updated_by"
+  public_jobs ||--o{ public_job_reports : "job_id"
+  directapply_auth_user o|--o{ public_job_reports : "reported_by_user_id"
+  directapply_auth_user o|--o{ public_job_reports : "reviewed_by"
+  public_jobs ||--o{ public_job_review_issues : "job_id"
+  directapply_auth_user o|--o{ public_job_review_issues : "reviewed_by"
+  public_jobs ||--o{ public_job_role_mappings : "job_id"
+  public_job_roles ||--o{ public_job_role_mappings : "role_id"
+  public_job_categories ||--o{ public_job_roles : "category_id"
+  directapply_auth_user o|--o{ public_job_roles : "created_by"
+  public_role_families o|--o{ public_job_roles : "family_id, category_id"
+  public_jobs ||--o{ public_job_salary_ranges : "job_id"
+  public_jobs ||--o{ public_job_skills : "job_id"
+  public_skills ||--o{ public_job_skills : "skill_id"
+  public_company_boards o|--o{ public_jobs : "board_id, company_id, source_provider"
+  public_jobs o|--o{ public_jobs : "canonical_job_id"
+  public_companies ||--o{ public_jobs : "company_id"
+  public_sync_runs o|--o{ public_jobs : "created_sync_run_id"
+  public_job_categories ||--o{ public_jobs : "job_category_id"
+  public_job_ingestion_runs o|--o{ public_jobs : "last_ingestion_run_id"
+  public_sync_runs o|--o{ public_jobs : "last_missing_sync_run_id"
+  public_sync_runs o|--o{ public_jobs : "last_seen_sync_run_id"
+  public_job_roles o|--o{ public_jobs : "normalized_role_id"
+  directapply_auth_user o|--o{ public_normalization_rule_versions : "created_by"
+  directapply_auth_user o|--o{ public_normalization_rules : "created_by"
+  directapply_auth_user o|--o{ public_operational_alerts : "acknowledged_by"
+  public_company_boards o|--o{ public_operational_alerts : "board_id"
+  public_companies o|--o{ public_operational_alerts : "company_id"
+  directapply_auth_user o|--o{ public_operational_alerts : "resolved_by"
+  directapply_auth_user ||--o| public_profiles : "id"
+  directapply_auth_user o|--o{ public_role_aliases : "created_by"
+  public_job_roles ||--o{ public_role_aliases : "role_id"
+  public_job_categories ||--o{ public_role_families : "category_id"
+  directapply_auth_user o|--o{ public_role_families : "created_by"
+  directapply_auth_user o|--o{ public_role_relationships : "created_by"
+  public_job_roles ||--o{ public_role_relationships : "related_role_id"
+  public_job_roles ||--o{ public_role_relationships : "role_id"
+  directapply_auth_user o|--o{ public_role_skills : "created_by"
+  public_job_roles ||--o{ public_role_skills : "role_id"
+  public_skills ||--o{ public_role_skills : "skill_id"
+  public_jobs ||--o{ public_saved_jobs : "job_id"
+  directapply_auth_user ||--o{ public_saved_jobs : "user_id"
+  directapply_auth_user o|--o{ public_skill_aliases : "created_by"
+  public_skills ||--o{ public_skill_aliases : "skill_id"
+  directapply_auth_user o|--o{ public_skill_categories : "created_by"
+  public_skill_categories ||--o{ public_skills : "category_id"
+  directapply_auth_user o|--o{ public_skills : "created_by"
+  public_company_boards ||--o| public_sync_board_settings : "board_id"
+  directapply_auth_user o|--o{ public_sync_board_settings : "updated_by"
+  directapply_auth_user o|--o{ public_sync_events : "actor_id"
+  public_sync_runs o|--o{ public_sync_events : "run_id"
+  public_sync_workers o|--o{ public_sync_events : "worker_id"
+  public_sync_runs ||--o{ public_sync_job_results : "run_id"
+  public_sync_runs ||--o{ public_sync_observations : "run_id"
+  directapply_auth_user o|--o{ public_sync_runs : "anomaly_approved_by"
+  public_company_boards ||--o{ public_sync_runs : "board_id"
+  public_companies ||--o{ public_sync_runs : "company_id"
+  public_company_import_batches o|--o{ public_sync_runs : "import_batch_id"
+  directapply_auth_user o|--o{ public_sync_runs : "requested_by"
+  public_sync_workers o|--o{ public_sync_runs : "worker_id"
+  directapply_auth_user o|--o{ public_sync_settings : "updated_by"

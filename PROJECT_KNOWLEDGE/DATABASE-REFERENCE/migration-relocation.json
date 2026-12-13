@@ -1,0 +1,121 @@
+{
+  "changed_on": "2026-12-09",
+  "active_sql_unchanged": true,
+  "migrations": [
+    {
+      "original": "supabase/migrations/20261129140113_better_auth.sql",
+      "current": "database/migrations/20261129140113_better_auth.sql",
+      "sha256": "ae4432f1b81c84b4bf0793755609b27d0503ba05f2b2791bdebffaff78968761"
+    },
+    {
+      "original": "supabase/migrations/20261129150000_admin_security.sql",
+      "current": "database/migrations/20261129150000_admin_security.sql",
+      "sha256": "c5f489eb7ae106ffd7f30fdf3a2c636e6337a0aa72af23686070b572609a107d"
+    },
+    {
+      "original": "supabase/migrations/20261129160000_companies.sql",
+      "current": "database/migrations/20261129160000_companies.sql",
+      "sha256": "230fbb9d153fceba4adc35a7e967023ac7833b937727471cb018fadc4cdb5b69"
+    },
+    {
+      "original": "supabase/migrations/20261129170000_company_boards.sql",
+      "current": "database/migrations/20261129170000_company_boards.sql",
+      "sha256": "c2249c6f305730636aa779d3afad06d0a96aaffdfaf45cf73ee919301b51c604"
+    },
+    {
+      "original": "supabase/migrations/20261130010000_extraction_activity.sql",
+      "current": "database/migrations/20261130010000_extraction_activity.sql",
+      "sha256": "2816cf6dda8ccc4534bb95fd372952f2fbdc0cdea0ad265048a4c03eb6f40c6a"
+    },
+    {
+      "original": "supabase/migrations/20261130020000_normalization.sql",
+      "current": "database/migrations/20261130020000_normalization.sql",
+      "sha256": "9e57edf5948189d355b8b5124f7e7d10c89ac8a08ed825d3c99afe670bc4da29"
+    },
+    {
+      "original": "supabase/migrations/20261130030000_job_ingestion.sql",
+      "current": "database/migrations/20261130030000_job_ingestion.sql",
+      "sha256": "89d19b35a1b09c69ff3a94aa9cbebb96c2ddc539f8ba6152e9f20e118946f22a"
+    },
+    {
+      "original": "supabase/migrations/20261130040000_job_management.sql",
+      "current": "database/migrations/20261130040000_job_management.sql",
+      "sha256": "5c344916693c80919726d9c94b79c911babd31e999bf72d5285b05c9deb841b7"
+    },
+    {
+      "original": "supabase/migrations/20261201010000_ats_provider_extraction.sql",
+      "current": "database/migrations/20261201010000_ats_provider_extraction.sql",
+      "sha256": "636006ae1fe8146ffb946ed968354cbabcbf0994889f56612ae3f1c7c3c05d9b"
+    },
+    {
+      "original": "supabase/migrations/20261201020000_synchronization.sql",
+      "current": "database/migrations/20261201020000_synchronization.sql",
+      "sha256": "bd4676d8e5f51f507f73db1ec77c6b3481c3978dba0e00697db50e7e4b1f993f"
+    },
+    {
+      "original": "supabase/migrations/20261201030000_synchronization_controls.sql",
+      "current": "database/migrations/20261201030000_synchronization_controls.sql",
+      "sha256": "793e3f89ba48c6e9c7c62d81340d6a2dfe32a128c721266f78871295e01d0303"
+    },
+    {
+      "original": "supabase/migrations/20261201040000_synchronization_worker_lock.sql",
+      "current": "database/migrations/20261201040000_synchronization_worker_lock.sql",
+      "sha256": "4e4f0d982db0d8d386c3f872203e7bf2f7c7195ae20770cda8601b7210a0d0e6"
+    },
+    {
+      "original": "supabase/migrations/20261202010000_admin_completion.sql",
+      "current": "database/migrations/20261202010000_admin_completion.sql",
+      "sha256": "395af4c7d9a4bdefbe8296a8d68979fcdb6b78f7958f730a4ec76a95a048d495"
+    },
+    {
+      "original": "supabase/migrations/20261202020000_admin_audit_sync.sql",
+      "current": "database/migrations/20261202020000_admin_audit_sync.sql",
+      "sha256": "9a562beaf51e193fdb590b39df4d7dd920939d411e8d2ac3f832f43e87384140"
+    },
+    {
+      "original": "supabase/migrations/20261204010000_company_daily_schedules.sql",
+      "current": "database/migrations/20261204010000_company_daily_schedules.sql",
+      "sha256": "381e6ef2ed2309feb9509b574f2d036c14c07a8da53eea5e0f08102d8f45b5f4"
+    },
+    {
+      "original": "supabase/migrations/20261204020000_company_only_scheduling.sql",
+      "current": "database/migrations/20261204020000_company_only_scheduling.sql",
+      "sha256": "3f4dc3348694228840b688a1979e7063a02d66384e441a6fbbd546b3db0e0a52"
+    },
+    {
+      "original": "supabase/migrations/20261204030000_company_default_schedule.sql",
+      "current": "database/migrations/20261204030000_company_default_schedule.sql",
+      "sha256": "0e3e52755be84cd396808cbbd6397bb3094b5e0bc7a7fa8ab71231494bf88e99"
+    },
+    {
+      "original": "supabase/migrations/20261205010000_job_intelligence.sql",
+      "current": "database/migrations/20261205010000_job_intelligence.sql",
+      "sha256": "61404cacb78a1327dc3d9e15219f4ef456332e7b517e70bf736e45ac7545d10b"
+    },
+    {
+      "original": "supabase/migrations/20261205020000_customer_foundation.sql",
+      "current": "database/migrations/20261205020000_customer_foundation.sql",
+      "sha256": "19d67533690daa0da66b9d528e6039a08ef1ecfdad782253954455f472b11375"
+    },
+    {
+      "original": "supabase/migrations/20261205030000_customer_search.sql",
+      "current": "database/migrations/20261205030000_customer_search.sql",
+      "sha256": "80c8bafdd04a50ad8d73c24309f23b970ac259d415b92776a9aa657bad9cd2f6"
+    },
+    {
+      "original": "supabase/migrations/20261205040000_customer_search_perf.sql",
+      "current": "database/migrations/20261205040000_customer_search_perf.sql",
+      "sha256": "f78040b8588ed97825c4b64893033e6c57222ae8274cd2b176d984cd57c1b7d8"
+    },
+    {
+      "original": "supabase/migrations/20261206010000_customer_completion.sql",
+      "current": "database/migrations/20261206010000_customer_completion.sql",
+      "sha256": "7e2e3e0295150721013ea781d1f6f749ebf918b0b9edeaca033abcc1779cbb00"
+    },
+    {
+      "original": "supabase/migrations/20261129070122_profiles.sql",
+      "current": "database/legacy/20261129070122_profiles.sql",
+      "sha256": "e06b3177d54bba053fea1775a3c69c7d53310fc606c028ffe6971fc93c1aa7db"
+    }
+  ]
+}

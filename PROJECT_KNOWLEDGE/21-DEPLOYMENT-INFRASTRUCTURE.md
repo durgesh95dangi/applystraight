@@ -1,0 +1,50 @@
+# Deployment, hosting and recovery status
+
+**No production deployment is verified.** The standalone entry `npm start` serves Vite's built assets and the shared API together using a core PostgreSQL URL. PostgreSQL and the background worker can run on that same server. Local runtime verification passes; see [single-server setup](STANDALONE-POSTGRESQL.md). The existing Cloudflare `server/worker.ts`/`wrangler.jsonc` packaging is optional. Both paths reuse private Better Auth/email/database configuration and the same domain services.
+
+## Executable local and packaging commands
+
+- npm ci and npm run dev: persistent private local PostgreSQL and Vite/shared API, mailbox 8025.
+- npm run build: TypeScript and Vite production assets.
+- npm run deploy:check: build plus Wrangler dry-run. Passed in Step 16; it does not contact an approved live deployment or prove hosted database/TLS operation.
+- npm run test:worker: exact emitted Worker verification in isolated Miniflare/PostgreSQL; inspect current results before release.
+- npm run db:migrate: trusted owner/operator DATABASE_URL; transactional ordered migrations and advisory migration lock. Test clean and upgrade paths and create a verified backup before approved hosted changes.
+- npm run sync:worker / sync:scheduler / sync:health: private dedicated SYNC_DATABASE_URL and persistent Node host.
+- npm start / npm run health: standalone Node frontend/API server and readiness probe; `npm run test:runtime` verifies the built application, migrations, live roles, public projection and dedicated worker/scheduler logins on disposable PostgreSQL.
+- npm run db:provision: trusted owner connection plus private web/worker passwords creates restricted runtime logins after migrations; see the setup guide. Replays preserve existing passwords.
+
+## Infrastructure that is absent or unverified
+
+No Dockerfile, Compose stack, reverse-proxy configuration, persistent container volume, CI workflow or provisioned production host was found in the snapshot. Docker CLI was unavailable. Diagrams for those areas are explicitly proposals. Do not run invented docker compose commands from an illustration.
+
+No successful database backup/restore drill, encrypted off-host backup destination, configured backup retention/delivery, production rollback rehearsal or tested external notification channel is established. PostgreSQL tools downloaded privately during Step 16 are not a backup implementation. A restore procedure cannot be claimed tested until the actual schema/data/roles and application startup are verified against a separate database.
+
+## Approval and migration sequence
+
+For an authorized future release: choose a compatible host and region using current measured capacity/prices; provision least-privilege database/web/worker logins; test TLS and network access; configure canonical HTTPS origin and verified email delivery; establish encrypted off-host backup and restore rehearsal; apply reviewed backward-compatible migrations; package versioned artifacts; deploy only after explicit approval; run production smoke checks and monitor heartbeats/queue/freshness/errors. Keep a previously working compatible artifact. Stop unsafe processing before recovery; do not assume schema downgrade is safe.
+
+Moving hosting requires preserving PostgreSQL identity/history/overrides/customer state and queue semantics, copying only authorized secrets through a secure channel, selecting an API adapter that actually passes runtime tests, ensuring continuous worker support and retesting canonical URLs/cookies/mail/SEO. Route separation uses /admin and customer paths on the same origin; a separate admin subdomain/gateway is not currently verified.
+
+## Production indexing and policy
+
+server/customer/seo.ts handles canonical public documents, eligible JobPosting and dynamic sitemaps. Closed jobs return unavailable/410 behavior and lose active markup; private routes must not be indexed. Do not fabricate source publication/expiry dates, directApply=true, search-engine indexing or employer authorization. Google Search Console/sitemap submission and any approved Indexing API use are future operator actions, not completed setup.
+
+Costs, backup RPO/RTO and synchronization capacity remain measurements/decisions to finish in Step 16. Do not quote historical price estimates as current committed expenditure. External source references are preserved where relevant; no infrastructure was purchased here.
+
+## Single-server host: scraper-1 (12 December 2026)
+
+First provisioned host, following [single-server setup](STANDALONE-POSTGRESQL.md). Google Compute Engine VM `scraper-1` (project `aicoverletter-214fe`, zone asia-south1-a, e2-medium, Ubuntu 24.04, external IP 34.100.170.249), intended origin `https://applystraight.com` (`www` redirects). SSH: user `deploy`, key-only, added as an instance-level key.
+
+- Runtime: Node 24 (NodeSource apt), PostgreSQL 17 (apt.postgresql.org, matching the local development cluster) on loopback with `pg_trgm`, Caddy 2 for automatic Let's Encrypt TLS and reverse proxy to `127.0.0.1:3000`, 2 GB swap.
+- Code: releases under `/opt/directapply/releases/<UTC timestamp>`, `/opt/directapply/current` symlink, owned by the non-login `directapply` account; built on the host with `npm ci && npm run build` (the build needs `marketing-site/`).
+- Database: `directapply` database; migrations and `provision-runtime-logins.mjs` run as the local `postgres` superuser over the Unix socket. Runtime uses only `directapply_web` / `directapply_sync`.
+- Secrets: generated on the host into `/etc/directapply` (root-only password/auth files; `web.env`, `worker.env`, `email-from.env` readable by `directapply`). The email key is read from `/etc/directapply/resend-api-key` via `RESEND_API_KEY_FILE`. No secret values are stored in the repository.
+- Services (systemd, enabled, restart always, verified to return after reboot): `directapply-sync` (`scripts/sync-worker.mjs`, worker + scheduler), `directapply-web` (`scripts/start-web.mjs`; `ConditionPathExists` on the email key file, so it stays stopped until that file exists), `caddy`, `postgresql`. `sudo directapply-status` prints service state plus sync/web health.
+- Data: on the owner's instruction, the full local development database (companies, boards, jobs, settings, Better Auth identities and queue state) was copied with PostgreSQL 17 `pg_dump -Fc` over an SSH reverse tunnel and restored with 0 errors. Directapply roles were recreated without local passwords; `directapply_web`/`directapply_sync` were then set to the host-generated passwords and the dev-only `directapply_local_worker` set to NOLOGIN. Run `vacuumdb --analyze-only` after any restore. `refresh_company_tiers()` (run at worker start, then every 6 h, blocking the scheduler loop) took minutes because `min(first_seen_at)` per company had no usable index; migration `job_listings_company_seen_index_v1` adds `job_listings (company_id, first_seen_at)`. If a worker is stopped mid-refresh, terminate the orphaned backend before rerunning it, or the next run waits on its row locks.
+- DNS (Spaceship): `@` and `www` A records → 34.100.170.249; existing Resend/Spacemail records untouched. Caddy holds Let's Encrypt certificates for both names; `www` redirects permanently to the apex.
+- Email: Resend key and sender copied from the owner's local configuration on request, into `/etc/directapply/resend-api-key` and `email-from.env` (value quoted).
+- Not done: off-host backups and restore drill; the restored database's catch-up backlog drains at the configured per-provider concurrency.
+
+## Local-only database operation
+
+The current development setup connects directly to local PostgreSQL on loopback. Moving the active migration directory did not recreate or reset the existing cluster. A private pre-change custom-format PostgreSQL archive was validated with `pg_restore --list`, and the table-count inventory was captured under the user-local DirectApply migration-backups directory, outside the repository. Hosted production is still unverified and is outside this local-only change. See [local PostgreSQL independence](POSTGRESQL-INDEPENDENCE.md).

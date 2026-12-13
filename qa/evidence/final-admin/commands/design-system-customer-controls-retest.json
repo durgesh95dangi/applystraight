@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- tests/customer.spec.ts tests/customer-discovery.spec.ts tests/customer-completion.spec.ts --reporter=line",
+  "started_at": "2026-12-06T03:14:17.951Z",
+  "completed_at": "2026-12-06T03:17:07.535Z",
+  "duration_ms": 169591,
+  "exit_code": 1,
+  "passed": 12,
+  "failed": 4,
+  "skipped": 0
+}

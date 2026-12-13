@@ -1,0 +1,103 @@
+{
+  "checked_at": "2026-12-03T08:19:54.064Z",
+  "measurements": [
+    {
+      "page": "Companies",
+      "horizontalOverflow": false,
+      "pageHeight": 1000,
+      "primaryMetricCount": 0,
+      "searchDirection": "row",
+      "tableTop": 484.8854370117187,
+      "width": 1280
+    },
+    {
+      "page": "Companies",
+      "horizontalOverflow": false,
+      "pageHeight": 1000,
+      "primaryMetricCount": 0,
+      "searchDirection": "row",
+      "tableTop": 484.8854370117187,
+      "width": 1440
+    },
+    {
+      "page": "Companies",
+      "horizontalOverflow": false,
+      "pageHeight": 1000,
+      "primaryMetricCount": 0,
+      "searchDirection": "row",
+      "tableTop": 484.8854370117187,
+      "width": 1920
+    },
+    {
+      "page": "Jobs",
+      "horizontalOverflow": false,
+      "pageHeight": 2287,
+      "primaryMetricCount": 0,
+      "searchDirection": "row",
+      "tableTop": 632.4166870117188,
+      "width": 1280
+    },
+    {
+      "page": "Jobs",
+      "horizontalOverflow": false,
+      "pageHeight": 2207,
+      "primaryMetricCount": 0,
+      "searchDirection": "row",
+      "tableTop": 553.4166870117188,
+      "width": 1440
+    },
+    {
+      "page": "Jobs",
+      "horizontalOverflow": false,
+      "pageHeight": 2191,
+      "primaryMetricCount": 0,
+      "searchDirection": "row",
+      "tableTop": 536.9166870117188,
+      "width": 1920
+    },
+    {
+      "page": "Dashboard",
+      "horizontalOverflow": false,
+      "metrics": [
+        "924",
+        "2",
+        "777",
+        "4"
+      ],
+      "pageHeight": 1652,
+      "primaryMetricCount": 4,
+      "width": 1280
+    },
+    {
+      "page": "Dashboard",
+      "horizontalOverflow": false,
+      "metrics": [
+        "924",
+        "2",
+        "777",
+        "4"
+      ],
+      "pageHeight": 1612,
+      "primaryMetricCount": 4,
+      "width": 1440
+    },
+    {
+      "page": "Dashboard",
+      "horizontalOverflow": false,
+      "metrics": [
+        "924",
+        "2",
+        "777",
+        "4"
+      ],
+      "pageHeight": 1591,
+      "primaryMetricCount": 4,
+      "width": 1920
+    }
+  ],
+  "stagedChangesCancel": true,
+  "escapeCloses": true,
+  "focusRestored": true,
+  "focusTrapLoops": true,
+  "applicationRecordsChanged": false
+}

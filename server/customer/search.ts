@@ -1,0 +1,1220 @@
+import type { Pool } from "pg";
+import { CustomerError } from "../../src/shared/customer.ts";
+import {
+  type CustomerFacetOption,
+  type CustomerFeedResponse,
+  type CustomerFilterFacets,
+  type CustomerJobCardItem,
+  type CustomerSearchFilters,
+  type CustomerSortOption,
+  type CustomerSuggestion,
+} from "../../src/shared/jobs-discovery.ts";
+import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
+import {
+  countryNameFromCode,
+  CUSTOMER_ELIGIBLE_SQL,
+  mapRowToCustomerJobCard,
+} from "./eligibility.ts";
+
+const ABBREVIATION_MAP: Record<string, string> = {
+  sr: "senior",
+  jr: "junior",
+  fe: "frontend",
+  be: "backend",
+  fs: "fullstack",
+  ml: "machine learning",
+  ai: "artificial intelligence",
+  swe: "software engineer",
+  sde: "software development engineer",
+  qa: "quality assurance",
+  dev: "developer",
+  eng: "engineer",
+  mgr: "manager",
+};
+
+const SINGULAR_PLURAL_RULES: [RegExp, string][] = [
+  [/ies$/i, "y"],
+  [/(sh|ch|x|z|s)es$/i, "$1"],
+  [/s$/i, ""],
+];
+
+function singularize(word: string): string {
+  if (word.length <= 3 || word.endsWith("ss") || word.endsWith("us")) {
+    return word;
+  }
+  for (const [pattern, rep] of SINGULAR_PLURAL_RULES) {
+    if (pattern.test(word)) {
+      const candidate = word.replace(pattern, rep);
+      if (candidate.length >= 2) return candidate;
+    }
+  }
+  return word;
+}
+
+export type PreparedSearchQuery = {
+  raw: string;
+  normalized: string;
+  expandedPhrase: string;
+  phraseLike: string;
+  tokens: string[];
+  tokenVariants: string[][];
+  tsQueryText: string;
+  fuzzyEligible: boolean;
+};
+
+export function prepareSearchQuery(
+  rawQuery: string,
+): PreparedSearchQuery | null {
+  const raw = rawQuery.replace(/\s+/g, " ").trim();
+  if (!raw) return null;
+
+  const normalized = raw
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}+#.]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!normalized) return null;
+
+  const rawTokens = normalized.split(" ").filter(Boolean).slice(0, 8);
+  const expandedTokens: string[] = [];
+  const tokenVariants: string[][] = [];
+
+  for (const tok of rawTokens) {
+    const abbr = ABBREVIATION_MAP[tok];
+    const cleanVariants = new Set<string>([tok]);
+    if (abbr) {
+      for (const part of abbr.split(" ")) {
+        cleanVariants.add(part);
+        expandedTokens.push(part);
+      }
+    } else {
+      expandedTokens.push(tok);
+    }
+    const sing = singularize(tok);
+    cleanVariants.add(sing);
+    if (!tok.endsWith("s") && tok.length >= 3) {
+      cleanVariants.add(`${tok}s`);
+    }
+    tokenVariants.push([...cleanVariants].filter((v) => v.length >= 1));
+  }
+
+  const expandedPhrase = expandedTokens.join(" ");
+  const escapeLike = (val: string) => val.replace(/[\\%_]/g, "\\$&");
+
+  return {
+    raw,
+    normalized,
+    expandedPhrase,
+    phraseLike: `%${escapeLike(expandedPhrase)}%`,
+    tokens: expandedTokens,
+    tokenVariants,
+    tsQueryText: expandedPhrase,
+    fuzzyEligible: expandedPhrase.length >= 5,
+  };
+}
+
+type DecodedCursor = {
+  v: 1;
+  sort: CustomerSortOption;
+  n?: number;
+  t: string;
+  p?: string;
+  str?: string;
+  id: string;
+};
+
+function encodeCursor(payload: DecodedCursor): string {
+  return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+}
+
+function decodeCursor(
+  cursor: string | null,
+  expectedSort: CustomerSortOption,
+): DecodedCursor | null {
+  if (!cursor) return null;
+  try {
+    const raw = Buffer.from(cursor, "base64url").toString("utf8");
+    const parsed = JSON.parse(raw) as DecodedCursor;
+    if (
+      !parsed ||
+      parsed.v !== 1 ||
+      parsed.sort !== expectedSort ||
+      typeof parsed.id !== "string" ||
+      !/^[0-9a-f-]{36}$/i.test(parsed.id) ||
+      typeof parsed.t !== "string" ||
+      Number.isNaN(Date.parse(parsed.t))
+    ) {
+      throw new Error("Invalid cursor fields");
+    }
+    if (parsed.n !== undefined && typeof parsed.n !== "number") {
+      throw new Error("Invalid numeric cursor");
+    }
+    if (parsed.p !== undefined && Number.isNaN(Date.parse(parsed.p))) {
+      throw new Error("Invalid published timestamp cursor");
+    }
+    if (parsed.str !== undefined && typeof parsed.str !== "string") {
+      throw new Error("Invalid string cursor");
+    }
+    return parsed;
+  } catch {
+    throw new CustomerError(
+      400,
+      "INVALID_CURSOR",
+      "Pagination cursor is invalid or expired.",
+    );
+  }
+}
+
+function formatLabel(value: string): string {
+  return value
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+const DISCOVERED_INTERVALS: Record<string, string | null> = {
+  "24h": "24 hours",
+  "3d": "3 days",
+  "7d": "7 days",
+  "14d": "14 days",
+  "30d": "30 days",
+  any: null,
+};
+
+export async function recordCustomerSearchEvent(
+  pool: Pool,
+  params: {
+    eventType:
+      | "search_performed"
+      | "filters_applied"
+      | "no_result_search"
+      | "recommendation_viewed"
+      | "preference_updated";
+    userId?: string | null;
+    filterMeta: Record<string, unknown>;
+    resultCount: number;
+  },
+): Promise<void> {
+  try {
+    await pool.query(
+      `insert into public.customer_search_events (event_type, user_id, filter_meta, result_count)
+       values ($1, $2, $3::jsonb, $4)`,
+      [
+        params.eventType,
+        params.userId ?? null,
+        JSON.stringify(params.filterMeta),
+        Math.max(0, Math.floor(params.resultCount)),
+      ],
+    );
+  } catch {
+    // Analytics must never interrupt job discovery
+  }
+}
+
+export async function searchPublicJobs(
+  pool: Pool,
+  filters: CustomerSearchFilters,
+  options?: { userId?: string | null; logAnalytics?: boolean },
+): Promise<CustomerFeedResponse> {
+  const cursor = decodeCursor(filters.cursor, filters.sort);
+  const prepared = prepareSearchQuery(filters.q);
+
+  let matchedRoleIds: string[] = [];
+  let exactRoleIds: string[] = [];
+  let aliasExactRoleIds: string[] = [];
+  let aliasLikeRoleIds: string[] = [];
+  let matchedCatIds: string[] = [];
+  let matchedCompIds: string[] = [];
+  let exactCompIds: string[] = [];
+  let variantTsQuery: string | null = null;
+
+  if (prepared) {
+    const cleanGroups = prepared.tokenVariants
+      .map((group) => [
+        ...new Set(
+          group
+            .map((t) => t.replace(/[^a-z0-9]/gi, "").toLowerCase())
+            .filter((t) => t.length >= 1),
+        ),
+      ])
+      .filter((g) => g.length > 0);
+    if (cleanGroups.length > 0) {
+      variantTsQuery = cleanGroups
+        .map((g) => (g.length > 1 ? `(${g.join(" | ")})` : g[0]))
+        .join(" & ");
+    }
+
+    const [roleMatchRes, catMatchRes, compMatchRes] = await Promise.all([
+      pool.query(
+        `select
+           jr.id,
+           bool_or(lower(jr.name) = $1) as is_role_exact,
+           bool_or(ra.normalized_title = $1 or ra.normalized_title = $3) as is_alias_exact,
+           bool_or(ra.normalized_title ilike $2) as is_alias_like
+         from public.job_roles jr
+         left join public.role_aliases ra on ra.role_id = jr.id and ra.is_enabled
+         where jr.is_enabled
+           and (
+             lower(jr.name) = $1
+             or lower(jr.name) ilike $2
+             or ra.normalized_title = $1
+             or ra.normalized_title = $3
+             or ra.normalized_title ilike $2
+           )
+         group by jr.id`,
+        [prepared.expandedPhrase, prepared.phraseLike, prepared.normalized],
+      ),
+      pool.query(
+        `select id from public.job_categories
+         where is_enabled and lower(name) ilike $1`,
+        [prepared.phraseLike],
+      ),
+      pool.query(
+        `select id, lower(name) = $1 as is_exact
+         from public.companies
+         where status = 'active' and lower(name) ilike $2
+         limit 100`,
+        [prepared.expandedPhrase, prepared.phraseLike],
+      ),
+    ]);
+    matchedRoleIds = roleMatchRes.rows.map((r) => String(r.id));
+    exactRoleIds = roleMatchRes.rows
+      .filter((r) => r.is_role_exact)
+      .map((r) => String(r.id));
+    aliasExactRoleIds = roleMatchRes.rows
+      .filter((r) => r.is_alias_exact)
+      .map((r) => String(r.id));
+    aliasLikeRoleIds = roleMatchRes.rows
+      .filter((r) => r.is_alias_like)
+      .map((r) => String(r.id));
+    matchedCatIds = catMatchRes.rows.map((r) => String(r.id));
+    matchedCompIds = compMatchRes.rows.map((r) => String(r.id));
+    exactCompIds = compMatchRes.rows
+      .filter((r) => r.is_exact)
+      .map((r) => String(r.id));
+  }
+
+  const values: unknown[] = [];
+  const push = (val: unknown) => {
+    values.push(val);
+    return `$${values.length}`;
+  };
+
+  const whereClauses: string[] = [CUSTOMER_ELIGIBLE_SQL];
+
+  let searchSqlRefs: {
+    pExp: string;
+    pLike: string;
+    pOrigLike: string;
+    pTs: string;
+    fuzzyCond: string;
+  } | null = null;
+
+  if (prepared) {
+    const pExp = push(prepared.expandedPhrase);
+    const pLike = push(prepared.phraseLike);
+    const pOrigLike = push(`%${prepared.raw.replace(/[\\%_]/g, "\\$&")}%`);
+    const pTs = push(prepared.tsQueryText);
+    const pVarTs = variantTsQuery ? push(variantTsQuery) : null;
+
+    let fuzzyCond = "false";
+    if (prepared.fuzzyEligible) {
+      const fuzzyThreshold = prepared.expandedPhrase.length >= 10 ? 0.36 : 0.48;
+      const maxLenDiff = Math.max(
+        4,
+        Math.floor(prepared.expandedPhrase.length * 0.25),
+      );
+      const pLen = push(prepared.expandedPhrase.length);
+      const pMaxDiff = push(maxLenDiff);
+      fuzzyCond = `((lower(e.title_normalized) % ${pExp} and similarity(lower(e.title_normalized), ${pExp}) >= ${fuzzyThreshold} and abs(char_length(e.title_normalized) - ${pLen}) <= ${pMaxDiff})
+          or (r.id is not null and lower(r.name) % ${pExp} and similarity(lower(r.name), ${pExp}) >= ${fuzzyThreshold} and abs(char_length(r.name) - ${pLen}) <= ${pMaxDiff}))`;
+    }
+
+    // Index-friendly WHERE branches (no unindexed regexp_replace inside WHERE!)
+    const indexBranches: string[] = [
+      `lower(e.title_normalized) ilike ${pLike}`,
+      `lower(j.title_original) ilike ${pOrigLike}`,
+      `e.search_document @@ websearch_to_tsquery('simple', ${pTs})`,
+      `exists (select 1 from public.job_departments jd where jd.job_id = j.id and lower(jd.normalized_name) ilike ${pLike})`,
+    ];
+    if (pVarTs) {
+      indexBranches.push(
+        `e.search_document @@ to_tsquery('simple', ${pVarTs})`,
+      );
+    }
+    if (matchedRoleIds.length > 0) {
+      const pMRoles = push(matchedRoleIds);
+      indexBranches.push(`e.normalized_role_id = any(${pMRoles}::text[])`);
+      indexBranches.push(
+        `exists (select 1 from public.job_role_mappings rm where rm.job_id = j.id and rm.role_id = any(${pMRoles}::text[]))`,
+      );
+    }
+    if (matchedCatIds.length > 0) {
+      const pMCats = push(matchedCatIds);
+      indexBranches.push(`e.job_category_id = any(${pMCats}::text[])`);
+    }
+    if (matchedCompIds.length > 0) {
+      const pMComps = push(matchedCompIds);
+      indexBranches.push(`j.company_id = any(${pMComps}::uuid[])`);
+    }
+    if (prepared.fuzzyEligible) {
+      indexBranches.push(fuzzyCond);
+    }
+    whereClauses.push(`(${indexBranches.join(" or ")})`);
+    searchSqlRefs = { pExp, pLike, pOrigLike, pTs, fuzzyCond };
+  }
+
+  // Filters: OR within category, AND across categories
+  if (filters.roles.length) {
+    const pRoles = push(filters.roles);
+    whereClauses.push(`(
+      e.normalized_role_id = any(${pRoles}::text[])
+      or exists (
+        select 1 from public.job_role_mappings rm
+        where rm.job_id = j.id
+          and rm.role_id = any(${pRoles}::text[])
+      )
+    )`);
+  }
+
+  if (filters.categories.length) {
+    const pCats = push(filters.categories);
+    whereClauses.push(`e.job_category_id = any(${pCats}::text[])`);
+  }
+
+  if (
+    filters.countries.length ||
+    filters.regions.length ||
+    filters.cities.length
+  ) {
+    const locOrParts: string[] = [];
+    const physParts: string[] = [];
+    if (filters.countries.length) {
+      const pCountries = push(filters.countries);
+      physParts.push(`l.country_code = any(${pCountries}::text[])`);
+      locOrParts.push(
+        `(e.workplace_type = 'remote'
+          and coalesce(e.remote_eligibility, j.remote_eligibility) = 'country_restricted'
+          and (
+            case when jsonb_typeof(e.data->'remote_eligible_countries') = 'array'
+                 then e.data->'remote_eligible_countries'
+                 else to_jsonb(j.remote_eligible_countries)
+            end
+          ) ?| ${pCountries}::text[])`,
+      );
+    }
+    if (filters.regions.length) {
+      const pRegions = push(filters.regions.map((r) => r.toLowerCase()));
+      physParts.push(`lower(l.state_or_region) = any(${pRegions}::text[])`);
+      locOrParts.push(
+        `(e.workplace_type = 'remote'
+          and coalesce(e.remote_eligibility, j.remote_eligibility) = 'region_restricted'
+          and exists (
+            select 1
+            from jsonb_array_elements_text(
+              case when jsonb_typeof(e.data->'remote_eligible_regions') = 'array'
+                   then e.data->'remote_eligible_regions'
+                   else to_jsonb(j.remote_eligible_regions)
+              end
+            ) rr(name)
+            where lower(rr.name) = any(${pRegions}::text[])
+          ))`,
+      );
+    }
+    if (filters.cities.length) {
+      const pCities = push(filters.cities.map((c) => c.toLowerCase()));
+      physParts.push(`lower(l.city) = any(${pCities}::text[])`);
+    }
+    if (physParts.length) {
+      locOrParts.push(`exists (
+        select 1 from public.job_effective_locations l
+        where l.job_id = j.id and (${physParts.join(" or ")})
+      )`);
+    }
+    locOrParts.push(
+      `(e.workplace_type = 'remote' and coalesce(e.remote_eligibility, j.remote_eligibility) = 'worldwide')`,
+    );
+    whereClauses.push(`(${locOrParts.join(" or ")})`);
+  }
+
+  if (filters.workplaces.length) {
+    const pWp = push(filters.workplaces);
+    whereClauses.push(`e.workplace_type = any(${pWp}::text[])`);
+  }
+
+  if (filters.employments.length) {
+    const pEmp = push(filters.employments);
+    whereClauses.push(`e.employment_type = any(${pEmp}::text[])`);
+  }
+
+  if (filters.seniorities.length) {
+    const pSen = push(filters.seniorities);
+    whereClauses.push(`e.seniority_level = any(${pSen}::text[])`);
+  }
+
+  if (filters.companies.length) {
+    const lowerComps = filters.companies.map((c) => c.toLowerCase());
+    const pComps = push(lowerComps);
+    whereClauses.push(
+      `(lower(c.id::text) = any(${pComps}::text[]) or lower(c.slug) = any(${pComps}::text[]))`,
+    );
+  }
+
+  // "24h" is a rolling 24 hours on first_seen_at (was a fixed 9 AM IST day).
+  {
+    const intervalText = DISCOVERED_INTERVALS[filters.discovered];
+    if (intervalText) {
+      whereClauses.push(
+        `j.first_seen_at >= now() - interval '${intervalText}'`,
+      );
+    }
+  }
+
+  if (
+    filters.salaryMin !== null &&
+    filters.salaryCurrency &&
+    filters.salaryPeriod
+  ) {
+    const pCur = push(filters.salaryCurrency);
+    const pPer = push(filters.salaryPeriod);
+    const pMin = push(filters.salaryMin);
+    whereClauses.push(`exists (
+      select 1 from public.job_salary_ranges sr
+      where sr.job_id = j.id
+        and sr.currency = ${pCur}
+        and sr.period = ${pPer}
+        and coalesce(sr.maximum_amount, sr.minimum_amount) is not null
+        and coalesce(sr.maximum_amount, sr.minimum_amount) >= ${pMin}::numeric
+    )`);
+  }
+
+  const baseFrom = prepared
+    ? `
+    from public.jobs j
+    join public.companies c on c.id = j.company_id
+    join public.job_effective_values e on e.job_id = j.id
+    join public.job_categories cat on cat.id = e.job_category_id
+    left join public.job_roles r on r.id = e.normalized_role_id
+  `
+    : `
+    from public.jobs j
+    join public.companies c on c.id = j.company_id
+    join public.job_effective_values e on e.job_id = j.id
+  `;
+  const whereSql = `where ${whereClauses.join(" and ")}`;
+
+  let total = 0;
+  if (whereClauses.length === 1) {
+    const cachedTotal =
+      getPublicDiscoveryCache<number>("total_eligible_jobs") ??
+      getPublicDiscoveryCache<{ total_eligible_jobs: number }>("facets")
+        ?.total_eligible_jobs;
+    if (cachedTotal !== undefined) {
+      total = cachedTotal;
+    } else {
+      const countResult = await pool.query(
+        `select count(*)::int as total ${baseFrom} ${whereSql}`,
+        [...values],
+      );
+      total = Number(countResult.rows[0]?.total ?? 0);
+      setPublicDiscoveryCache("total_eligible_jobs", total);
+    }
+  } else {
+    const countResult = await pool.query(
+      `select count(*)::int as total ${baseFrom} ${whereSql}`,
+      [...values],
+    );
+    total = Number(countResult.rows[0]?.total ?? 0);
+  }
+
+  let relevanceExpr = "0::numeric";
+  if (filters.sort === "relevance" && prepared && searchSqlRefs) {
+    const { pExp, pLike, pOrigLike, pTs, fuzzyCond } = searchSqlRefs;
+    const pNorm = push(prepared.normalized);
+
+    const tokenTitleConds: string[] = [];
+    for (const variants of prepared.tokenVariants) {
+      const varPatterns = variants.map(
+        (v) => `%${v.replace(/[\\%_]/g, "\\$&")}%`,
+      );
+      const pVars = push(varPatterns);
+      tokenTitleConds.push(
+        `(regexp_replace(lower(e.title_normalized), '[^[:alnum:]]+', ' ', 'g') ilike any(${pVars})
+          or coalesce(lower(r.name), '') ilike any(${pVars}))`,
+      );
+    }
+    const allTokensMatchExpr = tokenTitleConds.length
+      ? `(${tokenTitleConds.join(" and ")})`
+      : "false";
+
+    const compExactCond = exactCompIds.length
+      ? `j.company_id = any(${push(exactCompIds)}::uuid[])`
+      : `lower(c.name) = ${pExp}`;
+
+    const roleExactBranch = exactRoleIds.length
+      ? `or exists (
+           select 1 from public.job_role_mappings rm
+           where rm.job_id = j.id and rm.is_primary and rm.role_id = any(${push(exactRoleIds)}::text[])
+         )`
+      : "";
+    const aliasExactBranch = aliasExactRoleIds.length
+      ? `when exists (
+           select 1 from public.job_role_mappings rm
+           where rm.job_id = j.id and rm.role_id = any(${push(aliasExactRoleIds)}::text[])
+         ) then 740`
+      : "";
+    const aliasLikeBranch = aliasLikeRoleIds.length
+      ? `when exists (
+           select 1 from public.job_role_mappings rm
+           where rm.job_id = j.id and rm.role_id = any(${push(aliasLikeRoleIds)}::text[])
+         ) then 580`
+      : "";
+
+    relevanceExpr = `(
+      case when regexp_replace(lower(e.title_normalized), '[^[:alnum:]]+', ' ', 'g') = ${pExp}
+             or lower(j.title_original) = ${pNorm} then 1000
+           when lower(coalesce(r.name, '')) = ${pExp}
+             ${roleExactBranch} then 850
+           ${aliasExactBranch}
+           when regexp_replace(lower(e.title_normalized), '[^[:alnum:]]+', ' ', 'g') like ${pLike}
+             or lower(j.title_original) ilike ${pOrigLike} then 650
+           ${aliasLikeBranch}
+           when ${allTokensMatchExpr} then 460
+           when ${compExactCond} then 430
+           when lower(c.name) ilike ${pLike} then 400
+           when lower(cat.name) ilike ${pLike}
+             or exists (
+               select 1 from public.job_departments jd
+               where jd.job_id = j.id and lower(jd.normalized_name) ilike ${pLike}
+             ) then 320
+           when ${fuzzyCond} then 220 + round((similarity(${pExp}, lower(e.title_normalized)) * 40)::numeric, 2)
+           when e.search_document @@ websearch_to_tsquery('simple', ${pTs})
+             then 120 + round((ts_rank(e.search_document, websearch_to_tsquery('simple', ${pTs})) * 40)::numeric, 2)
+           else 10
+      end
+      + (case when j.first_seen_at >= now() - interval '7 days' then 8 else 0 end)
+    )::numeric`;
+  }
+
+  // Salary comparison expression for salary_desc / salary_asc
+  let salarySortExpr = "null::numeric";
+  if (filters.sort === "salary_desc" || filters.sort === "salary_asc") {
+    const sVals: string[] = [];
+    if (filters.salaryCurrency) {
+      const pc = push(filters.salaryCurrency);
+      sVals.push(`sr.currency = ${pc}`);
+    }
+    if (filters.salaryPeriod) {
+      const pp = push(filters.salaryPeriod);
+      sVals.push(`sr.period = ${pp}`);
+    } else {
+      sVals.push(`sr.period = 'annual'`);
+    }
+    const sCond = sVals.length ? `and ${sVals.join(" and ")}` : "";
+    salarySortExpr = `(
+      select max(coalesce(sr.maximum_amount, sr.minimum_amount))
+      from public.job_salary_ranges sr
+      where sr.job_id = j.id ${sCond}
+    )`;
+  }
+
+  const sortNumExpr =
+    filters.sort === "relevance"
+      ? relevanceExpr
+      : filters.sort === "salary_desc"
+        ? `coalesce(${salarySortExpr}, -1)`
+        : filters.sort === "salary_asc"
+          ? `coalesce(${salarySortExpr}, 999999999999)`
+          : "0::numeric";
+
+  const cursorConditions: string[] = [];
+  if (cursor) {
+    const pTs = push(cursor.t);
+    const pId = push(cursor.id);
+    if (filters.sort === "discovered") {
+      cursorConditions.push(
+        `(j.first_seen_at, j.id) < (${pTs}::timestamptz, ${pId}::uuid)`,
+      );
+    } else if (filters.sort === "published") {
+      const pPub = push(cursor.p ?? cursor.t);
+      cursorConditions.push(
+        `(coalesce(j.source_published_at, to_timestamp(0)), j.first_seen_at, j.id) < (${pPub}::timestamptz, ${pTs}::timestamptz, ${pId}::uuid)`,
+      );
+    } else if (filters.sort === "company") {
+      const pStr = push(cursor.str ?? "");
+      cursorConditions.push(
+        `(lower(c.name) > ${pStr} or (lower(c.name) = ${pStr} and (j.first_seen_at, j.id) < (${pTs}::timestamptz, ${pId}::uuid)))`,
+      );
+    } else if (filters.sort === "salary_asc") {
+      const pNum = push(cursor.n ?? 0);
+      cursorConditions.push(
+        `(${sortNumExpr} > ${pNum}::numeric or (${sortNumExpr} = ${pNum}::numeric and (j.first_seen_at, j.id) < (${pTs}::timestamptz, ${pId}::uuid)))`,
+      );
+    } else {
+      const pNum = push(cursor.n ?? 0);
+      cursorConditions.push(
+        `(${sortNumExpr}, j.first_seen_at, j.id) < (${pNum}::numeric, ${pTs}::timestamptz, ${pId}::uuid)`,
+      );
+    }
+  }
+
+  const innerOrderBy =
+    filters.sort === "discovered"
+      ? "order by j.first_seen_at desc, j.id desc"
+      : filters.sort === "published"
+        ? "order by coalesce(j.source_published_at, to_timestamp(0)) desc, j.first_seen_at desc, j.id desc"
+        : filters.sort === "company"
+          ? "order by lower(c.name) asc, j.first_seen_at desc, j.id desc"
+          : filters.sort === "salary_asc"
+            ? `order by ${sortNumExpr} asc, j.first_seen_at desc, j.id desc`
+            : `order by ${sortNumExpr} desc, j.first_seen_at desc, j.id desc`;
+
+  const outerOrderBy =
+    filters.sort === "discovered"
+      ? "order by s.discovered_at desc, s.job_id desc"
+      : filters.sort === "published"
+        ? "order by s.sort_published desc, s.discovered_at desc, s.job_id desc"
+        : filters.sort === "company"
+          ? "order by s.sort_company asc, s.discovered_at desc, s.job_id desc"
+          : filters.sort === "salary_asc"
+            ? "order by s.sort_num asc, s.discovered_at desc, s.job_id desc"
+            : "order by s.sort_num desc, s.discovered_at desc, s.job_id desc";
+
+  const pLimit = push(filters.limit + 1);
+  const combinedWhere = cursorConditions.length
+    ? `${whereSql} and ${cursorConditions.join(" and ")}`
+    : whereSql;
+
+  const rowsResult = await pool.query(
+    `
+    with sliced as (
+      select
+        j.id as job_id,
+        ${sortNumExpr} as sort_num,
+        j.first_seen_at as discovered_at,
+        coalesce(j.source_published_at, to_timestamp(0)) as sort_published,
+        lower(c.name) as sort_company
+      ${baseFrom}
+      ${combinedWhere}
+      ${innerOrderBy}
+      limit ${pLimit}
+    )
+    select
+      j.id,
+      e.title_normalized as title,
+      c.id as company_id,
+      c.name as company_name,
+      c.slug as company_slug,
+      c.logo_url as company_logo_url,
+      e.normalized_role_id,
+      r.name as normalized_role_name,
+      e.job_category_id,
+      cat.name as job_category_name,
+      e.data->'departments_normalized' as departments,
+      e.data->'locations' as locations,
+      e.workplace_type,
+      coalesce(e.remote_eligibility, j.remote_eligibility) as remote_eligibility,
+      case when jsonb_typeof(e.data->'remote_eligible_countries') = 'array'
+           then e.data->'remote_eligible_countries'
+           else to_jsonb(j.remote_eligible_countries)
+      end as remote_eligible_countries,
+      case when jsonb_typeof(e.data->'remote_eligible_regions') = 'array'
+           then e.data->'remote_eligible_regions'
+           else to_jsonb(j.remote_eligible_regions)
+      end as remote_eligible_regions,
+      e.employment_type,
+      e.seniority_level,
+      e.data->'salary_ranges' as salary_ranges,
+      left(nullif(btrim(e.data->>'description_text'), ''), 260) as description_excerpt,
+      j.source_published_at,
+      j.source_updated_at,
+      s.discovered_at,
+      to_char(s.discovered_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_discovered_at,
+      e.data->>'apply_url' as apply_url,
+      s.sort_num,
+      s.sort_published,
+      to_char(s.sort_published at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_sort_published,
+      s.sort_company
+    from sliced s
+    join public.jobs j on j.id = s.job_id
+    join public.companies c on c.id = j.company_id
+    join public.job_effective_values e on e.job_id = j.id
+    join public.job_categories cat on cat.id = e.job_category_id
+    left join public.job_roles r on r.id = e.normalized_role_id
+    ${outerOrderBy}
+    `,
+    values,
+  );
+
+  const hasMore = rowsResult.rows.length > filters.limit;
+  const pageRows = hasMore
+    ? rowsResult.rows.slice(0, filters.limit)
+    : rowsResult.rows;
+
+  const items: CustomerJobCardItem[] = pageRows.map((row) =>
+    mapRowToCustomerJobCard(row),
+  );
+
+  let nextCursor: string | null = null;
+  if (hasMore && pageRows.length > 0) {
+    const last = pageRows[pageRows.length - 1];
+    nextCursor = encodeCursor({
+      v: 1,
+      sort: filters.sort,
+      n: Number(last.sort_num ?? 0),
+      t: String(
+        last.cursor_discovered_at ?? (last.discovered_at as Date).toISOString(),
+      ),
+      p: String(
+        last.cursor_sort_published ??
+          (last.sort_published as Date).toISOString(),
+      ),
+      str: String(last.sort_company ?? ""),
+      id: String(last.id),
+    });
+  }
+
+  const filtersApplied =
+    (filters.q ? 1 : 0) +
+    filters.roles.length +
+    filters.categories.length +
+    filters.countries.length +
+    filters.regions.length +
+    filters.cities.length +
+    filters.workplaces.length +
+    filters.employments.length +
+    filters.seniorities.length +
+    filters.companies.length +
+    (filters.discovered !== "any" ? 1 : 0) +
+    (filters.salaryMin !== null ? 1 : 0);
+
+  if (options?.logAnalytics) {
+    const eventType =
+      total === 0
+        ? "no_result_search"
+        : filtersApplied > 0 && !filters.q
+          ? "filters_applied"
+          : "search_performed";
+    void recordCustomerSearchEvent(pool, {
+      eventType,
+      userId: options.userId,
+      filterMeta: {
+        has_q: Boolean(filters.q),
+        roles: filters.roles.length,
+        categories: filters.categories.length,
+        locations:
+          filters.countries.length +
+          filters.regions.length +
+          filters.cities.length,
+        workplaces: filters.workplaces,
+        employments: filters.employments,
+        seniorities: filters.seniorities,
+        discovered: filters.discovered,
+        sort: filters.sort,
+      },
+      resultCount: total,
+    });
+  }
+
+  return {
+    items,
+    total,
+    limit: filters.limit,
+    next_cursor: nextCursor,
+    has_more: hasMore,
+    sort: filters.sort,
+    filters_applied: filtersApplied,
+  };
+}
+
+export async function getPublicFilterFacets(
+  pool: Pool,
+): Promise<CustomerFilterFacets> {
+  const cached = getPublicDiscoveryCache<CustomerFilterFacets>("facets");
+  if (cached) return cached;
+
+  const [
+    groupingRes,
+    catMetaRes,
+    roleMetaRes,
+    compMetaRes,
+    countriesRes,
+    citiesRes,
+    salRes,
+  ] = await Promise.all([
+    pool.query(`
+        select
+          grouping(
+            e.job_category_id,
+            e.normalized_role_id,
+            e.workplace_type,
+            e.employment_type,
+            e.seniority_level,
+            j.company_id
+          ) as grp,
+          e.job_category_id,
+          e.normalized_role_id,
+          e.workplace_type,
+          e.employment_type,
+          e.seniority_level,
+          j.company_id,
+          count(*)::int as cnt
+        from public.jobs j
+        join public.companies c on c.id = j.company_id
+        join public.job_effective_values e on e.job_id = j.id
+        where ${CUSTOMER_ELIGIBLE_SQL}
+        group by grouping sets (
+          (),
+          (e.job_category_id),
+          (e.normalized_role_id),
+          (e.workplace_type),
+          (e.employment_type),
+          (e.seniority_level),
+          (j.company_id)
+        )
+      `),
+    pool.query(
+      `select id, name, display_order from public.job_categories where is_enabled`,
+    ),
+    pool.query(
+      `select jr.id, jr.name, cat.name as category_name
+         from public.job_roles jr
+         join public.job_categories cat on cat.id = jr.category_id
+         where jr.is_enabled`,
+    ),
+    pool.query(
+      `select id, name, slug from public.companies where status = 'active'`,
+    ),
+    pool.query(`
+        select l.country_code as value, count(distinct j.id)::int as count
+        from public.jobs j
+        join public.companies c on c.id = j.company_id
+        join public.job_effective_values e on e.job_id = j.id
+        join public.job_effective_locations l on l.job_id = j.id and l.country_code is not null
+        where ${CUSTOMER_ELIGIBLE_SQL}
+        group by l.country_code
+        order by count desc, l.country_code asc
+        limit 50
+      `),
+    pool.query(`
+        select l.city as value, l.country_code, count(distinct j.id)::int as count
+        from public.jobs j
+        join public.companies c on c.id = j.company_id
+        join public.job_effective_values e on e.job_id = j.id
+        join public.job_effective_locations l on l.job_id = j.id
+          and l.city is not null
+          and l.country_code is not null
+        where ${CUSTOMER_ELIGIBLE_SQL}
+        group by l.city, l.country_code
+        order by count desc, l.city asc
+        limit 40
+      `),
+    pool.query(`
+        select sr.currency, sr.period, count(distinct j.id)::int as count
+        from public.jobs j
+        join public.companies c on c.id = j.company_id
+        join public.job_effective_values e on e.job_id = j.id
+        join public.job_salary_ranges sr on sr.job_id = j.id
+        where ${CUSTOMER_ELIGIBLE_SQL}
+          and sr.currency is not null
+          and sr.period <> 'unknown'
+          and coalesce(sr.maximum_amount, sr.minimum_amount) is not null
+        group by sr.currency, sr.period
+        order by count desc
+      `),
+  ]);
+
+  const catMeta = new Map(catMetaRes.rows.map((r) => [String(r.id), r]));
+  const roleMeta = new Map(roleMetaRes.rows.map((r) => [String(r.id), r]));
+  const compMeta = new Map(compMetaRes.rows.map((r) => [String(r.id), r]));
+
+  let totalEligibleJobs = 0;
+  const categoriesList: (CustomerFacetOption & { display_order: number })[] =
+    [];
+  const rolesList: CustomerFacetOption[] = [];
+  const workplacesList: CustomerFacetOption[] = [];
+  const employmentsList: CustomerFacetOption[] = [];
+  const senioritiesList: CustomerFacetOption[] = [];
+  const companiesList: (CustomerFacetOption & { slug: string })[] = [];
+
+  // Bitmask positions for 6 columns: (32, 16, 8, 4, 2, 1) -> single active column = 63 - bit
+  for (const row of groupingRes.rows) {
+    const grp = Number(row.grp);
+    const count = Number(row.cnt);
+    if (grp === 63) {
+      totalEligibleJobs = count;
+    } else if (grp === 31 && row.job_category_id) {
+      const m = catMeta.get(String(row.job_category_id));
+      if (m) {
+        categoriesList.push({
+          value: String(m.id),
+          label: String(m.name),
+          count,
+          display_order: Number(m.display_order ?? 0),
+        });
+      }
+    } else if (grp === 47 && row.normalized_role_id) {
+      const m = roleMeta.get(String(row.normalized_role_id));
+      if (m) {
+        rolesList.push({
+          value: String(m.id),
+          label: String(m.name),
+          meta: String(m.category_name),
+          count,
+        });
+      }
+    } else if (grp === 55 && row.workplace_type) {
+      workplacesList.push({
+        value: String(row.workplace_type),
+        label: formatLabel(String(row.workplace_type)),
+        count,
+      });
+    } else if (
+      grp === 59 &&
+      row.employment_type &&
+      row.employment_type !== "unknown"
+    ) {
+      employmentsList.push({
+        value: String(row.employment_type),
+        label: formatLabel(String(row.employment_type)),
+        count,
+      });
+    } else if (
+      grp === 61 &&
+      row.seniority_level &&
+      row.seniority_level !== "unknown"
+    ) {
+      senioritiesList.push({
+        value: String(row.seniority_level),
+        label: formatLabel(String(row.seniority_level)),
+        count,
+      });
+    } else if (grp === 62 && row.company_id) {
+      const m = compMeta.get(String(row.company_id));
+      if (m) {
+        companiesList.push({
+          value: String(m.id),
+          label: String(m.name),
+          slug: String(m.slug),
+          count,
+        });
+      }
+    }
+  }
+
+  categoriesList.sort(
+    (a, b) =>
+      b.count - a.count ||
+      a.display_order - b.display_order ||
+      a.label.localeCompare(b.label),
+  );
+  rolesList.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  workplacesList.sort(
+    (a, b) => b.count - a.count || a.value.localeCompare(b.value),
+  );
+  employmentsList.sort(
+    (a, b) => b.count - a.count || a.value.localeCompare(b.value),
+  );
+  senioritiesList.sort(
+    (a, b) => b.count - a.count || a.value.localeCompare(b.value),
+  );
+  companiesList.sort(
+    (a, b) => b.count - a.count || a.label.localeCompare(b.label),
+  );
+
+  const currencyMap = new Map<string, number>();
+  const periodMap = new Map<string, number>();
+  for (const row of salRes.rows) {
+    currencyMap.set(
+      row.currency,
+      (currencyMap.get(row.currency) ?? 0) + Number(row.count),
+    );
+    periodMap.set(
+      row.period,
+      (periodMap.get(row.period) ?? 0) + Number(row.count),
+    );
+  }
+
+  const facets: CustomerFilterFacets = {
+    total_eligible_jobs: totalEligibleJobs,
+    roles: rolesList.slice(0, 60),
+    categories: categoriesList
+      .slice(0, 40)
+      .map(({ display_order: _, ...c }) => c),
+    countries: countriesRes.rows.map((row) => ({
+      value: String(row.value),
+      label: countryNameFromCode(String(row.value)),
+      count: Number(row.count),
+    })),
+    cities: citiesRes.rows.map((row) => ({
+      value: String(row.value),
+      label: `${row.value}, ${countryNameFromCode(String(row.country_code))}`,
+      country_code: String(row.country_code),
+      count: Number(row.count),
+    })),
+    workplaces: workplacesList,
+    employments: employmentsList,
+    seniorities: senioritiesList,
+    companies: companiesList.slice(0, 50),
+    salary_currencies: [...currencyMap.entries()].map(([value, count]) => ({
+      value,
+      label: value,
+      count,
+    })),
+    salary_periods: [...periodMap.entries()].map(([value, count]) => ({
+      value,
+      label: formatLabel(value),
+      count,
+    })),
+    generated_at: new Date().toISOString(),
+  };
+
+  setPublicDiscoveryCache("facets", facets);
+  return facets;
+}
+
+export async function getPublicSuggestions(
+  pool: Pool,
+  rawQuery: string,
+): Promise<CustomerSuggestion[]> {
+  const q = rawQuery.replace(/\s+/g, " ").trim();
+  const cacheKey = `suggestions:${q.toLowerCase()}`;
+  const cached = getPublicDiscoveryCache<CustomerSuggestion[]>(cacheKey);
+  if (cached) return cached;
+
+  const pattern = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : "%";
+
+  const [rolesRes, aliasesRes, companiesRes, locsRes] = await Promise.all([
+    pool.query(
+      `select jr.id, jr.name, cat.name as category_name,
+              count(distinct j.id)::int as job_count
+       from public.job_roles jr
+       join public.job_categories cat on cat.id = jr.category_id and cat.is_enabled
+       left join public.job_effective_values e on e.normalized_role_id = jr.id
+       left join public.jobs j on j.id = e.job_id and j.is_customer_eligible
+       left join public.companies c on c.id = j.company_id and c.status = 'active'
+       where jr.is_enabled
+         and ($1 = '%' or jr.name ilike $1 or cat.name ilike $1)
+       group by jr.id, jr.name, cat.name
+       order by job_count desc, jr.name asc
+       limit 5`,
+      [pattern],
+    ),
+    q
+      ? pool.query(
+          `select ra.title, jr.id as role_id, jr.name as role_name,
+                  count(distinct j.id)::int as job_count
+           from public.role_aliases ra
+           join public.job_roles jr on jr.id = ra.role_id and jr.is_enabled
+           left join public.job_effective_values e on e.normalized_role_id = jr.id
+           left join public.jobs j on j.id = e.job_id and j.is_customer_eligible
+           where ra.is_enabled and ra.title ilike $1
+           group by ra.title, jr.id, jr.name
+           order by job_count desc, ra.title asc
+           limit 3`,
+          [pattern],
+        )
+      : Promise.resolve({ rows: [] }),
+    pool.query(
+      `select c.id, c.name, c.slug, count(j.id)::int as job_count
+       from public.companies c
+       join public.jobs j on j.company_id = c.id
+       join public.job_effective_values e on e.job_id = j.id
+       where ${CUSTOMER_ELIGIBLE_SQL}
+         and ($1 = '%' or c.name ilike $1)
+       group by c.id, c.name, c.slug
+       order by job_count desc, c.name asc
+       limit 3`,
+      [pattern],
+    ),
+    q
+      ? pool.query(
+          `select l.country_code, l.city, count(distinct j.id)::int as job_count
+           from public.job_effective_locations l
+           join public.jobs j on j.id = l.job_id
+           join public.companies c on c.id = j.company_id
+           join public.job_effective_values e on e.job_id = j.id
+           where ${CUSTOMER_ELIGIBLE_SQL}
+             and l.country_code is not null
+             and (l.city ilike $1 or l.country ilike $1)
+           group by l.country_code, l.city
+           order by job_count desc
+           limit 3`,
+          [pattern],
+        )
+      : Promise.resolve({ rows: [] }),
+  ]);
+
+  const suggestions: CustomerSuggestion[] = [];
+  const seen = new Set<string>();
+
+  for (const row of rolesRes.rows) {
+    const key = `role:${row.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const cnt = Number(row.job_count);
+    suggestions.push({
+      type: "role",
+      value: String(row.id),
+      label: String(row.name),
+      meta:
+        cnt > 0
+          ? `${row.category_name} · ${cnt} open`
+          : `${row.category_name} · General search`,
+      job_count: cnt,
+      filter_key: "role",
+    });
+  }
+
+  for (const row of aliasesRes.rows) {
+    const key = `role:${row.role_id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const cnt = Number(row.job_count);
+    suggestions.push({
+      type: "alias",
+      value: String(row.role_id),
+      label: `${row.title} (${row.role_name})`,
+      meta: cnt > 0 ? `${cnt} open` : "General search",
+      job_count: cnt,
+      filter_key: "role",
+    });
+  }
+
+  for (const row of companiesRes.rows) {
+    const key = `company:${row.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const cnt = Number(row.job_count);
+    suggestions.push({
+      type: "company",
+      value: String(row.slug),
+      label: String(row.name),
+      meta: `Company · ${cnt} open`,
+      job_count: cnt,
+      filter_key: "company",
+    });
+  }
+
+  for (const row of locsRes.rows) {
+    const countryName = countryNameFromCode(String(row.country_code));
+    const label = row.city ? `${row.city}, ${countryName}` : countryName;
+    const key = `loc:${row.city ?? ""}:${row.country_code}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    suggestions.push({
+      type: "location",
+      value: row.city ? String(row.city) : String(row.country_code),
+      label,
+      meta: `Location · ${row.job_count} open`,
+      job_count: Number(row.job_count),
+      filter_key: row.city ? "city" : "country",
+      country_code: String(row.country_code),
+    });
+  }
+
+  const bounded = suggestions.slice(0, 10);
+  setPublicDiscoveryCache(cacheKey, bounded);
+  return bounded;
+}

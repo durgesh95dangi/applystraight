@@ -1,0 +1,277 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\Users\\patel\\OneDrive\\Desktop\\directApply\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "--config=playwright.final-admin.config.ts",
+      "--grep",
+      "FQA-LIVE"
+    ],
+    "configFile": "C:\\Users\\patel\\OneDrive\\Desktop\\directApply\\playwright.final-admin.config.ts",
+    "rootDir": "C:/Users/patel/OneDrive/Desktop/directApply/qa/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/patel/OneDrive/Desktop/directApply/.local-checks/final-admin/playwright-live-journey-final-1796232714919",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "C:/Users/patel/OneDrive/Desktop/directApply/qa/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 900000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\Users\\patel\\OneDrive\\Desktop\\directApply\\.local-checks\\final-admin\\playwright-live-journey-final-1796232714919",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "",
+        "testDir": "C:\\Users\\patel\\OneDrive\\Desktop\\directApply\\qa\\tests",
+        "snapshotDir": "C:\\Users\\patel\\OneDrive\\Desktop\\directApply\\qa\\tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 900000,
+        "use": {
+          "baseURL": "http://127.0.0.1:5175",
+          "trace": "off",
+          "actionTimeout": 30000,
+          "navigationTimeout": 45000,
+          "screenshot": "off",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "qa/evidence/final-admin/browser-results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "journey.spec.ts",
+      "file": "journey.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "FQA-LIVE — complete real-company administrator journey",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 900000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 209515,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "FQA-LOGIN Actual administrator login persists through refresh",
+                      "duration": 1614
+                    },
+                    {
+                      "title": "FQA-COMPANY-cloudflare Register Cloudflare through company forms",
+                      "duration": 259
+                    },
+                    {
+                      "title": "FQA-BOARD-cloudflare Configure and verify Cloudflare live ATS",
+                      "duration": 644
+                    },
+                    {
+                      "title": "FQA-EXTRACT-cloudflare Fetch and normalize Cloudflare live jobs",
+                      "duration": 3489
+                    },
+                    {
+                      "title": "FQA-IMPORT-cloudflare Import Cloudflare jobs through administrator UI",
+                      "duration": 8177
+                    },
+                    {
+                      "title": "FQA-COMPANY-spotify Register Spotify through company forms",
+                      "duration": 153
+                    },
+                    {
+                      "title": "FQA-BOARD-spotify Configure and verify Spotify live ATS",
+                      "duration": 658
+                    },
+                    {
+                      "title": "FQA-EXTRACT-spotify Fetch and normalize Spotify live jobs",
+                      "duration": 3934
+                    },
+                    {
+                      "title": "FQA-IMPORT-spotify Import Spotify jobs through administrator UI",
+                      "duration": 1522
+                    },
+                    {
+                      "title": "FQA-COMPANY-notion Register Notion through company forms",
+                      "duration": 122
+                    },
+                    {
+                      "title": "FQA-BOARD-notion Configure and verify Notion live ATS",
+                      "duration": 1099
+                    },
+                    {
+                      "title": "FQA-EXTRACT-notion Fetch and normalize Notion live jobs",
+                      "duration": 1865
+                    },
+                    {
+                      "title": "FQA-IMPORT-notion Import Notion jobs through administrator UI",
+                      "duration": 2432
+                    },
+                    {
+                      "title": "FQA-COMPANY-prima Register Prima through company forms",
+                      "duration": 166
+                    },
+                    {
+                      "title": "FQA-BOARD-prima Configure and verify Prima live ATS",
+                      "duration": 1159
+                    },
+                    {
+                      "title": "FQA-EXTRACT-prima Fetch and normalize Prima live jobs",
+                      "duration": 1739
+                    },
+                    {
+                      "title": "FQA-IMPORT-prima Import Prima jobs through administrator UI",
+                      "duration": 1430
+                    },
+                    {
+                      "title": "FQA-PUBLISH Publish hide and restore a real eligible job",
+                      "duration": 1859
+                    },
+                    {
+                      "title": "FQA-OVERRIDE Correct effective title while preserving original source",
+                      "duration": 723
+                    },
+                    {
+                      "title": "FQA-MANUAL Create publish close and reopen a fictional manual QA job",
+                      "duration": 2305
+                    },
+                    {
+                      "title": "FQA-SYNC-cloudflare Live Sync Now for Cloudflare",
+                      "duration": 11668
+                    },
+                    {
+                      "title": "FQA-SYNC-spotify Live Sync Now for Spotify",
+                      "duration": 10177
+                    },
+                    {
+                      "title": "FQA-SYNC-notion Live Sync Now for Notion",
+                      "duration": 4617
+                    },
+                    {
+                      "title": "FQA-SYNC-prima Live Sync Now for Prima",
+                      "duration": 4583
+                    },
+                    {
+                      "title": "FQA-STABILITY Live synchronization preserves source identity discovery dates overrides and manual jobs",
+                      "duration": 633
+                    },
+                    {
+                      "title": "FQA-CSV-REPEAT Upload real-company CSV and reuse companies boards and stored jobs",
+                      "duration": 5368
+                    },
+                    {
+                      "title": "FQA-MODULES Explore every administrator module and verify actual statistics",
+                      "duration": 12494
+                    },
+                    {
+                      "title": "FQA-LOGOUT Logout revokes the browser session",
+                      "duration": 335
+                    }
+                  ],
+                  "startTime": "2026-12-02T17:31:56.263Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "bf222bad70f76648f722-b59bf308f0343212f6dd",
+          "file": "journey.spec.ts",
+          "line": 172,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-02T17:31:55.631Z",
+    "duration": 210427.43899999998,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

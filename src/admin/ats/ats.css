@@ -1,0 +1,280 @@
+@reference "../../theme.css";
+.cmp-dialog.ats-extraction {
+  width: min(
+    var(--dimension-84),
+    calc(var(--viewport-width) - var(--dimension-20))
+  );
+  max-height: var(--dialog-viewport-max-height);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.ats-table {
+  min-width: var(--dimension-85);
+}
+.ats-table td {
+  min-width: var(--dimension-86);
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.ats-extraction h3 {
+  margin: var(--dimension-48) 0 var(--dimension-31);
+  font-size: var(--font-size-h4);
+  line-height: var(--line-height-h4);
+  letter-spacing: var(--letter-spacing-h4);
+  font-weight: var(--weight-650);
+}
+.ats-extraction h4 {
+  margin-top: var(--dimension-19);
+  font-weight: var(--weight-600);
+}
+.ats-extraction .cmp-actions {
+  margin-top: var(--dimension-38);
+}
+.ats-extraction .cmp-table-scroll {
+  max-width: 100%;
+}
+.ats-preview-filters {
+  @apply flex;
+  @apply flex-wrap;
+  gap: var(--dimension-24);
+  margin: var(--dimension-24) 0;
+}
+.ats-preview-filters label,
+.ats-preview-field {
+  @apply grid;
+  gap: var(--dimension-25);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+}
+.ats-preview-filters input,
+.ats-preview-filters select {
+  border: var(--dimension-3) solid var(--adm-border);
+  background: var(--adm-surface);
+  padding: var(--dimension-31) var(--dimension-42);
+  border-radius: var(--shape-41);
+  max-width: 100%;
+}
+.ats-job-text {
+  white-space: pre-wrap;
+  line-height: var(--line-height-caption);
+}
+.ats-extraction-hint {
+  display: block;
+  color: var(--adm-muted);
+}
+.ats-workspace {
+  min-width: 0;
+}
+.ats-company-heading {
+  @apply flex;
+  @apply items-center;
+  @apply justify-between;
+  gap: var(--dimension-48);
+  margin-bottom: var(--dimension-20);
+}
+.ats-company-heading h2 {
+  font-size: var(--font-size-h3);
+  line-height: var(--line-height-h3);
+  letter-spacing: var(--letter-spacing-h3);
+  font-weight: var(--weight-650);
+}
+.ats-company-heading p {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  color: var(--adm-muted);
+  max-width: var(--dimension-69);
+  margin-top: var(--dimension-31);
+}
+.ats-provider-grid {
+  @apply grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--dimension-21);
+  margin-bottom: var(--dimension-20);
+}
+.ats-provider-facts > div {
+  @apply flex;
+  @apply justify-between;
+  gap: var(--dimension-24);
+  border-bottom: var(--dimension-3) solid var(--adm-border);
+  padding: var(--dimension-9) 0;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.ats-provider-facts dt {
+  color: var(--adm-muted);
+}
+.ats-provider-facts dd {
+  font-weight: var(--weight-600);
+}
+.ats-table {
+  min-width: var(--dimension-90);
+}
+.ats-table td {
+  min-width: var(--dimension-91);
+  overflow-wrap: normal;
+}
+.ats-table td:first-child {
+  min-width: var(--dimension-70);
+}
+.ats-table td:nth-child(2) {
+  min-width: var(--dimension-92);
+}
+.ats-table td:nth-child(3) {
+  min-width: var(--dimension-93);
+}
+.ats-table td:nth-child(4) {
+  min-width: var(--dimension-94);
+  overflow-wrap: anywhere;
+}
+.ats-table td:last-child {
+  min-width: var(--dimension-95);
+}
+.ats-table time {
+  white-space: nowrap;
+}
+.ats-form-dialog {
+  width: min(
+    var(--dimension-96),
+    calc(var(--viewport-width) - var(--dimension-10))
+  );
+}
+.ats-board-form {
+  display: block;
+  margin-top: var(--dimension-8);
+}
+.ats-board-form fieldset {
+  min-width: 0;
+}
+.ats-board-form .cmp-form-grid {
+  padding: var(--dimension-38) 0;
+}
+.ats-board-form .cmp-actions {
+  margin-top: var(--dimension-9);
+}
+.ats-company-picker {
+  @apply grid;
+  gap: var(--dimension-42);
+}
+.ats-company-picker label {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  font-weight: var(--weight-600);
+}
+.ats-company-picker .cmp-actions input {
+  flex: 1;
+  min-width: var(--dimension-91);
+}
+.ats-company-context {
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+}
+.ats-board-form .ats-checkbox {
+  @apply flex;
+  @apply flex-row;
+  @apply items-center;
+  gap: var(--dimension-62);
+  margin-top: var(--dimension-76);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.ats-checkbox input {
+  width: var(--dimension-48);
+  min-height: var(--dimension-48);
+  height: var(--dimension-48);
+  accent-color: var(--primary);
+}
+.ats-test-result {
+  padding: var(--dimension-48);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-68);
+  background: var(--adm-surface);
+  margin: var(--dimension-48) 0;
+}
+.ats-test-result h3 {
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  margin: var(--dimension-24) 0;
+  overflow-wrap: anywhere;
+}
+.ats-test-result p {
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+  color: var(--adm-muted);
+  margin-top: var(--dimension-24);
+}
+.ats-test-result dl {
+  @apply grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dimension-24);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+}
+.ats-test-result dt {
+  color: var(--adm-muted);
+}
+.ats-test-result dd {
+  font-weight: var(--weight-600);
+}
+.ats-form-footer {
+  @apply flex;
+  @apply items-center;
+  @apply justify-between;
+  @apply flex-wrap;
+  gap: var(--dimension-24);
+  margin-top: var(--dimension-8);
+}
+.ats-form-footer > .cmp-actions {
+  margin-top: 0;
+}
+.ats-view-dialog {
+  width: min(
+    var(--dimension-69),
+    calc(var(--viewport-width) - var(--dimension-10))
+  );
+}
+.ats-view-dialog .cmp-facts {
+  padding: var(--dimension-21) 0;
+}
+.ats-view-dialog .cmp-facts > div {
+  grid-template-columns: var(--dimension-80) minmax(0, 1fr);
+}
+.ats-dialog-close {
+  @apply absolute;
+  top: var(--dimension-21);
+  right: var(--dimension-38);
+}
+.ats-view-dialog h2 {
+  padding-right: var(--dimension-57);
+}
+@media (max-width: 1000px) {
+  .ats-provider-grid {
+    grid-template-columns: 1fr;
+  }
+  .ats-company-heading {
+    @apply items-start;
+    @apply flex-col;
+  }
+}
+@media (max-width: 600px) {
+  .ats-test-result dl {
+    grid-template-columns: 1fr;
+  }
+  .ats-form-footer {
+    align-items: stretch;
+    @apply flex-col;
+  }
+  .ats-form-footer > .cmp-actions {
+    @apply justify-end;
+  }
+  .ats-view-dialog .cmp-facts > div {
+    grid-template-columns: 1fr;
+  }
+  .ats-form-dialog .cmp-form-grid {
+    padding: var(--dimension-19) 0;
+  }
+  .ats-workspace .adm-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts --grep desktop admin tables",
+  "started_at": "2026-12-03T15:28:30.096Z",
+  "completed_at": "2026-12-03T15:29:02.156Z",
+  "duration_ms": 32059,
+  "exit_code": 0,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0
+}

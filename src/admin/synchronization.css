@@ -1,0 +1,23 @@
+@reference "../theme.css";
+.adm-theme .cmp-filters .sync-check {
+  @apply flex;
+  @apply items-center;
+  gap: var(--dimension-42);
+  min-height: var(--dimension-100);
+}
+.adm-theme .cmp-filters input[type="checkbox"] {
+  position: static;
+  appearance: auto;
+  width: var(--dimension-48);
+  height: var(--dimension-48);
+  min-height: var(--dimension-48);
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.cmp-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+}

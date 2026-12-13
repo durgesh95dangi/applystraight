@@ -1,0 +1,25 @@
+{
+  "status": "Passed",
+  "checked_at": "2026-12-03T08:20:22.290Z",
+  "existing_development_data_preserved": true,
+  "tables": {
+    "public.companies": {
+      "count": 1,
+      "sha256": "54c251ea5e8a79157c7f73945b4c594f50db35eda4aab24efe9bb39e1c20c0c9"
+    },
+    "public.company_boards": {
+      "count": 1,
+      "sha256": "9aab6c987b3c250dc78615e10108a968f338c711ec87dc5fcde94b5b6721bf07"
+    },
+    "public.jobs": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "directapply_auth.user": {
+      "count": 2,
+      "sha256": "2181e4dcec4dcaae8d01ccc5d39e8a50d493f98df14db7265d6020bc1f9f15de"
+    }
+  },
+  "app_status": 200,
+  "login_status": 200
+}

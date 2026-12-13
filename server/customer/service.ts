@@ -1,0 +1,249 @@
+import type { Pool } from "pg";
+import type { AuthenticatedUser } from "../authorization.ts";
+import { AccessError } from "../security.ts";
+import { readJson } from "../input.ts";
+import {
+  CustomerError,
+  validatePreferencesUpdate,
+  validateProfileUpdate,
+} from "../../src/shared/customer.ts";
+import { createCustomerRepository } from "./repository.ts";
+import { getPersonalizedRecommendations } from "./matching.ts";
+import { recordCustomerSearchEvent } from "./search.ts";
+
+export function createCustomerService(
+  pool: Pool,
+  authorize: (request: Request) => Promise<AuthenticatedUser>,
+) {
+  const repository = createCustomerRepository(pool);
+
+  return async function customerApi(
+    request: Request,
+    path: string,
+  ): Promise<Response> {
+    try {
+      if (path === "/api/customer/session") {
+        if (request.method !== "GET") {
+          return Response.json(
+            { error: "Method not allowed" },
+            { status: 405, headers: { Allow: "GET" } },
+          );
+        }
+        try {
+          const user = await authorize(request);
+          const full = await repository.getFullState(user);
+          return Response.json({ authenticated: true, ...full });
+        } catch (err) {
+          if (
+            (err instanceof AccessError || err instanceof CustomerError) &&
+            err.status === 401
+          ) {
+            return Response.json({ authenticated: false });
+          }
+          throw err;
+        }
+      }
+
+      const user = await authorize(request);
+
+      if (path === "/api/customer/profile") {
+        if (request.method === "GET") {
+          return Response.json(await repository.getFullState(user));
+        }
+        if (request.method === "PATCH") {
+          const input = validateProfileUpdate(await readJson(request));
+          const profile = await repository.updateProfile(user, input);
+          return Response.json({ profile });
+        }
+        return Response.json(
+          { error: "Method not allowed" },
+          { status: 405, headers: { Allow: "GET, PATCH" } },
+        );
+      }
+
+      if (path === "/api/customer/preferences") {
+        if (request.method === "GET") {
+          const full = await repository.getFullState(user);
+          return Response.json(full.preferences);
+        }
+        if (request.method === "PUT") {
+          const input = validatePreferencesUpdate(
+            await readJson(request),
+            false,
+          );
+          const preferences = await repository.updatePreferences(user, input);
+          void recordCustomerSearchEvent(pool, {
+            eventType: "preference_updated",
+            userId: user.id,
+            filterMeta: { source: "preferences_page" },
+            resultCount: preferences.roles.length,
+          });
+          return Response.json({ preferences });
+        }
+        return Response.json(
+          { error: "Method not allowed" },
+          { status: 405, headers: { Allow: "GET, PUT" } },
+        );
+      }
+
+      if (path === "/api/customer/onboarding") {
+        if (request.method === "GET") {
+          return Response.json(await repository.getFullState(user));
+        }
+        if (request.method === "PATCH") {
+          const input = validatePreferencesUpdate(
+            await readJson(request),
+            true,
+          );
+          return Response.json(
+            await repository.saveOnboardingProgress(user, input),
+          );
+        }
+        return Response.json(
+          { error: "Method not allowed" },
+          { status: 405, headers: { Allow: "GET, PATCH" } },
+        );
+      }
+
+      if (path === "/api/customer/onboarding/complete") {
+        if (request.method !== "POST") {
+          return Response.json(
+            { error: "Method not allowed" },
+            { status: 405, headers: { Allow: "POST" } },
+          );
+        }
+        let input: ReturnType<typeof validatePreferencesUpdate> | undefined;
+        const bodyText = await request.text();
+        if (bodyText.trim()) {
+          if (bodyText.length > 131072) {
+            throw new CustomerError(
+              413,
+              "INPUT_TOO_LARGE",
+              "Payload is too large.",
+            );
+          }
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(bodyText);
+          } catch {
+            throw new CustomerError(
+              400,
+              "INVALID_JSON",
+              "Submit valid JSON data.",
+            );
+          }
+          input = validatePreferencesUpdate(parsed, false);
+        }
+        const completed = await repository.completeOnboarding(user, input);
+        void recordCustomerSearchEvent(pool, {
+          eventType: "preference_updated",
+          userId: user.id,
+          filterMeta: { source: "onboarding_complete" },
+          resultCount: completed.preferences.roles.length,
+        });
+        return Response.json(completed);
+      }
+
+      if (
+        path === "/api/customer/jobs/recommended" &&
+        request.method === "GET"
+      ) {
+        const params = new URL(request.url).searchParams;
+        const rawLimit = params.get("limit")?.trim();
+        let limit = 20;
+        if (rawLimit) {
+          const parsed = Number(rawLimit);
+          if (!Number.isInteger(parsed) || parsed < 1 || parsed > 50) {
+            throw new CustomerError(
+              400,
+              "INVALID_LIMIT",
+              "Page size must be an integer between 1 and 50.",
+            );
+          }
+          limit = parsed;
+        }
+        const cursor = params.get("cursor")?.trim();
+        let offset = 0;
+        if (cursor) {
+          if (!/^[A-Za-z0-9_-]+$/.test(cursor)) {
+            throw new CustomerError(
+              400,
+              "INVALID_CURSOR",
+              "Pagination cursor is invalid.",
+            );
+          }
+          try {
+            const parsed = JSON.parse(
+              Buffer.from(cursor, "base64url").toString("utf8"),
+            ) as { offset?: number };
+            if (
+              typeof parsed?.offset !== "number" ||
+              !Number.isInteger(parsed.offset) ||
+              parsed.offset < 0
+            ) {
+              throw new Error("bad offset");
+            }
+            offset = parsed.offset;
+          } catch {
+            throw new CustomerError(
+              400,
+              "INVALID_CURSOR",
+              "Pagination cursor is invalid.",
+            );
+          }
+        }
+        return Response.json(
+          await getPersonalizedRecommendations(pool, user, { limit, offset }),
+          { headers: { "Cache-Control": "private, no-store" } },
+        );
+      }
+
+      if (path === "/api/customer/taxonomy/roles" && request.method === "GET") {
+        const params = new URL(request.url).searchParams;
+        const q = (params.get("q") ?? "").slice(0, 120);
+        const categoryId = params.get("category_id")?.slice(0, 80) || undefined;
+        return Response.json(await repository.searchRoles(q, categoryId));
+      }
+
+      if (
+        path === "/api/customer/taxonomy/locations" &&
+        request.method === "GET"
+      ) {
+        const q = (new URL(request.url).searchParams.get("q") ?? "").slice(
+          0,
+          120,
+        );
+        return Response.json({
+          locations: await repository.searchLocations(q),
+        });
+      }
+
+      if (path === "/api/customer/account" && request.method === "GET") {
+        const full = await repository.getFullState(user);
+        return Response.json({
+          profile: full.profile,
+          account_deletion_supported: false,
+          account_deletion_reason:
+            "Self-service account deletion is awaiting retention policy approval. Contact support or sign out to end active sessions.",
+        });
+      }
+
+      return Response.json(
+        { error: "Unknown customer API route" },
+        { status: 404 },
+      );
+    } catch (error) {
+      if (error instanceof CustomerError) {
+        return Response.json(
+          {
+            error: error.message,
+            code: error.code,
+            fields: error.fields,
+          },
+          { status: error.status },
+        );
+      }
+      throw error;
+    }
+  };
+}

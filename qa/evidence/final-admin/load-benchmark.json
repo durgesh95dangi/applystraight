@@ -1,0 +1,98 @@
+{
+  "started_at": "2026-12-02T16:17:16.786Z",
+  "mode": "synthetic production ingestion/query load; no third-party requests",
+  "profiles": [
+    {
+      "jobs": 10000,
+      "new_jobs": 10000,
+      "extraction_ms": 395,
+      "ingestion_ms": 24839,
+      "total_ms": 25853,
+      "sql_queries": 2902,
+      "peak_rss_bytes": 382640128,
+      "ingestion_jobs_per_second": 403,
+      "queries": [
+        {
+          "name": "job-list",
+          "duration_ms": 47.73
+        },
+        {
+          "name": "keyword-search",
+          "duration_ms": 110.27
+        },
+        {
+          "name": "combined-filter",
+          "duration_ms": 107.13
+        },
+        {
+          "name": "pagination",
+          "duration_ms": 40.39
+        }
+      ],
+      "concurrent_six_queries_ms": 279,
+      "database_count_ms": 36.59
+    },
+    {
+      "jobs": 50000,
+      "new_jobs": 40000,
+      "extraction_ms": 382,
+      "ingestion_ms": 53163,
+      "total_ms": 57377,
+      "sql_queries": 11365,
+      "peak_rss_bytes": 393756672,
+      "ingestion_jobs_per_second": 752,
+      "queries": [
+        {
+          "name": "job-list",
+          "duration_ms": 384.55
+        },
+        {
+          "name": "keyword-search",
+          "duration_ms": 512.12
+        },
+        {
+          "name": "combined-filter",
+          "duration_ms": 1439.71
+        },
+        {
+          "name": "pagination",
+          "duration_ms": 289.28
+        }
+      ],
+      "concurrent_six_queries_ms": 1042,
+      "database_count_ms": 115.93
+    },
+    {
+      "jobs": 100000,
+      "new_jobs": 50000,
+      "extraction_ms": 1283,
+      "ingestion_ms": 175499,
+      "total_ms": 184096,
+      "sql_queries": 14186,
+      "peak_rss_bytes": 398594048,
+      "ingestion_jobs_per_second": 285,
+      "queries": [
+        {
+          "name": "job-list",
+          "duration_ms": 571.77
+        },
+        {
+          "name": "keyword-search",
+          "duration_ms": 762.13
+        },
+        {
+          "name": "combined-filter",
+          "duration_ms": 3650.17
+        },
+        {
+          "name": "pagination",
+          "duration_ms": 509.46
+        }
+      ],
+      "concurrent_six_queries_ms": 1481,
+      "database_count_ms": 110.68
+    }
+  ],
+  "database": "disposable PostgreSQL on port 55449",
+  "completed_at": "2026-12-02T16:21:47.195Z"
+}

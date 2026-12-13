@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "url": "http://127.0.0.1:5175",
+  "company_schedule_api": 200,
+  "summary_section_gap_px": 24,
+  "system_paused": true,
+  "business_records": "Read only; no company schedule changed"
+}

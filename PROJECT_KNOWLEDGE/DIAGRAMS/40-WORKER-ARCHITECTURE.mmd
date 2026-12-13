@@ -1,0 +1,18 @@
+flowchart TB
+ cli["scripts/sync-worker.mjs"]:::worker --> worker["createSyncWorker"]:::worker
+ worker --> sync["board-sync"]:::worker
+ worker --> ops["admin-operations"]:::worker
+ worker --> cls["job-classification"]:::worker
+ sync --> queue[(pg-boss and durable task intents)]:::db
+ ops --> queue
+ cls --> queue
+ worker --> hb[(sync_workers heartbeat)]:::db
+ worker --> providers["Shared ATS adapters and normalizer"]:::service
+ providers --> external["Approved ATS APIs"]:::external
+ classDef ui fill:#e7f0ff,stroke:#4d7ec4,color:#111;
+ classDef service fill:#f0e8fc,stroke:#8d72ab,color:#111;
+ classDef external fill:#fff0e1,stroke:#bc8650,color:#111;
+ classDef db fill:#e4f3e8,stroke:#62a47c,color:#111;
+ classDef worker fill:#fff4d5,stroke:#c2a45b,color:#111;
+ classDef error fill:#fbe7e7,stroke:#bd6b6b,color:#111;
+ classDef infra fill:#eceff2,stroke:#87929d,color:#111;

@@ -1,0 +1,87 @@
+{
+  "status": "PASS",
+  "scope": "Add Company recurring schedule form and backend defaults",
+  "defaults": {
+    "enabled": true,
+    "timezone": "Asia/Kolkata",
+    "daily_times": [
+      "09:00",
+      "21:00"
+    ]
+  },
+  "regression": {
+    "command": "npm test -- --project=desktop tests/synchronization.spec.ts tests/companies.spec.ts tests/admin-completion.spec.ts",
+    "started_at": "2026-12-04T04:53:46.678Z",
+    "completed_at": "2026-12-04T04:54:55.047Z",
+    "duration_ms": 68359,
+    "exit_code": 0,
+    "passed": 15,
+    "failed": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "command": "npm run lint",
+    "started_at": "2026-12-04T04:52:28.613Z",
+    "completed_at": "2026-12-04T04:52:44.799Z",
+    "duration_ms": 16185,
+    "exit_code": 0,
+    "passed": 0,
+    "failed": 0,
+    "skipped": 0
+  },
+  "build": {
+    "command": "npm run build",
+    "started_at": "2026-12-04T04:52:28.573Z",
+    "completed_at": "2026-12-04T04:52:41.379Z",
+    "duration_ms": 12805,
+    "exit_code": 0,
+    "passed": 0,
+    "failed": 0,
+    "skipped": 0
+  },
+  "worker": {
+    "command": "node --experimental-strip-types scripts/verify-sync.mjs",
+    "started_at": "2026-12-04T04:52:28.563Z",
+    "completed_at": "2026-12-04T04:52:41.503Z",
+    "duration_ms": 12940,
+    "exit_code": 0,
+    "passed": 0,
+    "failed": 0,
+    "skipped": 0
+  },
+  "imports": {
+    "command": "node --experimental-strip-types scripts/verify-admin-completion.mjs",
+    "started_at": "2026-12-04T04:52:28.563Z",
+    "completed_at": "2026-12-04T04:52:38.185Z",
+    "duration_ms": 9621,
+    "exit_code": 0,
+    "passed": 0,
+    "failed": 0,
+    "skipped": 0
+  },
+  "live": {
+    "status": "PASS",
+    "url": "http://127.0.0.1:5175",
+    "default_enabled": true,
+    "daily_times": [
+      "09:00",
+      "21:00"
+    ],
+    "timezone": "Asia/Kolkata",
+    "desktop_widths": [
+      1280,
+      1440,
+      1920
+    ],
+    "business_records": "Read only; no companies created or changed"
+  },
+  "verified": [
+    "Defaults saved when create API omits schedule",
+    "Custom form times persisted in PostgreSQL",
+    "Scheduler dispatched the form-configured company and worker ingested jobs",
+    "Disabled recurrence stores no next run",
+    "Invalid schedule rolls back company creation",
+    "Existing companies and schedules preserved",
+    "No global scheduling controls restored"
+  ]
+}

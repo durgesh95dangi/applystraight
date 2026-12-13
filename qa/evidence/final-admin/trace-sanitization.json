@@ -1,0 +1,7 @@
+{
+  "input": "private environment only",
+  "output": "qa/evidence/final-admin/journey-sanitized-trace.zip",
+  "entries": 3,
+  "redacted": "Authentication headers, cookies, secret/token fields and token query parameters",
+  "raw_trace_shared": false
+}

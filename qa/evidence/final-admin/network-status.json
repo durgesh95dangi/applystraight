@@ -1,0 +1,974 @@
+[
+  {
+    "at": "2026-12-02T17:31:57.082Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 401
+  },
+  {
+    "at": "2026-12-02T17:31:57.220Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:31:57.669Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:31:57.792Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:31:57.792Z",
+    "path": "/api/admin/dashboard",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:31:57.792Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:31:57.803Z",
+    "path": "/api/admin/dashboard",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:31:58.785Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:31:58.816Z",
+    "path": "/api/admin/companies/2e622778-d91f-4357-906e-97b841c401ad",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:31:58.856Z",
+    "path": "/api/admin/boards",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:32:01.930Z",
+    "path": "/api/admin/boards/ce1c21fb-1be3-4e7f-a5d2-13d049052f26/extract",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:32:02.199Z",
+    "path": "/api/admin/normalization/extractions/a1e2f4af-3a55-47b3-b138-51d2a0da79cb",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:32:10.406Z",
+    "path": "/api/admin/boards/ce1c21fb-1be3-4e7f-a5d2-13d049052f26/import",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:32:10.458Z",
+    "path": "/api/admin/boards",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:32:42.313Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:32:42.350Z",
+    "path": "/api/admin/companies/a56f3522-d685-40e3-8eee-b1157782104b",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:32:42.385Z",
+    "path": "/api/admin/boards",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:32:45.888Z",
+    "path": "/api/admin/boards/68edfc20-c0f6-4602-bf82-fe2d9f75e7f6/extract",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:32:46.129Z",
+    "path": "/api/admin/normalization/extractions/84141f51-f447-4157-99bb-95131501fdc2",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:32:47.722Z",
+    "path": "/api/admin/boards/68edfc20-c0f6-4602-bf82-fe2d9f75e7f6/import",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:32:47.759Z",
+    "path": "/api/admin/boards",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:19.594Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:19.624Z",
+    "path": "/api/admin/companies/e09b92ee-95e5-4e50-99a4-80f3f842991c",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:19.658Z",
+    "path": "/api/admin/boards",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:21.575Z",
+    "path": "/api/admin/boards/8698849f-3f26-4b27-b7aa-422b8a3ebe24/extract",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:21.833Z",
+    "path": "/api/admin/normalization/extractions/740f7595-758d-42bc-94ee-6cd5df97119e",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:24.287Z",
+    "path": "/api/admin/boards/8698849f-3f26-4b27-b7aa-422b8a3ebe24/import",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:24.319Z",
+    "path": "/api/admin/boards",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:56.190Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:56.218Z",
+    "path": "/api/admin/companies/c5e6bba8-a14b-43b8-8d6d-26b26de4cf8a",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:56.247Z",
+    "path": "/api/admin/boards",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:58.162Z",
+    "path": "/api/admin/boards/244f0ef2-0fc8-4573-acf3-2c7ce6a126f8/extract",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:58.340Z",
+    "path": "/api/admin/normalization/extractions/599fb631-64fe-42b6-a526-76ad2ec2a208",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:59.772Z",
+    "path": "/api/admin/boards/244f0ef2-0fc8-4573-acf3-2c7ce6a126f8/import",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:33:59.818Z",
+    "path": "/api/admin/boards",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:31.614Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:31.661Z",
+    "path": "/api/admin/jobs/006d57ca-ce83-4a32-9e25-ba453efd4d82",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:32.214Z",
+    "path": "/api/admin/jobs/006d57ca-ce83-4a32-9e25-ba453efd4d82/actions",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:32.245Z",
+    "path": "/api/admin/jobs/006d57ca-ce83-4a32-9e25-ba453efd4d82",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:32.454Z",
+    "path": "/api/admin/jobs/006d57ca-ce83-4a32-9e25-ba453efd4d82/actions",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:32.485Z",
+    "path": "/api/admin/jobs/006d57ca-ce83-4a32-9e25-ba453efd4d82",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:32.706Z",
+    "path": "/api/admin/jobs/006d57ca-ce83-4a32-9e25-ba453efd4d82/actions",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:32.738Z",
+    "path": "/api/admin/jobs/006d57ca-ce83-4a32-9e25-ba453efd4d82",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:33.017Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:33.084Z",
+    "path": "/api/admin/normalization/configuration",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:33.113Z",
+    "path": "/api/admin/jobs/006d57ca-ce83-4a32-9e25-ba453efd4d82",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:33.323Z",
+    "path": "/api/admin/jobs/006d57ca-ce83-4a32-9e25-ba453efd4d82/overrides",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:33.369Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:33.413Z",
+    "path": "/api/admin/jobs/006d57ca-ce83-4a32-9e25-ba453efd4d82",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:34.099Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:34.134Z",
+    "path": "/api/admin/normalization/configuration",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:34.160Z",
+    "path": "/api/admin/jobs/statistics",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:34.174Z",
+    "path": "/api/admin/companies",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:34.812Z",
+    "path": "/api/admin/jobs/normalize",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:34.989Z",
+    "path": "/api/admin/jobs",
+    "method": "POST",
+    "status": 201
+  },
+  {
+    "at": "2026-12-02T17:34:35.040Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:35.076Z",
+    "path": "/api/admin/jobs/06c41f6a-d192-4303-bd94-409ea6595017",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:35.351Z",
+    "path": "/api/admin/jobs/06c41f6a-d192-4303-bd94-409ea6595017/actions",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:35.376Z",
+    "path": "/api/admin/jobs/06c41f6a-d192-4303-bd94-409ea6595017",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:35.557Z",
+    "path": "/api/admin/jobs/06c41f6a-d192-4303-bd94-409ea6595017/actions",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:35.588Z",
+    "path": "/api/admin/jobs/06c41f6a-d192-4303-bd94-409ea6595017",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:35.760Z",
+    "path": "/api/admin/jobs/06c41f6a-d192-4303-bd94-409ea6595017/actions",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:35.788Z",
+    "path": "/api/admin/jobs/06c41f6a-d192-4303-bd94-409ea6595017",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:36.390Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:36.439Z",
+    "path": "/api/admin/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:36.462Z",
+    "path": "/api/admin/boards/ce1c21fb-1be3-4e7f-a5d2-13d049052f26/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:36.590Z",
+    "path": "/api/admin/boards/ce1c21fb-1be3-4e7f-a5d2-13d049052f26/sync",
+    "method": "POST",
+    "status": 202
+  },
+  {
+    "at": "2026-12-02T17:34:36.966Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:37.064Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:37.064Z",
+    "path": "/api/admin/dashboard",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:47.454Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:47.495Z",
+    "path": "/api/admin/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:48.087Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:48.135Z",
+    "path": "/api/admin/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:48.179Z",
+    "path": "/api/admin/boards/68edfc20-c0f6-4602-bf82-fe2d9f75e7f6/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:48.686Z",
+    "path": "/api/admin/boards/68edfc20-c0f6-4602-bf82-fe2d9f75e7f6/sync",
+    "method": "POST",
+    "status": 202
+  },
+  {
+    "at": "2026-12-02T17:34:49.120Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:49.237Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:49.237Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:49.261Z",
+    "path": "/api/admin/dashboard",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:57.589Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:57.654Z",
+    "path": "/api/admin/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:58.263Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:58.318Z",
+    "path": "/api/admin/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:58.385Z",
+    "path": "/api/admin/boards/8698849f-3f26-4b27-b7aa-422b8a3ebe24/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:58.501Z",
+    "path": "/api/admin/boards/8698849f-3f26-4b27-b7aa-422b8a3ebe24/sync",
+    "method": "POST",
+    "status": 202
+  },
+  {
+    "at": "2026-12-02T17:34:58.885Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:58.961Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:34:58.961Z",
+    "path": "/api/admin/dashboard",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:02.265Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:02.299Z",
+    "path": "/api/admin/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:02.888Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:02.925Z",
+    "path": "/api/admin/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:02.955Z",
+    "path": "/api/admin/boards/244f0ef2-0fc8-4573-acf3-2c7ce6a126f8/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:03.060Z",
+    "path": "/api/admin/boards/244f0ef2-0fc8-4573-acf3-2c7ce6a126f8/sync",
+    "method": "POST",
+    "status": 202
+  },
+  {
+    "at": "2026-12-02T17:35:03.463Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:03.572Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:03.573Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:03.573Z",
+    "path": "/api/admin/dashboard",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:06.855Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:06.886Z",
+    "path": "/api/admin/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:08.100Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:08.135Z",
+    "path": "/api/admin/company-imports",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:08.215Z",
+    "path": "/api/admin/company-imports",
+    "method": "POST",
+    "status": 201
+  },
+  {
+    "at": "2026-12-02T17:35:08.255Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:08.283Z",
+    "path": "/api/admin/company-imports/7725e641-07ee-4456-a668-ce8cbcbfb260",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:08.383Z",
+    "path": "/api/admin/company-imports/7725e641-07ee-4456-a668-ce8cbcbfb260/validate",
+    "method": "POST",
+    "status": 202
+  },
+  {
+    "at": "2026-12-02T17:35:08.413Z",
+    "path": "/api/admin/company-imports/7725e641-07ee-4456-a668-ce8cbcbfb260",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:11.463Z",
+    "path": "/api/admin/company-imports/7725e641-07ee-4456-a668-ce8cbcbfb260",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:11.901Z",
+    "path": "/api/admin/company-imports/7725e641-07ee-4456-a668-ce8cbcbfb260/confirm",
+    "method": "POST",
+    "status": 202
+  },
+  {
+    "at": "2026-12-02T17:35:11.932Z",
+    "path": "/api/admin/company-imports/7725e641-07ee-4456-a668-ce8cbcbfb260",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:12.315Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:12.404Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:12.405Z",
+    "path": "/api/admin/dashboard",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:12.809Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:12.851Z",
+    "path": "/api/admin/company-imports/7725e641-07ee-4456-a668-ce8cbcbfb260",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:13.455Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:13.583Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:13.583Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:13.583Z",
+    "path": "/api/admin/dashboard",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:13.978Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:14.023Z",
+    "path": "/api/admin/companies",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:14.433Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:14.507Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:14.507Z",
+    "path": "/api/admin/ingestions",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:14.507Z",
+    "path": "/api/admin/companies",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:14.507Z",
+    "path": "/api/admin/boards",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:14.507Z",
+    "path": "/api/admin/normalization/configuration",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:14.942Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:15.015Z",
+    "path": "/api/admin/boards",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:15.443Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:15.489Z",
+    "path": "/api/admin/sync",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:15.911Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:15.953Z",
+    "path": "/api/admin/normalization/configuration",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:16.372Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:16.820Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:16.856Z",
+    "path": "/api/admin/users",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:17.782Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:17.820Z",
+    "path": "/api/admin/audit-logs",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:18.269Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:18.309Z",
+    "path": "/api/admin/settings",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:18.751Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:19.189Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:19.610Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:20.060Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:20.496Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:20.922Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:21.362Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:21.793Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:22.261Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:22.327Z",
+    "path": "/api/admin/companies",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:22.328Z",
+    "path": "/api/admin/companies",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:22.858Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:22.906Z",
+    "path": "/api/admin/companies",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:23.423Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:23.469Z",
+    "path": "/api/admin/companies",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:24.004Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:24.060Z",
+    "path": "/api/admin/companies",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:24.569Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:24.627Z",
+    "path": "/api/admin/companies",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:25.192Z",
+    "path": "/api/admin/session",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "at": "2026-12-02T17:35:25.247Z",
+    "path": "/api/admin/companies",
+    "method": "GET",
+    "status": 200
+  }
+]

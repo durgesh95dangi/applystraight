@@ -1,0 +1,461 @@
+[
+  {
+    "path": "/admin/login",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 69,
+    "element": "{<AdminLogin />}",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 71,
+    "element": "{<Navigate to=\"/admin/dashboard\" replace />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/dashboard",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 76,
+    "element": "{<Dashboard />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/intelligence",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 77,
+    "element": "{<IntelligencePage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/intelligence/:section",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 82,
+    "element": "{<IntelligencePage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/intelligence/:section/:id",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 87,
+    "element": "{<IntelligencePage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/monitoring",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 92,
+    "element": "{<MonitoringPage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/users",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 97,
+    "element": "{<UsersPage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/audit-logs",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 98,
+    "element": "{<AuditLogsPage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/companies/import",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 103,
+    "element": "{<CompanyImportPage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/companies/import/history",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 108,
+    "element": "{<CompanyImportPage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/companies/import/:id",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 113,
+    "element": "{<CompanyImportPage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/sync",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 118,
+    "element": "{<SynchronizationPage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/jobs",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 123,
+    "element": "{<StoredJobs />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/jobs/new",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 124,
+    "element": "{<JobForm />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/jobs/duplicates",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 125,
+    "element": "{<DuplicateReview />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/jobs/reports",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 130,
+    "element": "{<JobReports />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/jobs/review",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 135,
+    "element": "{<JobList review />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/jobs/:id/edit",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 140,
+    "element": "{<JobForm />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/jobs/:id",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 145,
+    "element": "{<JobDetails />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/normalization",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 146,
+    "element": "{<NormalizationPage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/integrations",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 151,
+    "element": "{<BoardWorkspace />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/companies",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 156,
+    "element": "{<CompanyList />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/companies/new",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 161,
+    "element": "{<CompanyFormPage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/companies/:id",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 166,
+    "element": "{<CompanyDetails />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/companies/:id/edit",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 171,
+    "element": "{<CompanyFormPage />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/settings",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 176,
+    "element": "{<AdministrationSettings />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/admin/*",
+    "source": "src/admin/AdminApp.tsx",
+    "line": 206,
+    "element": "{<NotFound />}",
+    "kind": "explicit React Router route",
+    "access": "Verified live administrator; AdminLayout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/design-system",
+    "source": "src/App.tsx",
+    "line": 992,
+    "element": "{\n            <Suspense\n              fallback={\n                <Skeleton\n                  className=\"m-6 h-32 w-full\"\n                  aria-label=\"Loading design system\"\n                />\n              }\n            >\n              <DesignSystem />\n            </Suspense>\n          }",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/",
+    "source": "src/App.tsx",
+    "line": 1007,
+    "element": "{<Landing />}",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/login",
+    "source": "src/App.tsx",
+    "line": 1008,
+    "element": "{\n            <AuthForm key=\"customer-sign-in\" mode=\"sign-in\" customerFlow />\n          }",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/signup",
+    "source": "src/App.tsx",
+    "line": 1014,
+    "element": "{\n            <AuthForm key=\"customer-sign-up\" mode=\"sign-up\" customerFlow />\n          }",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/forgot-password",
+    "source": "src/App.tsx",
+    "line": 1020,
+    "element": "{\n            <AuthForm\n              key=\"customer-forgot\"\n              mode=\"forgot-password\"\n              customerFlow\n            />\n          }",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/reset-password",
+    "source": "src/App.tsx",
+    "line": 1030,
+    "element": "{<PasswordUpdate recovery customerFlow />}",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/auth/callback",
+    "source": "src/App.tsx",
+    "line": 1043,
+    "element": "{<Callback />}",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/auth/reset-password",
+    "source": "src/App.tsx",
+    "line": 1044,
+    "element": "{<PasswordUpdate recovery />}",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/account",
+    "source": "src/App.tsx",
+    "line": 1048,
+    "element": "{\n            <Protected>\n              <Account />\n            </Protected>\n          }",
+    "kind": "explicit React Router route",
+    "access": "Verified account; ProtectedCustomer or legacy Account",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/account/change-password",
+    "source": "src/App.tsx",
+    "line": 1056,
+    "element": "{<PasswordUpdate />}",
+    "kind": "explicit React Router route",
+    "access": "Verified account; ProtectedCustomer or legacy Account",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/onboarding",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 111,
+    "element": "{\n              <ProtectedCustomer hideNavigation>\n                <OnboardingPage />\n              </ProtectedCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Verified account; ProtectedCustomer or legacy Account",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/home",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 119,
+    "element": "{\n              <PublicOrCustomer>\n                <CustomerHomePage />\n              </PublicOrCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/saved",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 127,
+    "element": "{\n              <ProtectedCustomer>\n                <SavedJobsPage />\n              </ProtectedCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Verified account; ProtectedCustomer or legacy Account",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/profile",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 135,
+    "element": "{\n              <ProtectedCustomer>\n                <ProfileOverviewPage />\n              </ProtectedCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Verified account; ProtectedCustomer or legacy Account",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/profile/edit",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 143,
+    "element": "{\n              <ProtectedCustomer>\n                <ProfileEditPage />\n              </ProtectedCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Verified account; ProtectedCustomer or legacy Account",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/profile/preferences",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 151,
+    "element": "{\n              <ProtectedCustomer>\n                <PreferencesEditPage />\n              </ProtectedCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Verified account; ProtectedCustomer or legacy Account",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/profile/settings",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 159,
+    "element": "{\n              <ProtectedCustomer>\n                <AccountSettingsPage />\n              </ProtectedCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Verified account; ProtectedCustomer or legacy Account",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/explore",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 167,
+    "element": "{\n              <PublicOrCustomer>\n                <ExplorePage />\n              </PublicOrCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/jobs/:slug",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 175,
+    "element": "{\n              <PublicOrCustomer hideMobileBottomNav>\n                <JobDetailPage />\n              </PublicOrCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/companies",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 183,
+    "element": "{\n              <PublicOrCustomer>\n                <CompaniesDirectoryPage />\n              </PublicOrCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/companies/:slug",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 191,
+    "element": "{\n              <PublicOrCustomer>\n                <CompanyProfilePage />\n              </PublicOrCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/privacy",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 199,
+    "element": "{\n              <PublicOrCustomer>\n                <PrivacyPage />\n              </PublicOrCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  },
+  {
+    "path": "/terms",
+    "source": "src/customer/CustomerApp.tsx",
+    "line": 207,
+    "element": "{\n              <PublicOrCustomer>\n                <TermsPage />\n              </PublicOrCustomer>\n            }",
+    "kind": "explicit React Router route",
+    "access": "Public or public/customer adaptive layout",
+    "state_contract": "Shared loading, empty, error and not-found components; see page source for action-specific state"
+  }
+]

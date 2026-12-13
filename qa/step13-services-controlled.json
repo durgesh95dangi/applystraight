@@ -1,0 +1,920 @@
+{
+  "date": "2026-12-09T05:39:28.124Z",
+  "checks": [
+    "Eleven required acceptance classifications",
+    "Directional curated matching",
+    "Restricted runtime taxonomy write and snapshot",
+    "Mutable slug retains ID; stale version rejected",
+    "Family category consistency and protected dependencies",
+    "Role, skill, aliases, profile CRUD and nontransitive directional relationships",
+    "Safe category deletion rejects dependencies and removes empty categories",
+    "Ambiguous skill boundaries, untrusted HTML, required/preferred evidence",
+    "Ordinary Go React R language remains excluded in technical job descriptions",
+    "Rule validation and deterministic exclusion",
+    "Required taxonomy text and fallback activation are validated",
+    "Nested AND/OR, explicit score reduction, review and evidence-gated skill absence",
+    "Canonical and phrase title collisions and duplicate skill names are reported",
+    "CSV preview rollback, duplicate update, partial failures, export formula protection",
+    "Repeat seed preserves administrator customization",
+    "Existing ingestion creates durable provider-independent classification intents",
+    "Restricted worker persistence and idempotent content fingerprints",
+    "Relevant updates enqueue; protected role and skill corrections survive source changes",
+    "Repeated ingestion and unrelated observation metadata do not reclassify",
+    "Safe role and skill merge preserves protected corrections and junction uniqueness",
+    "Impact preview, overlap prevention, background batch progress and override retention",
+    "Manually rejected jobs do not inflate classification coverage",
+    "Real coverage and ambiguous review queue",
+    "Releasing a manual override invalidates its fingerprint",
+    "Injected classification failure rolls back results; native queue retry recovers",
+    "Native expiration recovers an abandoned classification attempt",
+    "Future feeds apply profession eligibility before skills, deduplicate secondary roles and enforce mandatory preferences",
+    "Existing Step 9 role overrides enqueue and govern classification",
+    "Admin title alias automatically reclassifies an existing job and customer role selection returns it"
+  ],
+  "counts": {
+    "categories": 27,
+    "families": 25,
+    "roles": 374,
+    "skills": 332,
+    "aliases": 24,
+    "role_skills": 164,
+    "relationships": 7
+  },
+  "classifications": [
+    {
+      "title": "Senior UX Designer",
+      "expected": "ux-designer",
+      "actual": "ux-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "UI Designer II",
+      "expected": "ui-designer",
+      "actual": "ui-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Staff Product Designer",
+      "expected": "product-designer",
+      "actual": "product-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Product Designer",
+      "expected": "industrial-designer",
+      "actual": "industrial-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "User Experience Designer",
+      "expected": "ux-designer",
+      "actual": "ux-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Interaction Designer",
+      "expected": "interaction-designer",
+      "actual": "interaction-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Graphic Designer",
+      "expected": "graphic-designer",
+      "actual": "graphic-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Mechanical Design Engineer",
+      "expected": "mechanical-design-engineer",
+      "actual": "mechanical-design-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Frontend Developer",
+      "expected": "frontend-developer",
+      "actual": "frontend-developer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "UX Researcher",
+      "expected": "ux-researcher",
+      "actual": "ux-researcher",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Designer",
+      "expected": "review",
+      "status": "unclassified",
+      "passed": true
+    },
+    {
+      "title": "Sr. UX Designer",
+      "expected": "ux-designer",
+      "actual": "ux-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Jr. UI Designer",
+      "expected": "ui-designer",
+      "actual": "ui-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Lead UX Design Consultant",
+      "expected": "ux-designer",
+      "actual": "ux-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Principal User Interface Designer",
+      "expected": "ui-designer",
+      "actual": "ui-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Digital Product Designer",
+      "expected": "product-designer",
+      "actual": "product-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "UX/UI Design Specialist",
+      "expected": "ui-ux-designer",
+      "actual": "ui-ux-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "UI/UX Designer",
+      "expected": "ui-ux-designer",
+      "actual": "ui-ux-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Senior Front End Engineer",
+      "expected": "frontend-developer",
+      "actual": "frontend-developer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Backend Engineer",
+      "expected": "backend-developer",
+      "actual": "backend-developer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Full Stack Engineer",
+      "expected": "full-stack-developer",
+      "actual": "full-stack-developer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Software Engineer",
+      "expected": "software-engineer",
+      "actual": "software-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Mobile Developer",
+      "expected": "mobile-developer",
+      "actual": "mobile-developer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "iOS Developer",
+      "expected": "ios-developer",
+      "actual": "ios-developer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Android Developer",
+      "expected": "android-developer",
+      "actual": "android-developer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "DevOps Engineer",
+      "expected": "devops-engineer",
+      "actual": "devops-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Site Reliability Engineer",
+      "expected": "site-reliability-engineer",
+      "actual": "site-reliability-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "QA Engineer",
+      "expected": "qa-engineer",
+      "actual": "qa-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Quality Assurance Engineer",
+      "expected": "qa-engineer",
+      "actual": "qa-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Security Engineer",
+      "expected": "security-engineer",
+      "actual": "security-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Engineering Manager",
+      "expected": "engineering-manager",
+      "actual": "engineering-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Embedded Software Engineer",
+      "expected": "embedded-software-engineer",
+      "actual": "embedded-software-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Firmware Engineer",
+      "expected": "firmware-engineer",
+      "actual": "firmware-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Cloud Engineer",
+      "expected": "cloud-engineer",
+      "actual": "cloud-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Platform Engineer",
+      "expected": "platform-engineer",
+      "actual": "platform-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Technical Writer",
+      "expected": "technical-writer",
+      "actual": "technical-writer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Database Administrator",
+      "expected": "database-administrator",
+      "actual": "database-administrator",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Network Engineer",
+      "expected": "network-engineer",
+      "actual": "network-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Data Analyst",
+      "expected": "data-analyst",
+      "actual": "data-analyst",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Data Scientist",
+      "expected": "data-scientist",
+      "actual": "data-scientist",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Data Engineer",
+      "expected": "data-engineer",
+      "actual": "data-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Analytics Engineer",
+      "expected": "analytics-engineer",
+      "actual": "analytics-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Business Intelligence Analyst",
+      "expected": "business-intelligence-analyst",
+      "actual": "business-intelligence-analyst",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Machine Learning Engineer",
+      "expected": "machine-learning-engineer",
+      "actual": "machine-learning-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "AI Engineer",
+      "expected": "ai-engineer",
+      "actual": "ai-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Statistician",
+      "expected": "statistician",
+      "actual": "statistician",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Product Manager",
+      "expected": "product-manager",
+      "actual": "product-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Product Owner",
+      "expected": "product-owner",
+      "actual": "product-owner",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Project Manager",
+      "expected": "project-manager",
+      "actual": "project-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Program Manager",
+      "expected": "program-manager",
+      "actual": "program-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Scrum Master",
+      "expected": "scrum-master",
+      "actual": "scrum-master",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Technical Program Manager",
+      "expected": "technical-program-manager",
+      "actual": "technical-program-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Digital Marketing Specialist",
+      "expected": "digital-marketing-specialist",
+      "actual": "digital-marketing-specialist",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "SEO Specialist",
+      "expected": "seo-specialist",
+      "actual": "seo-specialist",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Content Marketer",
+      "expected": "content-marketer",
+      "actual": "content-marketer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Performance Marketing Specialist",
+      "expected": "performance-marketing-specialist",
+      "actual": "performance-marketing-specialist",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Brand Manager",
+      "expected": "brand-manager",
+      "actual": "brand-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Product Marketing Manager",
+      "expected": "product-marketing-manager",
+      "actual": "product-marketing-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Social Media Manager",
+      "expected": "social-media-manager",
+      "actual": "social-media-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Copywriter",
+      "expected": "copywriter",
+      "actual": "copywriter",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Sales Representative",
+      "expected": "sales-representative",
+      "actual": "sales-representative",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Account Executive",
+      "expected": "account-executive",
+      "actual": "account-executive",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Account Manager",
+      "expected": "account-manager",
+      "actual": "account-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Business Development Representative",
+      "expected": "business-development-representative",
+      "actual": "business-development-representative",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Customer Success Manager",
+      "expected": "customer-success-manager",
+      "actual": "customer-success-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Sales Engineer",
+      "expected": "sales-engineer",
+      "actual": "sales-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Sales Manager",
+      "expected": "sales-manager",
+      "actual": "sales-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Accountant",
+      "expected": "accountant",
+      "actual": "accountant",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Financial Analyst",
+      "expected": "financial-analyst",
+      "actual": "financial-analyst",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Finance Manager",
+      "expected": "finance-manager",
+      "actual": "finance-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Controller",
+      "expected": "controller",
+      "actual": "controller",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Auditor",
+      "expected": "auditor",
+      "actual": "auditor",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Tax Accountant",
+      "expected": "tax-accountant",
+      "actual": "tax-accountant",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Payroll Specialist",
+      "expected": "payroll-specialist",
+      "actual": "payroll-specialist",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Investment Analyst",
+      "expected": "investment-analyst",
+      "actual": "investment-analyst",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "HR Business Partner",
+      "expected": "hr-business-partner",
+      "actual": "hr-business-partner",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Recruiter",
+      "expected": "recruiter",
+      "actual": "recruiter",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Talent Acquisition Specialist",
+      "expected": "talent-acquisition-specialist",
+      "actual": "talent-acquisition-specialist",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Compensation Analyst",
+      "expected": "compensation-analyst",
+      "actual": "compensation-analyst",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Operations Manager",
+      "expected": "operations-manager",
+      "actual": "operations-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Business Analyst",
+      "expected": "business-analyst",
+      "actual": "business-analyst",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Executive Assistant",
+      "expected": "executive-assistant",
+      "actual": "executive-assistant",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Procurement Specialist",
+      "expected": "procurement-specialist",
+      "actual": "procurement-specialist",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Security Analyst",
+      "expected": "security-analyst",
+      "actual": "security-analyst",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Penetration Tester",
+      "expected": "penetration-tester",
+      "actual": "penetration-tester",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Registered Nurse",
+      "expected": "registered-nurse",
+      "actual": "registered-nurse",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Pharmacist",
+      "expected": "pharmacist",
+      "actual": "pharmacist",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Physical Therapist",
+      "expected": "physical-therapist",
+      "actual": "physical-therapist",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Attorney",
+      "expected": "attorney",
+      "actual": "attorney",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Paralegal",
+      "expected": "paralegal",
+      "actual": "paralegal",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Teacher",
+      "expected": "teacher",
+      "actual": "teacher",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Instructional Designer",
+      "expected": "instructional-designer",
+      "actual": "instructional-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Manufacturing Engineer",
+      "expected": "manufacturing-engineer",
+      "actual": "manufacturing-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Electrical Engineer",
+      "expected": "electrical-engineer",
+      "actual": "electrical-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Quality Engineer",
+      "expected": "quality-engineer",
+      "actual": "quality-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Supply Chain Analyst",
+      "expected": "supply-chain-analyst",
+      "actual": "supply-chain-analyst",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Logistics Coordinator",
+      "expected": "logistics-coordinator",
+      "actual": "logistics-coordinator",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Customer Service Representative",
+      "expected": "customer-service-representative",
+      "actual": "customer-service-representative",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Biologist",
+      "expected": "biologist",
+      "actual": "biologist",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Civil Engineer",
+      "expected": "civil-engineer",
+      "actual": "civil-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Chef",
+      "expected": "chef",
+      "actual": "chef",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Video Editor",
+      "expected": "video-editor",
+      "actual": "video-editor",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Store Manager",
+      "expected": "store-manager",
+      "actual": "store-manager",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Agronomist",
+      "expected": "agronomist",
+      "actual": "agronomist",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Energy Analyst",
+      "expected": "energy-analyst",
+      "actual": "energy-analyst",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Underwriter",
+      "expected": "underwriter",
+      "actual": "underwriter",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Fashion Designer",
+      "expected": "fashion-designer",
+      "actual": "fashion-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Visual Designer",
+      "expected": "visual-designer",
+      "actual": "visual-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Unknown professional",
+      "expected": "review",
+      "status": "unclassified",
+      "passed": true
+    },
+    {
+      "title": "Marketing Assistant",
+      "expected": "review",
+      "status": "unclassified",
+      "passed": true
+    },
+    {
+      "title": "Designer",
+      "expected": "review",
+      "status": "unclassified",
+      "passed": true
+    },
+    {
+      "title": "Product Designer",
+      "expected": "industrial-designer",
+      "actual": "industrial-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "UX Designer",
+      "expected": "ux-designer",
+      "actual": "ux-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "  SENIOR   USER-EXPERIENCE DESIGNER  ",
+      "expected": "ux-designer",
+      "actual": "ux-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Senior UX Researcher",
+      "expected": "ux-researcher",
+      "actual": "ux-researcher",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Mechanical Engineer",
+      "expected": "mechanical-engineer",
+      "actual": "mechanical-engineer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Graphic Designer",
+      "expected": "graphic-designer",
+      "actual": "graphic-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Junior Frontend Developer",
+      "expected": "frontend-developer",
+      "actual": "frontend-developer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Interaction Designer III",
+      "expected": "interaction-designer",
+      "actual": "interaction-designer",
+      "status": "classified",
+      "passed": true
+    },
+    {
+      "title": "Product Designer",
+      "expected": "product-designer",
+      "actual": "product-designer",
+      "status": "classified",
+      "passed": true
+    }
+  ],
+  "benchmarks": [
+    {
+      "phase": "postgresql_classification",
+      "jobs": 120,
+      "ms": 1400,
+      "cycles": 3
+    },
+    {
+      "phase": "pure_engine",
+      "jobs": 100,
+      "ms": 146
+    },
+    {
+      "phase": "pure_engine",
+      "jobs": 1000,
+      "ms": 1431
+    },
+    {
+      "phase": "pure_engine",
+      "jobs": 10000,
+      "ms": 15817
+    }
+  ],
+  "dataset": {
+    "count": 120,
+    "label_source": "Agent-authored explicit synthetic acceptance labels; no independently human-reviewed accuracy claim.",
+    "correct": 120,
+    "accuracy_percent": 100
+  },
+  "coverage": {
+    "roles": 374,
+    "skills": 332,
+    "active_jobs": 120,
+    "classified_jobs": 116,
+    "review_jobs": 4,
+    "failures": 0,
+    "queued": 0,
+    "coverage": 96.67
+  }
+}

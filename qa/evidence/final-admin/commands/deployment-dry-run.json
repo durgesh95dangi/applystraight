@@ -1,0 +1,10 @@
+{
+  "command": "npm run deploy:check",
+  "started_at": "2026-12-03T02:46:23.995Z",
+  "completed_at": "2026-12-03T02:46:35.524Z",
+  "duration_ms": 11529,
+  "exit_code": 0,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0
+}

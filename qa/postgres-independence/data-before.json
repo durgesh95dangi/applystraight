@@ -1,0 +1,36 @@
+{
+  "tables": 78,
+  "counts": [
+    {
+      "schema": "directapply_auth",
+      "name": "account",
+      "rows": 3
+    },
+    {
+      "schema": "directapply_auth",
+      "name": "user",
+      "rows": 3
+    },
+    {
+      "schema": "public",
+      "name": "companies",
+      "rows": 6637
+    },
+    {
+      "schema": "public",
+      "name": "customer_profiles",
+      "rows": 3
+    },
+    {
+      "schema": "public",
+      "name": "jobs",
+      "rows": 117085
+    },
+    {
+      "schema": "public",
+      "name": "saved_jobs",
+      "rows": 0
+    }
+  ],
+  "captured_at": "2026-12-09T03:00:30.282Z"
+}

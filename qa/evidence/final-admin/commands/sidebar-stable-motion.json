@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts --grep collapsed sidebar",
+  "started_at": "2026-12-03T14:29:53.407Z",
+  "completed_at": "2026-12-03T14:30:05.940Z",
+  "duration_ms": 12532,
+  "exit_code": 0,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0
+}

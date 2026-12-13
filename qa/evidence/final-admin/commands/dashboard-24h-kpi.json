@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/job-management.spec.ts tests/desktop-admin.spec.ts --grep rolling 24-hour discovery|desktop admin tables",
+  "started_at": "2026-12-03T15:37:10.673Z",
+  "completed_at": "2026-12-03T15:37:46.212Z",
+  "duration_ms": 35539,
+  "exit_code": 0,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0
+}

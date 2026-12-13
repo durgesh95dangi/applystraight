@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "date": "2026-12-03",
+  "scope": "Dashboard subtitle info icons and equal paired card dimensions",
+  "widths": [
+    1280,
+    1440,
+    1920
+  ],
+  "checks": {
+    "acceptance": {
+      "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts --grep desktop admin tables",
+      "started_at": "2026-12-03T15:28:30.096Z",
+      "completed_at": "2026-12-03T15:29:02.156Z",
+      "duration_ms": 32059,
+      "exit_code": 0,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "command": "npm run lint",
+      "started_at": "2026-12-03T15:28:52.757Z",
+      "completed_at": "2026-12-03T15:29:07.865Z",
+      "duration_ms": 15108,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "build": {
+      "command": "npm run build",
+      "started_at": "2026-12-03T15:28:52.740Z",
+      "completed_at": "2026-12-03T15:29:04.933Z",
+      "duration_ms": 12193,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "screenshot": "dashboard.png"
+}

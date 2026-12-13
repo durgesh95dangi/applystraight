@@ -1,0 +1,94 @@
+{
+  "status": "Passed",
+  "initial_companies": 0,
+  "runs": [
+    {
+      "pass": 1,
+      "batch": {
+        "id": "b39e7d1a-d5e9-4874-8284-51ebceeab254",
+        "status": "completed",
+        "companies_created": 3,
+        "boards_created": 3,
+        "companies_reused": 0,
+        "boards_reused": 0,
+        "failed_rows": 0
+      },
+      "sync": [
+        {
+          "provider": "ashby",
+          "status": "completed",
+          "new_jobs": 179,
+          "updated_jobs": 0,
+          "unchanged_jobs": 0,
+          "snapshot_complete": true,
+          "worker_id": "92ae107e-4c11-473f-a33f-ee607b4ca659"
+        },
+        {
+          "provider": "greenhouse",
+          "status": "completed",
+          "new_jobs": 544,
+          "updated_jobs": 0,
+          "unchanged_jobs": 0,
+          "snapshot_complete": true,
+          "worker_id": "92ae107e-4c11-473f-a33f-ee607b4ca659"
+        },
+        {
+          "provider": "lever",
+          "status": "completed",
+          "new_jobs": 104,
+          "updated_jobs": 0,
+          "unchanged_jobs": 0,
+          "snapshot_complete": true,
+          "worker_id": "92ae107e-4c11-473f-a33f-ee607b4ca659"
+        }
+      ]
+    },
+    {
+      "pass": 2,
+      "batch": {
+        "id": "91c18619-78ab-4cf0-9044-83f2af8766b5",
+        "status": "completed",
+        "companies_created": 0,
+        "boards_created": 0,
+        "companies_reused": 3,
+        "boards_reused": 3,
+        "failed_rows": 0
+      },
+      "sync": [
+        {
+          "provider": "ashby",
+          "status": "completed",
+          "new_jobs": 0,
+          "updated_jobs": 0,
+          "unchanged_jobs": 179,
+          "snapshot_complete": true,
+          "worker_id": "92ae107e-4c11-473f-a33f-ee607b4ca659"
+        },
+        {
+          "provider": "greenhouse",
+          "status": "completed",
+          "new_jobs": 0,
+          "updated_jobs": 0,
+          "unchanged_jobs": 544,
+          "snapshot_complete": true,
+          "worker_id": "92ae107e-4c11-473f-a33f-ee607b4ca659"
+        },
+        {
+          "provider": "lever",
+          "status": "completed",
+          "new_jobs": 0,
+          "updated_jobs": 0,
+          "unchanged_jobs": 104,
+          "snapshot_complete": true,
+          "worker_id": "92ae107e-4c11-473f-a33f-ee607b4ca659"
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "companies": 3,
+    "boards": 3,
+    "jobs": 827,
+    "duplicate_identities": 0
+  }
+}

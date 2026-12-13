@@ -1,0 +1,10 @@
+{
+  "command": "node scripts/verify-production-runtime.mjs",
+  "started_at": "2026-12-06T03:42:05.845Z",
+  "completed_at": "2026-12-06T03:42:11.490Z",
+  "duration_ms": 5644,
+  "exit_code": 1,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0
+}

@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-05T14:50:09.604Z",
+  "status": "complete locally with documented taxonomy and evaluation limits",
+  "regression": {
+    "startTime": "2026-12-05T14:38:05.798Z",
+    "duration": 683666.319,
+    "expected": 245,
+    "skipped": 9,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "controlled_service_groups": 28,
+  "acceptance_labels": {
+    "count": 120,
+    "label_source": "Agent-authored explicit synthetic acceptance labels; no independently human-reviewed accuracy claim.",
+    "correct": 120,
+    "accuracy_percent": 100
+  },
+  "starter_counts": {
+    "categories": 27,
+    "families": 25,
+    "roles": 374,
+    "skills": 332,
+    "aliases": 24,
+    "role_skills": 164,
+    "relationships": 7
+  },
+  "live_coverage": {
+    "active_jobs": 158,
+    "classified_jobs": 92,
+    "review_jobs": 66,
+    "coverage": 58.23
+  },
+  "benchmarks": [
+    {
+      "phase": "postgresql_classification",
+      "jobs": 120,
+      "ms": 1225,
+      "cycles": 3
+    },
+    {
+      "phase": "pure_engine",
+      "jobs": 100,
+      "ms": 213
+    },
+    {
+      "phase": "pure_engine",
+      "jobs": 1000,
+      "ms": 1981
+    },
+    {
+      "phase": "pure_engine",
+      "jobs": 10000,
+      "ms": 15568
+    },
+    {
+      "phase": "ingestion_with_outbox",
+      "jobs": 1000,
+      "ms": 1181
+    },
+    {
+      "phase": "postgresql_classification_two_consumers",
+      "jobs": 1000,
+      "ms": 6447,
+      "cycles": 10
+    }
+  ],
+  "static_checks": {
+    "typecheck": "passed",
+    "lint": "passed",
+    "production_build": "passed",
+    "workers_runtime": "passed"
+  },
+  "local": {
+    "date": "2026-12-05T14:48:05.681Z",
+    "origin": "http://127.0.0.1:5173",
+    "migration": "job_intelligence_v1",
+    "existing_jobs_after_migration": 51882,
+    "current": {
+      "jobs": 56408,
+      "roles": 374,
+      "skills": 332,
+      "processed_jobs": 3144,
+      "active_workers": 1
+    }
+  }
+}

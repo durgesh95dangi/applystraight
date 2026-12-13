@@ -1,0 +1,13 @@
+sequenceDiagram
+ actor A as Administrator
+ participant API as Job management
+ participant DB as PostgreSQL
+ participant Sync as Ingestion worker
+ A->>API: Typed override with version and reason
+ API->>DB: Lock job and validate actor/version
+ API->>DB: Save active override and audit
+ API->>DB: refreshEffectiveJobs
+ Sync->>DB: Later source content update
+ DB->>DB: Reapply protected active overrides
+ A->>API: Remove override deliberately
+ API->>DB: Record decision and refresh projection

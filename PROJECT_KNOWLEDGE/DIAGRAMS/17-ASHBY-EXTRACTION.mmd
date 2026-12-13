@@ -1,0 +1,16 @@
+flowchart TB
+ board["Ashby board name"]:::service --> endpoint["Posting API with compensation query"]:::external
+ endpoint --> validate["ashby.readEnvelope and stable identity"]:::service
+ validate --> listed{Listed posting?}:::service
+ listed -->|No| excluded["Excluded source record counted"]:::infra
+ listed -->|Yes| map["Description - secondary locations - employment - compensation"]:::service
+ map --> salary["Keep supported base salary components"]:::service
+ salary --> result["Shared extracted and normalized formats"]:::service
+ validate --> fail["Malformed identity or response warnings"]:::error
+ classDef ui fill:#e7f0ff,stroke:#4d7ec4,color:#111;
+ classDef service fill:#f0e8fc,stroke:#8d72ab,color:#111;
+ classDef external fill:#fff0e1,stroke:#bc8650,color:#111;
+ classDef db fill:#e4f3e8,stroke:#62a47c,color:#111;
+ classDef worker fill:#fff4d5,stroke:#c2a45b,color:#111;
+ classDef error fill:#fbe7e7,stroke:#bd6b6b,color:#111;
+ classDef infra fill:#eceff2,stroke:#87929d,color:#111;

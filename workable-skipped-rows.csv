@@ -1,0 +1,11 @@
+sheet_row,company_name,website_url,ats_board_identifier,status,reason
+167,,https://www.balena.io,balena,invalid,name: Company name is required.
+612,Workable,,1point21-interactive,invalid,website_url: Official website URL is required.
+737,ALTEN MÉXICO,,alten-mexico-1,invalid,website_url: Official website URL is required.
+842,ATUM Ventures,,atum-ventures,invalid,website_url: Official website URL is required.
+1668,Farmers Insurance District 3504,,farmers-insurance-district-3504,invalid,website_url: Official website URL is required.
+1845,Global Pacific Support,,genusagencyai,invalid,website_url: Official website URL is required.
+2321,Kestra Financial Independent Advisor,,kestra,invalid,website_url: Official website URL is required.
+2744,MSA Outsourcing Solutions - UK,,msa-outsourcing-solutions,invalid,website_url: Official website URL is required.
+3779,Talent Engine,,talent-engine,invalid,website_url: Official website URL is required.
+3839,Testcorp Premier 2,,testcorppremier2,invalid,website_url: Official website URL is required.

@@ -1,0 +1,506 @@
+[
+  {
+    "original": "ADMIN_USER_GUIDE.md",
+    "archived": "HISTORY/root/ADMIN_USER_GUIDE.md",
+    "preserved": "HISTORY/root/ADMIN_USER_GUIDE.md.original.txt",
+    "sha256": "9f4c50ba29f46c31c5c0ac0c27e04bff71fa715309d738a96f29d92fdc40438e",
+    "original_bytes": 6458
+  },
+  {
+    "original": "ARCHITECTURE.md",
+    "archived": "HISTORY/root/ARCHITECTURE.md",
+    "preserved": "HISTORY/root/ARCHITECTURE.md.original.txt",
+    "sha256": "de80ea7a9b95ad7e8735e6436a826d34513d6636f1e9ddd47f3211bb5e920384",
+    "original_bytes": 24077
+  },
+  {
+    "original": "ATS_INTEGRATIONS.md",
+    "archived": "HISTORY/root/ATS_INTEGRATIONS.md",
+    "preserved": "HISTORY/root/ATS_INTEGRATIONS.md.original.txt",
+    "sha256": "ad6753386d815a49e99c5899e81c3d461fd538bdb464be0cb11468f95bbc142e",
+    "original_bytes": 7822
+  },
+  {
+    "original": "ATS_PROVIDER_MAPPING.md",
+    "archived": "HISTORY/root/ATS_PROVIDER_MAPPING.md",
+    "preserved": "HISTORY/root/ATS_PROVIDER_MAPPING.md.original.txt",
+    "sha256": "2d2545f65d50e1257c9fae2722e93f35c147a2097f96c9dcd8325cbf186fb800",
+    "original_bytes": 7114
+  },
+  {
+    "original": "BACKGROUND_WORKERS.md",
+    "archived": "HISTORY/root/BACKGROUND_WORKERS.md",
+    "preserved": "HISTORY/root/BACKGROUND_WORKERS.md.original.txt",
+    "sha256": "67a8e0a6ac2426421beb4c006b0d493dfde8b342e96140181f6b02960abaf372",
+    "original_bytes": 7869
+  },
+  {
+    "original": "BULK_COMPANY_IMPORT.md",
+    "archived": "HISTORY/root/BULK_COMPANY_IMPORT.md",
+    "preserved": "HISTORY/root/BULK_COMPANY_IMPORT.md.original.txt",
+    "sha256": "c6d56d8e28bf274eb587b149d32e4a1c67a7b6c259788f89fbb2878d5cd128a4",
+    "original_bytes": 4180
+  },
+  {
+    "original": "CHANGELOG.md",
+    "archived": "HISTORY/root/CHANGELOG.md",
+    "preserved": "HISTORY/root/CHANGELOG.md.original.txt",
+    "sha256": "a96a5b76773e401540f2bcf413e3b67a5765fbd7b55d1cc1a51605179eac2b64",
+    "original_bytes": 20961
+  },
+  {
+    "original": "CUSTOMER_API_CONTRACTS.md",
+    "archived": "HISTORY/root/CUSTOMER_API_CONTRACTS.md",
+    "preserved": "HISTORY/root/CUSTOMER_API_CONTRACTS.md.original.txt",
+    "sha256": "e5c1474920e75e8edc6f95a1474baa5565179f169b05191c9c40ece1e66e280c",
+    "original_bytes": 2939
+  },
+  {
+    "original": "CUSTOMER_APPLICATION_ARCHITECTURE.md",
+    "archived": "HISTORY/root/CUSTOMER_APPLICATION_ARCHITECTURE.md",
+    "preserved": "HISTORY/root/CUSTOMER_APPLICATION_ARCHITECTURE.md.original.txt",
+    "sha256": "f446a1ef231618c715845016e58a8eb7572f35a5925a8dd0ea68ae690e7d7f06",
+    "original_bytes": 4692
+  },
+  {
+    "original": "CUSTOMER_DESIGN_SYSTEM.md",
+    "archived": "HISTORY/root/CUSTOMER_DESIGN_SYSTEM.md",
+    "preserved": "HISTORY/root/CUSTOMER_DESIGN_SYSTEM.md.original.txt",
+    "sha256": "0ae58fa300423fed42dcd53b9c81527f1f7e6dda60775ab02aff68e133fad033",
+    "original_bytes": 3851
+  },
+  {
+    "original": "CUSTOMER_ONBOARDING.md",
+    "archived": "HISTORY/root/CUSTOMER_ONBOARDING.md",
+    "preserved": "HISTORY/root/CUSTOMER_ONBOARDING.md.original.txt",
+    "sha256": "4994b49a2e4e1adbd8b44a00264dc9957eb6a2e4f628e829785a4d31a0733510",
+    "original_bytes": 3488
+  },
+  {
+    "original": "CUSTOMER_PREFERENCES_SCHEMA.md",
+    "archived": "HISTORY/root/CUSTOMER_PREFERENCES_SCHEMA.md",
+    "preserved": "HISTORY/root/CUSTOMER_PREFERENCES_SCHEMA.md.original.txt",
+    "sha256": "0e42e6b386b038e7ca527ef0be80692e545f33f948478fdce58dc6e040aeba51",
+    "original_bytes": 4670
+  },
+  {
+    "original": "CUSTOMER_USER_FLOW.md",
+    "archived": "HISTORY/root/CUSTOMER_USER_FLOW.md",
+    "preserved": "HISTORY/root/CUSTOMER_USER_FLOW.md.original.txt",
+    "sha256": "0ab522894c5f21cc1336fcfde149d2d4e4cbd5b3bbf857eb7cc7fb563241f223",
+    "original_bytes": 6419
+  },
+  {
+    "original": "DATABASE_INDEXES.md",
+    "archived": "HISTORY/root/DATABASE_INDEXES.md",
+    "preserved": "HISTORY/root/DATABASE_INDEXES.md.original.txt",
+    "sha256": "f99ab677ec1a406a675297e29a8d79a350b49e50c571730108556ead70ccb139",
+    "original_bytes": 3618
+  },
+  {
+    "original": "DATABASE_SCHEMA.md",
+    "archived": "HISTORY/root/DATABASE_SCHEMA.md",
+    "preserved": "HISTORY/root/DATABASE_SCHEMA.md.original.txt",
+    "sha256": "21e35dc93652ced95e187f470c50140fc62df70a5796dc377b0eb0f7eb120e23",
+    "original_bytes": 21120
+  },
+  {
+    "original": "DEDUPLICATION_RULES.md",
+    "archived": "HISTORY/root/DEDUPLICATION_RULES.md",
+    "preserved": "HISTORY/root/DEDUPLICATION_RULES.md.original.txt",
+    "sha256": "dbc4db1ce4fcaccdd561dd896c0147e4cb0a63f9bdd340c71e767713bde7c448",
+    "original_bytes": 4494
+  },
+  {
+    "original": "DEPLOYMENT.md",
+    "archived": "HISTORY/root/DEPLOYMENT.md",
+    "preserved": "HISTORY/root/DEPLOYMENT.md.original.txt",
+    "sha256": "96d77113be60eaa10abb64692b89f40e6305212f7f93ac81cf74533736856676",
+    "original_bytes": 2565
+  },
+  {
+    "original": "DESIGN_SYSTEM.md",
+    "archived": "HISTORY/root/DESIGN_SYSTEM.md",
+    "preserved": "HISTORY/root/DESIGN_SYSTEM.md.original.txt",
+    "sha256": "62c4d7fe7c08028906df35842488bbf5ef1c0839027890179f7d5ee3291eee1e",
+    "original_bytes": 8470
+  },
+  {
+    "original": "JOB_DATA_SCHEMA.md",
+    "archived": "HISTORY/root/JOB_DATA_SCHEMA.md",
+    "preserved": "HISTORY/root/JOB_DATA_SCHEMA.md.original.txt",
+    "sha256": "3ddb78ad2d7eacf141170412a1cdc8632d904ce9221902b3209502f44091a769",
+    "original_bytes": 5268
+  },
+  {
+    "original": "JOB_INGESTION.md",
+    "archived": "HISTORY/root/JOB_INGESTION.md",
+    "preserved": "HISTORY/root/JOB_INGESTION.md.original.txt",
+    "sha256": "89efef7cc2ece4d1ad7198f2a904166d38c372db18ae408f80c11bae4e0fafee",
+    "original_bytes": 7535
+  },
+  {
+    "original": "JOB_LIFECYCLE_RULES.md",
+    "archived": "HISTORY/root/JOB_LIFECYCLE_RULES.md",
+    "preserved": "HISTORY/root/JOB_LIFECYCLE_RULES.md.original.txt",
+    "sha256": "bf38f3121d4ae17d0ba82f9714c0a0c36ecd437f3ea282454148382b858fb932",
+    "original_bytes": 2274
+  },
+  {
+    "original": "JOB_MANAGEMENT.md",
+    "archived": "HISTORY/root/JOB_MANAGEMENT.md",
+    "preserved": "HISTORY/root/JOB_MANAGEMENT.md.original.txt",
+    "sha256": "3bc4dad8709a4a9ab0f2ce3d2336d3c1dd829401e0927a28c0fdb4041aec84a6",
+    "original_bytes": 5371
+  },
+  {
+    "original": "JOB_MATCHING_RULES.md",
+    "archived": "HISTORY/root/JOB_MATCHING_RULES.md",
+    "preserved": "HISTORY/root/JOB_MATCHING_RULES.md.original.txt",
+    "sha256": "b1c788bb67a49099f46a1a3678a643af76582163a127bc69497b309676c1b0a2",
+    "original_bytes": 3883
+  },
+  {
+    "original": "JOB_OVERRIDE_RULES.md",
+    "archived": "HISTORY/root/JOB_OVERRIDE_RULES.md",
+    "preserved": "HISTORY/root/JOB_OVERRIDE_RULES.md.original.txt",
+    "sha256": "de0e58e76b86154fc6b94974d5e8ad28ac1f41253e31e9dd844c64df932b9616",
+    "original_bytes": 2429
+  },
+  {
+    "original": "JOB_PUBLICATION_RULES.md",
+    "archived": "HISTORY/root/JOB_PUBLICATION_RULES.md",
+    "preserved": "HISTORY/root/JOB_PUBLICATION_RULES.md.original.txt",
+    "sha256": "d52234fd760ebb7cb537b0b98213e80e74bd78a262d48082f7328578858963ea",
+    "original_bytes": 3097
+  },
+  {
+    "original": "JOB_SEARCH_ARCHITECTURE.md",
+    "archived": "HISTORY/root/JOB_SEARCH_ARCHITECTURE.md",
+    "preserved": "HISTORY/root/JOB_SEARCH_ARCHITECTURE.md.original.txt",
+    "sha256": "53aceeaba4add7995ac1825ce5d11eeb7a2b9842075ae344149cdc627fa55527",
+    "original_bytes": 3983
+  },
+  {
+    "original": "MONITORING_ARCHITECTURE.md",
+    "archived": "HISTORY/root/MONITORING_ARCHITECTURE.md",
+    "preserved": "HISTORY/root/MONITORING_ARCHITECTURE.md.original.txt",
+    "sha256": "2e94acb4139ef7019c7e36ecff1d5b826a5ad15694fc770517dd3671a2e23b0b",
+    "original_bytes": 3627
+  },
+  {
+    "original": "NORMALIZATION_RULES.md",
+    "archived": "HISTORY/root/NORMALIZATION_RULES.md",
+    "preserved": "HISTORY/root/NORMALIZATION_RULES.md.original.txt",
+    "sha256": "bf348d205f940c846d321eef174fdf09ad5011e29a91016f6865b2c483dba87b",
+    "original_bytes": 647
+  },
+  {
+    "original": "OPERATIONAL_ALERTS.md",
+    "archived": "HISTORY/root/OPERATIONAL_ALERTS.md",
+    "preserved": "HISTORY/root/OPERATIONAL_ALERTS.md.original.txt",
+    "sha256": "6e6a498b492b24833a3a0aada416081456ffb7cfa6900c8bc84534f9385d6a7b",
+    "original_bytes": 2395
+  },
+  {
+    "original": "PROJECT_PLAN.md",
+    "archived": "HISTORY/root/PROJECT_PLAN.md",
+    "preserved": "HISTORY/root/PROJECT_PLAN.md.original.txt",
+    "sha256": "0a514b0191f353a91cb396045eb8d1c83a0029e28d1cf0daf4168174907c1f38",
+    "original_bytes": 15918
+  },
+  {
+    "original": "QA_REPORT_DESIGN_SYSTEM.md",
+    "archived": "QA-REPORTS/HISTORICAL/root/QA_REPORT_DESIGN_SYSTEM.md",
+    "preserved": "QA-REPORTS/HISTORICAL/root/QA_REPORT_DESIGN_SYSTEM.md.original.txt",
+    "sha256": "ffe29facb62c843778f6efb8d2b0a000fd105b9529a0f7c170fcfeac96320573",
+    "original_bytes": 5031
+  },
+  {
+    "original": "QUEUE_CONFIGURATION.md",
+    "archived": "HISTORY/root/QUEUE_CONFIGURATION.md",
+    "preserved": "HISTORY/root/QUEUE_CONFIGURATION.md.original.txt",
+    "sha256": "8988941e0e686eac8a61ad91f395d47675da897a92bd95a07acffb5efdfe1e3c",
+    "original_bytes": 2903
+  },
+  {
+    "original": "README.md",
+    "archived": "HISTORY/root/README.md",
+    "preserved": "HISTORY/root/README.md.original.txt",
+    "sha256": "2cd6db62260d36e597660d5ee2d2230bfa3422b894b9b93122edadfffc5a20fa",
+    "original_bytes": 12653
+  },
+  {
+    "original": "SEARCH_RANKING_RULES.md",
+    "archived": "HISTORY/root/SEARCH_RANKING_RULES.md",
+    "preserved": "HISTORY/root/SEARCH_RANKING_RULES.md.original.txt",
+    "sha256": "8698d5eec343fbad072e0e86f3a7e11edb08e955937a5ee8cd20fef0107d3e0e",
+    "original_bytes": 3218
+  },
+  {
+    "original": "SECURITY.md",
+    "archived": "HISTORY/root/SECURITY.md",
+    "preserved": "HISTORY/root/SECURITY.md.original.txt",
+    "sha256": "06e6f01ed61addea0bb216cfba3496440e6e20a4392b6688956076b2a1dc6b1a",
+    "original_bytes": 5330
+  },
+  {
+    "original": "SYNCHRONIZATION_ARCHITECTURE.md",
+    "archived": "HISTORY/root/SYNCHRONIZATION_ARCHITECTURE.md",
+    "preserved": "HISTORY/root/SYNCHRONIZATION_ARCHITECTURE.md.original.txt",
+    "sha256": "9825b573be859899cd9b6059900b62932bf037c076cedbbf93da3d01aabf4361",
+    "original_bytes": 3244
+  },
+  {
+    "original": "TASKS.md",
+    "archived": "HISTORY/root/TASKS.md",
+    "preserved": "HISTORY/root/TASKS.md.original.txt",
+    "sha256": "14a8f4f2bfa4fffc6ab9c51886bf7c01b26cd10bb50586f067515a5d6e72d356",
+    "original_bytes": 31846
+  },
+  {
+    "original": "TASK_TRACKER.md",
+    "archived": "HISTORY/root/TASK_TRACKER.md",
+    "preserved": "HISTORY/root/TASK_TRACKER.md.original.txt",
+    "sha256": "3b133fc2a0b7a9ca1f438b3c5c68c15520760561644ea518e2413f07427a7b41",
+    "original_bytes": 4432
+  },
+  {
+    "original": "docs/ADMIN_E2E_TEST_REPORT.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/ADMIN_E2E_TEST_REPORT.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/ADMIN_E2E_TEST_REPORT.md.original.txt",
+    "sha256": "4a1c442dfd768e1a167c8a03d322b2137c11131df914333e7ac18a188018da1e",
+    "original_bytes": 12571
+  },
+  {
+    "original": "docs/ADMIN_FOUNDATION.md",
+    "archived": "HISTORY/docs/ADMIN_FOUNDATION.md",
+    "preserved": "HISTORY/docs/ADMIN_FOUNDATION.md.original.txt",
+    "sha256": "06cfbd82c6122c20268b44dc9b8c8f396c6c9bc469df584f7339e8e37651cb6a",
+    "original_bytes": 6516
+  },
+  {
+    "original": "docs/ADMIN_SECURITY.md",
+    "archived": "HISTORY/docs/ADMIN_SECURITY.md",
+    "preserved": "HISTORY/docs/ADMIN_SECURITY.md.original.txt",
+    "sha256": "ca421c9ac6942f96b788077e733c26cece44af9c2cab6d49dda50ac8f5e69813",
+    "original_bytes": 8501
+  },
+  {
+    "original": "docs/ATS_CONFIGURATION.md",
+    "archived": "HISTORY/docs/ATS_CONFIGURATION.md",
+    "preserved": "HISTORY/docs/ATS_CONFIGURATION.md.original.txt",
+    "sha256": "4a07767b2fdb04345e0c03d7694db42e5cecf112de09b914f9789dadf15e4cbe",
+    "original_bytes": 17005
+  },
+  {
+    "original": "docs/BUG_REPORT.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/BUG_REPORT.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/BUG_REPORT.md.original.txt",
+    "sha256": "a38ed467aa67123a479a311d1a310f7d4346e7819c9746f8ab3d9d9c948a44f6",
+    "original_bytes": 7213
+  },
+  {
+    "original": "docs/COMPANY_MANAGEMENT.md",
+    "archived": "HISTORY/docs/COMPANY_MANAGEMENT.md",
+    "preserved": "HISTORY/docs/COMPANY_MANAGEMENT.md.original.txt",
+    "sha256": "58c064ff908446ef8668bdeec541ca4e4c2847c3b4fd96b02f59c6f0da39dc90",
+    "original_bytes": 9434
+  },
+  {
+    "original": "docs/CUSTOMER_APPLICATION_READINESS.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/CUSTOMER_APPLICATION_READINESS.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/CUSTOMER_APPLICATION_READINESS.md.original.txt",
+    "sha256": "3606f5c8d2a1c8d809b7998e0d5982f9e5049f8ac835a60de63d9c72754aafd0",
+    "original_bytes": 2268
+  },
+  {
+    "original": "docs/DESIGN_SYSTEM.md",
+    "archived": "HISTORY/docs/DESIGN_SYSTEM.md",
+    "preserved": "HISTORY/docs/DESIGN_SYSTEM.md.original.txt",
+    "sha256": "ba0bc2ddc202c6345ea90ec81cafe7d0242767e96d2e16bb39fdb85af8be9ec2",
+    "original_bytes": 7670
+  },
+  {
+    "original": "docs/FINAL_ADMIN_QA_REPORT.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/FINAL_ADMIN_QA_REPORT.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/FINAL_ADMIN_QA_REPORT.md.original.txt",
+    "sha256": "8a02ce8717bc6306a68eb5752a9cd6ebb433d68d477e052ee2071bab8d5f309d",
+    "original_bytes": 13564
+  },
+  {
+    "original": "docs/GREENHOUSE_EXTRACTION.md",
+    "archived": "HISTORY/docs/GREENHOUSE_EXTRACTION.md",
+    "preserved": "HISTORY/docs/GREENHOUSE_EXTRACTION.md.original.txt",
+    "sha256": "178037b9a4aa854b455382337cfa637d5a9c577575e15833c17e12b94b2f62f4",
+    "original_bytes": 10576
+  },
+  {
+    "original": "docs/JOB_DATA_SCHEMA.md",
+    "archived": "HISTORY/docs/JOB_DATA_SCHEMA.md",
+    "preserved": "HISTORY/docs/JOB_DATA_SCHEMA.md.original.txt",
+    "sha256": "6ce20711d9ea26e1cd90b3d783bf62fc09809951b085e5cd27f49b0dacd881f3",
+    "original_bytes": 13729
+  },
+  {
+    "original": "docs/LIVE_ATS_API_VERIFICATION.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/LIVE_ATS_API_VERIFICATION.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/LIVE_ATS_API_VERIFICATION.md.original.txt",
+    "sha256": "3421b66552a30c84204abc544f3214a030a1fdae595e8e4965ece53b6ea7f88b",
+    "original_bytes": 5851
+  },
+  {
+    "original": "docs/NORMALIZATION_RULES.md",
+    "archived": "HISTORY/docs/NORMALIZATION_RULES.md",
+    "preserved": "HISTORY/docs/NORMALIZATION_RULES.md.original.txt",
+    "sha256": "a38b300f17e8c66a153d5eb866250917cd044c401f260206799ff27cafa2b14a",
+    "original_bytes": 15329
+  },
+  {
+    "original": "docs/PERFORMANCE_TEST_REPORT.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/PERFORMANCE_TEST_REPORT.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/PERFORMANCE_TEST_REPORT.md.original.txt",
+    "sha256": "a043bcfeb77070f8e2acfc1e4df90df5fc72081aaa1ca3f360c6b0127e873af7",
+    "original_bytes": 3291
+  },
+  {
+    "original": "docs/PRD_TRACEABILITY_MATRIX.md",
+    "archived": "HISTORY/docs/PRD_TRACEABILITY_MATRIX.md",
+    "preserved": "HISTORY/docs/PRD_TRACEABILITY_MATRIX.md.original.txt",
+    "sha256": "9c58326ff1790326a7494bcdcac0e2b4140b9ffe0fbba515217883c4b3cfd7e9",
+    "original_bytes": 5369
+  },
+  {
+    "original": "docs/QA_REPORT_CUSTOMER_STEP_13.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_CUSTOMER_STEP_13.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_CUSTOMER_STEP_13.md.original.txt",
+    "sha256": "909013449ef7edd3ecfaa4bc9bb9919278d13cefe2d52a7b7e80cbb87f05b340",
+    "original_bytes": 5189
+  },
+  {
+    "original": "docs/QA_REPORT_PHASE_10.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_10.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_10.md.original.txt",
+    "sha256": "2fb9f422a661ae8c8fa00f2f4eb188448d90af081a4802ddf9bd3bc6074255db",
+    "original_bytes": 20074
+  },
+  {
+    "original": "docs/QA_REPORT_PHASE_11.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_11.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_11.md.original.txt",
+    "sha256": "cad717d3c5c776ec3ddf455bff55092fdbdf7eeac5496668fa26567094f96fd9",
+    "original_bytes": 11468
+  },
+  {
+    "original": "docs/QA_REPORT_PHASE_12.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_12.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_12.md.original.txt",
+    "sha256": "a117c156c90d6853ae7baadf2737788eefc5a6a02250bf7d83c24ddbbda1b2a3",
+    "original_bytes": 10852
+  },
+  {
+    "original": "docs/QA_REPORT_PHASE_13.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_13.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_13.md.original.txt",
+    "sha256": "bcd38bf5ae6bf8308aa6ba798c4f62dc1699675758226b1f481fd89590988e80",
+    "original_bytes": 9514
+  },
+  {
+    "original": "docs/QA_REPORT_PHASE_14.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_14.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_14.md.original.txt",
+    "sha256": "09ca06dff634b7b8e211564ec7ac036b8f0312ec407b9d0a35f74994ef8d266c",
+    "original_bytes": 8347
+  },
+  {
+    "original": "docs/QA_REPORT_PHASE_1_3.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_1_3.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_1_3.md.original.txt",
+    "sha256": "a389ff5894b69135c67e5940e895d1f247a2222859f664c8f7aee878964f8730",
+    "original_bytes": 25084
+  },
+  {
+    "original": "docs/QA_REPORT_PHASE_4_6.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_4_6.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_4_6.md.original.txt",
+    "sha256": "bfb9acc4a13ad4b9c941beb3723e066d5fc92e00b5d5b50bfe9ab74addc10d1c",
+    "original_bytes": 37387
+  },
+  {
+    "original": "docs/QA_REPORT_PHASE_8.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_8.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_8.md.original.txt",
+    "sha256": "8e721902e4beeaf112a04c484739f48c032cd0702f4f0bdaef1b6be93014791e",
+    "original_bytes": 29206
+  },
+  {
+    "original": "docs/QA_REPORT_PHASE_9.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_9.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/QA_REPORT_PHASE_9.md.original.txt",
+    "sha256": "aefc92d0ba7f935f059fc4a82f0a045c3f8433b370223fb21b3d18a3b39d66de",
+    "original_bytes": 16761
+  },
+  {
+    "original": "docs/QA_TEST_CASES_STEPS_1_12.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/QA_TEST_CASES_STEPS_1_12.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/QA_TEST_CASES_STEPS_1_12.md.original.txt",
+    "sha256": "4648ca90ea10ba18e8574c7bc3dd5f338a0ca666c3bc3bf1448aa8dec230527d",
+    "original_bytes": 74005
+  },
+  {
+    "original": "docs/SECURITY_TEST_REPORT.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/SECURITY_TEST_REPORT.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/SECURITY_TEST_REPORT.md.original.txt",
+    "sha256": "385cb063dc1b8d5fbb99c61dc3463df040ac6f5e53c956e65fa383ccefcb96d1",
+    "original_bytes": 3318
+  },
+  {
+    "original": "docs/SOURCE_TO_DATABASE_RECONCILIATION.md",
+    "archived": "QA-REPORTS/HISTORICAL/docs/SOURCE_TO_DATABASE_RECONCILIATION.md",
+    "preserved": "QA-REPORTS/HISTORICAL/docs/SOURCE_TO_DATABASE_RECONCILIATION.md.original.txt",
+    "sha256": "cc68ac6b057d9d06a8d27c2618aea0c7d4a41f14387301b575dda5bff6974cde",
+    "original_bytes": 3231
+  },
+  {
+    "original": "docs/STEP_11_STATUS_AUDIT.md",
+    "archived": "HISTORY/docs/STEP_11_STATUS_AUDIT.md",
+    "preserved": "HISTORY/docs/STEP_11_STATUS_AUDIT.md.original.txt",
+    "sha256": "26e8bbfe6a8f3646885d0840d0f437f02613a76249a21ab286d3dc9f2b39a4e5",
+    "original_bytes": 8517
+  },
+  {
+    "original": "docs/STEP_13_IMPLEMENTATION.md",
+    "archived": "HISTORY/docs/STEP_13_IMPLEMENTATION.md",
+    "preserved": "HISTORY/docs/STEP_13_IMPLEMENTATION.md.original.txt",
+    "sha256": "4c2f8b013615a7f8db765a205e583399f6752a09c8f549ecbec63c722e6df2ae",
+    "original_bytes": 17492
+  },
+  {
+    "original": "docs/STEP_13_REQUIREMENTS_AUDIT.md",
+    "archived": "HISTORY/docs/STEP_13_REQUIREMENTS_AUDIT.md",
+    "preserved": "HISTORY/docs/STEP_13_REQUIREMENTS_AUDIT.md.original.txt",
+    "sha256": "f9c8f6543c6b4d0b50b0d77ac67116233873b6682d3f5e9a3cca8206506f5d68",
+    "original_bytes": 8239
+  },
+  {
+    "original": "docs/STEP_16_INITIAL_AUDIT.md",
+    "archived": "HISTORY/docs/STEP_16_INITIAL_AUDIT.md",
+    "preserved": "HISTORY/docs/STEP_16_INITIAL_AUDIT.md.original.txt",
+    "sha256": "9d4f498fa1018b9b08b1d180f506f31db867dfe5160e1a4c2a18a12ef95cf4e9",
+    "original_bytes": 5167
+  },
+  {
+    "original": "docs/STEP_7_IMPLEMENTATION.md",
+    "archived": "HISTORY/docs/STEP_7_IMPLEMENTATION.md",
+    "preserved": "HISTORY/docs/STEP_7_IMPLEMENTATION.md.original.txt",
+    "sha256": "dc46fbde722819ce4bb11cde79b80356f8c5266a02022764fb007191f490b923",
+    "original_bytes": 19199
+  },
+  {
+    "original": "docs/THIRD_PARTY_NOTICES.md",
+    "archived": "HISTORY/docs/THIRD_PARTY_NOTICES.md",
+    "preserved": "HISTORY/docs/THIRD_PARTY_NOTICES.md.original.txt",
+    "sha256": "fda65ce65fe98d7e584abff259060eb4784adc6577bc98ac13ca87a2f41bbb3f",
+    "original_bytes": 2020
+  }
+]

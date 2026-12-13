@@ -1,0 +1,182 @@
+[
+  {
+    "id": "BR-001",
+    "rule": "Only active eligible company/board work is scheduled",
+    "reason": "Prevent scraping disabled organizations",
+    "file": "server/sync/company-schedules.ts",
+    "function": "createCompanyScheduleRepository",
+    "fields": "company status, board connection/enabled, schedule",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-002",
+    "rule": "Board plus external source ID identifies a stored ATS job",
+    "reason": "Preserve stable references across updates",
+    "file": "server/jobs/repository.ts",
+    "function": "createJobRepository",
+    "fields": "jobs board_id/external_job_id/id",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-003",
+    "rule": "Source update/publication and first discovery dates remain distinct",
+    "reason": "Accurate freshness and provenance",
+    "file": "server/jobs/repository.ts",
+    "function": "createJobRepository",
+    "fields": "source_published_at/source_updated_at/first_seen_at",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-004",
+    "rule": "Active administrator overrides take precedence over source data",
+    "reason": "Protect deliberate corrections",
+    "file": "server/jobs/effective.ts",
+    "function": "resolveEffectiveJob",
+    "fields": "job_overrides and job_effective_values",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-005",
+    "rule": "Publication requires usable title, description, apply URL and safe state",
+    "reason": "Avoid invalid public vacancies",
+    "file": "server/jobs/effective.ts",
+    "function": "validateJobForPublication",
+    "fields": "visibility_status/source_status/admin_blocked/duplicate_suppressed",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-006",
+    "rule": "Public discovery is a safe eligible projection, never raw source/private state",
+    "reason": "Customer privacy and publication boundary",
+    "file": "server/customer/eligibility.ts",
+    "function": "CUSTOMER_ELIGIBLE_SQL",
+    "fields": "is_customer_eligible, active company, effective apply URL, blocking issues",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-007",
+    "rule": "Failed/partial source snapshots cannot confirm missing-job closure",
+    "reason": "Prevent provider failures deleting availability",
+    "file": "server/sync/worker.ts",
+    "function": "createSyncWorker",
+    "fields": "sync observations and snapshot completeness",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-008",
+    "rule": "Mass disappearance and empty snapshots trigger conservative protection",
+    "reason": "Prevent accidental mass closure",
+    "file": "server/sync/worker.ts",
+    "function": "createSyncWorker",
+    "fields": "missing confirmations/hours, anomaly approval",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-009",
+    "rule": "Reappearance reuses source job identity without overriding admin visibility",
+    "reason": "Preserve bookmarks and editorial control",
+    "file": "server/sync/worker.ts",
+    "function": "createSyncWorker",
+    "fields": "source_status and missing counters",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-010",
+    "rule": "Remote is not automatically worldwide; explicit conflicts are excluded",
+    "reason": "Avoid false geographic compatibility",
+    "file": "server/customer/matching.ts",
+    "function": "getPersonalizedRecommendations",
+    "fields": "effective remote eligibility and preferred locations",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-011",
+    "rule": "Saved rows are user/job unique and ownership scoped",
+    "reason": "Prevent duplicates and cross-user disclosure",
+    "file": "server/customer/saved-jobs.ts",
+    "function": "createSavedJobsRepository",
+    "fields": "saved_jobs user_id/job_id",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-012",
+    "rule": "Closed/restricted saved jobs retain references with unavailable presentation",
+    "reason": "Avoid bookmark data loss",
+    "file": "server/customer/saved-jobs.ts",
+    "function": "createSavedJobsRepository",
+    "fields": "saved_jobs and eligibility",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-013",
+    "rule": "Live role/session state is checked on protected requests",
+    "reason": "Revocation must take effect server-side",
+    "file": "server/authorization.ts",
+    "function": "createAuthorization",
+    "fields": "session expiry, current role, verified/banned state",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-014",
+    "rule": "Signup cannot choose administrator role",
+    "reason": "Prevent privilege escalation",
+    "file": "server/auth.ts",
+    "function": "createApi",
+    "fields": "user role default and hooks",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-015",
+    "rule": "Bounded retry/lease fencing rejects stale worker writes",
+    "reason": "Reliable multi-process recovery",
+    "file": "server/sync/worker.ts",
+    "function": "fence",
+    "fields": "attempt IDs, lease expiry and task state",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-016",
+    "rule": "Application clicks do not mean applications submitted",
+    "reason": "Honest analytics",
+    "file": "server/customer/job-detail.ts",
+    "function": "recordJobApplyClick",
+    "fields": "job_application_clicks",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-017",
+    "rule": "Classification corrections stay protected until explicit release",
+    "reason": "Preserve administrator intent",
+    "file": "server/intelligence/engine.ts",
+    "function": "classify",
+    "fields": "classification_overrides",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-018",
+    "rule": "Operational alerts currently use in-app notifications only",
+    "reason": "Do not promise unconfigured channels",
+    "file": "src/shared/admin.ts",
+    "function": "adminInput",
+    "fields": "notifications=in_app",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-019",
+    "rule": "Retention is bounded operational cleanup, not blind monthly job deletion",
+    "reason": "Preserve stable jobs, saved references and audit",
+    "file": "server/imports/worker.ts",
+    "function": "createOperationsWorker",
+    "fields": "configured artifact and operational retention",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  },
+  {
+    "id": "BR-020",
+    "rule": "Import an unseen ATS job only when its publication time is within 24 hours and the classifier assigns an enabled import role",
+    "reason": "Limit new records while maintaining existing vacancies",
+    "file": "server/jobs/repository.ts",
+    "function": "createJobRepository",
+    "fields": "board_id/external_job_id/source_published_at/excluded_records",
+    "verification": "Source-inspected; see affected regression and current known issues"
+  }
+]

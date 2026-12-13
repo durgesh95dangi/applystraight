@@ -1,0 +1,8 @@
+{
+  "command": "node scripts/step16-regression.mjs ",
+  "started_at": "2026-12-06T03:36:27.818Z",
+  "completed_at": "2026-12-06T03:51:41.947Z",
+  "duration_ms": 914129,
+  "exit_code": 1,
+  "fixture_mode": "Isolated synthetic ATS failures/responses; not live provider verification"
+}

@@ -1,0 +1,23 @@
+{
+  "inspected_at": "2026-12-02T08:41:50.931Z",
+  "database": "existing local development; read only",
+  "login_url": "http://127.0.0.1:5173/admin/login",
+  "administrators": [
+    {
+      "email": "admin@directapply.test",
+      "verified": true,
+      "banned": false
+    }
+  ],
+  "isolated_qa_login": "http://127.0.0.1:5175/admin/login",
+  "qa_administrator": {
+    "email": "final.qa@directapply.test",
+    "email_verified": true,
+    "role": "admin",
+    "provisioning": "Actual signup and email confirmation; trusted operator role command in isolated QA only",
+    "authorization": "User requested completion and full-access testing",
+    "credentials": "Private QA environment only"
+  },
+  "final_checked_at": "2026-12-03T02:56:07.423Z",
+  "existing_development_accounts_modified": false
+}

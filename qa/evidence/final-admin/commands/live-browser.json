@@ -1,0 +1,10 @@
+{
+  "command": "npm run test:final-admin",
+  "started_at": "2026-12-02T16:19:25.517Z",
+  "completed_at": "2026-12-02T16:19:59.987Z",
+  "duration_ms": 34470,
+  "exit_code": 1,
+  "passed": 0,
+  "failed": 1,
+  "skipped": 0
+}

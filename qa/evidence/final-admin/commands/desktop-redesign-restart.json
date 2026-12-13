@@ -1,0 +1,10 @@
+{
+  "command": "node scripts/final-qa-restart.mjs",
+  "started_at": "2026-12-03T08:07:46.702Z",
+  "completed_at": "2026-12-03T08:08:03.982Z",
+  "duration_ms": 17279,
+  "exit_code": 0,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0
+}

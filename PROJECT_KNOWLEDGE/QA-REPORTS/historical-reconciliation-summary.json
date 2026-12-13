@@ -1,0 +1,125 @@
+{
+  "scope": "Historical controlled public-job reconciliation; not today's provider counts",
+  "started_at": "2026-12-03T02:45:43.614Z",
+  "companies": [
+    {
+      "company": "Cloudflare",
+      "board": "cloudflare",
+      "provider": "greenhouse",
+      "region": "global",
+      "accepted_snapshot": {
+        "id": "f590203b-7c52-4d2a-9e4d-c4b0575a7c60",
+        "status": "completed",
+        "source_records_received": 547,
+        "extracted_records": 547,
+        "normalized_records": 547,
+        "new_jobs": 0,
+        "updated_jobs": 0,
+        "unchanged_jobs": 547,
+        "skipped_jobs": 0,
+        "failed_jobs": 0,
+        "snapshot_complete": true,
+        "started_at": "2026-12-02T17:35:14.365Z",
+        "completed_at": "2026-12-02T17:35:25.728Z"
+      },
+      "counts": {
+        "stored": 548,
+        "active": 548,
+        "drafts": 548,
+        "published": 0,
+        "eligible": 0,
+        "unique_identities": 548
+      }
+    },
+    {
+      "company": "Notion",
+      "board": "notion",
+      "provider": "ashby",
+      "region": "global",
+      "accepted_snapshot": {
+        "id": "8f85010a-9cab-4526-bd16-672cc6a363f6",
+        "status": "completed",
+        "source_records_received": 179,
+        "extracted_records": 179,
+        "normalized_records": 179,
+        "new_jobs": 0,
+        "updated_jobs": 0,
+        "unchanged_jobs": 179,
+        "skipped_jobs": 0,
+        "failed_jobs": 0,
+        "snapshot_complete": true,
+        "started_at": "2026-12-02T17:35:33.444Z",
+        "completed_at": "2026-12-02T17:35:36.015Z"
+      },
+      "counts": {
+        "stored": 179,
+        "active": 179,
+        "drafts": 179,
+        "published": 0,
+        "eligible": 0,
+        "unique_identities": 179
+      }
+    },
+    {
+      "company": "Prima",
+      "board": "prima",
+      "provider": "lever",
+      "region": "eu",
+      "accepted_snapshot": {
+        "id": "08e88f4c-e37d-4df4-930f-6ff0856574d5",
+        "status": "completed",
+        "source_records_received": 90,
+        "extracted_records": 90,
+        "normalized_records": 90,
+        "new_jobs": 0,
+        "updated_jobs": 0,
+        "unchanged_jobs": 90,
+        "skipped_jobs": 0,
+        "failed_jobs": 0,
+        "snapshot_complete": true,
+        "started_at": "2026-12-02T17:35:03.871Z",
+        "completed_at": "2026-12-02T17:35:05.810Z"
+      },
+      "counts": {
+        "stored": 90,
+        "active": 90,
+        "drafts": 90,
+        "published": 0,
+        "eligible": 0,
+        "unique_identities": 90
+      }
+    },
+    {
+      "company": "Spotify",
+      "board": "spotify",
+      "provider": "lever",
+      "region": "global",
+      "accepted_snapshot": {
+        "id": "1c16f3e5-24d5-4929-9483-4d042cca4f68",
+        "status": "completed",
+        "source_records_received": 103,
+        "extracted_records": 103,
+        "normalized_records": 103,
+        "new_jobs": 0,
+        "updated_jobs": 0,
+        "unchanged_jobs": 103,
+        "skipped_jobs": 0,
+        "failed_jobs": 0,
+        "snapshot_complete": true,
+        "started_at": "2026-12-02T17:35:26.869Z",
+        "completed_at": "2026-12-02T17:35:32.336Z"
+      },
+      "counts": {
+        "stored": 105,
+        "active": 105,
+        "drafts": 105,
+        "published": 0,
+        "eligible": 0,
+        "unique_identities": 105
+      }
+    }
+  ],
+  "samples": 40,
+  "checks": 800,
+  "failures": []
+}

@@ -1,0 +1,486 @@
+import {
+  apiEndpoint,
+  boardConfig,
+  providers,
+  type Provider,
+} from "../../../src/shared/ats.ts";
+import { jobPageUrl, detailPostingDate } from "../job-page.ts";
+import {
+  requestJobPage,
+  ProviderError,
+  requestAtsJson,
+  type AtsFetch,
+} from "../http.ts";
+import { publicationWindowDecision } from "../../jobs/admission.ts";
+import { BASELINE_MAX_AGE_DAYS } from "../../../src/shared/jobs-discovery.ts";
+
+export type ListingContext = {
+  /** True on a board's first sync: unseen jobs use BASELINE_MAX_AGE_DAYS. */
+  baseline: boolean;
+  /** public.job_listings rows for the board, keyed by external job ID. */
+  listings: ReadonlyMap<
+    string,
+    { is_baseline: boolean; role_ids: readonly string[] }
+  >;
+  enabledRoleIds: ReadonlySet<string>;
+};
+import { greenhouse } from "./greenhouse.ts";
+import { lever } from "./lever.ts";
+import { ashby } from "./ashby.ts";
+import { workable } from "./workable.ts";
+import { teamtailor } from "./teamtailor.ts";
+import { smartrecruiters } from "./smartrecruiters.ts";
+import { recruitee } from "./recruitee.ts";
+import { bamboohr } from "./bamboohr.ts";
+import type {
+  ExtractedJob,
+  DetailFetchResult,
+  ExtractionAdapter,
+  BoardSource,
+  ExtractionResult,
+} from "./types.ts";
+import { oracle } from "./oracle.ts";
+import { successfactors } from "./successfactors.ts";
+import { capgemini } from "./capgemini.ts";
+export const adapters: Record<Provider, ExtractionAdapter> = {
+  oracle,
+  capgemini,
+  successfactors,
+  greenhouse,
+  lever,
+  ashby,
+  workable,
+  teamtailor,
+  smartrecruiters,
+  recruitee,
+  bamboohr,
+};
+export async function extractJobs(
+  board: BoardSource,
+  fetcher: AtsFetch = fetch,
+  options: {
+    timeoutMs?: number;
+    maxBytes?: number;
+    maxPages?: number;
+    maxDurationMs?: number;
+    maxDetailRequests?: number;
+    needsPostingDate?: (job: ExtractedJob) => Promise<boolean>;
+    greenhouseExistingIds?: () => Promise<ReadonlySet<string>>;
+    // Scheduled runs only: stored updated_at of active tracked jobs. A tracked job whose
+    // Greenhouse updated_at is unchanged is observed but not re-fetched or re-ingested.
+    greenhouseKnownUpdatedAt?: () => Promise<
+      ReadonlyMap<string, string | null>
+    >;
+    // Scheduled runs only: an indexed listing that is not stored as a job gets no detail
+    // request when it is baseline back catalogue or its title matches no import-enabled
+    // role. Adding a role reclassifies the index, so matching IDs are fetched next run.
+    greenhouseListingContext?: () => Promise<ListingContext>;
+  } = {},
+): Promise<ExtractionResult> {
+  const config = boardConfig(board),
+    adapter = adapters[config.provider],
+    selectiveGreenhouse =
+      config.provider === "greenhouse" && options.greenhouseExistingIds,
+    endpoint = selectiveGreenhouse
+      ? apiEndpoint(config) + "?content=false"
+      : providers[config.provider].extractionEndpoint!(config),
+    origin = new URL(apiEndpoint(config)).origin,
+    started = new Date(),
+    timer = performance.now(),
+    deadline = timer + (options.maxDurationMs ?? 60000),
+    maxDetailRequests = options.maxDetailRequests ?? 250;
+  const result: ExtractionResult = {
+    extraction_id: crypto.randomUUID(),
+    board_id: board.id,
+    company_id: board.company_id,
+    source_provider: config.provider,
+    started_at: started.toISOString(),
+    completed_at: "",
+    duration_ms: 0,
+    http_status: null,
+    status: "failed",
+    snapshot_complete: false,
+    received: null,
+    extracted: 0,
+    skipped: 0,
+    excluded_records: 0,
+    eligible_records: 0,
+    duplicate_source_records: 0,
+    warning_count: 0,
+    warnings: [],
+    error: null,
+    jobs: [],
+    observed_ids: [],
+    identity_complete: true,
+    request_count: 0,
+    response_bytes: 0,
+    retrieval_ms: 0,
+    validation_ms: 0,
+    mapping_ms: 0,
+  };
+  function warn(message: string) {
+    result.warning_count++;
+    if (result.warnings.length < 20) result.warnings.push(message);
+  }
+  const identifiers = new Set<string>(),
+    at = new Date().toISOString(),
+    pageLimit = config.provider === "lever" ? 201 : 41,
+    maxPages = Math.min(options.maxPages ?? pageLimit, pageLimit);
+  let terminal = false,
+    nextUrl: string | null = null,
+    detailRequests = 0;
+
+  async function requestWithRetry(targetUrl: string, maxBytes: number) {
+    const attempt = async () => {
+      if (performance.now() >= deadline)
+        throw new ProviderError("TIMEOUT", result.http_status);
+      result.request_count!++;
+      const tick = performance.now();
+      try {
+        return await requestAtsJson(targetUrl, fetcher, {
+          timeoutMs: Math.max(
+            1,
+            Math.min(options.timeoutMs ?? 10000, deadline - performance.now()),
+          ),
+          maxBytes: Math.min(
+            maxBytes,
+            Math.max(1, 32 * 1024 * 1024 - result.response_bytes!),
+          ),
+        });
+      } finally {
+        result.retrieval_ms! += performance.now() - tick;
+      }
+    };
+    try {
+      return await attempt();
+    } catch (error) {
+      if (
+        !(error instanceof ProviderError) ||
+        ![
+          "NETWORK_ERROR",
+          "TIMEOUT",
+          "PROVIDER_ERROR",
+          "PROVIDER_RATE_LIMIT",
+        ].includes(error.code)
+      )
+        throw error;
+      const delay =
+        error.retryAfterMs ??
+        (error.code === "PROVIDER_RATE_LIMIT" ? null : 250);
+      if (
+        delay === null ||
+        delay > 1000 ||
+        performance.now() + delay >= deadline
+      )
+        throw error;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return attempt();
+    }
+  }
+
+  async function fetchDetail(detailUrl: string): Promise<DetailFetchResult> {
+    if (
+      new URL(detailUrl).origin !== origin ||
+      detailRequests >= maxDetailRequests ||
+      performance.now() >= deadline
+    )
+      return { ok: false, code: "BUDGET_EXCEEDED", limited: true };
+    detailRequests++;
+    try {
+      const response = await requestWithRetry(detailUrl, 4 * 1024 * 1024);
+      result.response_bytes! += response.bytes;
+      return { ok: true, data: response.data };
+    } catch (error) {
+      return {
+        ok: false,
+        code: error instanceof ProviderError ? error.code : "NETWORK_ERROR",
+      };
+    }
+  }
+
+  try {
+    for (let page = 0; page < maxPages; page++) {
+      const url = new URL(nextUrl ?? endpoint);
+      if (adapter.pagination && !nextUrl) {
+        url.searchParams.set(
+          adapter.pagination.offsetParam ?? "skip",
+          String(page * adapter.pagination.pageSize),
+        );
+        url.searchParams.set(
+          adapter.pagination.limitParam ?? "limit",
+          String(adapter.pagination.pageSize),
+        );
+      }
+      const response = await requestWithRetry(
+        url.href,
+        options.maxBytes ?? 16 * 1024 * 1024,
+      );
+      result.http_status = response.http;
+      result.response_bytes! += response.bytes;
+      const validation = performance.now(),
+        envelope = adapter.readEnvelope(response.data, response.http);
+      result.validation_ms! += performance.now() - validation;
+      result.received = (result.received ?? 0) + envelope.records.length;
+      for (const message of envelope.warnings) warn(message);
+      if (
+        adapter.pagination &&
+        envelope.records.length > adapter.pagination.pageSize
+      )
+        warn("The provider exceeded the requested page size.");
+      if (adapter.enrich) {
+        const eligible = envelope.records.filter(
+          (record) => !adapter.exclude?.(record),
+        );
+        await adapter.enrich(eligible, board, {
+          fetchDetail,
+          remainingMs: () => Math.max(0, deadline - performance.now()),
+          warn,
+        });
+      }
+      const existing = selectiveGreenhouse ? await selectiveGreenhouse() : null;
+      const known =
+        existing && options.greenhouseKnownUpdatedAt
+          ? await options.greenhouseKnownUpdatedAt()
+          : null;
+      const listingContext =
+        existing && options.greenhouseListingContext
+          ? await options.greenhouseListingContext()
+          : null;
+      if (existing && !result.incremental)
+        result.incremental = {
+          strategy: "greenhouse_light_list",
+          indexed_no_role_skipped: 0,
+          tracked_unchanged_skipped: 0,
+          tracked_refreshed: 0,
+          new_in_window: 0,
+          outside_window: 0,
+          unknown_date: 0,
+          detail_requests: 0,
+        };
+      const mapping = performance.now();
+      let progress = 0;
+      for (const [index, record] of envelope.records.entries()) {
+        if (adapter.exclude?.(record)) {
+          result.excluded_records!++;
+          continue;
+        }
+        result.eligible_records!++;
+        const observedId = adapter.identity(record, board);
+        if (observedId) result.observed_ids.push(observedId);
+        else result.identity_complete = false;
+        if (result.jobs.length >= 10000) {
+          result.skipped++;
+          continue;
+        }
+        let job = adapter.map(record, board, at);
+        if (!job) {
+          result.skipped++;
+          warn(
+            "Record " +
+              ((result.received ?? 0) - envelope.records.length + index + 1) +
+              " has invalid identity, title or listing eligibility.",
+          );
+          continue;
+        }
+        if (identifiers.has(job.external_job_id)) {
+          result.skipped++;
+          result.duplicate_source_records!++;
+          warn("A duplicate posting identifier was returned.");
+          continue;
+        }
+        identifiers.add(job.external_job_id);
+        let recoveredDate: string | null = null;
+        let unseenWindow: string | null = null;
+        if (
+          options.needsPostingDate &&
+          !job.source_published_at &&
+          jobPageUrl(config, job) &&
+          (await options.needsPostingDate(job))
+        ) {
+          const remainingBytes = 32 * 1024 * 1024 - result.response_bytes!;
+          if (
+            detailRequests >= maxDetailRequests ||
+            performance.now() >= deadline ||
+            remainingBytes <= 0
+          ) {
+            warn("Posting date lookup budget exhausted.");
+          } else {
+            detailRequests++;
+            result.request_count!++;
+            const tick = performance.now();
+            try {
+              const response = await requestJobPage(config, job, fetcher, {
+                timeoutMs: Math.max(
+                  1,
+                  Math.min(options.timeoutMs ?? 8000, deadline - tick),
+                ),
+                maxBytes: Math.min(remainingBytes, 1024 * 1024),
+              });
+              result.response_bytes! += response.bytes;
+              if (typeof response.data === "string")
+                recoveredDate = detailPostingDate(response.data, job.title);
+            } catch (error) {
+              if (!(error instanceof ProviderError)) throw error;
+              warn(
+                "Posting date lookup failed for job " +
+                  job.external_job_id +
+                  ": " +
+                  error.code,
+              );
+            } finally {
+              result.retrieval_ms! += performance.now() - tick;
+            }
+          }
+        }
+        if (existing && result.incremental) {
+          const stats = result.incremental;
+          if (existing.has(job.external_job_id)) {
+            const stored = known?.get(job.external_job_id);
+            if (
+              stored &&
+              job.source_updated_at &&
+              Date.parse(stored) === Date.parse(job.source_updated_at)
+            ) {
+              // Already stored and unchanged at the source: keep the observation only.
+              stats.tracked_unchanged_skipped++;
+              progress++;
+              continue;
+            }
+            stats.tracked_refreshed++;
+          } else {
+            const indexed = listingContext?.listings.get(job.external_job_id);
+            const window = publicationWindowDecision(
+              job.source_published_at ?? recoveredDate,
+              started.getTime(),
+              ...(listingContext?.baseline || indexed?.is_baseline
+                ? [BASELINE_MAX_AGE_DAYS]
+                : []),
+            );
+            if (window === "outsideWindow") stats.outside_window++;
+            else if (
+              indexed &&
+              !indexed.role_ids.some((role) =>
+                listingContext!.enabledRoleIds.has(role),
+              )
+            ) {
+              // Already indexed, not stored, and its title matches no import-enabled
+              // role: observe it without a detail request or an admission attempt.
+              stats.indexed_no_role_skipped++;
+              progress++;
+              continue;
+            } else if (window === "inWindow") stats.new_in_window++;
+            else stats.unknown_date++;
+            unseenWindow = window;
+          }
+        }
+        if (
+          existing &&
+          job.source_field_presence?.description_html === "unavailable" &&
+          (existing.has(job.external_job_id) ||
+            // Unseen IDs are new; only listings older than the staleness limit skip details.
+            (unseenWindow ??
+              publicationWindowDecision(
+                job.source_published_at ?? recoveredDate,
+                started.getTime(),
+              )) !== "outsideWindow")
+        ) {
+          const detailUrl = new URL(endpoint);
+          detailUrl.pathname += "/" + encodeURIComponent(job.external_job_id);
+          detailUrl.search = "";
+          const detail = await fetchDetail(detailUrl.href);
+          const enriched =
+            detail.ok &&
+            greenhouse.identity(detail.data, board) === job.external_job_id
+              ? greenhouse.map(
+                  {
+                    ...job.raw_source_data,
+                    ...(detail.data as Record<string, unknown>),
+                  },
+                  board,
+                  at,
+                )
+              : null;
+          if (
+            !enriched ||
+            enriched.source_field_presence?.description_html === "unavailable"
+          ) {
+            result.skipped++;
+            warn(
+              "Greenhouse details unavailable for job " +
+                job.external_job_id +
+                ".",
+            );
+            continue;
+          }
+          job = enriched;
+        }
+        if (!job.source_published_at && recoveredDate) {
+          job.source_published_at = recoveredDate;
+          job.source_field_presence!.source_published_at = "present";
+          job.source_metadata = [
+            ...(job.source_metadata ?? []),
+            {
+              name: "Posting date source",
+              value: "JobPosting.datePosted on employer detail page",
+            },
+          ];
+        }
+        result.jobs.push(job);
+        progress++;
+        for (const message of job.extraction_warnings)
+          warn("Record " + job.external_job_id + ": " + message);
+      }
+      result.mapping_ms! += performance.now() - mapping;
+      if (adapter.nextPage) {
+        const candidate = adapter.nextPage(response.data, url);
+        if (!candidate) {
+          terminal = true;
+          break;
+        }
+        nextUrl = candidate;
+      } else if (
+        !adapter.pagination ||
+        envelope.records.length < adapter.pagination.pageSize
+      ) {
+        terminal = true;
+        break;
+      }
+      if (!progress && envelope.records.length) {
+        warn(
+          "Pagination made no identity progress; repeated or invalid page stopped.",
+        );
+        break;
+      }
+      if (result.jobs.length >= 10000) {
+        warn(
+          "The board reached the 10,000-record extraction limit; completeness is unverified.",
+        );
+        break;
+      }
+    }
+    if (!terminal)
+      warn("Required pagination did not finish within the configured limits.");
+    if (result.skipped > 0 && result.jobs.length >= 10000)
+      warn("The board exceeds the 10,000-record processing limit.");
+    result.snapshot_complete = terminal && result.warning_count === 0;
+    result.status = result.snapshot_complete ? "success" : "partial";
+  } catch (error) {
+    if (!(error instanceof ProviderError)) throw error;
+    result.http_status = error.http;
+    result.error = {
+      code: error.code,
+      message: error.message,
+      retry_after_ms: error.retryAfterMs,
+    };
+    result.status = result.jobs.length ? "partial" : "failed";
+    if (result.jobs.length)
+      warn(
+        "A required provider request failed after earlier pages; valid records were retained.",
+      );
+  }
+  if (result.incremental) result.incremental.detail_requests = detailRequests;
+  result.extracted = result.jobs.length;
+  result.completed_at = new Date().toISOString();
+  result.duration_ms = Math.round(performance.now() - timer);
+  return result;
+}

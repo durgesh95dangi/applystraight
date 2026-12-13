@@ -1,0 +1,12 @@
+sequenceDiagram
+ actor C as Customer or bounded guest
+ participant API as Public job API
+ participant DB as PostgreSQL
+ actor A as Administrator
+ C->>API: Report reason and optional description
+ API->>API: Validate, rate limit and derive safe reporter key
+ API->>DB: Pending report, preserve submitted content
+ A->>API: Review report with version and resolution notes
+ API->>DB: Authenticated review update and audit
+ DB-->>A: Resolved or conflict
+ Note over DB,A: Private customer saved lists are not exposed by aggregate metrics

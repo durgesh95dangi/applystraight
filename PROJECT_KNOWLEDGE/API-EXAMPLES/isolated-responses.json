@@ -1,0 +1,59 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/jobs",
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "items": [],
+      "total": 0,
+      "limit": 20,
+      "next_cursor": null,
+      "has_more": false,
+      "sort": "discovered",
+      "filters_applied": 0
+    },
+    "environment": "Isolated empty fixture database; anonymous request",
+    "captured_at": "2026-12-06T04:15:04.339Z"
+  },
+  {
+    "method": "GET",
+    "path": "/api/companies",
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "items": [],
+      "total": 0,
+      "limit": 24,
+      "next_cursor": null,
+      "has_more": false,
+      "facets": {
+        "industries": [],
+        "countries": [],
+        "sizes": []
+      }
+    },
+    "environment": "Isolated empty fixture database; anonymous request",
+    "captured_at": "2026-12-06T04:15:04.419Z"
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200,
+    "content_type": "application/json",
+    "body": null,
+    "environment": "Isolated empty fixture database; anonymous request",
+    "captured_at": "2026-12-06T04:15:04.427Z"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users",
+    "status": 401,
+    "content_type": "application/json",
+    "body": {
+      "error": "Sign in required"
+    },
+    "environment": "Isolated empty fixture database; anonymous request",
+    "captured_at": "2026-12-06T04:15:04.433Z"
+  }
+]

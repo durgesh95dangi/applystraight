@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/companies.spec.ts tests/ingestion.spec.ts tests/providers.spec.ts tests/job-management.spec.ts tests/admin-foundation.spec.ts --grep-invert sidebar preference|all six required viewport|responsive layouts",
+  "started_at": "2026-12-03T08:13:00.686Z",
+  "completed_at": "2026-12-03T08:14:37.492Z",
+  "duration_ms": 96799,
+  "exit_code": 0,
+  "passed": 51,
+  "failed": 0,
+  "skipped": 0
+}

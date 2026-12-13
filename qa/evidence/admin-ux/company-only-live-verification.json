@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "url": "http://127.0.0.1:5175",
+  "removed_global_settings_status": 404,
+  "global_pause_removed": true,
+  "company_schedule_available": true,
+  "business_records": "Read only; existing company schedules preserved"
+}

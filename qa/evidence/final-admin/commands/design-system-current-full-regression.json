@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --reporter=line",
+  "started_at": "2026-12-05T15:02:23.865Z",
+  "completed_at": "2026-12-05T15:14:57.347Z",
+  "duration_ms": 753480,
+  "exit_code": 0,
+  "passed": 249,
+  "failed": 0,
+  "skipped": 9
+}

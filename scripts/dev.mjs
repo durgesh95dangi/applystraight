@@ -1,0 +1,379 @@
+import { createHash, randomBytes } from "node:crypto";
+import {
+  leverPosting,
+  ashbyPosting,
+  currentFixturePublication,
+} from "../tests/fixtures/providers.ts";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer } from "vite";
+import EmbeddedPostgres from "embedded-postgres";
+import { Pool } from "pg";
+import { toNodeHandler } from "better-auth/node";
+import { createApi } from "../server/auth.ts";
+import { isPublicSeoPath } from "../server/customer/seo.ts";
+import { isAdminPath } from "../server/security.ts";
+import { migrate } from "./migrate.mjs";
+import { openMailbox } from "./local-mail.mjs";
+import { resendMail } from "./dev-real-mail.mjs";
+import { liveQaFetch } from "./qa-live-fetch.mjs";
+
+const fixturePublishedAt = currentFixturePublication();
+const test = process.argv.includes("--test");
+const qa = process.argv.includes("--qa-live");
+const qaClean = qa && process.argv.includes("--qa-clean");
+if (qa && (test || !process.env.DIRECTAPPLY_FINAL_QA_ROOT))
+  throw new Error(
+    "Live QA requires its dedicated private environment, without mocked test mode.",
+  );
+function qaPort(name, fallback) {
+  const value = Number(process.env[name] ?? fallback);
+  if (!Number.isInteger(value) || value < 1024 || value > 65535)
+    throw new Error(`${name} must be a port between 1024 and 65535.`);
+  return value;
+}
+const port = qa
+  ? qaPort("DIRECTAPPLY_QA_APP_PORT", qaClean ? 5176 : 5175)
+  : test
+    ? qaPort("DIRECTAPPLY_TEST_APP_PORT", 5174)
+    : 5173;
+const dbPort = qa
+  ? qaPort("DIRECTAPPLY_QA_DB_PORT", 55447)
+  : test
+    ? qaPort("DIRECTAPPLY_TEST_DB_PORT", 55434)
+    : 55433;
+const mailPort = qa
+  ? qaPort("DIRECTAPPLY_QA_MAIL_PORT", qaClean ? 8028 : 8027)
+  : test
+    ? qaPort("DIRECTAPPLY_TEST_MAIL_PORT", 8026)
+    : 8025;
+const origin = `http://127.0.0.1:${port}`;
+// Tests and QA read links from a captured local inbox; normal development
+// sends real email through Resend only. Checked before the database starts.
+const usesLocalInbox = test || qa;
+const resend = usesLocalInbox ? null : resendMail();
+const workspace = createHash("sha256")
+  .update(process.cwd())
+  .digest("hex")
+  .slice(0, 12);
+const root = qa
+  ? process.env.DIRECTAPPLY_FINAL_QA_ROOT
+  : test
+    ? await mkdtemp(join(tmpdir(), "directapply-test-"))
+    : join(
+        process.env.LOCALAPPDATA || join(homedir(), ".local", "share"),
+        "DirectApply",
+        workspace,
+      );
+await mkdir(root, { recursive: true, mode: 0o700 });
+const keyFile = join(root, "local-keys.json");
+if (!existsSync(keyFile)) {
+  const random = () => randomBytes(32).toString("hex");
+  await writeFile(
+    keyFile,
+    JSON.stringify({ password: random(), secret: random() }),
+    { mode: 0o600, flag: "wx" },
+  );
+}
+const keys = JSON.parse(await readFile(keyFile, "utf8"));
+const password = test
+  ? process.env.DIRECTAPPLY_TEST_DB_PASSWORD || keys.password
+  : keys.password;
+const secret = keys.secret;
+const databaseDir = join(root, "pgdata");
+const db = new EmbeddedPostgres({
+  databaseDir,
+  port: dbPort,
+  user: "postgres",
+  password,
+  persistent: !test,
+  authMethod: "scram-sha-256",
+  postgresFlags: ["-h", "127.0.0.1"],
+  autoRehydrateSymlinks: true,
+  initdbFlags: ["--encoding=UTF8"],
+  onLog: () => {},
+});
+if (!qaClean) {
+  if (!existsSync(join(databaseDir, "PG_VERSION"))) await db.initialise();
+  await db.start();
+}
+const databaseConfig = {
+  host: "127.0.0.1",
+  port: dbPort,
+  database: qaClean ? "final_admin_clean" : "postgres",
+  user: "postgres",
+  password,
+};
+let closing = false;
+const onIdleDatabaseError = () => {
+  if (!closing)
+    console.warn(
+      "Local database connection was interrupted; idle connection discarded.",
+    );
+};
+const migrationPool = new Pool(databaseConfig);
+migrationPool.on("error", onIdleDatabaseError);
+await migrate(migrationPool);
+// Exercise the same restricted group as the hosted runtime, rather than
+// accidentally masking privilege/RLS failures with the local database owner.
+const pool = new Pool({
+  ...databaseConfig,
+  options: "-c role=directapply_server",
+});
+pool.on("error", onIdleDatabaseError);
+const mail = usesLocalInbox ? await openMailbox(mailPort) : null;
+const authMail = mail
+  ? {
+      send: mail.send,
+      mode: `captured in the local test inbox (http://127.0.0.1:${mailPort}/)`,
+    }
+  : resend;
+const handle = toNodeHandler(
+  createApi(
+    pool,
+    origin,
+    secret,
+    authMail.send,
+    async (request) =>
+      new Response(
+        await vite.transformIndexHtml(
+          new URL(request.url).pathname,
+          await readFile(new URL("../index.html", import.meta.url), "utf8"),
+        ),
+        { headers: { "Content-Type": "text/html; charset=utf-8" } },
+      ),
+    qa
+      ? liveQaFetch(root, "web")
+      : test
+        ? async (endpoint) => {
+            const url = new URL(endpoint),
+              identifier = url.pathname.split("/").filter(Boolean)[2];
+            if (identifier?.startsWith("preview-providers")) {
+              if (identifier.includes("failure"))
+                return new Response(null, { status: 503 });
+              if (url.hostname.endsWith("lever.co"))
+                return Response.json([
+                  leverPosting(1, identifier),
+                  leverPosting(2, identifier),
+                ]);
+              if (url.hostname === "api.ashbyhq.com")
+                return Response.json({
+                  apiVersion: "1",
+                  jobs: [
+                    ashbyPosting(1, identifier),
+                    ashbyPosting(2, identifier),
+                    ashbyPosting(3, identifier, { isListed: false }),
+                  ],
+                });
+            }
+            if (
+              url.hostname === "boards-api.greenhouse.io" &&
+              (url.searchParams.has("content") ||
+                url.pathname.split("/").length === 6) &&
+              identifier?.startsWith("preview-")
+            ) {
+              await new Promise((resolve) => setTimeout(resolve, 250));
+              if (identifier.startsWith("preview-failure"))
+                return new Response(null, {
+                  status: 429,
+                  headers: { "Retry-After": "120" },
+                });
+              const fixture = {
+                jobs: [
+                  {
+                    id: 1001,
+                    first_published: fixturePublishedAt,
+                    title: identifier.startsWith("preview-ingestion-")
+                      ? "Product Designer"
+                      : "Platform engineer",
+                    location: { name: "London" },
+                    departments: [{ name: "Engineering" }],
+                    offices: [{ name: "UK" }],
+                    metadata: [{ name: "Team", value: "Infrastructure" }],
+                    content: "&lt;p&gt;Build reliable services.&lt;/p&gt;",
+                    absolute_url:
+                      "https://job-boards.greenhouse.io/example/jobs/1001",
+                    updated_at: "2026-01-15T00:00:00Z",
+                  },
+                  {
+                    id: 1002,
+                    first_published: fixturePublishedAt,
+                    title: identifier.startsWith("preview-normalization-")
+                      ? "Operations lead " + identifier
+                      : identifier.startsWith("preview-ingestion-")
+                        ? "UI/UX Designer"
+                        : "Operations lead",
+                    location: { name: "Berlin" },
+                    departments: [{ name: "Operations" }],
+                    content: null,
+                  },
+                ],
+                meta: { total: 2 },
+              };
+              const detailId = url.pathname.split("/")[5];
+              if (detailId)
+                return Response.json(
+                  fixture.jobs.find((job) => String(job.id) === detailId),
+                );
+              if (url.searchParams.get("content") === "false")
+                return Response.json({
+                  ...fixture,
+                  jobs: fixture.jobs.map(
+                    ({ content: _content, ...job }) => job,
+                  ),
+                });
+              return Response.json(fixture);
+            }
+            if (identifier?.includes("not-found"))
+              return new Response("not found", { status: 404 });
+            const body = identifier?.includes("empty")
+              ? url.hostname.endsWith("lever.co")
+                ? []
+                : url.hostname.endsWith(".teamtailor.com")
+                  ? { items: [] }
+                  : url.hostname === "api.smartrecruiters.com"
+                    ? { totalFound: 0, content: [] }
+                    : url.hostname.endsWith(".recruitee.com")
+                      ? { offers: [] }
+                      : url.hostname.endsWith(".bamboohr.com")
+                        ? { result: [] }
+                        : { jobs: [] }
+              : url.hostname === "api.ashbyhq.com"
+                ? {
+                    jobs: [
+                      {
+                        title: "Isolated ATS fixture",
+                        jobUrl: "https://jobs.ashbyhq.com/qa/fixture",
+                      },
+                    ],
+                  }
+                : url.hostname.endsWith("lever.co")
+                  ? [{ id: "qa-job", text: "Isolated ATS fixture" }]
+                  : url.hostname === "apply.workable.com"
+                    ? {
+                        jobs: [
+                          {
+                            shortcode: "QA1234",
+                            title: "Isolated ATS fixture",
+                          },
+                        ],
+                      }
+                    : url.hostname.endsWith(".teamtailor.com")
+                      ? {
+                          items: [
+                            { id: "qa-job", title: "Isolated ATS fixture" },
+                          ],
+                        }
+                      : url.hostname === "api.smartrecruiters.com"
+                        ? {
+                            totalFound: 1,
+                            content: [
+                              { id: "qa-job", name: "Isolated ATS fixture" },
+                            ],
+                          }
+                        : url.hostname.endsWith(".recruitee.com")
+                          ? {
+                              offers: [
+                                { id: 1, title: "Isolated ATS fixture" },
+                              ],
+                            }
+                          : url.hostname.endsWith(".bamboohr.com")
+                            ? {
+                                result: [
+                                  {
+                                    id: "1",
+                                    jobOpeningName: "Isolated ATS fixture",
+                                  },
+                                ],
+                              }
+                            : {
+                                jobs: [
+                                  { id: 1, title: "Isolated ATS fixture" },
+                                ],
+                              };
+            return Response.json(body);
+          }
+        : undefined,
+  ),
+);
+const vite = await createServer({
+  define: {
+    "import.meta.env.VITE_ADMIN_ENVIRONMENT": JSON.stringify(
+      qa ? "QA" : test ? "TEST" : "LOCAL",
+    ),
+    "import.meta.env.VITE_LOCAL_INBOX": JSON.stringify(
+      usesLocalInbox ? `http://127.0.0.1:${mailPort}/` : "",
+    ),
+  },
+  server: { host: "127.0.0.1", port, strictPort: true },
+  // Concurrent isolated apps must not rewrite another process's dependency
+  // optimizer cache. Each disposable test/QA environment owns its cache.
+  cacheDir: test || qa ? join(root, "vite-cache") : "node_modules/.vite",
+  plugins: [
+    {
+      name: "directapply-api",
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          let path;
+          try {
+            path = decodeURIComponent(
+              new URL(req.url, origin).pathname,
+            ).replace(/\/{2,}/g, "/");
+          } catch {
+            res.writeHead(400).end();
+            return;
+          }
+          const isSeoSitemap =
+            path === "/sitemap.xml" || path.startsWith("/sitemaps/");
+          const isSeoHtmlDoc =
+            isPublicSeoPath(path) &&
+            !isSeoSitemap &&
+            (req.headers.accept ?? "").includes("text/html");
+          if (
+            !path.startsWith("/api/") &&
+            path !== "/api" &&
+            !isAdminPath(path) &&
+            !isSeoSitemap &&
+            !isSeoHtmlDoc
+          )
+            return next();
+          if (req.headers.host !== new URL(origin).host) {
+            res.writeHead(403).end();
+            return;
+          }
+          req.headers["cf-connecting-ip"] = req.socket.remoteAddress;
+          // The Fetch adapter may leave a rejected oversized body unread. Do not
+          // reuse that HTTP/1 connection for a later request with leftover bytes.
+          if (
+            (path.startsWith("/api/admin/") ||
+              path.startsWith("/api/customer/")) &&
+            Number(req.headers["content-length"]) > 131072
+          ) {
+            res.shouldKeepAlive = false;
+            res.setHeader("Connection", "close");
+          }
+          void handle(req, res).catch(() => {
+            if (!res.headersSent) res.writeHead(500);
+            res.end();
+          });
+        });
+      },
+    },
+  ],
+});
+await vite.listen();
+console.log(`DirectApply: ${origin}\nAuth emails: ${authMail.mode}`);
+async function stop() {
+  if (closing) return;
+  closing = true;
+  await vite.close();
+  mail?.server.close();
+  await pool.end();
+  await migrationPool.end();
+  if (!qaClean) await db.stop();
+  process.exit(0);
+}
+process.once("SIGTERM", stop);
+process.once("SIGINT", stop);

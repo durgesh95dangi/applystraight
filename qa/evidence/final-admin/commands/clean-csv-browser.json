@@ -1,0 +1,10 @@
+{
+  "command": "npm run test:final-admin -- --grep FQA-CSV-CLEAN",
+  "started_at": "2026-12-02T16:23:08.237Z",
+  "completed_at": "2026-12-02T16:24:16.103Z",
+  "duration_ms": 67864,
+  "exit_code": 0,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0
+}

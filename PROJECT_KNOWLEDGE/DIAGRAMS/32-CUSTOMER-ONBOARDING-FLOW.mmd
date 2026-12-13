@@ -1,0 +1,18 @@
+flowchart LR
+ auth["Verified customer"]:::service --> roles["1 Roles or open to any"]:::ui
+ roles --> locations["2 Locations or unrestricted"]:::ui
+ locations --> workplace["3 Workplace preferences"]:::ui
+ workplace --> employment["4 Employment preferences"]:::ui
+ employment --> experience["5 Experience"]:::ui
+ experience --> review["6 Review"]:::ui
+ review --> db[(Validated completion and preferences)]:::db
+ db --> target["Safe next destination or Home"]:::ui
+ roles -. save and resume .-> progress[(Onboarding progress)]:::db
+ review --> failure["Validation failure retains draft"]:::error
+ classDef ui fill:#e7f0ff,stroke:#4d7ec4,color:#111;
+ classDef service fill:#f0e8fc,stroke:#8d72ab,color:#111;
+ classDef external fill:#fff0e1,stroke:#bc8650,color:#111;
+ classDef db fill:#e4f3e8,stroke:#62a47c,color:#111;
+ classDef worker fill:#fff4d5,stroke:#c2a45b,color:#111;
+ classDef error fill:#fbe7e7,stroke:#bd6b6b,color:#111;
+ classDef infra fill:#eceff2,stroke:#87929d,color:#111;

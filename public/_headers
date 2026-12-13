@@ -1,0 +1,14 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://api.fontshare.com https://fonts.googleapis.com; img-src 'self' data:; connect-src 'self'; font-src 'self' https://cdn.fontshare.com https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+/auth/*
+  Cache-Control: no-store
+/account
+  Cache-Control: no-store
+/admin
+  Cache-Control: no-store
+/admin/*
+  Cache-Control: no-store

@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/companies.spec.ts tests/normalization-integration.spec.ts tests/ats.spec.ts --grep Inter loads|desktop shadcn|collapsed sidebar|company loading|administrator edits|administrator fetches",
+  "started_at": "2026-12-03T09:44:14.240Z",
+  "completed_at": "2026-12-03T09:45:16.139Z",
+  "duration_ms": 61904,
+  "exit_code": 0,
+  "passed": 7,
+  "failed": 0,
+  "skipped": 0
+}

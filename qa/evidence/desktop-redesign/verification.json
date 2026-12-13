@@ -1,0 +1,265 @@
+{
+  "status": "Passed",
+  "completed_at": "2026-12-03T08:25:09.594Z",
+  "scope": "Desktop dashboard, Companies and Jobs; 1280/1440/1920px",
+  "unique_affected_tests": 51,
+  "final_retests": 6,
+  "retests_are_additional_runs_not_additional_unique_cases": true,
+  "commands": [
+    {
+      "label": "desktop-redesign-retest",
+      "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/companies.spec.ts tests/ingestion.spec.ts tests/providers.spec.ts tests/job-management.spec.ts tests/admin-foundation.spec.ts --grep-invert sidebar preference|all six required viewport|responsive layouts",
+      "started_at": "2026-12-03T08:13:00.686Z",
+      "completed_at": "2026-12-03T08:14:37.492Z",
+      "duration_ms": 96799,
+      "exit_code": 0,
+      "passed": 51,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "../final-admin/commands/desktop-redesign-retest.log"
+    },
+    {
+      "label": "desktop-redesign-final",
+      "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/admin-foundation.spec.ts --grep desktop company|desktop bulk|desktop job|all workspaces|admin text contrast|focus revalidation",
+      "started_at": "2026-12-03T08:23:42.621Z",
+      "completed_at": "2026-12-03T08:24:06.205Z",
+      "duration_ms": 23584,
+      "exit_code": 0,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "../final-admin/commands/desktop-redesign-final.log"
+    },
+    {
+      "label": "desktop-redesign-final-lint",
+      "command": "npm run lint",
+      "started_at": "2026-12-03T08:23:51.947Z",
+      "completed_at": "2026-12-03T08:24:03.073Z",
+      "duration_ms": 11126,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "../final-admin/commands/desktop-redesign-final-lint.log"
+    },
+    {
+      "label": "desktop-redesign-final-build",
+      "command": "npm run build",
+      "started_at": "2026-12-03T08:24:03.146Z",
+      "completed_at": "2026-12-03T08:24:12.135Z",
+      "duration_ms": 8988,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "../final-admin/commands/desktop-redesign-final-build.log"
+    },
+    {
+      "label": "desktop-redesign-worker",
+      "command": "npm run test:worker",
+      "started_at": "2026-12-03T08:14:12.882Z",
+      "completed_at": "2026-12-03T08:14:46.723Z",
+      "duration_ms": 33840,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "../final-admin/commands/desktop-redesign-worker.log"
+    },
+    {
+      "label": "desktop-redesign-restart",
+      "command": "node scripts/final-qa-restart.mjs",
+      "started_at": "2026-12-03T08:07:46.702Z",
+      "completed_at": "2026-12-03T08:08:03.982Z",
+      "duration_ms": 17279,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "../final-admin/commands/desktop-redesign-restart.log"
+    }
+  ],
+  "layout": {
+    "checked_at": "2026-12-03T08:19:54.064Z",
+    "measurements": [
+      {
+        "page": "Companies",
+        "horizontalOverflow": false,
+        "pageHeight": 1000,
+        "primaryMetricCount": 0,
+        "searchDirection": "row",
+        "tableTop": 484.8854370117187,
+        "width": 1280
+      },
+      {
+        "page": "Companies",
+        "horizontalOverflow": false,
+        "pageHeight": 1000,
+        "primaryMetricCount": 0,
+        "searchDirection": "row",
+        "tableTop": 484.8854370117187,
+        "width": 1440
+      },
+      {
+        "page": "Companies",
+        "horizontalOverflow": false,
+        "pageHeight": 1000,
+        "primaryMetricCount": 0,
+        "searchDirection": "row",
+        "tableTop": 484.8854370117187,
+        "width": 1920
+      },
+      {
+        "page": "Jobs",
+        "horizontalOverflow": false,
+        "pageHeight": 2287,
+        "primaryMetricCount": 0,
+        "searchDirection": "row",
+        "tableTop": 632.4166870117188,
+        "width": 1280
+      },
+      {
+        "page": "Jobs",
+        "horizontalOverflow": false,
+        "pageHeight": 2207,
+        "primaryMetricCount": 0,
+        "searchDirection": "row",
+        "tableTop": 553.4166870117188,
+        "width": 1440
+      },
+      {
+        "page": "Jobs",
+        "horizontalOverflow": false,
+        "pageHeight": 2191,
+        "primaryMetricCount": 0,
+        "searchDirection": "row",
+        "tableTop": 536.9166870117188,
+        "width": 1920
+      },
+      {
+        "page": "Dashboard",
+        "horizontalOverflow": false,
+        "metrics": [
+          "924",
+          "2",
+          "777",
+          "4"
+        ],
+        "pageHeight": 1652,
+        "primaryMetricCount": 4,
+        "width": 1280
+      },
+      {
+        "page": "Dashboard",
+        "horizontalOverflow": false,
+        "metrics": [
+          "924",
+          "2",
+          "777",
+          "4"
+        ],
+        "pageHeight": 1612,
+        "primaryMetricCount": 4,
+        "width": 1440
+      },
+      {
+        "page": "Dashboard",
+        "horizontalOverflow": false,
+        "metrics": [
+          "924",
+          "2",
+          "777",
+          "4"
+        ],
+        "pageHeight": 1591,
+        "primaryMetricCount": 4,
+        "width": 1920
+      }
+    ],
+    "stagedChangesCancel": true,
+    "escapeCloses": true,
+    "focusRestored": true,
+    "focusTrapLoops": true,
+    "applicationRecordsChanged": false
+  },
+  "existing_development_data_preserved": true,
+  "screenshots": [
+    {
+      "file": "bulk-schedule-1440.jpg",
+      "bytes": 64684,
+      "sha256": "ba82f50d1919c1f05b1de9f13cc567fc52bc68383ed925237ba0ac15ced5dbe3"
+    },
+    {
+      "file": "companies-1280.jpg",
+      "bytes": 36467,
+      "sha256": "062fcd7a3f3a44e4a9e6639787ea28c5957aae3b3a82ad6fa0a0d001e55a167e"
+    },
+    {
+      "file": "companies-1440.jpg",
+      "bytes": 60685,
+      "sha256": "beeb10f30f415713ef2c2882fad6043c31ba1d3c17cdea4f39dabc0d3d67068b"
+    },
+    {
+      "file": "companies-1920.jpg",
+      "bytes": 49701,
+      "sha256": "72b7556b18905cb05a4cb8b2cc511d1d43647606e429507e45595683077d6210"
+    },
+    {
+      "file": "company-filters-1440.jpg",
+      "bytes": 55785,
+      "sha256": "44c08059cba223c237fbe9641564e7a0c53c4417decec56546165ced967295dc"
+    },
+    {
+      "file": "dashboard-1280.jpg",
+      "bytes": 62839,
+      "sha256": "cca0dfcab19230967612ae7dcc77bcdf3986ca75dce29dd8e9bab52342998a41"
+    },
+    {
+      "file": "dashboard-1440.jpg",
+      "bytes": 74106,
+      "sha256": "47a1112989e3d5df6edbbb39946c06b59b5e6af4cb551de57b68f5b99019c098"
+    },
+    {
+      "file": "dashboard-1920.jpg",
+      "bytes": 67294,
+      "sha256": "cdf6376a8b2e1609525132f557997e1bc7d5bc6e51bb14150675959227181210"
+    },
+    {
+      "file": "job-filters-1440.jpg",
+      "bytes": 71905,
+      "sha256": "520a760f2b3fd189151de01349b7f8af6c17933bccff8048efaac7aee696098b"
+    },
+    {
+      "file": "jobs-1280.jpg",
+      "bytes": 65449,
+      "sha256": "1abc6f7744acee5a1ef7bd9050766225ed412ea561670924d3dd1e45a54272f8"
+    },
+    {
+      "file": "jobs-1440.jpg",
+      "bytes": 68884,
+      "sha256": "ef1f3ac058e7892e213a998e6670bdd1763c53ef8652f5e79fd6e425cc1bfed9"
+    },
+    {
+      "file": "jobs-1920.jpg",
+      "bytes": 88207,
+      "sha256": "b9afd77eba58f8b4507be1b8e3d33e840e50fe7aadf387acd115401bc439c9c1"
+    }
+  ],
+  "notes": [
+    "No hosted deployment performed",
+    "No live QA company/job/schedule mutations performed during visual review",
+    "Automated mutation tests used a separate disposable database",
+    "Historical final-admin QA results are retained separately"
+  ],
+  "server_checks": [
+    {
+      "url": "http://127.0.0.1:5173/api/auth/ok",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5175/api/auth/ok",
+      "status": 200
+    }
+  ],
+  "accessibility_metric_descriptions_verified": true
+}

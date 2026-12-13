@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-04",
+  "status": "PASS",
+  "scope": [
+    "Per-company daily schedules",
+    "Nested summary card spacing"
+  ],
+  "checks": {
+    "regression": {
+      "command": "npm test -- --project=desktop tests/synchronization.spec.ts tests/desktop-admin.spec.ts tests/companies.spec.ts tests/ingestion.spec.ts tests/admin-completion.spec.ts --grep company daily schedules|synchronization APIs|board schedule|synchronization settings|desktop admin tables|desktop bulk actions|administrator completes|administrator imports|CSV preview|monitoring filters",
+      "started_at": "2026-12-04T03:53:26.808Z",
+      "completed_at": "2026-12-04T03:54:49.207Z",
+      "duration_ms": 82394,
+      "exit_code": 0,
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "command": "npm run lint",
+      "started_at": "2026-12-04T03:54:20.722Z",
+      "completed_at": "2026-12-04T03:54:33.188Z",
+      "duration_ms": 12465,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "build": {
+      "command": "npm run build",
+      "started_at": "2026-12-04T03:54:20.709Z",
+      "completed_at": "2026-12-04T03:54:30.110Z",
+      "duration_ms": 9400,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "coverage": [
+    "one/two/three daily times",
+    "IANA timezone and daylight-saving conversion",
+    "invalid and duplicate times",
+    "unauthenticated/regular-user/CSRF denial",
+    "stale versions",
+    "new boards inherit company schedule",
+    "queue deduplication",
+    "actual worker import across two boards",
+    "24px summary-to-section gap",
+    "company/job/import regression"
+  ],
+  "live": {
+    "status": "PASS",
+    "url": "http://127.0.0.1:5175",
+    "company_schedule_api": 200,
+    "summary_section_gap_px": 24,
+    "system_paused": true,
+    "business_records": "Read only; no company schedule changed"
+  },
+  "safety": "Existing business records and global pause preserved; additive migration applied to main and QA apps; scheduler/workers running."
+}

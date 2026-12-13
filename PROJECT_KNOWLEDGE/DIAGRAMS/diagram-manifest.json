@@ -1,0 +1,230 @@
+[
+  {
+    "name": "01-SYSTEM-CONTEXT",
+    "source": "src/App.tsx; server/auth.ts; scripts/sync-worker.mjs"
+  },
+  {
+    "name": "02-COMPLETE-SYSTEM-ARCHITECTURE",
+    "source": "server/auth.ts; server/sync/worker.ts; scripts/migrate.mjs"
+  },
+  {
+    "name": "03-FRONTEND-BACKEND-ARCHITECTURE",
+    "source": "src/main.tsx; src/admin/AdminApp.tsx; src/customer/CustomerApp.tsx; server/worker.ts"
+  },
+  {
+    "name": "04-SHARED-SERVICES-ARCHITECTURE",
+    "source": "server/auth.ts; server/jobs/effective.ts; server/customer/eligibility.ts"
+  },
+  {
+    "name": "05-ADMIN-CUSTOMER-CONNECTION",
+    "source": "src/admin/intelligence/IntelligencePage.tsx; server/intelligence/worker.ts; server/intelligence/repository.ts; server/customer/matching.ts"
+  },
+  {
+    "name": "06-PUBLIC-APPLICATION-SITEMAP",
+    "source": "src/App.tsx; src/customer/CustomerApp.tsx"
+  },
+  {
+    "name": "07-ADMIN-INFORMATION-ARCHITECTURE",
+    "source": "src/admin/AdminApp.tsx; src/admin/navigation.ts"
+  },
+  {
+    "name": "08-CUSTOMER-INFORMATION-ARCHITECTURE",
+    "source": "src/components/customer/CustomerNavigation.tsx; src/customer/CustomerApp.tsx"
+  },
+  {
+    "name": "09-ROUTE-AND-LAYOUT-RELATIONSHIPS",
+    "source": "src/main.tsx; src/App.tsx; src/customer/CustomerApp.tsx"
+  },
+  {
+    "name": "10-DATABASE-ER-DIAGRAM",
+    "source": "DATABASE-REFERENCE/schema.json - all actual migrated tables, columns and foreign keys"
+  },
+  {
+    "name": "11-INTERNAL-API-ARCHITECTURE",
+    "source": "server/auth.ts; API-EXAMPLES/endpoints.json"
+  },
+  {
+    "name": "12-EXTERNAL-API-INTEGRATIONS",
+    "source": "src/shared/ats.ts; server/ats/http.ts; server/worker.ts; index.html"
+  },
+  {
+    "name": "13-API-TO-DATABASE-FLOW",
+    "source": "server/authorization.ts; server/companies/repository.ts"
+  },
+  {
+    "name": "14-COMPLETE-JOB-DATA-FLOW",
+    "source": "server/ats/extraction/engine.ts; server/jobs/repository.ts; server/jobs/effective.ts; server/customer/search.ts"
+  },
+  {
+    "name": "15-GREENHOUSE-EXTRACTION",
+    "source": "src/shared/ats.ts; server/ats/extraction/greenhouse.ts"
+  },
+  {
+    "name": "16-LEVER-EXTRACTION",
+    "source": "src/shared/ats.ts; server/ats/extraction/lever.ts; server/ats/extraction/engine.ts"
+  },
+  {
+    "name": "17-ASHBY-EXTRACTION",
+    "source": "server/ats/extraction/ashby.ts; src/shared/ats.ts"
+  },
+  {
+    "name": "18-NORMALIZATION-ENGINE",
+    "source": "server/normalization/engine.ts; server/normalization/quality.ts"
+  },
+  {
+    "name": "19-INGESTION-AND-DEDUPLICATION",
+    "source": "server/jobs/repository.ts; server/jobs/runs.ts; server/jobs/effective.ts"
+  },
+  {
+    "name": "20-JOB-PUBLICATION-FLOW",
+    "source": "server/jobs/management.ts; server/jobs/effective.ts"
+  },
+  {
+    "name": "21-JOB-LIFECYCLE-STATE-MACHINE",
+    "source": "server/sync/worker.ts reconcile; JOB_LIFECYCLE_RULES historical reference"
+  },
+  {
+    "name": "22-ADMIN-OVERRIDE-FLOW",
+    "source": "server/jobs/management.ts; server/jobs/effective.ts"
+  },
+  {
+    "name": "23-ADMIN-LOGIN-FLOW",
+    "source": "src/admin/AdminLogin.tsx; server/authorization.ts"
+  },
+  {
+    "name": "24-COMPANY-CREATION-FLOW",
+    "source": "src/admin/companies/CompanyForm.tsx; server/companies.ts"
+  },
+  {
+    "name": "25-ATS-CONFIGURATION-FLOW",
+    "source": "server/ats/service.ts; server/ats/receipt.ts; src/shared/ats.ts"
+  },
+  {
+    "name": "26-MANUAL-JOB-IMPORT-FLOW",
+    "source": "server/jobs/service.ts; server/jobs/management.ts"
+  },
+  {
+    "name": "27-BULK-COMPANY-IMPORT-FLOW",
+    "source": "server/imports/repository.ts; server/imports/worker.ts"
+  },
+  {
+    "name": "28-ADMIN-JOB-MANAGEMENT-FLOW",
+    "source": "src/admin/jobs/JobList.tsx; server/jobs/management.ts"
+  },
+  {
+    "name": "29-MONITORING-AND-ALERTS-FLOW",
+    "source": "server/monitoring/repository.ts; src/shared/admin.ts"
+  },
+  {
+    "name": "30-CUSTOMER-REGISTRATION-FLOW",
+    "source": "src/App.tsx; server/auth.ts"
+  },
+  {
+    "name": "31-CUSTOMER-LOGIN-FLOW",
+    "source": "src/App.tsx; src/lib/customer/session.tsx"
+  },
+  {
+    "name": "32-CUSTOMER-ONBOARDING-FLOW",
+    "source": "src/customer/OnboardingPage.tsx; server/customer/repository.ts"
+  },
+  {
+    "name": "33-CUSTOMER-DISCOVERY-FLOW",
+    "source": "src/customer/CustomerHomePage.tsx; src/customer/ExplorePage.tsx"
+  },
+  {
+    "name": "34-JOB-SEARCH-AND-FILTERING",
+    "source": "src/shared/jobs-discovery.ts; server/customer/search.ts"
+  },
+  {
+    "name": "35-PERSONALIZED-MATCHING",
+    "source": "server/customer/matching.ts; src/shared/jobs-discovery.ts"
+  },
+  {
+    "name": "36-JOB-DETAIL-AND-APPLICATION",
+    "source": "server/customer/job-detail.ts; src/customer/JobDetailPage.tsx"
+  },
+  {
+    "name": "37-SAVED-JOB-FLOW",
+    "source": "src/lib/customer/saved.tsx; server/customer/saved-jobs.ts"
+  },
+  {
+    "name": "38-COMPANY-DISCOVERY-FLOW",
+    "source": "src/customer/CompaniesPages.tsx; server/customer/companies-directory.ts"
+  },
+  {
+    "name": "39-CUSTOMER-REPORT-FLOW",
+    "source": "server/customer/job-detail.ts; server/jobs/management-reports.ts"
+  },
+  {
+    "name": "40-WORKER-ARCHITECTURE",
+    "source": "server/sync/worker.ts; server/imports/worker.ts; server/intelligence/worker.ts"
+  },
+  {
+    "name": "41-SCHEDULER-FLOW",
+    "source": "server/sync/company-schedules.ts; server/sync/repository.ts; scripts/sync-worker.mjs"
+  },
+  {
+    "name": "42-QUEUE-PROCESSING-FLOW",
+    "source": "server/sync/worker.ts; server/imports/worker.ts"
+  },
+  {
+    "name": "43-AUTOMATED-SYNCHRONIZATION",
+    "source": "server/sync/worker.ts processTask and reconcile"
+  },
+  {
+    "name": "44-RETRY-AND-FAILURE-RECOVERY",
+    "source": "server/sync/worker.ts; server/sync/repository.ts"
+  },
+  {
+    "name": "45-JOB-CLOSURE-AND-REOPENING",
+    "source": "server/sync/worker.ts reconcile; server/jobs/effective.ts"
+  },
+  {
+    "name": "46-AUTHENTICATION-ARCHITECTURE",
+    "source": "server/auth.ts; server/authorization.ts"
+  },
+  {
+    "name": "47-AUTHORIZATION-FLOW",
+    "source": "server/authorization.ts; server/auth.ts checkOrigin"
+  },
+  {
+    "name": "48-SESSION-LIFECYCLE",
+    "source": "server/auth.ts session and emailAndPassword; server/authorization.ts"
+  },
+  {
+    "name": "49-SECURITY-TRUST-BOUNDARIES",
+    "source": "server/input.ts; server/ats/http.ts; server/customer/eligibility.ts"
+  },
+  {
+    "name": "50-LOCAL-DEVELOPMENT-ARCHITECTURE",
+    "source": "scripts/dev.mjs; scripts/sync-local.mjs"
+  },
+  {
+    "name": "51-PRODUCTION-DEPLOYMENT",
+    "source": "server/worker.ts; wrangler.jsonc; scripts/sync-worker.mjs; server/web-runtime.mjs"
+  },
+  {
+    "name": "52-DOCKER-SERVICE-ARCHITECTURE",
+    "source": "Inspected repository inventory; no container configuration exists"
+  },
+  {
+    "name": "53-CICD-DEPLOYMENT-FLOW",
+    "source": "package.json; scripts/step16-regression.mjs; no hosted CI workflow configured"
+  },
+  {
+    "name": "54-DATABASE-BACKUP-RESTORE",
+    "source": "No repository backup or restore command exists; database tools downloaded during unfinished Step 16 are not a successful drill"
+  },
+  {
+    "name": "55-TESTING-REGRESSION-FLOW",
+    "source": "package.json; tests; QA-REPORTS"
+  },
+  {
+    "name": "56-DEVELOPER-WORKFLOW",
+    "source": "26-DEVELOPER-HANDBOOK.md; 27-AI-AGENT-INSTRUCTIONS.md"
+  },
+  {
+    "name": "57-DOCUMENTATION-MAINTENANCE",
+    "source": "TOOLS/inspect-repository.mjs; TOOLS/inspect-schema.mjs; TOOLS/validate.mjs"
+  }
+]

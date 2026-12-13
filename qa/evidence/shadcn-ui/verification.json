@@ -1,0 +1,145 @@
+{
+  "verified_at": "2026-12-03T09:47:44.869Z",
+  "status": "passed",
+  "scope": "Desktop sidebar repair, shared admin shadcn components, DirectApply theme tokens and Inter-only Google Fonts CDN",
+  "component_audit": {
+    "checked_at": "2026-12-03T09:44:55.382Z",
+    "scope": "src/admin",
+    "files": 33,
+    "shared_components": [
+      "alert",
+      "alert-dialog",
+      "avatar",
+      "badge",
+      "breadcrumb",
+      "button",
+      "card",
+      "checkbox",
+      "collapsible",
+      "dialog",
+      "dropdown-menu",
+      "empty",
+      "input",
+      "label",
+      "select-field",
+      "sheet",
+      "sidebar",
+      "skeleton",
+      "table",
+      "tabs",
+      "textarea"
+    ],
+    "imports": {
+      "table": 10,
+      "label": 19,
+      "select-field": 17,
+      "button": 29,
+      "input": 16,
+      "sidebar": 3,
+      "sheet": 4,
+      "card": 3,
+      "alert": 2,
+      "checkbox": 6,
+      "dialog": 5,
+      "alert-dialog": 2,
+      "dropdown-menu": 4,
+      "collapsible": 6,
+      "tabs": 3,
+      "textarea": 5,
+      "avatar": 1,
+      "badge": 2,
+      "breadcrumb": 1,
+      "skeleton": 1,
+      "empty": 1
+    },
+    "violations": []
+  },
+  "dropdown_declarations": 67,
+  "font": {
+    "family": "Inter",
+    "stylesheet": "https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap",
+    "loaded_in_browser": true,
+    "other_authored_font_families": 0,
+    "production_policy": "Google stylesheet and font-file origins explicitly allowed"
+  },
+  "verification": {
+    "desktop_acceptance": {
+      "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/admin-foundation.spec.ts",
+      "started_at": "2026-12-03T09:45:53.139Z",
+      "completed_at": "2026-12-03T09:46:57.081Z",
+      "duration_ms": 63941,
+      "exit_code": 0,
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "layout_and_font_retest": {
+      "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/companies.spec.ts tests/normalization-integration.spec.ts tests/ats.spec.ts --grep Inter loads|desktop shadcn|collapsed sidebar|company loading|administrator edits|administrator fetches",
+      "started_at": "2026-12-03T09:44:14.240Z",
+      "completed_at": "2026-12-03T09:45:16.139Z",
+      "duration_ms": 61904,
+      "exit_code": 0,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "command": "npm run lint",
+      "started_at": "2026-12-03T09:46:38.031Z",
+      "completed_at": "2026-12-03T09:46:59.956Z",
+      "duration_ms": 21924,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "build": {
+      "command": "npm run build",
+      "started_at": "2026-12-03T09:47:00.055Z",
+      "completed_at": "2026-12-03T09:47:12.684Z",
+      "duration_ms": 12628,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "broader_regression": {
+    "run": {
+      "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/admin-foundation.spec.ts tests/normalization-integration.spec.ts tests/ats.spec.ts tests/admin-completion.spec.ts tests/job-management.spec.ts tests/synchronization.spec.ts tests/companies.spec.ts --grep desktop|workspaces|focus revalidation|admin text contrast|administrator.*(edits|configures|completes)|CSV preview|manual creation.*browser|imported job.*browser|duplicate comparison.*browser|board schedule.*browser",
+      "started_at": "2026-12-03T09:40:45.670Z",
+      "completed_at": "2026-12-03T09:43:20.463Z",
+      "duration_ms": 154801,
+      "exit_code": 1,
+      "passed": 48,
+      "failed": 3,
+      "skipped": 0
+    },
+    "resolution": "All three failures were corrected and passed in the seven-case layout/font retest: renamed extraction activity assertion, constrained tab containers and preview widths. Final desktop acceptance also passed after the font and metric-height changes."
+  },
+  "screenshots": [
+    {
+      "file": "sidebar-expanded.jpg",
+      "bytes": 102184,
+      "sha256": "c5b5ecd5e64e9143e5b69c3a47159b8db84282e71a3e9a8a57ff7c32374f77fb",
+      "environment": "isolated desktop acceptance fixtures"
+    },
+    {
+      "file": "sidebar-collapsed.jpg",
+      "bytes": 97425,
+      "sha256": "a86b9bee058f70dee0cd16e7e8c61ab9dbfc5b5edb328846e7d3fbe9e9779f6a",
+      "environment": "isolated desktop acceptance fixtures"
+    },
+    {
+      "file": "filter-dropdown.jpg",
+      "bytes": 70910,
+      "sha256": "deaafefff819c72dda182620ce12b6316c46a0a8ee15d75b7aaf9334c879e870",
+      "environment": "isolated desktop acceptance fixtures"
+    }
+  ],
+  "app_urls": [
+    "http://127.0.0.1:5173/",
+    "http://127.0.0.1:5175/admin/dashboard"
+  ],
+  "app_http_status": 200
+}

@@ -1,0 +1,81 @@
+import type { PoolClient } from "pg";
+import { loadConfiguration } from "../../intelligence/repository.ts";
+import { createAdmissionPolicy } from "../../jobs/admission.ts";
+import { isBaselineBoard } from "../../jobs/listings.ts";
+import type { ListingContext } from "./engine.ts";
+import type { ExtractedJob } from "./types.ts";
+
+export function importLookup(
+  db: Pick<PoolClient, "query">,
+  board: { id: string; company_name: string },
+) {
+  let ids: Promise<Set<string>> | undefined;
+  let policy: Promise<ReturnType<typeof createAdmissionPolicy>> | undefined;
+  let updated: Promise<Map<string, string | null>> | undefined;
+  // Active jobs only: a closed job must be re-ingested so that it can reopen.
+  function knownUpdatedAt() {
+    return (updated ??= db
+      .query<{ external_job_id: string; source_updated_at: Date | null }>(
+        "select external_job_id,source_updated_at from public.jobs where board_id=$1 and source_status='active'",
+        [board.id],
+      )
+      .then(
+        (result) =>
+          new Map(
+            result.rows.map((row) => [
+              row.external_job_id,
+              row.source_updated_at
+                ? new Date(row.source_updated_at).toISOString()
+                : null,
+            ]),
+          ),
+      ));
+  }
+  // Thin listing index (public.job_listings) plus what the extractor needs to decide
+  // which unseen-in-jobs IDs still deserve a detail request.
+  let listing: Promise<ListingContext> | undefined;
+  function listingContext() {
+    policy ??= loadConfiguration(db).then(createAdmissionPolicy);
+    return (listing ??= Promise.all([
+      isBaselineBoard(db, board.id),
+      db.query<{
+        external_job_id: string;
+        is_baseline: boolean;
+        role_ids: string[] | null;
+      }>(
+        "select external_job_id,is_baseline,role_ids from public.job_listings where board_id=$1",
+        [board.id],
+      ),
+      policy,
+    ]).then(([baseline, result, admission]) => ({
+      baseline,
+      listings: new Map(
+        result.rows.map((row) => [
+          row.external_job_id,
+          { is_baseline: row.is_baseline, role_ids: row.role_ids ?? [] },
+        ]),
+      ),
+      enabledRoleIds: admission.enabledRoleIds,
+    })));
+  }
+  function existingIds() {
+    return (ids ??= db
+      .query<{ external_job_id: string }>(
+        "select external_job_id from public.jobs where board_id=$1",
+        [board.id],
+      )
+      .then(
+        (result) => new Set(result.rows.map((row) => row.external_job_id)),
+      ));
+  }
+  return {
+    existingIds,
+    knownUpdatedAt,
+    listingContext,
+    async needsPostingDate(job: ExtractedJob) {
+      if ((await existingIds()).has(job.external_job_id)) return false;
+      policy ??= loadConfiguration(db).then(createAdmissionPolicy);
+      return (await policy).roleDecision(job, board.company_name) === "admit";
+    },
+  };
+}

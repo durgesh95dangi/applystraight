@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/admin-completion.spec.ts tests/synchronization.spec.ts tests/companies.spec.ts tests/job-management.spec.ts tests/ats.spec.ts tests/normalization-integration.spec.ts --grep desktop company|desktop bulk|desktop job drawer|administrator completes|administrator configures|administrator fetches|administrator edits|manual creation.*browser|imported job.*browser|board schedule|CSV preview|monitoring filters|user suspension",
+  "started_at": "2026-12-03T14:35:49.135Z",
+  "completed_at": "2026-12-03T14:37:16.179Z",
+  "duration_ms": 87057,
+  "exit_code": 1,
+  "passed": 9,
+  "failed": 5,
+  "skipped": 0
+}

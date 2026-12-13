@@ -1,0 +1,461 @@
+# Evidence-based changelog
+
+## 13 December 2026 · Blue full homepage (v10) and sign-in lands on jobs
+
+- **Homepage:** `marketing-site/` was rebuilt in blue, following the founder's reference layout. The page has these sections:
+  - hero
+  - live product window
+  - problem
+  - "What you get" bento
+  - how it works
+  - "For your search" tabs
+  - comparison
+  - three rules
+  - pricing (free)
+  - FAQ
+  - final CTA
+
+  Details and honesty rules are in `marketing-site/DESIGN.md` (v10). No fake ratings, avatars, logos or quotes.
+- **Copy: fresh jobs, not closed-job removal:** the homepage no longer says closed jobs are taken down, because jobs are not re-checked after they are found. The hero, problem section, feature card, steps, comparison, rule 02, FAQ, final CTA and meta descriptions now say the same thing: new jobs appear soon after the company posts them, and the newest are at the top.
+- **Old green removed:**
+  - `src/theme.css`: every green- or olive-tinted token (ink, muted text, borders, inputs, overlays, shadows and the illustration `--art-color-*` palette, light and dark) was shifted to the brand blue hue, keeping lightness so contrast is unchanged. `--secondary` and `--muted` are now `#eef1f6`.
+  - Elsewhere: the favicon, the `index.html` theme-color and the auth email colours are blue/neutral.
+  - Only `--success` (and its foreground) stays green, as a status colour, along with the "Open" badges on the homepage.
+- **Hero preview:** shows 3 fixed example cards posted "25 min / 1 hour / 2 hours ago" (founder request, homepage only). Only the open-jobs total is fetched live from `/api/jobs/recent`. The real `/explore` page is unchanged.
+- **Hero preview:** the hero now shows a copy of the real `/explore` guest board, filled with live jobs. It replaces the made-up mock window.
+- **Colour:** the app logo tile (`--brand-icon-bg`) is now blue too. The app theme (`src/theme.css`: `--primary` #2347e8, `--primary-hover` #1b37c4, `--accent` #eef2ff, `--accent-foreground` #1a33b0, `--ring`) and the auth email brand colour (`server/auth-email.ts`) are now blue.
+- **Sign-in destination:** sign-in always goes to `/explore` (or a safe `next`). It no longer forces `/onboarding` for unfinished profiles, so setup is offered from the jobs page instead. `signedInHome()` sends non-admins to `/explore` instead of `/account`. The email-verify callback goes to `/login?verified=1`. E2E assertions in `tests/customer.spec.ts` and `tests/customer-completion.spec.ts` were updated but not run.
+- **Deployed on scraper-1:** rebuilt on the host. The previous homepage is backed up in `/opt/directapply/home-backup-v8`.
+
+## 13 December 2026 · Homepage v8: the departures board
+
+- The founder said the homepage looked "vibe coded", so `marketing-site/` was rebuilt around one idea: a live board of real jobs. The brief, tokens and what was removed are in `marketing-site/DESIGN.md` (v8).
+- **The board** (`app.js`) reads `/api/jobs/recent?limit=50` and shows 8 rows: when found, role, field, place and "Open". The header shows the live total. It re-checks every 60 s and slides in only jobs found after the last check. Rows are filtered so the board never names a company:
+  - Titles that contain the company name are skipped.
+  - So are titles with "at/for/@ <Name>", a comma or "&".
+  - Tails such as " - EMEA" or "(Contract)" are cut off.
+  - The board shows one job per company.
+  
+  It has a pause button, stays still under reduced motion, and keeps 8 sample rows (shown without times) if the API fails.
+- **Removed:**
+  - the fake social proof (i.pravatar.cc avatars, ★★★★★ "Loved by job seekers")
+  - the auto-scrolling card slider with staged "Closed" cards
+  - the dashed step path, the ✓/✕ icons and the green CTA block
+  - scroll-reveal animations
+  - the unsourced "8,800+ companies" claim
+  - the placeholder privacy FAQ and the "Sample homepage" footer note
+- **Type and tokens:** JetBrains Mono (Google Fonts) is added for data and labels. Satoshi drops to 500/700. The radius is 4px everywhere. `public/_headers` CSP now allows `fonts.googleapis.com` and `fonts.gstatic.com`.
+- **Deployed on scraper-1:** the files were copied into `/opt/directapply/current/{dist/home,marketing-site}`. The v7 files are backed up in `/opt/directapply/home-backup-v7`.
+- **Checks:** live at about 980px and at 375px, with no layout overflow, and the board shows real rows.
+  - Known limit: a brand used as a skill, such as "AWS Solution Architect", can still appear.
+
+## 12 December 2026 · Branded verification and password-reset emails
+
+- `server/auth-email.ts` builds both auth emails. Each has a branded HTML version and a plain-text copy for email apps that don't show HTML.
+  - Verify: "Confirm your email". Reset: "Reset your password".
+  - Each email has a greeting with the person's first name, one button, the link to copy if the button fails, a "works for 1 hour" line and an "ignore this" line.
+  - The HTML uses only tables and inline styles, with no images or remote fonts, so it shows the same in most email apps. Colours come from `src/theme.css`.
+- `AuthMail` (`server/auth.ts`) gained optional `kind` ("verify" or "reset") and `name`. Both senders, the Cloudflare Worker (`server/worker.ts`) and the standalone VPS server (`server/web-runtime.mjs`), now send `text` and `html` from this template.
+- Both auth links are now set explicitly to expire after 1 hour (`emailVerification.expiresIn` and `resetPasswordTokenExpiresIn`, from `AUTH_LINK_MINUTES`). This matches Better Auth's defaults and the wording in the email.
+- Local development (`scripts/dev-real-mail.mjs`, used by `scripts/dev.mjs`): plain `npm run dev` sends auth emails **through Resend only**. It reads `RESEND_API_KEY` and `EMAIL_FROM` from the environment or `.env` and refuses to start without them; the check runs before the local database starts. The local test inbox on port 8025 and the "Open local test inbox" link are gone from normal development. Test and QA modes (`--test`, `--qa-live`) still use the captured inbox on ports 8026–8028, because automated tests read verification links from it. Made-up addresses (`example.test`, `example.com`, `.test`, `.invalid`, `.localhost`) are logged and never sent, to avoid bounces. Links in emails sent from local development point to `http://127.0.0.1:5173`, so they only open on the same computer.
+- Resend setup (operator, values not recorded): the sender must be on the verified root domain, because Resend treats a subdomain such as `mail.` as a separate domain. A test send through the production sender was delivered.
+
+## 12 December 2026 · Three-question onboarding, simpler job page
+
+- Onboarding (`src/customer/OnboardingPage.tsx`) is now one screen with three questions: role (required, up to 5), job type (Full-time, Part-time, Contract, Internship; none means any) and location (up to 5 places, plus "Remote jobs only"). It saves through `/api/customer/onboarding/complete`. Experience level, other job types and hybrid or on-site stay at "any" and can be changed on the Preferences page. Suggestions appear only while typing; exact and shorter names rank first, so "United States" picks the country, not "United States Minor Outlying Islands".
+- Job page (`/explore`; `/home` redirects there):
+  - Up front there is only a "Remote only" switch and one "Filters" button. The button opens a panel with country, job type and date, and shows how many of them are set. Date defaults to "This week" and stays out of the URL; "Any date" is written as `discovered=any`.
+  - Role is not on the bar: it is set in onboarding and changed in Profile. Role, category, city, company and salary filters from links still work and show as removable chips.
+  - Signed-in people see one "Jobs for you" list. Matches and close roles are shown together, without "Similar role" labels or "Edit preferences" links. The bar filters apply to this list too, and it is hidden when a search or a link filter is used.
+- Job card (`src/components/customer/JobCard.tsx`): one line of facts (country only, work type, job type, level, then age), title and company cut to one line, no description excerpt, and an arrow on Apply. `formatJobCardCountry` was added to `Formatting.tsx`.
+- Borders: on job seeker pages (`.customer-shell` in `src/theme.css`), fields and dropdowns use the light card border (`--border`). Radios and checkboxes keep the stronger `--input` border so they stay visible. Admin pages are unchanged.
+- Checked with a headless browser as a throwaway local account, at 1440px and 390px; the account was deleted afterwards. `CustomerHomePage.tsx` is not routed, and the e2e test `tests/customer-discovery.spec.ts` still checks its old wording, so that test needs a rewrite against `/explore`.
+
+## 12 December 2026 · New roles for common unmatched titles; role-only matches; onboarding asks only for roles
+
+- Job Intelligence (local data, saved through the admin CSV import, versions 9 → 12):
+  - 27 new roles: Cashier, Assistant Store Manager, Shift Supervisor, Optometrist, Behavior Technician, Behavior Analyst, Caregiver, Social Worker, Psychologist, Medical Receptionist, Janitor, Property Manager, Security Guard, Food Service Worker, Baker, Hairstylist, Forward Deployed Engineer, Systems Engineer, Salesforce Developer, Business Development Manager, Data Entry Clerk, Mechanic, Field Service Technician, Project Engineer, Project Coordinator, Commercial Driver, Surgeon.
+  - 39 "Title contains" rules (`title-<role>`) and 3 exact-title aliases (Account Director, Sales Director, Security Officer).
+  - Phrase aliases were not used. They score 85, which is about 60 after the 70% title weight and below the 65 assign threshold when there is no skill evidence, so a phrase alias alone never assigns a role. An admin "assign" rule does.
+- Before saving, a dry run of the real classifier over every open listing title gave 22,670 newly matched listings (6,832 titles). 526 already-matched listings gain a second role, for example "RN Case Manager" also gets Care Coordinator.
+  - "Test Engineer → QA Engineer" was dropped because it matched hardware test jobs.
+  - Role names that would over-match were avoided: "Security Guard" instead of "Security Officer", "Commercial Driver" instead of "Driver".
+- The sync worker reclassifies stored listings after the version change, 2,000 titles per pass, and moves companies with newly matched listings to the front of the queue so the jobs are imported.
+- Recommendations (`server/customer/matching.ts`): only the chosen role, or the customer's typed title, counts as a match. Related, same-family and same-category roles now go to the separate section, labelled "Similar role: <name>". Before, a Graphic Designer feed had 7 Graphic Designer jobs among 81 other Design-family jobs, all shown as matches. The home page section is now called "Similar jobs".
+- Onboarding step 1 and the preferences page ask only for roles: the "Filter by category" dropdown and the category text under each suggestion were removed.
+
+## 12 December 2026 · Admin performance check
+
+- Every admin page was measured locally as admin. Most load their data in about 0.5 s.
+- The Dashboard copied the whole monitoring snapshot (122 KB) into `/api/admin/dashboard`. `server/companies.ts` now selects only `overall` and `quality.summary`. The response went from 150 KB to 28 KB (about 280 ms down to about 170 ms), and the page shows the same values.
+- Still slow, not changed yet:
+  - `/api/admin/intelligence/unmatched-titles` takes about 0.7–1.1 s. It groups about 125,000 open listings that have no role into about 79,000 titles on every request. Refreshing statistics or grouping in two steps did not help, so it needs a summary table kept up to date by the classification worker.
+  - Every Job Intelligence tab first loads `/configuration`, which is 304 KB (roles 144 KB, skills 88 KB).
+  - The admin JavaScript is one block: `AdminApp` is 77 KB gzipped and the shared `index` is 146 KB gzipped. Loading each page on demand would cut the first load.
+
+## 12 December 2026 · Faster Monitoring, roomier Jobs table, one ATS menu item
+
+- Monitoring:
+  - Every Monitoring response used to carry all boards, capped at 10,000 rows, which came to about 4.7 MB. The stored snapshot now keeps the 200 boards that have gone longest without a successful sync, plus `board_counts {total, overdue}` taken from every board. Overview and the overdue alert use the exact counts: 645 of 16,230 boards were overdue, where the old 10,000-row list found 444. Freshness says it shows only part of the list.
+  - `overview()` runs the providers, queue and quality reads at the same time. The quality summary reads each job record once with `jsonb_to_record` instead of twice, and the counts are unchanged.
+  - Measured: about 1.2 s down to about 0.4 s, and 4.7 MB down to 156 KB. The Dashboard was already under 0.5 s once the first full sync stopped loading the database.
+- Jobs table:
+  - Visibility is a badge with "Shown" or "Not shown"; the eligibility rules moved into a hover title.
+  - Source shows the provider, plus the source status only when it isn't active.
+  - Data quality is a single line, "Needs review · 80/100", where "Needs review" links to the job. Below it is the first warning, limited to two lines with a "+N more" count; the full list is in the hover title. The separate Review button is gone.
+  - Headers no longer wrap and the column widths are set. Rows went from about 150 px to about 90–108 px.
+- Menu: Extraction Methods is no longer its own item. ATS Integrations has two tabs, "Boards" (`/admin/integrations`) and "How each ATS is read" (`/admin/methods`, `src/admin/ats/AtsTabs.tsx`). The menu item stays highlighted on both.
+
+## 12 December 2026 · Admin clean-up: held drafts, monitoring, companies table
+
+- Jobs → Needs review and Drafts show why drafts are held (`src/admin/jobs/HeldSummary.tsx`). The counts are the auto-publish counts from `/api/admin/sync/publication`, and only the rules switched on are listed. "No role" and "Location not recognised" link to the matching drafts. The jobs-list `missing=location` filter now uses the auto-publish location rule: no recognised place and not remote.
+- Monitoring:
+  - "Last successful sync" now reads `max(last_success_at)` over all boards. Before, it read from the 10,000-row board list sorted oldest-first, which could miss the newest success and show "No successful run".
+  - Overdue boards raise one summary alert (`boards.overdue`) instead of one per board, so about 470 open alerts became 10.
+  - Workers that shut down, or that have sent no heartbeat for over a day, show as "stopped" rather than "unavailable".
+- Companies:
+  - Default sort is now Most jobs (`jobs_total_desc`), and the sort labels were shortened.
+  - A "Show 25/50/100 per page" picker sits next to Sort. The bottom picker also offers 25/50/100; the server still accepts 10.
+  - The Industry column, which was always empty, is gone.
+  - Columns are renamed "Jobs · 24h" and "Jobs · all time", matching the Roles columns. The old tooltip text ("since 9:00 AM Asia/Kolkata") was wrong; the count is a rolling 24 hours.
+  - Headers no longer break per letter and domains no longer split mid-word. The table has fixed column widths and scrolls sideways below 900 px.
+  - Checked in the browser at 1440 px and 1024 px. 100 per page showed "1–100 of 15,994".
+- Normalization: the "Job Categories and Roles" and "Unclassified Review" tabs were removed, because roles now come only from Job Intelligence. The Overview links to Job Intelligence → Roles. The role rule engine still runs, but its result is replaced (see below).
+
+## 12 December 2026 · Job Intelligence is the only source of a job's role
+
+- Before: Normalization (`classifyRole`) and Job Intelligence (`classify`) each picked a role. 1,633 of 3,427 jobs had a Job Intelligence role but no Normalization role. That held them as drafts with "No reliable role rule matched", blocked auto-publish and halved the Roles job counts.
+- At ingestion (`server/jobs/repository.ts`), `applyIntelligenceRole` (`server/jobs/admission.ts`) puts the Job Intelligence primary role and category on the normalized job and drops the legacy role warnings.
+- `refreshEffectiveJobs` (`server/jobs/effective.ts`) uses the primary `job_role_mappings` row and drops the legacy role warnings when a role is set. Admin role overrides still win; there were none.
+- When reprocessing in Job Intelligence changes a job's primary role, `processJob` refreshes that job's effective values.
+- `scripts/refresh-effective-jobs.mjs --local` recomputed all 3,986 jobs. It then moved the 277 companies with newly publishable drafts to the front of the sync schedule, because only the worker, which holds the board lease, may publish. Result: drafts missing a role fell from about 1,633 to 20, and 1,131 drafts became publishable.
+
+## 12 December 2026 · Create role form fixes
+
+- "Create role" (and every Job Intelligence create form) rendered below the 25-row list, so it looked like nothing happened. It now scrolls into view and focuses the first field.
+- When a required field (for example Category or Family, which are custom selects) is empty, the browser blocked the save with no message. It now says what is missing, for example "Fill in: Category, Family."
+- The slug is filled in from the name until it is edited by hand. New records use the slug as their stable id (`frontend-developer`, like the seeded roles) instead of a random UUID.
+- The server create path was checked with a rolled-back insert and works unchanged.
+- Labels: "Category Id" and similar now read Category, Family, Role, Related role and Skill, in forms and tables. Form titles are singular ("Create role").
+- Checked in the browser as admin (no role saved): the form scrolls into view; an empty save says "Fill in: Name, Slug, Category, Family."; the name "Front-End & UI Engineer" fills the slug `front-end-and-ui-engineer`. The Roles table showed live counts sorted by Most jobs, and the Software Engineer 24h link opened 161 matching jobs with both filter chips.
+
+## 12 December 2026 · Method sheets for Ashby, Workable, SmartRecruiters
+
+- `src/shared/extraction-methods.ts` now has full `documented` sheets for Ashby, Workable and SmartRecruiters, alongside Greenhouse. Each covers setup inputs and examples, endpoints, pagination, posting date, field mapping, the per-run steps and limits, all taken from the adapters.
+- Ashby's `publishedAt` is marked not trusted because it is the last publish date. Summary table: `PROJECT_KNOWLEDGE/EXTRACTION-METHODS.md`. Code behavior is unchanged.
+
+## 12 December 2026 · Full sync started, live role counts
+
+- Local only: the sync worker (`npm run sync:local`) was started for all 15,740 enabled company schedules. `sync_settings.concurrency` was raised from 3 to 10; `provider_concurrency` stays at 2 because Workable returns 429 when pushed. The worker reads settings every tick, so no restart was needed.
+- Measured pace at concurrency 6 was about 13 companies a minute. Companies whose stored listings match an import-enabled role are moved to the front of the schedule.
+- `useCompanyResource(path, { refreshMs })` (`src/admin/companies/api.ts`) can now refresh quietly in the background. It keeps the current rows on screen and only runs while the tab is visible. Job Intelligence → Roles uses it every 15 seconds, so the job counts update live.
+- Roles can be sorted by "Most jobs" (`sort=jobs`: all-time count, then 24h count, then name).
+
+## 12 December 2026 · Job counts per role
+
+- Job Intelligence → Roles has two new columns, "Jobs · 24h" and "Jobs · all time". Both count jobs by their effective role (`job_effective_values.normalized_role_id`). The 24-hour column uses the rolling `first_seen_at` window, the same as the dashboard's "Found · 24h".
+- Each count links to the admin jobs list filtered to that role: `/admin/jobs?role=<id>`. The 24-hour link adds `&discovered_within=24h`, a new jobs-list filter (only `24h` is accepted), which shows as a removable "Discovered: Last 24 hours" chip.
+- New index `effective_role` (migration `20261212010000_role_job_counts_index.sql`) keeps the counts fast. All 374 roles are counted in about 8 ms.
+
+## 12 December 2026 · Job import turned on for every role
+
+- At the owner's request, `import_enabled` is now true for all 374 enabled roles in `public.job_roles` (it was on for 2: Product Designer and UI/UX Designer).
+- The change ran in one intelligence transaction. It is recorded in `classification_logs` as `role.import_enabled.bulk`, and the classification version moved to 9.
+- When the sync worker next runs, `listings.reclassify()` re-checks the stored open titles. Companies with newly matching listings that have not been imported yet move to the front of the sync schedule.
+- At the time of the change, 22,182 of 53,822 indexed open listings matched a role (190 under the previous two roles). The first passes will therefore fetch many job details and grow the database: it was 586 MB before the change.
+- To undo for a role, turn off its import setting in Job Intelligence → Roles. Jobs already imported stay until their source closes them.
+
+## 12 December 2026 · Smaller filter chips
+
+- Active filter chips on Explore and Companies (`FilterChip` in `src/components/customer/Controls.tsx`) are now compact.
+- They are 28px tall with 12px text, and the remove button is 20px. Before, the button used the 44px `icon` size, which made each chip taller than the search field.
+
+## 12 December 2026 · Ashby, Workable, SmartRecruiters and Greenhouse company imports
+
+Companies came from the owner's provider sheet. They were imported through the normal admin import pipeline, using the default settings: existing companies are reused and connections are tested. The imports ran one at a time.
+
+| Import | Rows | Imported | New companies | Job pages connected |
+| --- | --- | --- | --- | --- |
+| Ashby | 4,276 | 2,931 | 654 | 2,968 of 2,985 Ashby |
+| Workable | 4,410 | 4,400 | 3,810 | 4,400 of 4,400 Workable |
+| Greenhouse (websites added to the sheet) | 6,231 | 6,142 | 2,357 | 6,153 of 6,159 Greenhouse |
+| SmartRecruiters | 11,514 | 783 | 368 | 784 of 784 SmartRecruiters |
+
+- Totals are now 15,994 companies and 16,230 job pages (8,805 and 8,581 that morning).
+- Skipped rows and their reasons are in the repository root as `ashby-`, `workable-`, `greenhouse-` and `smartrecruiters-skipped-rows.csv`. Almost all of them have no website, which is required: 10,731 of the SmartRecruiters rows have only a SmartRecruiters page.
+- **Duplicates.** The database allows one company per website domain (ignoring `www.`) and one job page per provider, region and board identifier. A check after the imports found 0 of either.
+- **Open data issues, not yet fixed:**
+  - About 15 companies have a job-board or hosting address saved as their website (for example `boards.greenhouse.io` or `apply.workable.com`). Any later row with the same address would be matched to that company.
+  - Four companies appear twice, under a `careers.` or `jobs.` subdomain and under their main domain: team.blue, Easyfairs, Telenor and Rentokil Initial.
+- **Operations notes:**
+  - One import file is limited in rows, so the 11,514-row SmartRecruiters tab was uploaded as only its 783 rows with a website.
+  - A batch that stops halfway (the computer slept) resumes safely: leases expire and rows that were already processed are kept.
+  - Workable rate-limits connection tests during bulk imports. The tests retry in the operations worker.
+
+## 12 December 2026 · Homepage: How it works, slider, FAQ
+
+- Added a dark "How it works" section after the hero. It has three job-seeker steps on a dashed path, each with a small product picture, and makes no mention of how jobs are collected.
+- New page order: hero, How it works, free account, comparison, FAQ. The nav follows the same order.
+- The hero card slider now always runs, including when the OS reduced-motion setting is on (the owner's decision).
+- The FAQ is now an accordion: one answer is open at a time. There is also less space between each question and its answer.
+- Details are in `marketing-site/DESIGN.md` (v7).
+- **Conversion pass.** The homepage now promises only what the product does:
+  - The "saved jobs" perk was removed, because the app has no save feature.
+  - The free account is now sold on its real perks: company names are hidden from guests on /explore and shown after sign-up, and matches are based on the user's preferences.
+  - "Free account · no card needed" now sits under the hero button.
+  - A FAQ was added for "Why can't I see the company name?".
+  - The company count is now 8,800+ (8,805 in the database).
+  - The logo matches the app: a green tile with an up-right arrow, with "Straight" in a lighter weight.
+
+## 12 December 2026 · Administrator accounts protected on the Users page
+
+The Users page now has two views, **Customers** (default; it always requests `role=user`) and **Administrators** (`?role=admin`). The Role field is gone from the filter drawer.
+- Admin rows show **View** instead of **Manage**. The admin detail panel has no account-action form, only a note that administrator access changes use the trusted operator procedure.
+- Server: `userAction` (`server/admin/repository.ts`) returns 403 `ADMIN_ACCOUNT_PROTECTED` for `suspend` and `revoke_sessions` when the target is the acting administrator or any account with role `admin`. `restore` is still allowed.
+- Before this change only the final usable administrator was protected (DB constraint), so an admin could suspend or sign out themselves or another admin from this page.
+
+The customer suspension test (`tests/admin-completion.spec.ts`) is unaffected. Check: `tsc` and ESLint passed; the screen was not clicked through (no admin session available to the agent).
+
+## 12 December 2026 · Compact admin stat cards
+
+`StatCard` (`src/admin/Dashboard.tsx`) now shows only the label and number. The icon tile and the info tooltip are no longer rendered; the `icon`, `info` and `supporting` props are still accepted so existing callers compile. A closing block in `src/admin/desktop.css` removes the fixed minimum height and the value margins. Padding is now `--space-3`/`--space-4` with a `--space-1` gap. Check: on `/design-system` a stat card measures about 83px at its natural height, with no icon or tooltip; `tsc` and ESLint passed.
+
+## 11 December 2026 · Simpler admin review and Job Intelligence
+
+Dashboard stat cards are fully clickable: a stretched title link via `data-linked` in `desktop.css`, with the info button kept above it. Needs review now shows the issue reasons in the job list with a Review button. Job details open with a two-step checklist (fix what's flagged, then publish) in place of the buried "Data quality review" block; resolved and dismissed issues show as "Review history". The single "Publish Job" button moved into the checklist.
+
+Job Intelligence has five main tabs plus a "More" row, a Start here explainer with Add a role, Titles without a role and Test a title, and technical panels folded away. Plain labels replace terms like "Classification Tester" and "Unmatched Titles". No API, permission or data changes.
+
+Checks: `tsc` and ESLint passed on `src/admin`. The screens were not clicked through: no admin session was available to the agent, and the local admin password is the user's.
+
+## 11 December 2026 · Lever company import and one button style
+
+**Lever import (local database).** The "Lever" tab of the ATS list sheet (2,039 rows) went through the standard admin bulk-import pipeline (upload → map → validate → confirm with `importDefaults` → import → connection verify), batch `44decb92-6013-46a2-857b-7a99cc67f7cb`. Results:
+- Validation: 999 rows valid; 1,040 rejected (1,024 had no website, 104 of those also no name; 8 had invalid board identifiers; 8 had other name or URL errors). The rejected rows, with reasons, are in `lever-skipped-rows.csv` at the repo root for completion and re-import.
+- Of the valid rows, 852 matched existing companies and boards and were reused. The import created 131 companies with boards and added 16 boards to existing companies.
+- Lever boards: 1,006 total; 1,003 connected and 3 failed (connection checks left in retry).
+- Totals: 8,674 → 8,805 companies and 8,434 → 8,581 boards.
+
+**Buttons.** The app now uses the homepage brand green.
+- `src/theme.css`: `--primary` #1a7a47, `--primary-hover` #0f5531, `--ring` #1a7a47, `--accent` #e2efe5, `--accent-foreground` #0f5531. These match `--accent` and `--accent-ink` in `marketing-site/styles.css`. Dark-mode tokens are unchanged.
+- `src/components/ui/button.tsx`: the label weight is now bold, and the default hover uses `--primary-hover`.
+- `src/components/auth/auth-card.css`: the submit button uses `--radius-control` (8px), weight 700 and `--primary-hover`.
+
+Check: filled buttons on `/explore`, `/login`, `/signup`, `/forgot-password`, `/companies`, `/privacy` and `/admin/login` all render #1A7A47, weight 700, 8px radius in Satoshi, matching the homepage `.btn`.
+
+## 11 December 2026 · Main-domain entry gate and ApplyStraight brand
+
+**Entry gate.** `server/home-gate.ts` decides `GET /`. A request carrying a Better Auth session cookie (`better-auth.session_token` or `__Secure-better-auth.session_token`) gets a 302 to `/explore`. Everyone else gets the ApplyStraight marketing homepage at `/`. Only the cookie's presence is checked, with no database call, so a stale cookie lands on the public `/explore`. Where it applies:
+- the Vite dev server (`applystraight-home` plugin in `vite.config.ts`, which also serves `marketing-site/` files under `/home/`)
+- the Node runtime (`server/web-runtime.mjs`, which reads `dist/home/index.html`)
+- the Cloudflare worker (`server/worker.ts`, which fetches the `/home/` asset)
+
+The build copies `marketing-site/{index.html,styles.css,app.js}` to `dist/home/`. The React `/` route (`RootEntry`) forces a full page load so in-app links to `/` reach the gate, and goes to `/explore` instead if `/` was already a full load (no gate in front). Checks:
+- 7/7 gate unit cases passed.
+- A temporary Vite server on :5180 returned the homepage (200) for a guest `/` and `302 /explore` with a session cookie, and served `/home/*.css|js`.
+- `vite build` emitted `dist/home/*`.
+- `tsc --noEmit` passed.
+
+The Node and Cloudflare paths were not run. Known limit: `public/_headers` CSP (`img-src 'self' data:`) blocks the homepage's placeholder avatars from i.pravatar.cc on Cloudflare; self-host real avatars under `marketing-site/`.
+
+**Brand.** User-visible "DirectApply" is now "ApplyStraight" across the app: logos, titles, metadata, auth screens, legal and profile copy, SEO titles, auth email subjects, the 404/410 job copy and the root `index.html`. Matching test assertions were updated. Internal identifiers are unchanged on purpose: database schemas and roles (`directapply_auth`, `directapply_server`, `directapply_queue`), `set_config('directapply.*')` keys, HMAC salts, storage keys, the package and Worker names, and the schema.org `directApply` field. The codebase and documentation keep "DirectApply" as the code name. Checks: no visible "DirectApply" on `/explore`, `/login` or `/privacy`; `tsc` passed. ESLint shows only the 4 pre-existing Explore errors.
+
+## 11 December 2026 · Explore: freshest first, 800px feed
+
+Default job sort is now `published` ("Newest employer date") for every request, searches included (`parseCustomerSearchParams` in `src/shared/jobs-discovery.ts` and the Explore page's initial filters). Relevance and the other sorts remain selectable. Jobs without an employer date sort after dated ones. The Explore page container is capped at 800px through a new `--container-feed` theme token (`max-w-feed`). Checks: `tsc --noEmit` passed; locally the page shows "Newest employer date", requests `sort=published`, and the container measures 800px. ESLint reports 4 pre-existing `design-system/tokens` errors in Explore's filter dropdown markup (lines ~191, 647, 650, 716) that this change did not touch. The running dev server must be restarted before API calls *without* a `sort` parameter use the new server default.
+
+## 11 December 2026 · App landing page removed
+
+The app's `/` route no longer renders the old `Landing` page ("Discover your next opportunity"). It redirects to `/explore`. The public homepage is the separate ApplyStraight marketing site (`marketing-site/`). Removed `Landing`, the now-unused `Footer` and five unused icon imports from `src/App.tsx`. Checks: `tsc --noEmit` and ESLint passed; locally `/` lands on `/explore` with no page errors.
+
+## 11 December 2026 · Guest job cards hide the company
+
+Signed-out visitors see job cards without company name, logo or excerpt (blurred placeholder), and every click on a card goes to `/signup?next=…`. Added `useOptionalCustomerSession` in `src/lib/customer/session.tsx`. Checks: `tsc --noEmit` passed; ESLint and Prettier passed on the changed files; guest Playwright check on local `/explore` passed. See [14 Customer application](14-CUSTOMER-APPLICATION.md).
+
+## 11 December 2026 · Auto-publish completeness rule
+
+Auto-publish is on by default after migration, requires role and location in addition to title, apply URL and description, publishes drafts that later become complete, and is configurable under Synchronization → Overview. See [JOB-PIPELINE.md](JOB-PIPELINE.md).
+
+## 11 December 2026 · Satoshi typography and type scale tokens
+
+Replaced Syne (Google Fonts) with Satoshi from the Fontshare CDN (preconnect + stylesheet in index.html, CSP allows api/cdn.fontshare.com) across admin and customer apps. Added a semantic type scale (display, h1-h5, body-lg, body, small, caption, overline) with size, line-height and letter-spacing tokens plus Tailwind utilities, remapped Tailwind text sizes to the scale, and replaced every component font size in src CSS (except logo wordmarks and decorative illustrations) with the tokens; 19 unused `--type-size-*` tokens were removed. Google Fonts was removed from index.html and the CSP. Updated the font check in `scripts/check-admin-ui.mjs` and the font test in `tests/desktop-admin.spec.ts`. Verified on a copy of the tree: `tsc -b`, `check-design-tokens`, `ui:check` (0 violations) and `vite build` passed; eslint and prettier show only pre-existing issues in ExplorePage and five untouched TSX files. Playwright and browser QA were not run. Backups: `.claude-backup/2026-12-11-typography/`. See [19-DESIGN-SYSTEM.md](19-DESIGN-SYSTEM.md).
+
+## 11 December 2026 · Keep jobs, identity-based newness, listing index, adaptive schedules
+
+Stopped all job deletion; new jobs are unseen IDs with a 30-day staleness limit (7 days on baseline); rolling 24h counts; `public.job_listings` thin index with title-only role classification and reclassification on taxonomy change; Unmatched Titles admin tab; adaptive per-company schedule tiers. Details and verification: [JOB-PIPELINE.md](JOB-PIPELINE.md).
+
+## 11 December 2026 · Extraction methods and incremental Greenhouse runs
+
+Added `src/shared/extraction-methods.ts` and the `/admin/methods` page. Scheduled Greenhouse syncs skip unchanged tracked jobs (`greenhouseKnownUpdatedAt` in `server/ats/extraction/engine.ts`, `knownUpdatedAt` in `import-lookup.ts`) and emit `extraction.incremental` counts from `server/sync/worker.ts`. `detectBoard` accepts Greenhouse embed URLs. Added two cases to `tests/providers.spec.ts`. TypeScript passed; Playwright, build and browser QA were not run.
+
+## 11 December 2026 · Responsive job cards and Explore controls
+
+The logo sits beside the job title and company name. Location appears with employment and workplace tags. View details and Apply are at the top right on wide cards and below the excerpt on narrow cards. Filter and the desktop sort dropdown share a white field surface, control height, radius and text size. Both use shadow-free triggers. The sort dropdown exposes its name to screen readers and displays the selected order.
+
+## 11 December 2026 · Explore listing details and header alignment
+
+Grouped the Explore heading and subtitle on the left and the Filter and Sort controls on the right in the same desktop row. Removed the salary strip from shared customer listing cards. Chromium verified one desktop row at 1024 and 1440 px, a stacked layout at 320, 390 and 768 px, and no horizontal overflow at those widths. For a job with published pay, the salary appeared in job details and was absent from its listing card. The minimum salary submenu opened. The production build passed.
+
+## 11 December 2026 · Compact cascading Explore filters
+
+Replaced the wide desktop filter panel and quick filter buttons with one compact Filter menu and cascading category submenus. Added in-menu search for large lists and retained existing URL-backed selection state. Sorting remains a separate dropdown. The mobile filter sheet uses compact multi-select dropdowns with search for large lists. The production build passed; desktop menu visuals were checked locally, while mobile visual QA and automated browser tests were not performed.
+
+## 11 December 2026 · Consistent Explore control radius
+
+Changed the quick-filter buttons to the same shared medium corner radius as the workplace and More dropdown triggers. TypeScript and the production build passed; browser QA was not performed.
+
+## 11 December 2026 · Customer account and filter alignment
+
+Added a chevron beside the customer name in the existing header account dropdown. Matched Explore quick-filter button heights to the 44px workplace and More filter triggers for a consistent, aligned control row, while preserving pill versus rectangular shapes. The TypeScript and production build passed; browser QA was not performed.
+
+## 11 December 2026 · Explore filter canvas
+
+Removed the enclosing white card styling from the Explore heading and quick filter area. Kept the same controls on the existing light page background and preserved their behavior.
+
+## 11 December 2026 · Header-only live search and admin sidebar cleanup
+
+Moved debounced customer search and autocomplete into a narrower shared header field, removed the duplicate Explore search form and its separate submit button, and kept URL-backed results updating while typing. Removed the duplicate administrator identity block from the desktop sidebar and mobile navigation drawer; account settings and sign-out remain in the header menu.
+
+## 11 December 2026 · Customer header search, filters and job actions
+
+Added a responsive customer header search that submits to the existing Explore query URL. Removed Jobs and Companies navigation links. Workplace and advanced filters now share the same popover surface. Moved View details and Apply beside each job title, with company identity below the title; retained full-width job rows, the job detail sheet and application tracking.
+
+## 11 December 2026 · Full-width customer job rows and Syne typography
+
+Changed the entire customer Explore feed to show one full-width job per row on desktop, tablet and mobile, so personalized matches and remaining search results use a consistent layout. Switched shared sans and serif typography to Syne from Google Fonts through the central font-family token. Hid the admin navigation scrollbar indicator while retaining sidebar scrolling. Added a company-row sync action and a provider-wide ATS action to queue eligible boards through the existing worker system.
+
+## 10 December 2026 · Smaller ATS requests
+
+Lever connection checks validate one page of up to 50 records. Extraction requests 50 records per page and continues within its existing time and byte budgets. Greenhouse scheduled sync and direct imports read a lightweight list and fetch full details for tracked jobs and new jobs inside the fixed 09:00 IST window. Ashby continues to use its publication date with the shared admission policy.
+
+## 10 December 2026 · Company registry sorting and job counts
+
+Added fixed-window jobs-found and total tracked ATS job counts to the administrator company registry, with ascending/descending sorts for company name and both counts. The “24h” count follows the established 09:00 Asia/Kolkata window and measures first discovery by DirectApply. The focused company browser/API suite passed 10 desktop/mobile tests.
+
+## 10 December 2026 · Compact customer card actions and optional facts
+
+On the Explore job cards, moved View details before Apply and shortened the application action to “Apply.” Added an optional two-line job description excerpt. Compensation, workplace, employment and seniority rows now disappear when values are unavailable or unknown; the Apply action is omitted when the official link is not valid. The existing full-width recommendation/detail cards retain their current actions.
+
+Dates below come from migration filenames and existing reports; they are not invented Git commit dates. Git HEAD/author history is unavailable in the inspected checkout.
+
+| Evidence period                          | Established work                                                                                                                         | References                                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| 29–30 November 2026 migration series     | Better Auth/admin security, companies/boards, extraction activity, normalization, storage and job management                             | Actual ordered SQL files and historical reports          |
+| 1–2 December migration series            | Lever/Ashby extraction, synchronization/worker controls, administrative completion/audit                                                 | scripts/migrate.mjs and archived phase 10–12 reports     |
+| 2–3 December historical live QA          | Cloudflare/Spotify/Notion/Prima public source/API reconciliation                                                                         | Historical verification and sanitized evidence register  |
+| 4 December migrations                    | Company daily schedules and company-only/default schedule corrections                                                                    | company schedule migrations and synchronization tests    |
+| 5 December migrations                    | Job intelligence, customer foundation/search and search performance                                                                      | Actual migration/source records, customer/phase 13–14 QA |
+| 6 December customer completion migration | Saved jobs, reports, application click/SEO completion                                                                                    | Customer completion implementation and tests             |
+| 5–6 December design-system work          | Central theme/typography/geometry, shared controls, registry/detail hierarchy and enforcement                                            | Preserved design-system QA; later source inspection      |
+| 6 December unfinished Step 16            | Parameterized independent QA ports; partial Node production adapter and smoke tooling; fresh regression failures recorded                | Step 16 initial audit, command records and known issues  |
+| 6 December knowledge handover            | Centralized source/schema/API/route/feature references, historical consolidation, editable diagrams, isolated screenshots and validation | This folder and documentation validation results         |
+
+For future changes, append concrete behavior, source/migration/API impact, compatibility and executed test evidence. Attribute a commit only when a real commit exists. Keep prior reports intact but mark their milestone scope rather than presenting them as today's release status.
+
+## 9 December 2026 — Local PostgreSQL independence
+
+Moved 22 active migrations to `database/migrations` and preserved original SQL hashes and migration IDs. Archived one unused provider-specific identity migration without running it. Updated migration and test paths; removed unused Supabase environment entries. Kept the current local PostgreSQL cluster, Better Auth credentials, source data, queues and worker setup in place. Added `npm run db:check` and explicit `npm run db:migrate -- --local` support. The company detail security test now checks the already-public profile response and explicitly verifies that internal fields remain excluded. Validation evidence: [migration report](POSTGRESQL-INDEPENDENCE.md).
+
+## 9 December 2026 — Company contract and standalone PostgreSQL completion
+
+Resolved the two historical anonymous company-detail expectation failures against the existing guest discovery/security contract. Expanded the real HTTP fixture to assert the exact public response by ID/slug for guest/customer, guarded admin reads, rejected public writes, cached deactivation/missing 404 and reactivation. The company suite passed 10 checks across desktop/mobile; public access and authorization rules were preserved.
+
+Wired `npm start`, web health, restricted runtime-login provisioning and standalone runtime testing. Strengthened the independence check to cover transitive SDKs and hosted-service calls in active SQL. Corrected the Node smoke fixture to respect role-change session revocation, and fixed a real oversized-request socket reset in the Node adapter.
+
+Completed Step 15 + standalone core PostgreSQL parity fixes (9 December 2026 follow-up):
+
+- Replaced `ON CONFLICT DO UPDATE` with `ON CONFLICT DO NOTHING` + `SELECT` in `server/customer/saved-jobs.ts` so `directapply_server` needs only `SELECT, INSERT, DELETE` privileges on `public.saved_jobs`.
+- Aligned `src/customer/JobDetailPage.tsx` apply CTA visibility (`hidden lg:block` / `lg:hidden`) and added Step 15 tests to `scripts/test-worker.mjs`, `scripts/verify-step15-completion.mjs`, and `tests/customer-completion.spec.ts`.
+- Unified core PostgreSQL `_FILE` secret and URL validation (`postgresUrlConfiguration`) across `server/runtime-config.mjs`, `scripts/migrate.mjs`, `scripts/provision-runtime-logins.mjs`, `scripts/sync-worker.mjs`, `scripts/sync-health.mjs`, `scripts/seed-intelligence.mjs`, and `scripts/admin-role.mjs`, and added baseline security headers to static asset responses in `server/web-runtime.mjs`.
+- Resolved `QA-003` mobile guest search race in `src/customer/ExplorePage.tsx` and stabilized `pg-boss` child-crash test supervision timing in `scripts/verify-sync-edges.mjs`. Re-rendered all `57` Mermaid diagrams (`validate.mjs` `CONDITIONAL GO`, `0` findings) and verified `npm run test:runtime` (`17` checks), `npm run test:sync` (`34` checks), `npm run test:worker`, `20` customer+project Playwright checks, and `249` non-customer regression checks (`9` skips, `0` failures). See [Phase 15 QA](QA-REPORTS/QA_REPORT_PHASE_15.md) and [single-server runbook](STANDALONE-POSTGRESQL.md).
+
+## 9 December 2026 — Administrator taxonomy to customer role matching
+
+Updated classification dispatch to automatically discover stale active jobs after taxonomy version changes, enqueue them in 100-job slices, coordinate concurrent discovery with row locks, and avoid repeating a completed version sweep on every poll. Updated admin configuration feedback to describe background reclassification and customer matching. Added an isolated integration scenario for the full admin alias → classified role mapping → published job → customer-selected role result path. Evidence: [role matching QA](QA-REPORTS/QA_REPORT_ADMIN_CUSTOMER_ROLE_MATCHING.md).
+
+Configured the local `UI/UX Designer` admin role with four additional title aliases and a guarded title rule matching UI/UX or UX/UI plus designer/design. Reprocessed 50 active title candidates through the shared classifier: 33 UI/UX Designer, 15 unclassified for review, 2 other roles. The 50 remain draft; no customer-visible publication was performed. See [role matching QA](QA-REPORTS/QA_REPORT_ADMIN_CUSTOMER_ROLE_MATCHING.md).
+
+On 9 December 2026 the administrator publication workflow published all 33 reviewed local UI/UX Designer openings. All 33 passed the customer eligibility check after publication.
+
+Jobs opens one searchable feed at /explore. The default feed places up to eight personalized matches first and deduplicates cards by job ID. /home redirects to the feed and preserves search parameters. Profile is under Account. Text inputs, textareas and select fields use the shared white field surface.
+
+The desktop Jobs filter bar keeps workplace, discovery time and advanced filter controls on one row. All workplaces includes every workplace type. Mobile uses the Filters drawer.
+
+Company directory filters use left-aligned field labels, compact panel spacing and separate control IDs for the desktop sidebar and mobile drawer.
+
+## 9 December 2026
+
+Scheduled syncs and administrator ATS imports now apply a rolling 24-hour admission window to unseen jobs.
+
+## 10 December 2026 · Role-based ATS imports
+
+Added per-role ATS admission controls and a board import preview. The local configuration enables UI/UX Designer and Product Designer. Existing jobs stay eligible for source updates. [Admin workflow](13-ADMIN-APPLICATION.md) · [Verification](23-PROJECT-STATUS.md)
+
+## Career source setup, 10 December 2026
+
+Added employer career-page discovery, simplified board setup and six SAP employer profiles. Verified seven boards including Sopra Steria and saved company records for the 20-domain review. [20-employer source and coverage report](QA-REPORTS/SERVICE-EMPLOYER-CAREER-SOURCES.md).
+
+Added and configured the Hexaware Oracle Recruiting board. Verified all 315 requisitions, including alphanumeric IDs, in two requests.
+
+## 10 December 2026 · Capgemini country feeds
+
+Added dedicated Capgemini Careers country feed support for India (`in-en`) and the US (`us-en`), including their distinct official page paths, shared JSON API, country-aware pagination and separate board constraints. The adapter maps job details while treating indexing timestamps as unavailable for publication-age checks. New jobs with unknown posting dates continue to be excluded under the existing 24-hour rule.
+
+Verification: the public feeds returned 930 India and 599 US results. Local migrations for both country routes are applied; TypeScript passed; all 20 desktop ATS/extraction tests passed. No country board has been created in the admin database yet.
+
+Verification: local PostgreSQL migration applied; TypeScript passed; all 19 desktop ATS and extraction tests passed. The knowledge-base validator still returns NO GO for repository-wide existing inventory, link, source snapshot, environment, source-contract and diagram checks; the Capgemini feature reference itself passes.
+
+## 10 December 2026 · Fixed daily admission cutoff
+
+Aligned unseen-job admission with the existing 9 AM–9 AM Asia/Kolkata cleanup and customer window. Documented that daily pruning removes older records and causes the admin total to decrease at the cutoff.
+
+## 10 December 2026 · Rule-based automatic publication
+
+Set the local synchronization publication policy to `auto`. Boards inheriting the global policy will automatically publish newly ingested jobs only after the fixed daily admission and enabled-role checks, and only when publication validity, active source state, duplicate suppression, admin blocks and admin edits permit it. The policy change does not retroactively backfill existing drafts. Local worker health was healthy (one active worker, zero expired attempts); see [business rules](11-BUSINESS-RULES.md), [worker behavior](17-WORKERS-SYNCHRONIZATION.md) and [project status](23-PROJECT-STATUS.md).
+
+## 10 December 2026 · Publish eligible Product Designer jobs
+
+The 20 existing Product Designer drafts passed active-company, enabled-role, publication-validity, safe apply-link, duplicate, admin-block and open-review-blocker checks. Published them with the standard audited job-management action. All 20 became customer-eligible and the running customer jobs API returned HTTP 200 with `total: 20`. The local database currently has no customer profiles or preference rows, so personalized recommendations for a specific account could not be verified; public customer discovery is verified. See [project status](23-PROJECT-STATUS.md).
+
+## Dashboard metric title alignment
+
+Removed the dashboard heading help button, shortened the 24-hour metric title, and placed each metric tooltip beside its single-line title.
+
+## Company registry ATS filter
+
+Added a provider filter to the company registry and made dashboard ATS rows open the registry filtered to companies with that provider configured.
+
+## Customer job cards
+
+Changed customer job listings to one full-width card per row. Put the job title above the company name, reduced excess space before the actions, and made action buttons full width and stacked on mobile. Kept location, posted/discovered time, employment type and optional salary; removed role/category/seniority tags, match-reason badges and description excerpts. See [customer application](14-CUSTOMER-APPLICATION.md).
+
+## Admin job count investigation
+
+Verified the list pagination does not cap results at 20. The database/API had 20 records; 102 of 106 recent scheduled syncs completed but created no rows because 3,161 source records failed the date-window or enabled-role admission checks. The worker and scheduler were healthy. Recorded 20 separate manual-sync retries by provider error for follow-up. See [troubleshooting](25-TROUBLESHOOTING.md) and [project status](23-PROJECT-STATUS.md).
+
+## Full ATS sweep started
+
+Queued 6,367 eligible boards across 6,365 active companies using the durable sync queue. Reused 20 active tasks, added 6,347, and saw no enqueue errors. The configured 9 AM Asia/Kolkata window and UI/UX Designer/Product Designer role filters remain active. The worker is draining the queue; record final results after it completes. See [project status](23-PROJECT-STATUS.md).
+
+Early progress check: 186 syncs completed during the latest 10-minute interval, one was running, 6,226 remained in backlog and 19 were retrying. Worker health was healthy with zero expired attempts. The current 20 jobs were unchanged; final import results are pending queue completion.
+
+Latest sweep snapshot: 6,526 runs in 45 minutes observed 18,963 source rows, created/updated zero, and recorded 18,961 aggregate admission exclusions plus 8 role-review exclusions. The queue still had 5,553 pending, 12 retrying and 2 running. Date-versus-role exclusion reasons are not separately persisted. The sweep remains active.
+
+# 10 December 2026 · Customer job discovery home
+
+Restyled the shared Jobs/Explore page to follow the supplied compact job-board layout: clear heading, search-first controls, live result count, dynamic role shortcuts and responsive three-column desktop job cards. Cards show title, company, available compensation, work mode, employment, seniority and direct application/details actions. Added Jobs and Companies navigation links, preserving the existing search, URL filters, matching and pagination behavior. The reference’s salary-only positioning and employer posting action are omitted because those capabilities are not supported by the current product.
+## 10 December 2026 · Top 100 tech company intake
+
+Imported all 100 company rows from the supplied 2026 hiring plan through the existing administrative CSV workflow. The batch completed with 39 new companies, 61 reused records, 29 new boards and 54 reused boards; existing company data and ATS board ownership were preserved. Eighty-three boards are configured. Seventeen profiles remain company-only because 12 use unsupported providers and 5 requested identifiers already belong to another company record. Eighty-one board connections verified; Palantir/Lever and Saronic/Ashby returned `RESPONSE_TOO_LARGE` and remain retrying. Newly created companies have the default 09:00/21:00 Asia/Kolkata schedules; no post-import sync was recorded yet. The reference's job counts are not represented as live data. See [Top 100 intake QA](QA-REPORTS/TOP-100-TECH-HIRING-IMPORT.md).
+
+## 10 December 2026 · Admin and customer design refresh
+
+Refined shared colors, page headings, cards and table labels across admin and customer. The dashboard uses responsive metrics and a clearer active navigation state. Customer discovery groups search and filters in one panel, with compact job cards and result counts beside the listings. The ATS form uses the shared disclosure control for manual setup.
+
+## Customer job cards and responsive details sheet
+
+Customer job cards now open their existing public job detail in an overlay. The title and View details both open it without navigating away from the listing. Direct job URLs continue to render full pages and retain the existing metadata path.
+
+## 11 December 2026 — ATS posting dates
+
+Before 09:00 Asia/Kolkata the eligible posting date is yesterday. From 09:00 it is today. An explicit date qualifies without a time. Timestamped postings use their Indian calendar date. Enabled role matching still applies to new jobs. Known jobs continue through update checks regardless of date. The TypeScript check and 42 desktop Playwright tests across career sources, providers, normalization and ingestion passed.

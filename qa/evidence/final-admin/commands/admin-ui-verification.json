@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/job-management.spec.ts tests/normalization-integration.spec.ts tests/synchronization.spec.ts tests/admin-completion.spec.ts --grep desktop admin tables|effective search|administrator edits|board schedule|user suspension",
+  "started_at": "2026-12-03T14:48:08.317Z",
+  "completed_at": "2026-12-03T14:48:58.598Z",
+  "duration_ms": 50280,
+  "exit_code": 0,
+  "passed": 6,
+  "failed": 0,
+  "skipped": 0
+}

@@ -1,0 +1,28 @@
+{
+  "decision": "GO",
+  "date": "2026-12-03",
+  "automated": {
+    "executed": 212,
+    "passed": 212,
+    "failed": 0,
+    "blocked": 0,
+    "not_executed": 0,
+    "denominator": "208 complete regressions +4 live acceptance specs"
+  },
+  "nested_journey_checks": 28,
+  "controlled_groups": 64,
+  "reconciliation": {
+    "samples": 40,
+    "comparisons": 800,
+    "failed": 0
+  },
+  "bugs": {
+    "discovered": 6,
+    "fixed": 6,
+    "open": 0,
+    "P0": 0,
+    "P1": 2,
+    "P2": 1,
+    "P3": 3
+  }
+}

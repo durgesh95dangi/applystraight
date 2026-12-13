@@ -1,0 +1,10 @@
+{
+  "command": "node --experimental-strip-types scripts/verify-sync.mjs",
+  "started_at": "2026-12-04T04:19:23.618Z",
+  "completed_at": "2026-12-04T04:19:37.069Z",
+  "duration_ms": 13450,
+  "exit_code": 0,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0
+}

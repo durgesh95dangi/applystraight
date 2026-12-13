@@ -1,0 +1,17 @@
+flowchart TB
+ ui["Extraction preview or manual job form"]:::ui --> choice{ATS preview or manual?}:::service
+ choice -->|ATS| preview["Actor-bound private extraction preview"]:::service
+ preview --> normalize["Normalize current rule version"]:::service
+ normalize --> ingest["POST ingestion preview"]:::service
+ choice -->|Manual| manual["POST /api/admin/jobs with company and input"]:::service
+ manual --> validate["normalizeManual and duplicate warning"]:::service
+ validate --> store[(Stable job and effective data)]:::db
+ ingest --> store
+ store --> review["Review and publish separately"]:::ui
+ classDef ui fill:#e7f0ff,stroke:#4d7ec4,color:#111;
+ classDef service fill:#f0e8fc,stroke:#8d72ab,color:#111;
+ classDef external fill:#fff0e1,stroke:#bc8650,color:#111;
+ classDef db fill:#e4f3e8,stroke:#62a47c,color:#111;
+ classDef worker fill:#fff4d5,stroke:#c2a45b,color:#111;
+ classDef error fill:#fbe7e7,stroke:#bd6b6b,color:#111;
+ classDef infra fill:#eceff2,stroke:#87929d,color:#111;

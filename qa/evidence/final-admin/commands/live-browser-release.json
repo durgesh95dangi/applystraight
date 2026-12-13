@@ -1,0 +1,10 @@
+{
+  "command": "npm run test:final-admin -- --grep FQA-LIVE",
+  "started_at": "2026-12-02T17:20:31.106Z",
+  "completed_at": "2026-12-02T17:20:56.530Z",
+  "duration_ms": 25424,
+  "exit_code": 1,
+  "passed": 0,
+  "failed": 1,
+  "skipped": 0
+}

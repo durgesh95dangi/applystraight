@@ -1,0 +1,111 @@
+{
+  "scope": "Historical public-company verification; source API responses and private accounts are not copied",
+  "started_at": "2026-12-02T08:39:52.371Z",
+  "completed_at": "2026-12-02T08:40:01.429Z",
+  "companies": [
+    {
+      "name": "Cloudflare",
+      "website": "https://www.cloudflare.com",
+      "careers": "https://www.cloudflare.com/careers/jobs/",
+      "provider": "greenhouse",
+      "board_identifier": "cloudflare",
+      "api_region": "global",
+      "board_url": "https://job-boards.greenhouse.io/cloudflare",
+      "career": {
+        "status": 200,
+        "final_url": "https://www.cloudflare.com/careers/jobs/",
+        "bytes": 167983,
+        "provider_reference": true
+      },
+      "extraction": {
+        "started_at": "2026-12-02T08:39:53.047Z",
+        "completed_at": "2026-12-02T08:39:54.522Z",
+        "http_status": 200,
+        "status": "success",
+        "snapshot_complete": true,
+        "received": 544,
+        "extracted": 544,
+        "skipped": 0,
+        "warnings": []
+      }
+    },
+    {
+      "name": "Spotify",
+      "website": "https://www.spotify.com",
+      "careers": "https://www.lifeatspotify.com/jobs",
+      "provider": "lever",
+      "board_identifier": "spotify",
+      "api_region": "global",
+      "board_url": "https://jobs.lever.co/spotify",
+      "career": {
+        "status": 200,
+        "final_url": "https://www.lifeatspotify.com/jobs",
+        "bytes": 28605,
+        "provider_reference": true
+      },
+      "extraction": {
+        "started_at": "2026-12-02T08:39:55.411Z",
+        "completed_at": "2026-12-02T08:39:58.298Z",
+        "http_status": 200,
+        "status": "success",
+        "snapshot_complete": true,
+        "received": 104,
+        "extracted": 104,
+        "skipped": 0,
+        "warnings": []
+      }
+    },
+    {
+      "name": "Notion",
+      "website": "https://www.notion.com",
+      "careers": "https://www.notion.com/careers",
+      "provider": "ashby",
+      "board_identifier": "notion",
+      "api_region": "global",
+      "board_url": "https://jobs.ashbyhq.com/notion",
+      "career": {
+        "status": 200,
+        "final_url": "https://www.notion.com/careers",
+        "bytes": 277222,
+        "provider_reference": true
+      },
+      "extraction": {
+        "started_at": "2026-12-02T08:39:58.677Z",
+        "completed_at": "2026-12-02T08:39:59.348Z",
+        "http_status": 200,
+        "status": "success",
+        "snapshot_complete": true,
+        "received": 180,
+        "extracted": 180,
+        "skipped": 0,
+        "warnings": []
+      }
+    },
+    {
+      "name": "Prima",
+      "website": "https://www.helloprima.com",
+      "careers": "https://www.helloprima.com/careers/jobs",
+      "provider": "lever",
+      "board_identifier": "prima",
+      "api_region": "eu",
+      "board_url": "https://jobs.eu.lever.co/prima",
+      "career": {
+        "status": 200,
+        "final_url": "https://www.helloprima.com/careers/jobs",
+        "bytes": 223232,
+        "provider_reference": true
+      },
+      "extraction": {
+        "started_at": "2026-12-02T08:39:59.954Z",
+        "completed_at": "2026-12-02T08:40:01.413Z",
+        "http_status": 200,
+        "status": "success",
+        "snapshot_complete": true,
+        "received": 88,
+        "extracted": 88,
+        "skipped": 0,
+        "warnings": []
+      }
+    }
+  ]
+}

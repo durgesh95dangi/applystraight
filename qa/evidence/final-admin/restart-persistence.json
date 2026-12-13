@@ -1,0 +1,75 @@
+{
+  "status": "Passed",
+  "started_at": "2026-12-03T08:07:46.805Z",
+  "completed_at": "2026-12-03T08:08:03.903Z",
+  "restarted": [
+    "main and clean web processes",
+    "main and clean independent workers",
+    "isolated PostgreSQL cluster"
+  ],
+  "before": {
+    "main": {
+      "counts": {
+        "companies": 4,
+        "company_boards": 4,
+        "jobs": 924,
+        "job_locations": 1836,
+        "job_departments": 1296,
+        "job_salary_ranges": 75,
+        "job_effective_values": 924,
+        "job_overrides": 3,
+        "sync_settings": 1,
+        "admin_settings": 1
+      },
+      "sha256": "23a7bcd6b42525b87b836310e6b0ce140851866f6516332d7f745820425baecb"
+    },
+    "clean": {
+      "counts": {
+        "companies": 3,
+        "company_boards": 3,
+        "jobs": 827,
+        "job_locations": 1722,
+        "job_departments": 1110,
+        "job_salary_ranges": 1,
+        "job_effective_values": 827,
+        "job_overrides": 0,
+        "sync_settings": 1,
+        "admin_settings": 1
+      },
+      "sha256": "7006b7238ba9bd4cdfe1fa75df98472daf46888dc628064c499f16625b49ca25"
+    }
+  },
+  "after": {
+    "main": {
+      "counts": {
+        "companies": 4,
+        "company_boards": 4,
+        "jobs": 924,
+        "job_locations": 1836,
+        "job_departments": 1296,
+        "job_salary_ranges": 75,
+        "job_effective_values": 924,
+        "job_overrides": 3,
+        "sync_settings": 1,
+        "admin_settings": 1
+      },
+      "sha256": "23a7bcd6b42525b87b836310e6b0ce140851866f6516332d7f745820425baecb"
+    },
+    "clean": {
+      "counts": {
+        "companies": 3,
+        "company_boards": 3,
+        "jobs": 827,
+        "job_locations": 1722,
+        "job_departments": 1110,
+        "job_salary_ranges": 1,
+        "job_effective_values": 827,
+        "job_overrides": 0,
+        "sync_settings": 1,
+        "admin_settings": 1
+      },
+      "sha256": "7006b7238ba9bd4cdfe1fa75df98472daf46888dc628064c499f16625b49ca25"
+    }
+  },
+  "matched": true
+}

@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/admin.spec.ts tests/auth.spec.ts --grep admin public sign-in|verified user|signs in|registration",
+  "started_at": "2026-12-04T03:40:46.581Z",
+  "completed_at": "2026-12-04T03:41:31.533Z",
+  "duration_ms": 44952,
+  "exit_code": 0,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0
+}

@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/admin-foundation.spec.ts --grep desktop company|desktop bulk|desktop job|all workspaces|admin text contrast|focus revalidation",
+  "started_at": "2026-12-03T08:23:42.621Z",
+  "completed_at": "2026-12-03T08:24:06.205Z",
+  "duration_ms": 23584,
+  "exit_code": 0,
+  "passed": 6,
+  "failed": 0,
+  "skipped": 0
+}

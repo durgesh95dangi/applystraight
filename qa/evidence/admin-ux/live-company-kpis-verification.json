@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "url": "http://127.0.0.1:5175",
+  "company_metrics": {
+    "scraped_jobs": 90,
+    "discovered_24h": 0,
+    "successful_syncs_24h": 0,
+    "failed_syncs_24h": 0
+  },
+  "kpi_to_tabs_gap_px": 24,
+  "business_records": "Read only; no changes"
+}

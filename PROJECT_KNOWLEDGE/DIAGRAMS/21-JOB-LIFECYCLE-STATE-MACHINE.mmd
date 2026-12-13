@@ -1,0 +1,10 @@
+stateDiagram-v2
+ [*] --> Active: accepted source identity
+ Active --> Active: changed or unchanged observation
+ Active --> Missing: absent from confirmed complete snapshot
+ Missing --> Active: observed again
+ Missing --> Closed: configured confirmations and elapsed time, anomaly approval
+ Closed --> Active: same identity reappears
+ note right of Active: Visibility and duplicate suppression remain independent
+ note right of Missing: Failed or partial snapshots cannot advance closure
+ note right of Closed: Saved job references retain stable job ID

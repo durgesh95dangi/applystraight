@@ -1,0 +1,94 @@
+{
+  "date": "2026-12-03",
+  "status": "PASS",
+  "scope": "Desktop admin UI and information hierarchy",
+  "widths": [
+    1280,
+    1440,
+    1920
+  ],
+  "route_views": 23,
+  "screenshots": [
+    "audit.png",
+    "companies.png",
+    "company-details.png",
+    "dashboard.png",
+    "duplicates.png",
+    "employment-rules.png",
+    "freshness.png",
+    "imports.png",
+    "integrations.png",
+    "job-details.png",
+    "jobs.png",
+    "location-rules.png",
+    "monitoring.png",
+    "normalization.png",
+    "playground.png",
+    "provider-details.png",
+    "providers.png",
+    "queue.png",
+    "rules.png",
+    "settings.png",
+    "sync-workers.png",
+    "synchronization.png",
+    "taxonomy.png",
+    "unclassified.png",
+    "users.png"
+  ],
+  "checks": {
+    "regression": {
+      "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/admin-completion.spec.ts tests/synchronization.spec.ts tests/companies.spec.ts tests/job-management.spec.ts tests/ats.spec.ts tests/normalization-integration.spec.ts tests/ingestion.spec.ts --grep desktop|administrator completes|administrator configures|administrator fetches|administrator edits|manual creation.*browser|imported job.*browser|board schedule|CSV preview|monitoring filters|user suspension|administrator imports",
+      "started_at": "2026-12-03T14:45:05.805Z",
+      "completed_at": "2026-12-03T14:47:54.212Z",
+      "duration_ms": 168407,
+      "exit_code": 1,
+      "passed": 62,
+      "failed": 1,
+      "skipped": 0
+    },
+    "targeted_verification": {
+      "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/job-management.spec.ts tests/normalization-integration.spec.ts tests/synchronization.spec.ts tests/admin-completion.spec.ts --grep desktop admin tables|effective search|administrator edits|board schedule|user suspension",
+      "started_at": "2026-12-03T14:48:08.317Z",
+      "completed_at": "2026-12-03T14:48:58.598Z",
+      "duration_ms": 50280,
+      "exit_code": 0,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "final_layout_and_normalization": {
+      "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/normalization-integration.spec.ts --grep desktop admin tables|administrator edits",
+      "started_at": "2026-12-03T14:50:44.589Z",
+      "completed_at": "2026-12-03T14:51:25.638Z",
+      "duration_ms": 41049,
+      "exit_code": 0,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "command": "npm run lint",
+      "started_at": "2026-12-03T14:51:15.100Z",
+      "completed_at": "2026-12-03T14:51:32.111Z",
+      "duration_ms": 17010,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "started_at": "2026-12-03T14:51:15.084Z",
+      "completed_at": "2026-12-03T14:51:28.060Z",
+      "duration_ms": 12975,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "regression_resolution": "The 63-case run passed 62 cases. Its one failure asserted that normalization-version metadata remained in list rows. The assertion now verifies that metadata in the job Normalization detail tab; the updated case and five related cases passed in admin-ui-verification. Final layout and normalization retests passed after the final CSS corrections.",
+  "visual_review": "Reviewed screenshots for table density, section spacing, tab visibility, form layout, text wrapping and details panel layering. Details panel checked with pointer close, Escape and keyboard focus return.",
+  "data_scope": "Disposable test database only; no production or QA business records modified.",
+  "preview_url": "http://127.0.0.1:5175/admin/jobs"
+}

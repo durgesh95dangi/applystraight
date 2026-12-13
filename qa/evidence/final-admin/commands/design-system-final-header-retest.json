@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- tests/intelligence.spec.ts tests/admin-foundation.spec.ts tests/design-system.spec.ts tests/auth-design.spec.ts --grep shared table, token|dashboard and navigation fit|design reference switches|authentication cards follow --reporter=line",
+  "started_at": "2026-12-06T03:11:58.935Z",
+  "completed_at": "2026-12-06T03:12:51.224Z",
+  "duration_ms": 52288,
+  "exit_code": 0,
+  "passed": 7,
+  "failed": 0,
+  "skipped": 1
+}

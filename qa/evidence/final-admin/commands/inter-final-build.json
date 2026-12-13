@@ -1,0 +1,10 @@
+{
+  "command": "npm run build",
+  "started_at": "2026-12-03T09:45:07.156Z",
+  "completed_at": "2026-12-03T09:45:17.602Z",
+  "duration_ms": 10446,
+  "exit_code": 0,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0
+}

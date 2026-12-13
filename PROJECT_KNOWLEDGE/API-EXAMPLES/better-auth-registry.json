@@ -1,0 +1,518 @@
+{
+  "generated_at": "2026-12-06T04:03:38.648Z",
+  "library": "better-auth",
+  "scope": "Installed endpoint registry with enabled email/password and configured Admin role plugin; no database accounts or sessions created",
+  "endpoints": [
+    {
+      "name": "signInSocial",
+      "path": "/sign-in/social",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "callbackOAuth",
+      "path": "/callback/:id",
+      "method": [
+        "GET",
+        "POST"
+      ],
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "getSession",
+      "path": "/get-session",
+      "method": [
+        "GET",
+        "POST"
+      ],
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "signOut",
+      "path": "/sign-out",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "signUpEmail",
+      "path": "/sign-up/email",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "signInEmail",
+      "path": "/sign-in/email",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "resetPassword",
+      "path": "/reset-password",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "verifyPassword",
+      "path": "/verify-password",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "verifyEmail",
+      "path": "/verify-email",
+      "method": "GET",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "sendVerificationEmail",
+      "path": "/send-verification-email",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "changeEmail",
+      "path": "/change-email",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "changePassword",
+      "path": "/change-password",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "setPassword",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "updateSession",
+      "path": "/update-session",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "updateUser",
+      "path": "/update-user",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "deleteUser",
+      "path": "/delete-user",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "requestPasswordReset",
+      "path": "/request-password-reset",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "requestPasswordResetCallback",
+      "path": "/reset-password/:token",
+      "method": "GET",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "listSessions",
+      "path": "/list-sessions",
+      "method": "GET",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "revokeSession",
+      "path": "/revoke-session",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "revokeSessions",
+      "path": "/revoke-sessions",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "revokeOtherSessions",
+      "path": "/revoke-other-sessions",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "linkSocialAccount",
+      "path": "/link-social",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "listUserAccounts",
+      "path": "/list-accounts",
+      "method": "GET",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "deleteUserCallback",
+      "path": "/delete-user/callback",
+      "method": "GET",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "unlinkAccount",
+      "path": "/unlink-account",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "refreshToken",
+      "path": "/refresh-token",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "getAccessToken",
+      "path": "/get-access-token",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "accountInfo",
+      "path": "/account-info",
+      "method": "GET",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "setRole",
+      "path": "/admin/set-role",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "getUser",
+      "path": "/admin/get-user",
+      "method": "GET",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "createUser",
+      "path": "/admin/create-user",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "adminUpdateUser",
+      "path": "/admin/update-user",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "listUsers",
+      "path": "/admin/list-users",
+      "method": "GET",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "listUserSessions",
+      "path": "/admin/list-user-sessions",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "unbanUser",
+      "path": "/admin/unban-user",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "banUser",
+      "path": "/admin/ban-user",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "impersonateUser",
+      "path": "/admin/impersonate-user",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "stopImpersonating",
+      "path": "/admin/stop-impersonating",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "revokeUserSession",
+      "path": "/admin/revoke-user-session",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "revokeUserSessions",
+      "path": "/admin/revoke-user-sessions",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "removeUser",
+      "path": "/admin/remove-user",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "setUserPassword",
+      "path": "/admin/set-user-password",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "userHasPermission",
+      "path": "/admin/has-permission",
+      "method": "POST",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Explicitly blocked by DirectApply dispatch and before hook"
+    },
+    {
+      "name": "ok",
+      "path": "/ok",
+      "method": "GET",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    },
+    {
+      "name": "error",
+      "path": "/error",
+      "method": "GET",
+      "keys": [
+        "path",
+        "options"
+      ],
+      "configuration_dependent": true,
+      "application_policy": "Library registration only; see actual DirectApply config and session/origin requirements"
+    }
+  ]
+}

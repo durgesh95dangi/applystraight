@@ -1,0 +1,20 @@
+flowchart TB
+ form["Company and career URL"]:::ui -->|Hosted board| detect["Validate provider site and region"]:::service
+ form -->|Employer page| inspect["Inspect HTML or JSON for the selected ATS"]:::service
+ inspect -->|Board identified| detect
+ inspect -->|No match| manual["Review URL or use manual setup"]:::ui
+ manual --> detect
+ detect --> test["POST /api/admin/ats/test"]:::service
+ test --> http["Approved public ATS request"]:::external
+ http --> valid{Connection confirmed?}:::service
+ valid -->|No| error["Typed connection error - review config"]:::error
+ valid -->|Yes| receipt["Actor-bound signed receipt"]:::service
+ receipt --> save["Create or update board"]:::db
+ save --> changed["Config changes invalidate connection proof"]:::service
+ classDef ui fill:#e7f0ff,stroke:#4d7ec4,color:#111;
+ classDef service fill:#f0e8fc,stroke:#8d72ab,color:#111;
+ classDef external fill:#fff0e1,stroke:#bc8650,color:#111;
+ classDef db fill:#e4f3e8,stroke:#62a47c,color:#111;
+ classDef worker fill:#fff4d5,stroke:#c2a45b,color:#111;
+ classDef error fill:#fbe7e7,stroke:#bd6b6b,color:#111;
+ classDef infra fill:#eceff2,stroke:#87929d,color:#111;

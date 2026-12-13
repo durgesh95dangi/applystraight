@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "scope": "Company-only recurring scraping and company Sync Now",
+  "regression": {
+    "passed": 25,
+    "latest_suite_passed": 23,
+    "corrected_foundation_rerun_passed": 2,
+    "suite_log": "company-only-regression-final",
+    "rerun_log": "company-only-foundation-final"
+  },
+  "worker_recovery": "PASS: company-only-worker-final",
+  "imports_and_monitoring": "PASS: company-only-import-worker-final",
+  "lint": "PASS: company-only-lint-release",
+  "build": "PASS: company-only-build-release",
+  "live_checks": {
+    "status": "PASS",
+    "url": "http://127.0.0.1:5175",
+    "removed_global_settings_status": 404,
+    "global_pause_removed": true,
+    "company_schedule_available": true,
+    "business_records": "Read only; existing company schedules preserved"
+  },
+  "changes": [
+    "Removed global pause/default interval and public settings endpoint",
+    "Removed legacy board scheduling fallback and board mutations",
+    "Removed bulk scraping/scheduling actions and CSV auto-scraping preferences",
+    "Preserved company schedules, permanent jobs, company KPIs and monitoring"
+  ],
+  "runtime": "Main and QA apps plus schedulers/workers running; enabled company schedules no longer require global activation"
+}

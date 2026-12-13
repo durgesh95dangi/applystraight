@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/synchronization.spec.ts tests/desktop-admin.spec.ts --grep company daily schedules|desktop admin tables",
+  "started_at": "2026-12-04T04:02:39.940Z",
+  "completed_at": "2026-12-04T04:03:44.252Z",
+  "duration_ms": 64312,
+  "exit_code": 1,
+  "passed": 1,
+  "failed": 1,
+  "skipped": 0
+}

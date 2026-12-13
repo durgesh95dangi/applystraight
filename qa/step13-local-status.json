@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-05T14:48:05.681Z",
+  "origin": "http://127.0.0.1:5173",
+  "migration": "job_intelligence_v1",
+  "existing_jobs_after_migration": 51882,
+  "current": {
+    "jobs": 56408,
+    "roles": 374,
+    "skills": 332,
+    "processed_jobs": 3144,
+    "active_workers": 1
+  }
+}

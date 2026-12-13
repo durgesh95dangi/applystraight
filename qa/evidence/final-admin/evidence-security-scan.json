@@ -1,0 +1,9 @@
+{
+  "status": "Passed",
+  "checked_at": "2026-12-03T02:57:41.588Z",
+  "files_checked": 183,
+  "expanded_zip_entries": 3,
+  "private_values_checked": 28,
+  "findings": [],
+  "scope": "Current private QA password/database/worker/secret values and active session tokens; no secret values printed"
+}

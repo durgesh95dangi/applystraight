@@ -1,0 +1,10 @@
+{
+  "command": "npm run test:worker",
+  "started_at": "2026-12-03T02:53:30.813Z",
+  "completed_at": "2026-12-03T02:53:48.573Z",
+  "duration_ms": 17760,
+  "exit_code": 0,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0
+}

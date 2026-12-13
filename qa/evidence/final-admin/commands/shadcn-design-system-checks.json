@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/admin-foundation.spec.ts tests/normalization-integration.spec.ts --grep desktop|admin text contrast|workspaces|focus revalidation|administrator|taxonomy|playground",
+  "started_at": "2026-12-03T09:38:22.155Z",
+  "completed_at": "2026-12-03T09:39:38.708Z",
+  "duration_ms": 76549,
+  "exit_code": 1,
+  "passed": 15,
+  "failed": 2,
+  "skipped": 0
+}

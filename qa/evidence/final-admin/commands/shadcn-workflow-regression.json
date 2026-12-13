@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/companies.spec.ts tests/ats.spec.ts tests/normalization-integration.spec.ts tests/job-management.spec.ts tests/synchronization.spec.ts tests/admin-completion.spec.ts tests/providers.spec.ts tests/ingestion.spec.ts --grep browser|administrator completes|administrator configures|desktop shadcn|schedule, pause",
+  "started_at": "2026-12-03T09:33:27.376Z",
+  "completed_at": "2026-12-03T09:34:35.145Z",
+  "duration_ms": 67773,
+  "exit_code": 1,
+  "passed": 6,
+  "failed": 3,
+  "skipped": 0
+}

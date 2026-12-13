@@ -1,0 +1,56 @@
+[
+  {
+    "id": "FQA-001",
+    "title": "Nullable Ashby isRemote marks otherwise complete Notion snapshots partial",
+    "module": "Ashby extraction",
+    "severity": "P1",
+    "priority": "High",
+    "environment": "Isolated live QA",
+    "preconditions": "Notion posting API available",
+    "steps": [
+      "Retrieve Notion public board",
+      "Run the standard extractor"
+    ],
+    "expected": "Null optional remote indicators remain unavailable; valid complete source snapshot remains complete",
+    "actual": "74 isRemote:null fields generate invalid-value warnings; 180 jobs extracted but snapshot_complete=false",
+    "evidence": "qa/evidence/final-admin/live/baselines.json",
+    "root_cause": "Optional boolean validator rejects null as invalid",
+    "fix": "Accept null as unavailable without inferring remote eligibility",
+    "risk": "Low; retain rejection of non-null non-booleans",
+    "retest": "Pending"
+  },
+  {
+    "id": "FQA-002",
+    "title": "Cloudflare published jobs response exceeds default extraction budget",
+    "module": "Greenhouse extraction",
+    "severity": "P2",
+    "priority": "Medium",
+    "environment": "Isolated live QA",
+    "preconditions": "Cloudflare public board has content-rich response",
+    "steps": [
+      "GET Cloudflare jobs?content=true",
+      "Run standard extraction"
+    ],
+    "expected": "Large supported board can be extracted within explicit safe bounds or limitation is clearly surfaced",
+    "actual": "HTTP 200, 9635412 bytes, rejected by 8 MiB per-response extraction cap",
+    "evidence": "qa/evidence/final-admin/live/baselines.json",
+    "root_cause": "Current default per-page ceiling below real provider board size",
+    "fix": "Raise bounded extraction ceiling to 16 MiB while retaining 32 MiB aggregate and all timeout/record/host safeguards",
+    "risk": "Memory increase bounded to 16 MiB per response; performance and oversize rejection retest required",
+    "retest": "Pending"
+  },
+  {
+    "id": "FQA-004",
+    "title": "Ambiguous state suffix MA is misread as country Morocco",
+    "severity": "P2",
+    "priority": "Medium",
+    "module": "Location normalization",
+    "steps": [
+      "Normalize Boston, MA from a real Spotify posting"
+    ],
+    "expected": "Do not guess Morocco from an ambiguous US-state suffix; retain unknown/review unless a curated alias or structured country disambiguates",
+    "actual": "country_code MA, Morocco",
+    "fix": "Treat ambiguous two-part locality/state codes conservatively; retain explicit countries and curated city rules",
+    "retest": "Pending regression and source/database/UI reconciliation"
+  }
+]

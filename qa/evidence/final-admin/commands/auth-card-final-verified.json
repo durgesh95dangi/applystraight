@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/auth.spec.ts tests/auth-design.spec.ts tests/admin.spec.ts",
+  "started_at": "2026-12-03T09:56:37.310Z",
+  "completed_at": "2026-12-03T09:57:29.386Z",
+  "duration_ms": 52075,
+  "exit_code": 0,
+  "passed": 10,
+  "failed": 0,
+  "skipped": 0
+}

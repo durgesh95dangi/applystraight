@@ -1,0 +1,10 @@
+{
+  "command": "node scripts/step16-regression.mjs",
+  "started_at": "2026-12-06T03:36:27.770Z",
+  "completed_at": "2026-12-06T03:51:41.970Z",
+  "duration_ms": 914199,
+  "exit_code": 1,
+  "passed": 263,
+  "failed": 2,
+  "skipped": 9
+}

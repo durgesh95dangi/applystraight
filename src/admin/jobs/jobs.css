@@ -1,0 +1,488 @@
+@reference "../../theme.css";
+.job-views {
+  @apply flex;
+  @apply flex-wrap;
+  gap: var(--dimension-25) var(--dimension-21);
+  margin: var(--dimension-38) 0 var(--dimension-8);
+  border-bottom: var(--dimension-3) solid var(--adm-border);
+}
+.job-views a {
+  display: inline-flex;
+  @apply items-center;
+  min-height: var(--dimension-26);
+  padding: var(--dimension-9) var(--dimension-25);
+  margin-bottom: var(--dimension-4);
+  border: 0;
+  border-bottom: var(--dimension-1) solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--adm-muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  font-weight: var(--weight-500);
+  white-space: nowrap;
+  transition:
+    color var(--dimension-136) var(--ease-hover),
+    border-color var(--dimension-136) var(--ease-hover);
+}
+.job-views a:hover {
+  background: transparent;
+  color: var(--adm-text);
+}
+.job-views a[aria-current="page"] {
+  background: transparent;
+  color: var(--adm-accent);
+  border-bottom-color: var(--adm-accent);
+  font-weight: var(--weight-600);
+}
+.job-counts {
+  @apply grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--dimension-93), 1fr));
+  gap: var(--dimension-9);
+  margin: var(--dimension-48) 0;
+}
+.job-counts a {
+  padding: var(--dimension-19);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-68);
+  background: var(--adm-surface);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+}
+.job-counts strong {
+  display: block;
+  font-size: var(--font-size-h3);
+  line-height: var(--line-height-h3);
+  letter-spacing: var(--letter-spacing-h3);
+  margin-top: var(--dimension-31);
+}
+.job-field-grid {
+  @apply grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--dimension-138), 1fr));
+  gap: var(--dimension-38);
+  align-items: start;
+}
+.job-editor {
+  @apply grid;
+  gap: var(--dimension-20);
+}
+.job-editor label,
+.job-field-grid label,
+.job-company-choice label {
+  @apply grid;
+  gap: var(--dimension-15);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  color: var(--adm-text);
+  align-content: start;
+}
+.job-table {
+  min-width: var(--dimension-139);
+}
+.job-table td {
+  min-width: var(--dimension-97);
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.job-table td:first-child {
+  min-width: var(--dimension-26);
+}
+.job-table td:nth-child(2) {
+  min-width: var(--dimension-81);
+}
+.job-table td:nth-child(8) {
+  min-width: var(--dimension-81);
+}
+.job-editor input,
+.job-editor select,
+.job-editor textarea,
+.job-field-grid input,
+.job-field-grid select,
+.job-company-choice input,
+.job-company-choice select {
+  width: 100%;
+  padding: var(--dimension-62);
+  border: var(--dimension-3) solid var(--adm-border);
+  background: var(--adm-surface);
+  color: var(--adm-text);
+  border-radius: var(--shape-41);
+  min-height: var(--dimension-100);
+}
+.job-editor textarea {
+  resize: vertical;
+}
+.job-company-choice {
+  min-width: 0;
+  @apply grid;
+  gap: var(--dimension-15);
+}
+.job-company-choice small,
+.job-editor small {
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+  color: var(--adm-muted);
+}
+.job-editor fieldset {
+  border: var(--dimension-3) solid var(--adm-border);
+  padding: var(--dimension-48);
+  border-radius: var(--shape-68);
+}
+.job-editor legend {
+  padding: 0 var(--dimension-31);
+  font-weight: var(--weight-600);
+}
+.job-repeat-row {
+  @apply grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--dimension-33), 1fr));
+  gap: var(--dimension-24);
+  border-bottom: var(--dimension-3) solid var(--adm-border);
+  padding: var(--dimension-24) 0;
+  margin-bottom: var(--dimension-24);
+  align-items: end;
+}
+.job-bulk {
+  @apply flex;
+  gap: var(--dimension-24);
+  @apply items-center;
+  @apply flex-wrap;
+  padding: var(--dimension-19) 0;
+}
+.job-notice {
+  margin: var(--dimension-38) 0;
+  padding: var(--dimension-19);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-68);
+}
+.job-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: var(--dimension-104);
+  overflow: auto;
+  background: var(--adm-bg);
+  padding: var(--dimension-38);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+}
+.job-description {
+  line-height: var(--line-height-spacious);
+  overflow-wrap: anywhere;
+}
+.job-description h1,
+.job-description h2,
+.job-description h3 {
+  font-weight: var(--weight-650);
+  margin: var(--dimension-38) 0 var(--dimension-9);
+}
+.job-description ul {
+  list-style: disc;
+  padding-left: var(--dimension-8);
+}
+.job-description ol {
+  list-style: decimal;
+  padding-left: var(--dimension-8);
+}
+.job-description a {
+  color: var(--adm-accent);
+  text-decoration: underline;
+}
+.job-description table {
+  display: block;
+  overflow: auto;
+  max-width: 100%;
+}
+.job-description p {
+  margin: var(--dimension-9) 0;
+}
+.job-detail-tabs {
+  @apply flex;
+  gap: var(--dimension-42);
+  @apply flex-wrap;
+  margin: var(--dimension-48) 0;
+}
+.job-detail-tabs button {
+  padding: var(--dimension-62) var(--dimension-24);
+  border-bottom: var(--dimension-1) solid transparent;
+}
+.job-detail-tabs button[aria-selected="true"] {
+  border-color: var(--adm-accent);
+  font-weight: var(--weight-600);
+}
+.job-comparison {
+  width: 100%;
+  border-collapse: collapse;
+}
+.job-comparison th,
+.job-comparison td {
+  padding: var(--dimension-24);
+  border: var(--dimension-3) solid var(--adm-border);
+  vertical-align: top;
+  max-width: var(--dimension-72);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.job-comparison tr[data-different="true"] {
+  background: var(--adm-bg);
+}
+.job-summary {
+  @apply flex;
+  gap: var(--dimension-19);
+  @apply flex-wrap;
+  @apply items-center;
+  margin: var(--dimension-19) 0;
+}
+.job-issues {
+  @apply grid;
+  gap: var(--dimension-24);
+}
+.job-issue {
+  border-left: var(--dimension-2) solid var(--adm-border);
+  padding: var(--dimension-19);
+}
+.job-issue[data-severity="blocking"] {
+  border-color: var(--adm-danger);
+}
+.job-details dl {
+  @apply grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--dimension-114), 1fr));
+  gap: var(--dimension-48);
+}
+.job-details dt {
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+  color: var(--adm-muted);
+  margin-bottom: var(--dimension-46);
+}
+.job-details dd {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.job-filters details {
+  margin: var(--dimension-19) 0;
+}
+.job-filters summary {
+  cursor: pointer;
+  font-weight: var(--weight-600);
+  padding: var(--dimension-9) 0;
+}
+.job-row-actions {
+  @apply flex;
+  gap: var(--dimension-9);
+  @apply flex-wrap;
+  min-width: var(--dimension-97);
+}
+.job-identity {
+  @apply flex;
+  gap: var(--dimension-9);
+  @apply items-center;
+}
+.job-result-list {
+  max-height: var(--dimension-140);
+  overflow: auto;
+}
+.job-pagination {
+  @apply flex;
+  gap: var(--dimension-24);
+  @apply items-center;
+  @apply flex-wrap;
+  margin: var(--dimension-38) 0;
+}
+.job-sticky-actions {
+  @apply flex;
+  gap: var(--dimension-24);
+  @apply flex-wrap;
+  margin: var(--dimension-21) 0;
+}
+.job-effective-preview {
+  @apply grid;
+  gap: var(--dimension-19);
+  margin-top: var(--dimension-48);
+}
+.job-warning {
+  border-left: var(--dimension-2) solid var(--status-warning);
+  padding: var(--dimension-19);
+  background: var(--adm-bg);
+}
+.job-row-issues {
+  margin: var(--dimension-9) 0;
+  font-size: var(--font-size-caption);
+  color: var(--adm-muted);
+}
+.job-row-issues > li[data-severity="blocking"] {
+  color: var(--adm-danger);
+}
+.job-row-review {
+  margin-top: var(--dimension-9);
+}
+/* Review checklist at the top of a job: what's flagged, then publish. */
+.job-review {
+  margin: var(--dimension-38) 0;
+  padding: var(--dimension-21);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-68);
+  background: var(--card);
+}
+.job-review-head h2 {
+  font-size: var(--font-size-h3, var(--font-size-body));
+  font-weight: var(--weight-700);
+}
+.job-review-head p,
+.job-review-hint {
+  color: var(--adm-muted);
+  font-size: var(--font-size-caption);
+}
+.job-review-steps {
+  @apply grid;
+  gap: var(--dimension-19);
+  margin-top: var(--dimension-19);
+}
+.job-review-steps > li {
+  @apply grid;
+  gap: var(--dimension-9);
+  padding-left: var(--dimension-19);
+  border-left: var(--dimension-2) solid var(--adm-border);
+}
+.job-review-steps > li[data-done="true"] {
+  border-color: var(--primary);
+}
+.job-review-steps h3 {
+  font-weight: var(--weight-700);
+}
+.job-review-steps > li > [data-slot="button"] {
+  justify-self: start;
+}
+.job-review-issues {
+  @apply grid;
+  gap: var(--dimension-9);
+}
+.job-review-issues > li {
+  @apply grid;
+  gap: var(--dimension-2);
+  padding: var(--dimension-9) var(--dimension-19);
+  border-left: var(--dimension-2) solid var(--status-warning);
+  background: var(--adm-bg);
+}
+.job-review-issues > li[data-severity="blocking"] {
+  border-color: var(--adm-danger);
+}
+.job-review-chip {
+  justify-self: start;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-700);
+  color: var(--adm-muted);
+}
+.job-review-issues > li[data-severity="blocking"] .job-review-chip {
+  color: var(--adm-danger);
+}
+@media (max-width: 640px) {
+  .job-field-grid {
+    grid-template-columns: 1fr;
+  }
+  .job-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .job-comparison th,
+  .job-comparison td {
+    min-width: var(--dimension-138);
+  }
+  .job-views a {
+    font-size: var(--font-size-caption);
+    line-height: var(--line-height-caption);
+    letter-spacing: var(--letter-spacing-caption);
+  }
+  .job-editor fieldset {
+    padding: var(--dimension-24);
+  }
+}
+
+/* Needs review / Drafts: why drafts are held (same rules as auto-publish). */
+.held-summary {
+  @apply grid;
+  gap: var(--dimension-15);
+  margin: var(--dimension-38) 0 0;
+  padding: var(--dimension-19) var(--dimension-25);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-68);
+  background: var(--adm-surface);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.held-summary-head {
+  @apply flex flex-wrap items-baseline;
+  gap: var(--dimension-9) var(--dimension-25);
+}
+.held-summary-head span {
+  color: var(--adm-muted);
+}
+.held-summary-list {
+  @apply flex flex-wrap;
+  gap: var(--dimension-9);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.held-summary-list a,
+.held-summary-list span {
+  display: inline-flex;
+  @apply items-center;
+  gap: var(--dimension-9);
+  padding: var(--dimension-9) var(--dimension-19);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-68);
+  color: var(--adm-text);
+}
+.held-summary-list a:hover {
+  border-color: var(--adm-accent);
+  color: var(--adm-accent);
+}
+.held-summary-list b {
+  font-variant-numeric: tabular-nums;
+}
+.held-summary-empty {
+  margin: 0;
+  color: var(--adm-muted);
+}
+
+/* Jobs table: one line per fact so a row stays about three lines tall. */
+.adm-theme .cmp-table.job-table th {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.adm-theme .cmp-table.job-table td {
+  overflow-wrap: break-word;
+}
+.adm-theme .cmp-table.job-table th:first-child {
+  width: 27%;
+}
+.adm-theme .cmp-table.job-table th:nth-child(2) {
+  width: 13%;
+}
+.adm-theme .cmp-table.job-table th:nth-child(3),
+.adm-theme .cmp-table.job-table th:nth-child(4) {
+  width: 9%;
+}
+.job-table td small {
+  display: block;
+  margin-top: var(--dimension-9);
+  color: var(--adm-muted);
+}
+.job-quality-line {
+  display: block;
+  white-space: nowrap;
+}
+.job-quality-line .adm-text-link {
+  display: inline;
+}
+.job-row-issue {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: var(--dimension-9);
+  color: var(--adm-muted);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+}

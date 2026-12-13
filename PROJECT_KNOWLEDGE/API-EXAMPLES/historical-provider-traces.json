@@ -1,0 +1,1083 @@
+{
+  "scope": "Historical public job field-level comparisons; not a new live replay. Raw original provider bodies were not copied. Original QA controlled overrides can intentionally differ from source values.",
+  "started_at": "2026-12-03T02:45:43.614Z",
+  "completed_at": "2026-12-03T02:46:25.346Z",
+  "samples": [
+    {
+      "company": "Cloudflare",
+      "provider": "greenhouse",
+      "external_id": "7309174",
+      "fields": [
+        {
+          "field": "external_identity",
+          "source": "7309174",
+          "extracted": "7309174",
+          "normalized": "7309174",
+          "database": "7309174",
+          "displayed": "7309174",
+          "pass": true,
+          "reason": "Official source identity preserved"
+        },
+        {
+          "field": "original_title",
+          "source": "Software Engineer (Threat Intelligence), Cloudforce One",
+          "extracted": "Software Engineer (Threat Intelligence), Cloudforce One",
+          "normalized": "Software Engineer (Threat Intelligence), Cloudforce One",
+          "database": "Software Engineer (Threat Intelligence), Cloudforce One",
+          "displayed": "Software Engineer (Threat Intelligence), Cloudforce One",
+          "pass": true,
+          "reason": "Original source title independent of effective corrections"
+        },
+        {
+          "field": "effective_title",
+          "source": "Software Engineer (Threat Intelligence), Cloudforce One",
+          "extracted": "Software Engineer (Threat Intelligence), Cloudforce One",
+          "normalized": "Software Engineer (Threat Intelligence), Cloudforce One",
+          "database": "QA reviewed QA reviewed QA reviewed Software Engineer (Threat Intelligence), Cloudforce One",
+          "displayed": "QA reviewed QA reviewed QA reviewed Software Engineer (Threat Intelligence), Cloudforce One",
+          "pass": true,
+          "reason": "Explicit administrator correction preserved"
+        },
+        {
+          "field": "application_url",
+          "source": "https://boards.greenhouse.io/cloudflare/jobs/7309174?gh_jid=7309174",
+          "extracted": "https://boards.greenhouse.io/cloudflare/jobs/7309174?gh_jid=7309174",
+          "normalized": "https://boards.greenhouse.io/cloudflare/jobs/7309174?gh_jid=7309174",
+          "database": "https://boards.greenhouse.io/cloudflare/jobs/7309174?gh_jid=7309174",
+          "displayed": "https://boards.greenhouse.io/cloudflare/jobs/7309174?gh_jid=7309174",
+          "pass": true,
+          "reason": "Source application URL remains unchanged"
+        },
+        {
+          "field": "normalized_role_id",
+          "source": null,
+          "extracted": null,
+          "normalized": "software-engineer",
+          "database": "software-engineer",
+          "displayed": "software-engineer",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "job_category_id",
+          "source": null,
+          "extracted": null,
+          "normalized": "engineering",
+          "database": "engineering",
+          "displayed": "engineering",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "seniority_level",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "workplace_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "hybrid",
+          "database": "hybrid",
+          "displayed": "hybrid",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "remote_eligibility",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "employment_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "contract_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "working_hours_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "source_published_at",
+          "source": "2026-11-09T19:03:42-05:00",
+          "extracted": "2025-10-09T15:20:57.000Z",
+          "normalized": "2025-10-09T15:20:57.000Z",
+          "database": "2025-10-09T15:20:57.000Z",
+          "displayed": "2025-10-09T15:20:57.000Z",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "source_updated_at",
+          "source": "2026-11-09T19:03:42-05:00",
+          "extracted": "2026-11-10T00:03:42.000Z",
+          "normalized": "2026-11-10T00:03:42.000Z",
+          "database": "2026-11-10T00:03:42.000Z",
+          "displayed": "2026-11-10T00:03:42.000Z",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "normalization_version",
+          "source": null,
+          "extracted": null,
+          "normalized": "1.0.0:1",
+          "database": "1.0.0:1",
+          "displayed": "1.0.0:1",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "locations",
+          "source": {
+            "name": "Hybrid"
+          },
+          "extracted": null,
+          "normalized": [
+            {
+              "original_location": "Hybrid",
+              "city": null,
+              "state_or_region": null,
+              "country": null,
+              "country_code": null,
+              "location_type": "remote",
+              "normalization_status": "normalized"
+            },
+            {
+              "original_location": "Austin, TX, United States",
+              "city": null,
+              "state_or_region": null,
+              "country": "United States of America",
+              "country_code": "US",
+              "location_type": "unknown",
+              "normalization_status": "needs_review"
+            },
+            {
+              "original_location": "London, United Kingdom",
+              "city": "London",
+              "state_or_region": "England",
+              "country": "United Kingdom",
+              "country_code": "GB",
+              "location_type": "city",
+              "normalization_status": "normalized"
+            },
+            {
+              "original_location": "New York, New York, United States",
+              "city": null,
+              "state_or_region": null,
+              "country": "United States of America",
+              "country_code": "US",
+              "location_type": "unknown",
+              "normalization_status": "needs_review"
+            },
+            {
+              "original_location": "San Francisco, CA, United States",
+              "city": "San Francisco",
+              "state_or_region": "California",
+              "country": "United States of America",
+              "country_code": "US",
+              "location_type": "city",
+              "normalization_status": "normalized"
+            }
+          ],
+          "database": [
+            {
+              "city": null,
+              "country": null,
+              "country_code": null,
+              "location_type": "remote",
+              "state_or_region": null,
+              "original_location": "Hybrid",
+              "normalization_status": "normalized"
+            },
+            {
+              "city": "London",
+              "country": "United Kingdom",
+              "country_code": "GB",
+              "location_type": "city",
+              "state_or_region": "England",
+              "original_location": "London, United Kingdom",
+              "normalization_status": "normalized"
+            },
+            {
+              "city": null,
+              "country": "United States of America",
+              "country_code": "US",
+              "location_type": "unknown",
+              "state_or_region": null,
+              "original_location": "New York, New York, United States",
+              "normalization_status": "needs_review"
+            },
+            {
+              "city": "San Francisco",
+              "country": "United States of America",
+              "country_code": "US",
+              "location_type": "city",
+              "state_or_region": "California",
+              "original_location": "San Francisco, CA, United States",
+              "normalization_status": "normalized"
+            },
+            {
+              "city": null,
+              "country": "United States of America",
+              "country_code": "US",
+              "location_type": "unknown",
+              "state_or_region": null,
+              "original_location": "Austin, TX, United States",
+              "normalization_status": "needs_review"
+            }
+          ],
+          "displayed": "[\n  {\n    \"city\": null,\n    \"country\": null,\n    \"country_code\": null,\n    \"location_type\": \"remote\",\n    \"state_or_region\": null,\n    \"original_location\": \"Hybrid\",\n    \"normalization_status\": \"normalized\"\n  },\n  {\n    \"city\": \"London\",\n    \"country\": \"United Kingdom\",\n    \"country_code\": \"GB\",\n    \"location_type\": \"city\",\n    \"state_or_region\": \"England\",\n    \"original_location\": \"London, United Kingdom\",\n    \"normalization_status\": \"normalized\"\n  },\n  {\n    \"city\": null,\n    \"country\": \"United States of America\",\n    \"country_code\": \"US\",\n    \"location_type\": \"unknown\",\n    \"state_or_region\": null,\n    \"original_location\": \"New York, New York, United States\",\n    \"normalization_status\": \"needs_review\"\n  },\n  {\n    \"city\": \"San Francisco\",\n    \"country\": \"United States of America\",\n    \"country_code\": \"US\",\n    \"location_type\": \"city\",\n    \"state_or_region\": \"California\",\n    \"original_location\": \"San Francisco, CA, United States\",\n    \"normalization_status\": \"normalized\"\n  },\n  {\n    \"city\": null,\n    \"country\": \"United States of America\",\n    \"country_code\": \"US\",\n    \"location_type\": \"unknown\",\n    \"state_or_region\": null,\n    \"original_location\": \"Austin, TX, United States\",\n    \"normalization_status\": \"needs_review\"\n  }\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "departments_normalized",
+          "source": null,
+          "extracted": null,
+          "normalized": [
+            "Security"
+          ],
+          "database": [
+            "Security"
+          ],
+          "displayed": "[\n  \"Security\"\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "teams_normalized",
+          "source": null,
+          "extracted": null,
+          "normalized": [],
+          "database": [],
+          "displayed": "[]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "salary_ranges",
+          "source": null,
+          "extracted": null,
+          "normalized": [],
+          "database": [],
+          "displayed": "[]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "description_sanitization",
+          "source": {
+            "sha256": "258805fb0d78f4ff2782dfb1e8a75cf412357fec878424be24311028c478df8b",
+            "length": 14541
+          },
+          "extracted": {
+            "sha256": "258805fb0d78f4ff2782dfb1e8a75cf412357fec878424be24311028c478df8b"
+          },
+          "normalized": {
+            "sha256": "57b4d685453113d763fc2dea11861b14de2c8741558e99888ea2ce98d87dfe58"
+          },
+          "database": {
+            "sha256": "57b4d685453113d763fc2dea11861b14de2c8741558e99888ea2ce98d87dfe58"
+          },
+          "displayed": "Description tab available",
+          "pass": true,
+          "reason": "Parser allowlist removes unsafe markup"
+        }
+      ]
+    },
+    {
+      "company": "Notion",
+      "provider": "ashby",
+      "external_id": "6597b600-7781-46e6-b70a-a9af4fb2b61b",
+      "fields": [
+        {
+          "field": "external_identity",
+          "source": "6597b600-7781-46e6-b70a-a9af4fb2b61b",
+          "extracted": "6597b600-7781-46e6-b70a-a9af4fb2b61b",
+          "normalized": "6597b600-7781-46e6-b70a-a9af4fb2b61b",
+          "database": "6597b600-7781-46e6-b70a-a9af4fb2b61b",
+          "displayed": "6597b600-7781-46e6-b70a-a9af4fb2b61b",
+          "pass": true,
+          "reason": "Official source identity preserved"
+        },
+        {
+          "field": "original_title",
+          "source": "People Analytics Lead - Recruiting",
+          "extracted": "People Analytics Lead - Recruiting",
+          "normalized": "People Analytics Lead - Recruiting",
+          "database": "People Analytics Lead - Recruiting",
+          "displayed": "People Analytics Lead - Recruiting",
+          "pass": true,
+          "reason": "Original source title independent of effective corrections"
+        },
+        {
+          "field": "effective_title",
+          "source": "People Analytics Lead - Recruiting",
+          "extracted": "People Analytics Lead - Recruiting",
+          "normalized": "People Analytics Lead - Recruiting",
+          "database": "People Analytics Lead - Recruiting",
+          "displayed": "People Analytics Lead - Recruiting",
+          "pass": true,
+          "reason": "Deterministic title normalization"
+        },
+        {
+          "field": "application_url",
+          "source": "https://jobs.ashbyhq.com/notion/6597b600-7781-46e6-b70a-a9af4fb2b61b/application",
+          "extracted": "https://jobs.ashbyhq.com/notion/6597b600-7781-46e6-b70a-a9af4fb2b61b/application",
+          "normalized": "https://jobs.ashbyhq.com/notion/6597b600-7781-46e6-b70a-a9af4fb2b61b/application",
+          "database": "https://jobs.ashbyhq.com/notion/6597b600-7781-46e6-b70a-a9af4fb2b61b/application",
+          "displayed": "https://jobs.ashbyhq.com/notion/6597b600-7781-46e6-b70a-a9af4fb2b61b/application",
+          "pass": true,
+          "reason": "Source application URL remains unchanged"
+        },
+        {
+          "field": "normalized_role_id",
+          "source": null,
+          "extracted": null,
+          "normalized": null,
+          "database": null,
+          "displayed": null,
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "job_category_id",
+          "source": null,
+          "extracted": null,
+          "normalized": "unclassified",
+          "database": "unclassified",
+          "displayed": "unclassified",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "seniority_level",
+          "source": null,
+          "extracted": null,
+          "normalized": "lead",
+          "database": "lead",
+          "displayed": "lead",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "workplace_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "hybrid",
+          "database": "hybrid",
+          "displayed": "hybrid",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "remote_eligibility",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "employment_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "full_time",
+          "database": "full_time",
+          "displayed": "full_time",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "contract_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "working_hours_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "full_time",
+          "database": "full_time",
+          "displayed": "full_time",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "source_published_at",
+          "source": "2026-06-11T16:29:05.380+00:00",
+          "extracted": "2026-06-11T16:29:05.380Z",
+          "normalized": "2026-06-11T16:29:05.380Z",
+          "database": "2026-06-11T16:29:05.380Z",
+          "displayed": "2026-06-11T16:29:05.380Z",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "source_updated_at",
+          "source": "2026-06-11T16:29:05.380+00:00",
+          "extracted": null,
+          "normalized": null,
+          "database": null,
+          "displayed": null,
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "normalization_version",
+          "source": null,
+          "extracted": null,
+          "normalized": "1.0.0:1",
+          "database": "1.0.0:1",
+          "displayed": "1.0.0:1",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "locations",
+          "source": "New York, New York",
+          "extracted": null,
+          "normalized": [
+            {
+              "original_location": "New York, New York",
+              "city": "New York",
+              "state_or_region": "New York",
+              "country": "United States of America",
+              "country_code": "US",
+              "location_type": "city",
+              "normalization_status": "normalized"
+            }
+          ],
+          "database": [
+            {
+              "city": "New York",
+              "country": "United States of America",
+              "country_code": "US",
+              "location_type": "city",
+              "state_or_region": "New York",
+              "original_location": "New York, New York",
+              "normalization_status": "normalized"
+            }
+          ],
+          "displayed": "[\n  {\n    \"city\": \"New York\",\n    \"country\": \"United States of America\",\n    \"country_code\": \"US\",\n    \"location_type\": \"city\",\n    \"state_or_region\": \"New York\",\n    \"original_location\": \"New York, New York\",\n    \"normalization_status\": \"normalized\"\n  }\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "departments_normalized",
+          "source": "People",
+          "extracted": null,
+          "normalized": [
+            "People"
+          ],
+          "database": [
+            "People"
+          ],
+          "displayed": "[\n  \"People\"\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "teams_normalized",
+          "source": "People",
+          "extracted": null,
+          "normalized": [
+            "People"
+          ],
+          "database": [
+            "People"
+          ],
+          "displayed": "[\n  \"People\"\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "salary_ranges",
+          "source": {
+            "compensationTiers": [],
+            "summaryComponents": [],
+            "compensationTierSummary": null,
+            "scrapeableCompensationSalarySummary": null
+          },
+          "extracted": null,
+          "normalized": [],
+          "database": [],
+          "displayed": "[]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "description_sanitization",
+          "source": {
+            "sha256": "448fdc89d4ecbc4f016320d41cb8fb3ca0b776214a84480c095e31ab8e139893",
+            "length": 9297
+          },
+          "extracted": {
+            "sha256": "32e3d8045232de83e6306e68e06e8affff293af7d944a3c9e4b47ccd7889e3ce"
+          },
+          "normalized": {
+            "sha256": "32e3d8045232de83e6306e68e06e8affff293af7d944a3c9e4b47ccd7889e3ce"
+          },
+          "database": {
+            "sha256": "32e3d8045232de83e6306e68e06e8affff293af7d944a3c9e4b47ccd7889e3ce"
+          },
+          "displayed": "Description tab available",
+          "pass": true,
+          "reason": "Parser allowlist removes unsafe markup"
+        }
+      ]
+    },
+    {
+      "company": "Prima",
+      "provider": "lever",
+      "external_id": "a4a516bf-3bfe-4e59-96e3-60d877736a70",
+      "fields": [
+        {
+          "field": "external_identity",
+          "source": "a4a516bf-3bfe-4e59-96e3-60d877736a70",
+          "extracted": "a4a516bf-3bfe-4e59-96e3-60d877736a70",
+          "normalized": "a4a516bf-3bfe-4e59-96e3-60d877736a70",
+          "database": "a4a516bf-3bfe-4e59-96e3-60d877736a70",
+          "displayed": "a4a516bf-3bfe-4e59-96e3-60d877736a70",
+          "pass": true,
+          "reason": "Official source identity preserved"
+        },
+        {
+          "field": "original_title",
+          "source": "Talent Acquisition Partner",
+          "extracted": "Talent Acquisition Partner",
+          "normalized": "Talent Acquisition Partner",
+          "database": "Talent Acquisition Partner",
+          "displayed": "Talent Acquisition Partner",
+          "pass": true,
+          "reason": "Original source title independent of effective corrections"
+        },
+        {
+          "field": "effective_title",
+          "source": "Talent Acquisition Partner",
+          "extracted": "Talent Acquisition Partner",
+          "normalized": "Talent Acquisition Partner",
+          "database": "Talent Acquisition Partner",
+          "displayed": "Talent Acquisition Partner",
+          "pass": true,
+          "reason": "Deterministic title normalization"
+        },
+        {
+          "field": "application_url",
+          "source": "https://jobs.eu.lever.co/prima/a4a516bf-3bfe-4e59-96e3-60d877736a70/apply",
+          "extracted": "https://jobs.eu.lever.co/prima/a4a516bf-3bfe-4e59-96e3-60d877736a70/apply",
+          "normalized": "https://jobs.eu.lever.co/prima/a4a516bf-3bfe-4e59-96e3-60d877736a70/apply",
+          "database": "https://jobs.eu.lever.co/prima/a4a516bf-3bfe-4e59-96e3-60d877736a70/apply",
+          "displayed": "https://jobs.eu.lever.co/prima/a4a516bf-3bfe-4e59-96e3-60d877736a70/apply",
+          "pass": true,
+          "reason": "Source application URL remains unchanged"
+        },
+        {
+          "field": "normalized_role_id",
+          "source": null,
+          "extracted": null,
+          "normalized": "talent-acquisition-specialist",
+          "database": "talent-acquisition-specialist",
+          "displayed": "talent-acquisition-specialist",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "job_category_id",
+          "source": null,
+          "extracted": null,
+          "normalized": "hr",
+          "database": "hr",
+          "displayed": "hr",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "seniority_level",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "workplace_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "hybrid",
+          "database": "hybrid",
+          "displayed": "hybrid",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "remote_eligibility",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "employment_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "contract_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "permanent",
+          "database": "permanent",
+          "displayed": "permanent",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "working_hours_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "source_published_at",
+          "source": null,
+          "extracted": null,
+          "normalized": null,
+          "database": null,
+          "displayed": null,
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "source_updated_at",
+          "source": null,
+          "extracted": null,
+          "normalized": null,
+          "database": null,
+          "displayed": null,
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "normalization_version",
+          "source": null,
+          "extracted": null,
+          "normalized": "1.0.0:1",
+          "database": "1.0.0:1",
+          "displayed": "1.0.0:1",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "locations",
+          "source": [
+            "Milan"
+          ],
+          "extracted": null,
+          "normalized": [
+            {
+              "original_location": "Milan",
+              "city": null,
+              "state_or_region": null,
+              "country": "Italy",
+              "country_code": "IT",
+              "location_type": "unknown",
+              "normalization_status": "needs_review"
+            }
+          ],
+          "database": [
+            {
+              "city": null,
+              "country": "Italy",
+              "country_code": "IT",
+              "location_type": "unknown",
+              "state_or_region": null,
+              "original_location": "Milan",
+              "normalization_status": "needs_review"
+            }
+          ],
+          "displayed": "[\n  {\n    \"city\": null,\n    \"country\": \"Italy\",\n    \"country_code\": \"IT\",\n    \"location_type\": \"unknown\",\n    \"state_or_region\": null,\n    \"original_location\": \"Milan\",\n    \"normalization_status\": \"needs_review\"\n  }\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "departments_normalized",
+          "source": "People",
+          "extracted": null,
+          "normalized": [
+            "People"
+          ],
+          "database": [
+            "People"
+          ],
+          "displayed": "[\n  \"People\"\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "teams_normalized",
+          "source": "People",
+          "extracted": null,
+          "normalized": [
+            "People Global"
+          ],
+          "database": [
+            "People Global"
+          ],
+          "displayed": "[\n  \"People Global\"\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "salary_ranges",
+          "source": {
+            "max": 33000,
+            "min": 26000,
+            "currency": "EUR",
+            "interval": "per-year-salary"
+          },
+          "extracted": null,
+          "normalized": [
+            {
+              "max": 33000,
+              "min": 26000,
+              "period": "annual",
+              "currency": "EUR",
+              "location": null
+            }
+          ],
+          "database": [
+            {
+              "max": 33000,
+              "min": 26000,
+              "period": "annual",
+              "currency": "EUR",
+              "location": null
+            }
+          ],
+          "displayed": "[\n  {\n    \"max\": 33000,\n    \"min\": 26000,\n    \"period\": \"annual\",\n    \"currency\": \"EUR\",\n    \"location\": null\n  }\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "description_sanitization",
+          "source": {
+            "sha256": "96922dd4c3b1f0c2f9cb36b6f6904f577c5e2585e1cfc4d3f5663778399bac6d",
+            "length": 1603
+          },
+          "extracted": {
+            "sha256": "8de8e99e59297a0c65ce4d20e6ab178818599a3af370906e0fca07afee0ccb0b"
+          },
+          "normalized": {
+            "sha256": "8de8e99e59297a0c65ce4d20e6ab178818599a3af370906e0fca07afee0ccb0b"
+          },
+          "database": {
+            "sha256": "8de8e99e59297a0c65ce4d20e6ab178818599a3af370906e0fca07afee0ccb0b"
+          },
+          "displayed": "Description tab available",
+          "pass": true,
+          "reason": "Parser allowlist removes unsafe markup"
+        }
+      ]
+    },
+    {
+      "company": "Spotify",
+      "provider": "lever",
+      "external_id": "204f6cd7-98a3-4360-87e3-8876adf087da",
+      "fields": [
+        {
+          "field": "external_identity",
+          "source": "204f6cd7-98a3-4360-87e3-8876adf087da",
+          "extracted": "204f6cd7-98a3-4360-87e3-8876adf087da",
+          "normalized": "204f6cd7-98a3-4360-87e3-8876adf087da",
+          "database": "204f6cd7-98a3-4360-87e3-8876adf087da",
+          "displayed": "204f6cd7-98a3-4360-87e3-8876adf087da",
+          "pass": true,
+          "reason": "Official source identity preserved"
+        },
+        {
+          "field": "original_title",
+          "source": "Senior Data Engineer - Data Platform",
+          "extracted": "Senior Data Engineer - Data Platform",
+          "normalized": "Senior Data Engineer - Data Platform",
+          "database": "Senior Data Engineer - Data Platform",
+          "displayed": "Senior Data Engineer - Data Platform",
+          "pass": true,
+          "reason": "Original source title independent of effective corrections"
+        },
+        {
+          "field": "effective_title",
+          "source": "Senior Data Engineer - Data Platform",
+          "extracted": "Senior Data Engineer - Data Platform",
+          "normalized": "Senior Data Engineer - Data Platform",
+          "database": "Senior Data Engineer - Data Platform",
+          "displayed": "Senior Data Engineer - Data Platform",
+          "pass": true,
+          "reason": "Deterministic title normalization"
+        },
+        {
+          "field": "application_url",
+          "source": "https://jobs.lever.co/spotify/204f6cd7-98a3-4360-87e3-8876adf087da/apply",
+          "extracted": "https://jobs.lever.co/spotify/204f6cd7-98a3-4360-87e3-8876adf087da/apply",
+          "normalized": "https://jobs.lever.co/spotify/204f6cd7-98a3-4360-87e3-8876adf087da/apply",
+          "database": "https://jobs.lever.co/spotify/204f6cd7-98a3-4360-87e3-8876adf087da/apply",
+          "displayed": "https://jobs.lever.co/spotify/204f6cd7-98a3-4360-87e3-8876adf087da/apply",
+          "pass": true,
+          "reason": "Source application URL remains unchanged"
+        },
+        {
+          "field": "normalized_role_id",
+          "source": null,
+          "extracted": null,
+          "normalized": "data-engineer",
+          "database": "data-engineer",
+          "displayed": "data-engineer",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "job_category_id",
+          "source": null,
+          "extracted": null,
+          "normalized": "data",
+          "database": "data",
+          "displayed": "data",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "seniority_level",
+          "source": null,
+          "extracted": null,
+          "normalized": "senior",
+          "database": "senior",
+          "displayed": "senior",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "workplace_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "hybrid",
+          "database": "hybrid",
+          "displayed": "hybrid",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "remote_eligibility",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "employment_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "contract_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "permanent",
+          "database": "permanent",
+          "displayed": "permanent",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "working_hours_type",
+          "source": null,
+          "extracted": null,
+          "normalized": "unknown",
+          "database": "unknown",
+          "displayed": "unknown",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "source_published_at",
+          "source": null,
+          "extracted": null,
+          "normalized": null,
+          "database": null,
+          "displayed": null,
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "source_updated_at",
+          "source": null,
+          "extracted": null,
+          "normalized": null,
+          "database": null,
+          "displayed": null,
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "normalization_version",
+          "source": null,
+          "extracted": null,
+          "normalized": "1.0.0:1",
+          "database": "1.0.0:1",
+          "displayed": "1.0.0:1",
+          "pass": true,
+          "reason": "Rule-based derivation or validated source timestamp; unavailable values stay unknown/null"
+        },
+        {
+          "field": "locations",
+          "source": [
+            "London"
+          ],
+          "extracted": null,
+          "normalized": [
+            {
+              "original_location": "London",
+              "city": "London",
+              "state_or_region": "England",
+              "country": "United Kingdom",
+              "country_code": "GB",
+              "location_type": "city",
+              "normalization_status": "normalized"
+            }
+          ],
+          "database": [
+            {
+              "city": "London",
+              "country": "United Kingdom",
+              "country_code": "GB",
+              "location_type": "city",
+              "state_or_region": "England",
+              "original_location": "London",
+              "normalization_status": "normalized"
+            }
+          ],
+          "displayed": "[\n  {\n    \"city\": \"London\",\n    \"country\": \"United Kingdom\",\n    \"country_code\": \"GB\",\n    \"location_type\": \"city\",\n    \"state_or_region\": \"England\",\n    \"original_location\": \"London\",\n    \"normalization_status\": \"normalized\"\n  }\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "departments_normalized",
+          "source": "Engineering",
+          "extracted": null,
+          "normalized": [
+            "Engineering"
+          ],
+          "database": [
+            "Engineering"
+          ],
+          "displayed": "[\n  \"Engineering\"\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "teams_normalized",
+          "source": "Engineering",
+          "extracted": null,
+          "normalized": [
+            "Platform"
+          ],
+          "database": [
+            "Platform"
+          ],
+          "displayed": "[\n  \"Platform\"\n]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "salary_ranges",
+          "source": null,
+          "extracted": null,
+          "normalized": [],
+          "database": [],
+          "displayed": "[]",
+          "pass": true,
+          "reason": "Normalized child relationships retain source meaning and multiple values"
+        },
+        {
+          "field": "description_sanitization",
+          "source": {
+            "sha256": "bf30d32602a6d0a6759ce1b712be83160afb6ee1bd950784d6392e10d97ac1b6",
+            "length": 712
+          },
+          "extracted": {
+            "sha256": "abe094c9da81835afa0e6501e6de4110890959a4497a454d47b84a30a705b18a"
+          },
+          "normalized": {
+            "sha256": "abe094c9da81835afa0e6501e6de4110890959a4497a454d47b84a30a705b18a"
+          },
+          "database": {
+            "sha256": "abe094c9da81835afa0e6501e6de4110890959a4497a454d47b84a30a705b18a"
+          },
+          "displayed": "Description tab available",
+          "pass": true,
+          "reason": "Parser allowlist removes unsafe markup"
+        }
+      ]
+    }
+  ]
+}

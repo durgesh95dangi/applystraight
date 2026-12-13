@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/synchronization.spec.ts tests/desktop-admin.spec.ts tests/admin-completion.spec.ts tests/admin-foundation.spec.ts",
+  "started_at": "2026-12-04T04:18:55.399Z",
+  "completed_at": "2026-12-04T04:21:45.165Z",
+  "duration_ms": 169764,
+  "exit_code": 1,
+  "passed": 23,
+  "failed": 2,
+  "skipped": 0
+}

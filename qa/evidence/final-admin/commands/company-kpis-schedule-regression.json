@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/synchronization.spec.ts --grep company daily schedules",
+  "started_at": "2026-12-04T04:04:18.339Z",
+  "completed_at": "2026-12-04T04:04:36.532Z",
+  "duration_ms": 18193,
+  "exit_code": 0,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0
+}

@@ -1,0 +1,10 @@
+{
+  "command": "npm run test:final-admin -- --grep FQA-SECURITY",
+  "started_at": "2026-12-02T16:54:53.871Z",
+  "completed_at": "2026-12-02T16:55:28.404Z",
+  "duration_ms": 34533,
+  "exit_code": 1,
+  "passed": 0,
+  "failed": 1,
+  "skipped": 0
+}

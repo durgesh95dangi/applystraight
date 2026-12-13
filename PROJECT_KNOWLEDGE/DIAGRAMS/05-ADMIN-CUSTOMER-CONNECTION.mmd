@@ -1,0 +1,15 @@
+sequenceDiagram
+ actor A as Administrator
+ participant API as Shared API
+ participant DB as PostgreSQL
+ participant W as Classification worker
+ participant C as Customer browser
+ A->>API: Save role alias or classification rule
+ API->>DB: Persist configuration and increment classification version
+ W->>DB: Sweep active jobs with stale classification versions
+ W->>DB: Queue classification tasks in bounded slices
+ W->>DB: Save job_role_mappings from current configuration
+ C->>API: Select standardized role during onboarding
+ API->>DB: Match preference role ID against effective role mappings
+ DB-->>C: Published eligible matching jobs
+ Note over W,DB: Existing jobs become visible to customer matches as classification completes

@@ -1,0 +1,8 @@
+{
+  "command": "npm ci --no-fund",
+  "isolated_directory": true,
+  "started_at": "2026-12-06T03:36:52.610Z",
+  "completed_at": "2026-12-06T03:37:20.951Z",
+  "duration_ms": 28341,
+  "exit_code": 0
+}

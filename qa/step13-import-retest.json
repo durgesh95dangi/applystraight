@@ -1,0 +1,213 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\Users\\patel\\OneDrive\\Desktop\\directApply\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "tests/admin-completion.spec.ts",
+      "--project=mobile",
+      "--grep",
+      "CSV preview persists",
+      "--reporter=line,json"
+    ],
+    "configFile": "C:\\Users\\patel\\OneDrive\\Desktop\\directApply\\playwright.config.ts",
+    "rootDir": "C:/Users/patel/OneDrive/Desktop/directApply/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/patel/OneDrive/Desktop/directApply/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "desktop",
+        "name": "desktop",
+        "testDir": "C:/Users/patel/OneDrive/Desktop/directApply/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "C:/Users/patel/OneDrive/Desktop/directApply/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "mobile",
+        "name": "mobile",
+        "testDir": "C:/Users/patel/OneDrive/Desktop/directApply/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\Users\\patel\\OneDrive\\Desktop\\directApply\\test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "mobile",
+        "testDir": "C:\\Users\\patel\\OneDrive\\Desktop\\directApply\\tests",
+        "snapshotDir": "C:\\Users\\patel\\OneDrive\\Desktop\\directApply\\tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://127.0.0.1:5174",
+          "trace": "off",
+          "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Mobile Safari/537.36",
+          "viewport": {
+            "width": 412,
+            "height": 839
+          },
+          "screen": {
+            "width": 412,
+            "height": 915
+          },
+          "deviceScaleFactor": 2.625,
+          "isMobile": true,
+          "hasTouch": true,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "mobile"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "line"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": {
+      "command": "npm run dev -- --test",
+      "url": "http://127.0.0.1:5174/api/auth/ok",
+      "reuseExistingServer": false,
+      "timeout": 120000
+    }
+  },
+  "suites": [
+    {
+      "title": "admin-completion.spec.ts",
+      "file": "admin-completion.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "CSV preview persists without automatic scraping until company Sync Now",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "mobile",
+              "projectName": "mobile",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6911,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "Import QA mobile: account\n"
+                    },
+                    {
+                      "text": "Import QA mobile: worker started\n"
+                    },
+                    {
+                      "text": "Import QA mobile: uploaded\n"
+                    },
+                    {
+                      "text": "Import QA mobile: validated\n"
+                    },
+                    {
+                      "text": "Import QA mobile: excluded\n"
+                    },
+                    {
+                      "text": "Import geometry {\"rect\":{\"x\":39,\"y\":397.25,\"w\":257.890625,\"h\":44},\"inner\":{\"w\":412,\"h\":839,\"scrollY\":4115},\"client\":412,\"scrollWidth\":412,\"visual\":{\"w\":412,\"h\":839,\"top\":0,\"scale\":1},\"hit\":\"BUTTON\",\"wide\":[{\"tag\":\"TD\",\"cls\":\"p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]\",\"w\":128.8125,\"right\":628},{\"tag\":\"BR\",\"cls\":\"\",\"w\":0,\"right\":515.1875},{\"tag\":\"TD\",\"cls\":\"p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]\",\"w\":132,\"right\":760},{\"tag\":\"BUTTON\",\"cls\":\"inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5\",\"w\":66.25,\"right\":710.25},{\"tag\":\"SPAN\",\"cls\":\"adm-sr-only\",\"w\":1,\"right\":677.625},{\"tag\":\"TR\",\"cls\":\"border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted\",\"w\":720,\"right\":760},{\"tag\":\"TD\",\"cls\":\"p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]\",\"w\":128.796875,\"right\":499.1875},{\"tag\":\"TD\",\"cls\":\"p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]\",\"w\":128.8125,\"right\":628},{\"tag\":\"BR\",\"cls\":\"\",\"w\":0,\"right\":586.5625},{\"tag\":\"TD\",\"cls\":\"p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]\",\"w\":132,\"right\":760},{\"tag\":\"BUTTON\",\"cls\":\"inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5\",\"w\":66.25,\"right\":710.25},{\"tag\":\"SPAN\",\"cls\":\"adm-sr-only\",\"w\":1,\"right\":677.625}]}\n"
+                    },
+                    {
+                      "text": "Import QA mobile: import tick 0\n"
+                    },
+                    {
+                      "text": "Import QA mobile: import tick 1\n"
+                    },
+                    {
+                      "text": "Import QA mobile: synced\n"
+                    },
+                    {
+                      "text": "Import QA mobile: stopping\n"
+                    },
+                    {
+                      "text": "Import QA mobile: stopped\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T14:27:02.212Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "8346097563d354ce3e5c-0be79e1ef5ae12a3ff89",
+          "file": "admin-completion.spec.ts",
+          "line": 120,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-05T14:26:56.505Z",
+    "duration": 12955.076,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

@@ -1,0 +1,18 @@
+sequenceDiagram
+ participant UI as Browser
+ participant API as Domain API
+ participant A as Authorization
+ participant R as Repository
+ participant DB as PostgreSQL
+ UI->>API: Request with cookie and exact Origin on mutations
+ API->>A: Live session and role or ownership checks
+ alt Authorized
+ A-->>API: Actor identity
+ API->>API: Validate body and expected version
+ API->>R: Operation with actor
+ R->>DB: Parameterized SQL and transaction
+ DB-->>API: Committed projection
+ API-->>UI: JSON or CSV response
+ else Denied or stale
+ API-->>UI: 401 / 403 / 409
+ end

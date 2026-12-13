@@ -1,0 +1,16 @@
+flowchart TB
+ guest["Guest /home or /explore"]:::ui --> public["Recent and searchable eligible jobs"]:::service
+ account["Verified customer /home"]:::ui --> prefs[(Own preferences)]:::db
+ prefs --> match["Deterministic matching"]:::service
+ match --> tier["Exact and broader result groups"]:::service
+ public --> card["JobCard"]:::ui
+ tier --> card
+ card --> detail["Public job detail"]:::ui
+ card --> empty["Empty or retry state"]:::error
+ classDef ui fill:#e7f0ff,stroke:#4d7ec4,color:#111;
+ classDef service fill:#f0e8fc,stroke:#8d72ab,color:#111;
+ classDef external fill:#fff0e1,stroke:#bc8650,color:#111;
+ classDef db fill:#e4f3e8,stroke:#62a47c,color:#111;
+ classDef worker fill:#fff4d5,stroke:#c2a45b,color:#111;
+ classDef error fill:#fbe7e7,stroke:#bd6b6b,color:#111;
+ classDef infra fill:#eceff2,stroke:#87929d,color:#111;

@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/ats.spec.ts tests/job-management.spec.ts --grep administrator configures|manual creation.*browser",
+  "started_at": "2026-12-03T14:39:20.348Z",
+  "completed_at": "2026-12-03T14:39:40.103Z",
+  "duration_ms": 19755,
+  "exit_code": 1,
+  "passed": 0,
+  "failed": 2,
+  "skipped": 0
+}

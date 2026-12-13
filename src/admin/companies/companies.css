@@ -1,0 +1,475 @@
+@reference "../../theme.css";
+.cmp-actions {
+  @apply flex;
+  @apply items-center;
+  gap: var(--dimension-9);
+  @apply flex-wrap;
+}
+.cmp-filters {
+  @apply flex;
+  @apply flex-row;
+  @apply flex-wrap;
+  align-items: end;
+  gap: var(--dimension-19);
+  padding: var(--dimension-21);
+  border-bottom: var(--dimension-3) solid var(--adm-border);
+}
+.cmp-filters label,
+.cmp-search > label,
+.cmp-field > label {
+  display: block;
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+  font-weight: var(--weight-600);
+  margin-bottom: var(--dimension-31);
+  color: var(--adm-text);
+}
+.cmp-filters > label {
+  flex: 1 1 var(--dimension-97);
+  margin-bottom: 0;
+  max-width: var(--dimension-98);
+}
+.cmp-filters input,
+.cmp-filters select {
+  margin-top: var(--dimension-31);
+}
+.cmp-search {
+  flex: 2 1 var(--dimension-99);
+}
+.cmp-search > div {
+  @apply relative;
+}
+.cmp-search svg {
+  @apply absolute;
+  top: var(--dimension-24);
+  left: var(--dimension-9);
+  color: var(--adm-muted);
+}
+.cmp-search input {
+  padding-left: var(--dimension-11);
+  margin-top: 0;
+}
+.adm-theme .cmp-filters .cmp-search input {
+  padding-left: var(--dimension-11);
+}
+.adm-theme [data-slot="button"] {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.adm-theme [data-slot="button"][data-variant="default"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.adm-theme [data-slot="button"][data-variant="default"]:hover {
+  background: var(--primary-hover);
+}
+.adm-theme [data-slot="button"][data-variant="outline"] {
+  background: var(--adm-surface);
+  color: var(--adm-text);
+  border-color: var(--adm-border);
+}
+.adm-theme .cmp-filters input,
+.adm-theme .cmp-field input,
+.adm-theme select,
+.adm-theme textarea {
+  background: var(--adm-surface);
+  color: var(--adm-text);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-41);
+  font: inherit;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  width: 100%;
+  min-height: var(--dimension-100);
+  padding: var(--dimension-42) var(--dimension-9);
+}
+.adm-theme select:focus-visible,
+.adm-theme textarea:focus-visible,
+.cmp-table-scroll:focus-visible,
+.cmp-tabs button:focus-visible {
+  outline: var(--dimension-1) solid var(--adm-accent);
+  outline-offset: var(--dimension-1);
+}
+.cmp-table-scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+.cmp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  text-align: left;
+  min-width: var(--dimension-101);
+}
+.cmp-table th {
+  background: var(--adm-bg);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+  font-weight: var(--weight-600);
+  color: var(--adm-muted);
+  white-space: nowrap;
+}
+.cmp-table th,
+.cmp-table td {
+  padding: var(--dimension-19) var(--dimension-48);
+  border-bottom: var(--dimension-3) solid var(--adm-border);
+}
+.cmp-table tbody tr:hover {
+  background: var(--adm-bg);
+}
+.cmp-table td {
+  max-width: var(--dimension-102);
+  overflow-wrap: anywhere;
+}
+.cmp-company-link {
+  @apply flex;
+  min-width: var(--dimension-92);
+  @apply items-center;
+  gap: var(--dimension-9);
+  color: var(--adm-text);
+  text-decoration: none;
+}
+.cmp-company-link:hover strong {
+  text-decoration: underline;
+}
+.cmp-logo {
+  display: inline-flex;
+  @apply items-center;
+  @apply justify-center;
+  width: var(--dimension-57);
+  height: var(--dimension-57);
+  flex-shrink: 0;
+  border: var(--dimension-3) solid transparent;
+  border-radius: var(--shape-47);
+  background: var(--adm-active);
+  color: var(--adm-accent);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+  font-weight: var(--weight-700);
+}
+.cmp-icon-button {
+  @apply grid;
+  place-items: center;
+  min-width: var(--dimension-83);
+  min-height: var(--dimension-83);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-41);
+  background: var(--adm-surface);
+  color: var(--adm-muted);
+  cursor: pointer;
+}
+.cmp-pagination {
+  @apply flex;
+  @apply items-center;
+  @apply justify-between;
+  gap: var(--dimension-38);
+  @apply flex-wrap;
+  padding: var(--dimension-38) var(--dimension-21);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+  color: var(--adm-muted);
+}
+.cmp-pagination > div {
+  @apply flex;
+  gap: var(--dimension-24);
+  @apply items-center;
+  @apply flex-wrap;
+}
+.cmp-form {
+  @apply grid;
+  gap: var(--dimension-8);
+}
+.cmp-form-grid {
+  @apply grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--dimension-8);
+  padding: var(--dimension-20);
+}
+.cmp-field {
+  min-width: 0;
+}
+.cmp-field-wide {
+  grid-column: 1/-1;
+}
+.cmp-field textarea {
+  resize: vertical;
+}
+.cmp-help {
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+  color: var(--adm-muted);
+  margin-top: var(--dimension-15);
+}
+.cmp-field-error {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  color: var(--adm-danger);
+  margin-top: var(--dimension-15);
+}
+.cmp-field [aria-invalid="true"] {
+  border-color: var(--adm-danger);
+}
+.cmp-form-footer {
+  @apply flex;
+  @apply items-center;
+  @apply justify-between;
+  @apply flex-wrap;
+  gap: var(--dimension-48);
+  padding: var(--dimension-42) 0 var(--dimension-20);
+}
+.cmp-form-footer > p {
+  max-width: var(--dimension-103);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  letter-spacing: var(--letter-spacing-caption);
+  color: var(--adm-muted);
+}
+.cmp-form-error {
+  border: var(--dimension-3) solid var(--adm-danger);
+  border-radius: var(--shape-68);
+  padding: var(--dimension-38);
+  color: var(--adm-danger);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  background: var(--adm-surface);
+}
+.cmp-notice {
+  background: var(--adm-active);
+  color: var(--adm-accent);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-68);
+  padding: var(--dimension-24) var(--dimension-38);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  margin-bottom: var(--dimension-21);
+}
+.cmp-dialog-overlay {
+  @apply fixed;
+  inset: 0;
+  background: var(--overlay-strong);
+  z-index: var(--z-drawer);
+}
+.cmp-dialog {
+  @apply fixed;
+  left: 50%;
+  top: 50%;
+  width: min(
+    var(--dimension-104),
+    calc(var(--viewport-width) - var(--dimension-10))
+  );
+  max-height: calc(var(--viewport-height-dynamic) - var(--dimension-100));
+  overflow: auto;
+  z-index: calc(var(--z-drawer) + 1);
+  padding: var(--dimension-76);
+  background: var(--adm-surface);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--shape-58);
+}
+.cmp-dialog h2 {
+  font-size: var(--font-size-h3);
+  line-height: var(--line-height-h3);
+  letter-spacing: var(--letter-spacing-h3);
+  font-weight: var(--weight-650);
+  margin-bottom: var(--dimension-24);
+}
+.cmp-dialog p {
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  color: var(--adm-muted);
+  overflow-wrap: anywhere;
+}
+.cmp-dialog .cmp-actions {
+  @apply justify-end;
+  margin-top: var(--dimension-20);
+}
+.cmp-details-heading {
+  @apply flex;
+  @apply items-start;
+  gap: var(--dimension-38);
+}
+.cmp-details-heading > .cmp-logo {
+  width: var(--dimension-73);
+  height: var(--dimension-73);
+  font-size: var(--font-size-h4);
+  line-height: var(--line-height-h4);
+  letter-spacing: var(--letter-spacing-h4);
+}
+.cmp-details-heading .adm-page-header {
+  flex: 1;
+  min-width: 0;
+}
+.cmp-details-heading h1 {
+  overflow-wrap: anywhere;
+}
+.cmp-details-links {
+  @apply flex;
+  gap: var(--dimension-8);
+  @apply flex-wrap;
+  margin-bottom: var(--dimension-20);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.cmp-external {
+  display: inline-flex;
+  gap: var(--dimension-46);
+  @apply items-center;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.cmp-tabs {
+  @apply flex;
+  gap: var(--dimension-42);
+  overflow: auto;
+  border-bottom: var(--dimension-3) solid var(--adm-border);
+  margin-bottom: var(--dimension-20);
+}
+.cmp-tabs button {
+  white-space: nowrap;
+  min-height: var(--dimension-106);
+  padding: var(--dimension-9) var(--dimension-19);
+  border-bottom: var(--dimension-1) solid transparent;
+  color: var(--adm-muted);
+  cursor: pointer;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.cmp-tabs button[data-state="active"] {
+  border-color: var(--adm-accent);
+  color: var(--adm-accent);
+  font-weight: var(--weight-600);
+}
+.cmp-overview {
+  @apply grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--dimension-20);
+}
+.cmp-subheading {
+  padding: var(--dimension-21) var(--dimension-20) var(--dimension-42);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  font-weight: var(--weight-600);
+}
+.cmp-prose {
+  padding: var(--dimension-21) var(--dimension-20);
+  color: var(--adm-muted);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cmp-subheading + .cmp-prose {
+  padding-top: 0;
+}
+.cmp-facts {
+  padding: 0 var(--dimension-20) var(--dimension-20);
+}
+.cmp-facts > div {
+  @apply grid;
+  grid-template-columns: var(--dimension-97) minmax(0, 1fr);
+  gap: var(--dimension-38);
+  padding: var(--dimension-24) 0;
+  border-bottom: var(--dimension-3) solid var(--adm-border);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.cmp-facts dt {
+  color: var(--adm-muted);
+}
+.cmp-facts dd {
+  overflow-wrap: anywhere;
+}
+.cmp-status-settings {
+  @apply grid;
+  justify-items: start;
+  gap: var(--dimension-48);
+  padding: var(--dimension-20);
+}
+.cmp-status-settings p {
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  color: var(--adm-muted);
+  max-width: var(--dimension-107);
+}
+@media (max-width: 1100px) {
+  .cmp-overview {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .cmp-form-grid {
+    grid-template-columns: 1fr;
+    padding: var(--dimension-48);
+  }
+  .cmp-filters {
+    padding: var(--dimension-38);
+  }
+  .cmp-filters > label {
+    max-width: none;
+    flex-basis: calc(50% - var(--dimension-19));
+  }
+  .cmp-search {
+    flex-basis: 100%;
+  }
+  .cmp-form-footer .cmp-actions {
+    width: 100%;
+    @apply justify-end;
+  }
+  .cmp-pagination {
+    padding: var(--dimension-38);
+  }
+  .cmp-pagination > div {
+    gap: var(--dimension-42);
+  }
+  .cmp-details-heading {
+    gap: var(--dimension-9);
+  }
+  .cmp-details-heading > .cmp-logo {
+    width: var(--dimension-57);
+    height: var(--dimension-57);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
+  }
+  .cmp-facts > div {
+    grid-template-columns: 1fr;
+    gap: var(--dimension-25);
+  }
+  .cmp-details-links {
+    gap: var(--dimension-19);
+  }
+  .cmp-dialog {
+    padding: var(--dimension-21);
+  }
+}
+
+/* Company registry: scroll sideways instead of crushing columns, never break
+   headers or domains mid-word. */
+.adm-theme .cmp-table.cmp-company-table {
+  min-width: var(--dimension-128);
+}
+.adm-theme .cmp-table.cmp-company-table th {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.adm-theme .cmp-table.cmp-company-table td {
+  overflow-wrap: break-word;
+}
+.adm-theme .cmp-table.cmp-company-table th:first-child {
+  width: 26%;
+}
+.adm-theme .cmp-table.cmp-company-table th:nth-child(2) {
+  width: 18%;
+}
+.adm-theme .cmp-table.cmp-company-table th:nth-child(3),
+.adm-theme .cmp-table.cmp-company-table th:nth-child(4) {
+  width: 12%;
+}
+
+.adm-theme .cmp-table.cmp-company-table th:nth-child(5) {
+  width: 10%;
+}

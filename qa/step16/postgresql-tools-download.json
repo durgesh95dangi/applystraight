@@ -1,0 +1,8 @@
+{
+  "source": "https://get.enterprisedb.com/postgresql/postgresql-17.12-3-windows-x64-binaries.zip",
+  "checksum_source": "https://get.enterprisedb.com/postgresql/postgresql-17.12-3-windows-x64-binaries.zip.sha256",
+  "sha256": "6ae2465747d38647b156ad2465b16a3e463e88e4b22bd8e154333144c7b04ef4",
+  "bytes": 386250119,
+  "verified": true,
+  "downloaded_at": "2026-12-06T03:41:35.108Z"
+}

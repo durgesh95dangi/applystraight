@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/job-management.spec.ts tests/ats.spec.ts --grep desktop admin tables|manual creation.*browser|administrator configures",
+  "started_at": "2026-12-03T15:21:15.552Z",
+  "completed_at": "2026-12-03T15:22:03.097Z",
+  "duration_ms": 47545,
+  "exit_code": 0,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0
+}

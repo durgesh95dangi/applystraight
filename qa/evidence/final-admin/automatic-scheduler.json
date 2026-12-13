@@ -1,0 +1,18 @@
+{
+  "status": "Passed",
+  "board_id": "244f0ef2-0fc8-4573-acf3-2c7ce6a126f8",
+  "controlled_clock": "next_sync_at only; normal minimum interval retained",
+  "runs": [
+    {
+      "id": "602d5978-ec8a-4ad1-9395-4ca4cbc455cb",
+      "status": "completed",
+      "new_jobs": 0,
+      "updated_jobs": 0,
+      "unchanged_jobs": 90,
+      "snapshot_complete": true,
+      "worker_id": "26f4efec-8df6-4e63-bfd9-a281885fc8c6",
+      "scheduled_at": "2026-12-02T17:33:05.563Z",
+      "completed_at": "2026-12-02T17:33:07.615Z"
+    }
+  ]
+}

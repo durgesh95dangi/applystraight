@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/normalization-integration.spec.ts --grep desktop admin tables|administrator edits",
+  "started_at": "2026-12-03T14:50:44.589Z",
+  "completed_at": "2026-12-03T14:51:25.638Z",
+  "duration_ms": 41049,
+  "exit_code": 0,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0
+}

@@ -1,0 +1,10 @@
+{
+  "command": "node --experimental-strip-types scripts/final-qa-reconciliation.mjs",
+  "started_at": "2026-12-03T02:45:43.080Z",
+  "completed_at": "2026-12-03T02:46:25.450Z",
+  "duration_ms": 42369,
+  "exit_code": 0,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0
+}

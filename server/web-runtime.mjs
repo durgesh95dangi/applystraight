@@ -1,0 +1,351 @@
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { resolve, relative, extname } from "node:path";
+import { randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import { Pool } from "pg";
+import { createApi } from "./auth.ts";
+import { renderAuthEmail } from "./auth-email.ts";
+import { isAdminPath, requestPath, secureResponse } from "./security.ts";
+import { isPublicSeoPath } from "./customer/seo.ts";
+import { HOME_DOCUMENT_PATH, exploreRedirect, homeGate } from "./home-gate.ts";
+import { webConfiguration, operationalLog } from "./runtime-config.mjs";
+
+const contentTypes = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".json": "application/json",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+export async function startWebRuntime({
+  env = process.env,
+  sendMail,
+  dist = resolve("dist"),
+  log = operationalLog,
+} = {}) {
+  const config = webConfiguration(env);
+  const index = await readFile(resolve(dist, "index.html"));
+  const pool = new Pool({
+    connectionString: config.DATABASE_URL,
+    options: "-c role=directapply_server",
+    max: config.poolMax,
+    connectionTimeoutMillis: 8000,
+    idleTimeoutMillis: 30000,
+  });
+  pool.on("error", () =>
+    log(
+      "web",
+      "database.connection_error",
+      { code: "DATABASE_UNAVAILABLE" },
+      "error",
+    ),
+  );
+  try {
+    const {
+      rows: [role],
+    } =
+      await pool.query(`select r.rolsuper, r.rolcreaterole, r.rolcreatedb, current_user as effective_role
+      from pg_roles r where r.rolname = session_user`);
+    if (
+      !role ||
+      role.rolsuper ||
+      role.rolcreaterole ||
+      role.rolcreatedb ||
+      role.effective_role !== "directapply_server"
+    )
+      throw new Error(
+        "DATABASE_URL must use a dedicated unprivileged login granted directapply_server.",
+      );
+  } catch (error) {
+    await pool.end();
+    throw error;
+  }
+
+  const mail =
+    sendMail ??
+    (async (message) => {
+      const email = renderAuthEmail(message);
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          Authorization: `Bearer ${config.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: config.EMAIL_FROM,
+          to: [message.to],
+          subject: email.subject,
+          text: email.text,
+          html: email.html,
+        }),
+      });
+      if (!response.ok)
+        throw new Error(`Email delivery failed (HTTP ${response.status}).`);
+    });
+  const document = async () =>
+    new Response(index, {
+      headers: {
+        "Content-Type": contentTypes[".html"],
+        "Cache-Control": "no-store",
+      },
+    });
+  const api = createApi(
+    pool,
+    config.origin,
+    config.BETTER_AUTH_SECRET,
+    mail,
+    document,
+  );
+  let trustedProxy = { expires: 0, addresses: new Set() };
+  async function clientAddress(incoming) {
+    const remote = (incoming.socket.remoteAddress ?? "127.0.0.1").replace(
+      /^::ffff:/,
+      "",
+    );
+    const forwarded = incoming.headers["x-forwarded-for"];
+    if (
+      !config.proxyHost ||
+      typeof forwarded !== "string" ||
+      !isIP(forwarded.trim())
+    )
+      return remote;
+    if (Date.now() > trustedProxy.expires) {
+      try {
+        trustedProxy = {
+          expires: Date.now() + 30000,
+          addresses: new Set(
+            (await lookup(config.proxyHost, { all: true })).map(
+              (item) => item.address,
+            ),
+          ),
+        };
+      } catch {
+        return remote;
+      }
+    }
+    return trustedProxy.addresses.has(remote) ? forwarded.trim() : remote;
+  }
+  async function handle(request) {
+    let path;
+    try {
+      path = requestPath(request);
+    } catch {
+      return secureResponse(new Response("Invalid path", { status: 400 }));
+    }
+    if (path === "/health/live")
+      return secureResponse(Response.json({ status: "ok", service: "web" }));
+    if (path === "/health/ready") {
+      try {
+        await pool.query("select 1");
+        return secureResponse(Response.json({ status: "ready" }));
+      } catch {
+        return secureResponse(
+          Response.json({ status: "unavailable" }, { status: 503 }),
+        );
+      }
+    }
+    // "/" : signed-in visitors go to the job feed, guests get the homepage.
+    const gate = homeGate(request);
+    if (gate === "explore") return secureResponse(exploreRedirect());
+    if (gate === "home") {
+      try {
+        const page = await readFile(resolve(dist, "." + HOME_DOCUMENT_PATH));
+        return secureResponse(
+          new Response(page, {
+            headers: { "Content-Type": contentTypes[".html"] },
+          }),
+        );
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+        // Homepage not built: fall through to the app shell.
+      }
+    }
+    if (
+      isAdminPath(path) ||
+      path === "/api" ||
+      path.startsWith("/api/") ||
+      isPublicSeoPath(path)
+    )
+      return api(request);
+    if (!["GET", "HEAD"].includes(request.method))
+      return secureResponse(
+        new Response("Method not allowed", { status: 405 }),
+      );
+    const target = resolve(dist, "." + path),
+      child = relative(dist, target);
+    if (child.startsWith("..") || child.includes("\0"))
+      return secureResponse(new Response("Not found", { status: 404 }));
+    try {
+      if ((await stat(target)).isFile()) {
+        const bytes = await readFile(target);
+        return new Response(bytes, {
+          headers: {
+            "Content-Type":
+              contentTypes[extname(target)] ?? "application/octet-stream",
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+            "Cache-Control": path.startsWith("/assets/")
+              ? "public, max-age=31536000, immutable"
+              : "no-cache",
+          },
+        });
+      }
+    } catch (error) {
+      if (!["ENOENT", "ENOTDIR"].includes(error.code)) throw error;
+    }
+    if (path.startsWith("/assets/") || extname(path))
+      return secureResponse(new Response("Not found", { status: 404 }));
+    return secureResponse(await document());
+  }
+
+  const server = createServer(async (incoming, outgoing) => {
+    const start = performance.now(),
+      requestId = randomUUID();
+    outgoing.setHeader("X-Request-ID", requestId);
+    let path = "/",
+      status = 500;
+    try {
+      const url = new URL(incoming.url ?? "/", config.origin);
+      path = url.pathname;
+      if (url.origin !== config.origin) {
+        status = 400;
+        outgoing.writeHead(400, { "Cache-Control": "no-store" });
+        outgoing.end("Invalid request target");
+        return;
+      }
+      const headers = new Headers();
+      for (const [name, value] of Object.entries(incoming.headers)) {
+        if (
+          [
+            "cf-connecting-ip",
+            "x-forwarded-for",
+            "x-real-ip",
+            "x-request-id",
+          ].includes(name)
+        )
+          continue;
+        if (Array.isArray(value))
+          value.forEach((item) => headers.append(name, item));
+        else if (value !== undefined) headers.set(name, value);
+      }
+      // The private reverse proxy supplies routing; rate limiting never trusts a public caller's forwarding headers.
+      headers.set("cf-connecting-ip", await clientAddress(incoming));
+      let body;
+      if (!["GET", "HEAD"].includes(incoming.method ?? "GET")) {
+        if (Number(headers.get("content-length")) > config.maxBody) {
+          status = 413;
+          // Drain rejected input without buffering it. Closing an unread request
+          // can reset the socket before clients receive the 413 response.
+          incoming.resume();
+          outgoing.writeHead(413, {
+            "Cache-Control": "no-store",
+          });
+          outgoing.end("Request too large");
+          return;
+        }
+        body = Readable.toWeb(incoming);
+        const reader = body.getReader();
+        let size = 0;
+        body = new ReadableStream({
+          async pull(controller) {
+            const { value, done } = await reader.read();
+            if (done) return controller.close();
+            size += value.byteLength;
+            if (size > config.maxBody) {
+              await reader.cancel();
+              controller.error(new Error("REQUEST_TOO_LARGE"));
+              return;
+            }
+            controller.enqueue(value);
+          },
+          cancel(reason) {
+            return reader.cancel(reason);
+          },
+        });
+      }
+      const request = new Request(url, {
+        method: incoming.method,
+        headers,
+        ...(body ? { body, duplex: "half" } : {}),
+      });
+      const response = await handle(request);
+      status = response.status;
+      outgoing.statusCode = status;
+      response.headers.forEach((value, name) => {
+        if (name !== "set-cookie") outgoing.setHeader(name, value);
+      });
+      const cookies = response.headers.getSetCookie();
+      if (cookies.length) outgoing.setHeader("Set-Cookie", cookies);
+      outgoing.setHeader("X-Request-ID", requestId);
+      if (incoming.method === "HEAD" || !response.body) outgoing.end();
+      else await pipeline(Readable.fromWeb(response.body), outgoing);
+    } catch {
+      if (!outgoing.headersSent) {
+        outgoing.writeHead(500, {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+        });
+        outgoing.end(
+          JSON.stringify({
+            error: "Services are temporarily unavailable. Please try again.",
+          }),
+        );
+      } else outgoing.destroy();
+      log(
+        "web",
+        "request.failed",
+        { request_id: requestId, code: "REQUEST_FAILED" },
+        "error",
+      );
+    } finally {
+      log("web", "request.completed", {
+        request_id: requestId,
+        method: incoming.method,
+        path,
+        status,
+        duration_ms: Math.round(performance.now() - start),
+      });
+    }
+  });
+  server.requestTimeout = 30000;
+  server.headersTimeout = 10000;
+  server.keepAliveTimeout = 5000;
+  await new Promise((done, fail) => {
+    server.once("error", fail);
+    server.listen(config.port, config.host, done);
+  });
+  log("web", "started", { port: config.port });
+  let closing = false;
+  return {
+    server,
+    pool,
+    config,
+    async close() {
+      if (closing) return;
+      closing = true;
+      const timer = setTimeout(
+        () => server.closeAllConnections(),
+        config.shutdownSeconds * 1000,
+      ).unref();
+      await new Promise((done) => server.close(done));
+      clearTimeout(timer);
+      await pool.end();
+      log("web", "stopped");
+    },
+  };
+}

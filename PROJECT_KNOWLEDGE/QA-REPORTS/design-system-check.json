@@ -1,0 +1,13 @@
+{
+  "checked_on": "2026-12-06",
+  "commands": [
+    "npm run ui:check",
+    "node scripts/check-design-tokens.mjs"
+  ],
+  "result": "passed",
+  "admin_components_checked": 43,
+  "application_components_checked": 70,
+  "violations": 0,
+  "token_audit": "No external palette/dimension/type literals, local literal definitions or undefined CSS tokens",
+  "limitations": "Source enforcement is not a complete visual/accessibility certification; eight actual browser captures provide selected viewport evidence."
+}

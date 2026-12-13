@@ -1,0 +1,10 @@
+{
+  "command": "npm run typecheck",
+  "started_at": "2026-12-03T02:48:48.218Z",
+  "completed_at": "2026-12-03T02:48:57.396Z",
+  "duration_ms": 9177,
+  "exit_code": 0,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0
+}

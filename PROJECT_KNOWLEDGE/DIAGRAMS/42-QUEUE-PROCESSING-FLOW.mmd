@@ -1,0 +1,15 @@
+sequenceDiagram
+ participant Producer as Admin or scheduler
+ participant DB as Durable intent and pg-boss
+ participant W as Node worker
+ Producer->>DB: Persist task intent
+ W->>DB: Dispatch unbound intent idempotently
+ W->>DB: Claim queue message and board lease
+ DB-->>W: Fenced attempt
+ W->>W: Process bounded work
+ W->>DB: Transactional result and settle
+ alt Lease lost or crash
+ DB-->>W: Retry after expiry, stale writes rejected
+ else Success
+ DB-->>Producer: History and monitoring updated
+ end

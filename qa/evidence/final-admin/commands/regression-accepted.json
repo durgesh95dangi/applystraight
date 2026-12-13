@@ -1,0 +1,10 @@
+{
+  "command": "npm test",
+  "started_at": "2026-12-03T02:46:13.813Z",
+  "completed_at": "2026-12-03T02:51:52.694Z",
+  "duration_ms": 338873,
+  "exit_code": 0,
+  "passed": 208,
+  "failed": 0,
+  "skipped": 0
+}

@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/admin-foundation.spec.ts --grep all workspaces|sidebar preference",
+  "started_at": "2026-12-04T04:22:15.925Z",
+  "completed_at": "2026-12-04T04:22:43.144Z",
+  "duration_ms": 27219,
+  "exit_code": 0,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0
+}

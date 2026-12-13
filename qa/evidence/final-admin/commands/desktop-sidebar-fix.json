@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/admin-foundation.spec.ts --grep collapsed sidebar|all workspaces|focus revalidation|admin text contrast",
+  "started_at": "2026-12-03T09:08:53.933Z",
+  "completed_at": "2026-12-03T09:09:09.934Z",
+  "duration_ms": 16000,
+  "exit_code": 0,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0
+}

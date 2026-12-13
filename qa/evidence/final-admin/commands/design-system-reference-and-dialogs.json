@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- tests/design-system.spec.ts tests/qa-phase-4-6.spec.ts --grep complete company-to-preview|design reference|design token ESLint",
+  "started_at": "2026-12-05T07:29:58.503Z",
+  "completed_at": "2026-12-05T07:30:29.591Z",
+  "duration_ms": 31087,
+  "exit_code": 1,
+  "passed": 4,
+  "failed": 2,
+  "skipped": 0
+}

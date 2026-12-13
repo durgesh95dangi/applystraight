@@ -1,0 +1,265 @@
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+
+import {
+  Building2,
+  CheckCircle2,
+  CirclePause,
+  ExternalLink,
+  Globe,
+} from "lucide-react";
+import type { Company, CompanySummary } from "../../shared/companies";
+
+import { StatusBadge, LoadingSkeleton } from "../components/Page";
+import { RowActions } from "../components/RowActions";
+import { StatCard } from "../Dashboard";
+import { saveCompany } from "./api";
+
+export function CompanyLogo({ name }: { name: string }) {
+  // Initials deliberately avoid fetching arbitrary remote logo URLs on either tier.
+  return (
+    <span className="cmp-logo" aria-hidden="true">
+      {name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => Array.from(part)[0])
+        .join("")
+        .toUpperCase()}
+    </span>
+  );
+}
+export function CompanyStatusBadge({ status }: { status: Company["status"] }) {
+  return (
+    <StatusBadge tone={status === "active" ? "success" : "neutral"}>
+      {status === "active" ? "Active" : "Inactive"}
+    </StatusBadge>
+  );
+}
+export function ExternalCompanyLink({
+  url,
+  children,
+}: {
+  url: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <a
+      className="adm-text-link cmp-external"
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      referrerPolicy="no-referrer"
+    >
+      {children}
+      <ExternalLink size={13} aria-hidden="true" />
+      <span className="adm-sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
+export function CompanyStats({
+  summary,
+  loading,
+}: {
+  summary?: CompanySummary;
+  loading: boolean;
+}) {
+  return (
+    <div className="adm-stats-grid">
+      {(
+        [
+          ["Total companies", "total", Building2],
+          ["Active companies", "active", CheckCircle2],
+          ["Inactive companies", "inactive", CirclePause],
+          ["With career pages", "with_careers", Globe],
+        ] as const
+      ).map(([title, key, icon]) => (
+        <StatCard
+          key={key}
+          title={title}
+          value={summary?.[key] ?? null}
+          icon={icon}
+          loading={loading}
+          supporting={
+            summary
+              ? "Across your company registry"
+              : "Company counts unavailable"
+          }
+        />
+      ))}
+    </div>
+  );
+}
+export function CompanyRowActions({
+  company,
+  onStatus,
+  onSyncNow,
+  syncBusy = false,
+}: {
+  company: Company;
+  onStatus: (company: Company) => void;
+  onSyncNow?: (company: Company) => void;
+  syncBusy?: boolean;
+}) {
+  const isActive = company.status === "active";
+  return (
+    <RowActions
+      run={
+        onSyncNow
+          ? {
+              onClick: () => onSyncNow(company),
+              label: `Start sync for ${company.name}`,
+              title: "Queue a sync for this company",
+              disabled: !isActive,
+              loading: syncBusy,
+            }
+          : undefined
+      }
+      view={{
+        to: `/admin/companies/${company.id}`,
+        label: `View ${company.name}`,
+        title: "View company",
+      }}
+      edit={{
+        to: `/admin/companies/${company.id}/edit`,
+        label: `Edit ${company.name}`,
+        title: "Edit company",
+      }}
+      remove={{
+        onClick: () => onStatus(company),
+        isInactive: !isActive,
+        label: `${isActive ? "Deactivate" : "Activate"} ${company.name}`,
+        title: isActive ? "Deactivate company" : "Activate company",
+      }}
+      more={{
+        label: `Actions for ${company.name}`,
+        children: (
+          <>
+            <DropdownMenuItem asChild>
+              <Link
+                className="adm-menu-item"
+                to={`/admin/companies/${company.id}?tab=sync`}
+              >
+                Synchronization schedule
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a
+                className="adm-menu-item"
+                href={company.website_url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Visit official website ↗
+              </a>
+            </DropdownMenuItem>
+            {company.careers_url && (
+              <DropdownMenuItem asChild>
+                <a
+                  className="adm-menu-item"
+                  href={company.careers_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Visit career page ↗
+                </a>
+              </DropdownMenuItem>
+            )}
+          </>
+        ),
+      }}
+    />
+  );
+}
+export function CompanyStatusDialog({
+  company,
+  onClose,
+  onSaved,
+}: {
+  company: Company | null;
+  onClose: () => void;
+  onSaved: (company: Company) => void;
+}) {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const action = company?.status === "active" ? "Deactivate" : "Activate";
+  async function confirm() {
+    if (!company || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await saveCompany(
+        {
+          status: company.status === "active" ? "inactive" : "active",
+          expected_version: company.version,
+        },
+        company,
+      );
+      onSaved(updated);
+      onClose();
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <AlertDialog
+      open={!!company}
+      onOpenChange={(open) => {
+        if (!open && !busy) {
+          setError("");
+          onClose();
+        }
+      }}
+    >
+      <AlertDialogContent
+        overlayClassName="adm-theme cmp-dialog-overlay"
+        className="adm-theme cmp-dialog"
+        onEscapeKeyDown={(event) => {
+          if (busy) event.preventDefault();
+        }}
+      >
+        <AlertDialogTitle>{action} company?</AlertDialogTitle>
+        <AlertDialogDescription>
+          {company?.name}.{" "}
+          {action === "Deactivate"
+            ? "The record and its history will be preserved. Inactive companies will be ineligible for future discovery and automatic synchronization."
+            : "This restores the existing company record to active status."}
+        </AlertDialogDescription>
+        {error && (
+          <p className="cmp-field-error" role="alert">
+            {error} Close this dialog and refresh the page to load any changes.
+          </p>
+        )}
+        <div className="cmp-actions">
+          <AlertDialogCancel asChild>
+            <Button variant="outline" disabled={busy}>
+              Cancel
+            </Button>
+          </AlertDialogCancel>
+          <Button disabled={busy} onClick={confirm}>
+            {busy ? "Saving…" : `${action} company`}
+          </Button>
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+export function CompanyLoading() {
+  return (
+    <div role="status" aria-label="Loading companies">
+      <span className="adm-sr-only">Loading companies…</span>
+      <LoadingSkeleton className="adm-skeleton-panel" />
+    </div>
+  );
+}

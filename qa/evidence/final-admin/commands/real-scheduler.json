@@ -1,0 +1,10 @@
+{
+  "command": "npm run test:final-admin -- --grep FQA-SCHEDULER",
+  "started_at": "2026-12-02T17:33:00.331Z",
+  "completed_at": "2026-12-02T17:33:08.805Z",
+  "duration_ms": 8473,
+  "exit_code": 0,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0
+}

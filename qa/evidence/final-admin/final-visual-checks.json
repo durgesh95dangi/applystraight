@@ -1,0 +1,26 @@
+{
+  "status": "Passed",
+  "checked_at": "2026-12-03T02:54:27.934Z",
+  "checks": [
+    {
+      "view": "Mobile company registry",
+      "status": "Passed",
+      "geometry": {
+        "height": 19.5,
+        "lineHeight": 19.5
+      }
+    },
+    {
+      "view": "Completed scheduler history",
+      "status": "Passed"
+    },
+    {
+      "view": "Completed clean CSV 1",
+      "status": "Passed"
+    },
+    {
+      "view": "Completed clean CSV 2",
+      "status": "Passed"
+    }
+  ]
+}

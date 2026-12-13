@@ -1,0 +1,110 @@
+[
+  {
+    "id": "FQA-001",
+    "title": "Nullable Ashby isRemote marks otherwise complete Notion snapshots partial",
+    "module": "Ashby extraction",
+    "severity": "P1",
+    "priority": "High",
+    "environment": "Isolated live QA",
+    "preconditions": "Notion posting API available",
+    "steps": [
+      "Retrieve Notion public board",
+      "Run the standard extractor"
+    ],
+    "expected": "Null optional remote indicators remain unavailable; valid complete source snapshot remains complete",
+    "actual": "74 isRemote:null fields generate invalid-value warnings; 180 jobs extracted but snapshot_complete=false",
+    "evidence": "qa/evidence/final-admin/live/baselines.json",
+    "root_cause": "Optional boolean validator rejects null as invalid",
+    "fix": "Accept null as unavailable without inferring remote eligibility",
+    "risk": "Low; retain rejection of non-null non-booleans",
+    "retest": "Passed: original capture replay, actual live imports, full regression and reconciliation",
+    "status": "Fixed"
+  },
+  {
+    "id": "FQA-002",
+    "title": "Cloudflare published jobs response exceeds default extraction budget",
+    "module": "Greenhouse extraction",
+    "severity": "P1",
+    "priority": "Medium",
+    "environment": "Isolated live QA",
+    "preconditions": "Cloudflare public board has content-rich response",
+    "steps": [
+      "GET Cloudflare jobs?content=true",
+      "Run standard extraction"
+    ],
+    "expected": "Large supported board can be extracted within explicit safe bounds or limitation is clearly surfaced",
+    "actual": "HTTP 200, 9635412 bytes, rejected by 8 MiB per-response extraction cap",
+    "evidence": "qa/evidence/final-admin/live/baselines.json",
+    "root_cause": "Current default per-page ceiling below real provider board size",
+    "fix": "Raise bounded extraction ceiling to 16 MiB while retaining 32 MiB aggregate and all timeout/record/host safeguards",
+    "risk": "Memory increase bounded to 16 MiB per response; performance and oversize rejection retest required",
+    "retest": "Passed: original capture replay, actual live imports, full regression and reconciliation",
+    "status": "Fixed"
+  },
+  {
+    "id": "FQA-003",
+    "title": "Shared preview labels Lever/Ashby as Greenhouse",
+    "module": "Extraction preview",
+    "severity": "P3",
+    "priority": "Low",
+    "steps": [
+      "Extract Spotify or Notion and open preview"
+    ],
+    "expected": "Correct provider label",
+    "actual": "Hardcoded Greenhouse label",
+    "root_cause": "Shared dialog hardcoded text",
+    "fix": "Resolve label through provider registry",
+    "risk": "Display-only",
+    "status": "Fixed",
+    "retest": "Passed: actual previews and full regression"
+  },
+  {
+    "id": "FQA-004",
+    "title": "Ambiguous state suffix MA is misread as country Morocco",
+    "severity": "P2",
+    "priority": "Medium",
+    "module": "Location normalization",
+    "steps": [
+      "Normalize Boston, MA from a real Spotify posting"
+    ],
+    "expected": "Do not guess Morocco from an ambiguous US-state suffix; retain unknown/review unless a curated alias or structured country disambiguates",
+    "actual": "country_code MA, Morocco",
+    "fix": "Treat ambiguous two-part locality/state codes conservatively; retain explicit countries and curated city rules",
+    "retest": "Passed: original capture replay, actual live imports, full regression and reconciliation",
+    "status": "Fixed"
+  },
+  {
+    "id": "FQA-005",
+    "title": "User action lacks explicit completion status",
+    "module": "User management",
+    "severity": "P3",
+    "priority": "Low",
+    "steps": [
+      "Suspend or restore a dedicated user"
+    ],
+    "expected": "Accessible success announcement",
+    "actual": "Mutation succeeds without success message",
+    "root_cause": "Missing status state",
+    "fix": "Add Account action saved status feedback",
+    "risk": "Display-only",
+    "status": "Fixed",
+    "retest": "Passed: live-security user management"
+  },
+  {
+    "id": "FQA-006",
+    "title": "Mobile company names wrap into single-letter columns",
+    "module": "Company registry responsive table",
+    "severity": "P3",
+    "priority": "Low",
+    "steps": [
+      "Open the company registry at 390px with real company names"
+    ],
+    "expected": "Readable company names in the contained scrolling table",
+    "actual": "The flexible name column shrinks until each letter wraps",
+    "root_cause": "No minimum width on the company identity link",
+    "fix": "Reserve 160px for company identity while preserving contained scrolling",
+    "risk": "Minor column width change; existing viewport/keyboard scroll behavior retained",
+    "status": "Fixed",
+    "retest": "Passed: ten affected company regressions and final actual mobile screenshot"
+  }
+]

@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-03",
+  "status": "PASS",
+  "scope": "Desktop overlap and negative space",
+  "views": 25,
+  "widths": [
+    1280,
+    1440,
+    1920
+  ],
+  "geometry": "Sibling fields and tabs do not intersect; pages fit viewport width; tab navigation fits its container.",
+  "visual_review": [
+    "companies",
+    "company-details",
+    "job-details",
+    "company-form",
+    "synchronization"
+  ],
+  "checks": {
+    "acceptance": {
+      "command": "npm test -- --project=desktop tests/desktop-admin.spec.ts tests/job-management.spec.ts tests/ats.spec.ts --grep desktop admin tables|manual creation.*browser|administrator configures",
+      "started_at": "2026-12-03T15:21:15.552Z",
+      "completed_at": "2026-12-03T15:22:03.097Z",
+      "duration_ms": 47545,
+      "exit_code": 0,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "command": "npm run lint",
+      "started_at": "2026-12-03T15:21:34.015Z",
+      "completed_at": "2026-12-03T15:21:50.328Z",
+      "duration_ms": 16313,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "build": {
+      "command": "npm run build",
+      "started_at": "2026-12-03T15:21:34.015Z",
+      "completed_at": "2026-12-03T15:21:45.688Z",
+      "duration_ms": 11673,
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "data": "Isolated test fixtures only"
+}

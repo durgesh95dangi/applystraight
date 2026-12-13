@@ -1,0 +1,10 @@
+{
+  "command": "node PROJECT_KNOWLEDGE/TOOLS/inspect-schema.mjs",
+  "started_at": "2026-12-06T03:59:24.257Z",
+  "completed_at": "2026-12-06T03:59:29.563Z",
+  "duration_ms": 5306,
+  "exit_code": 0,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0
+}

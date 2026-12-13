@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/synchronization.spec.ts tests/desktop-admin.spec.ts tests/companies.spec.ts tests/ingestion.spec.ts tests/admin-completion.spec.ts --grep company daily schedules|synchronization APIs|board schedule|synchronization settings|desktop admin tables|desktop bulk actions|administrator completes|administrator imports|CSV preview|monitoring filters",
+  "started_at": "2026-12-04T03:53:26.808Z",
+  "completed_at": "2026-12-04T03:54:49.207Z",
+  "duration_ms": 82394,
+  "exit_code": 0,
+  "passed": 10,
+  "failed": 0,
+  "skipped": 0
+}

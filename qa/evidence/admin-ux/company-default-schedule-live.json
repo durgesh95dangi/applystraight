@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "url": "http://127.0.0.1:5175",
+  "default_enabled": true,
+  "daily_times": [
+    "09:00",
+    "21:00"
+  ],
+  "timezone": "Asia/Kolkata",
+  "desktop_widths": [
+    1280,
+    1440,
+    1920
+  ],
+  "business_records": "Read only; no companies created or changed"
+}

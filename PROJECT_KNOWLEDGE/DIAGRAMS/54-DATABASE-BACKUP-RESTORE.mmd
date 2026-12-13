@@ -1,0 +1,14 @@
+flowchart TB
+ status["NOT IMPLEMENTED OR VERIFIED - backup tooling absent"]:::error --> plan["Proposed trusted owner backup"]:::infra
+ plan -. future .-> encrypt["Encrypt and store outside primary host"]:::infra
+ encrypt -. future .-> restore["Restore only into separate isolated database"]:::infra
+ restore -. future .-> validate["Check schema counts relationships identities and private settings"]:::infra
+ validate -. future .-> drill["Measure restore time and recovery point"]:::infra
+ drill -. future .-> acceptance["Approve runbook after successful drill"]:::infra
+ classDef ui fill:#e7f0ff,stroke:#4d7ec4,color:#111;
+ classDef service fill:#f0e8fc,stroke:#8d72ab,color:#111;
+ classDef external fill:#fff0e1,stroke:#bc8650,color:#111;
+ classDef db fill:#e4f3e8,stroke:#62a47c,color:#111;
+ classDef worker fill:#fff4d5,stroke:#c2a45b,color:#111;
+ classDef error fill:#fbe7e7,stroke:#bd6b6b,color:#111;
+ classDef infra fill:#eceff2,stroke:#87929d,color:#111;

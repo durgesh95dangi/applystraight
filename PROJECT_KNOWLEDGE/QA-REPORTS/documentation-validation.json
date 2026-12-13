@@ -1,0 +1,1318 @@
+{
+  "generated_at": "2026-12-10T10:21:40.975Z",
+  "inspected_commit": null,
+  "decision": "NO GO",
+  "production_decision": "NO GO",
+  "counts": {
+    "knowledge_files_created": 632,
+    "markdown_documents_created": 475,
+    "original_documents_preserved": 72,
+    "original_document_entry_points_updated": 72,
+    "new_root_agent_entry_points": 2,
+    "numbered_chapters": 30,
+    "source_module_references": 279,
+    "route_patterns": 51,
+    "first_party_rest_operations": 209,
+    "auth_library_registrations": 46,
+    "tables_and_partitions": 81,
+    "views": 1,
+    "foreign_keys": 129,
+    "business_rules": 20,
+    "diagrams": 57,
+    "major_features": 26,
+    "screenshots": 8
+  },
+  "results": [
+    {
+      "name": "Required chapters",
+      "count": 30,
+      "status": "passed",
+      "scope": "30 requested numbered chapters"
+    },
+    {
+      "name": "Major feature source/symbol/table/test references",
+      "count": 26,
+      "status": "failed",
+      "scope": "Existence and source declaration references; not fresh feature acceptance"
+    },
+    {
+      "name": "Business rule source/symbol references",
+      "count": 20,
+      "status": "failed",
+      "scope": "Rule implementations reference existing source symbols; not fresh behavioral acceptance"
+    },
+    {
+      "name": "Inspected module snapshot",
+      "count": 279,
+      "status": "failed",
+      "scope": "SHA-256 drift check; no Git HEAD available"
+    },
+    {
+      "name": "Current Markdown file links",
+      "count": 4854,
+      "status": "failed",
+      "scope": "Existence of local targets; remote URLs and heading anchors not HTTP/browser-tested"
+    },
+    {
+      "name": "Current prose source paths",
+      "count": 8404,
+      "status": "failed",
+      "scope": "Literal source paths, excluding labelled historical copies"
+    },
+    {
+      "name": "Historical preservation",
+      "count": 72,
+      "status": "passed",
+      "scope": "SHA-256 equality to each original captured before replacement"
+    },
+    {
+      "name": "Router inventory",
+      "count": 51,
+      "status": "passed",
+      "scope": "Exact explicit React Router patterns; excludes wildcard-only fallback, not expanded concrete URLs"
+    },
+    {
+      "name": "API source contract references",
+      "count": 209,
+      "status": "failed",
+      "scope": "Source mapping and handler hashes, not a behavioral test of all methods/statuses"
+    },
+    {
+      "name": "Environment consumers",
+      "count": 32,
+      "status": "failed",
+      "scope": "Literal consumed names; optional _FILE family is explicitly conditional"
+    },
+    {
+      "name": "Documented npm command registry",
+      "count": 30,
+      "status": "passed",
+      "scope": "Package script equality, not execution of deployment/mutations"
+    },
+    {
+      "name": "Mermaid parse and SVG rendering",
+      "count": 57,
+      "status": "failed",
+      "scope": "Actual Mermaid parser/renderer result for every editable source"
+    },
+    {
+      "name": "Screenshot source/provenance",
+      "count": 8,
+      "status": "passed",
+      "scope": "Actual isolated Chromium captures; selected desktop/mobile images visually inspected"
+    },
+    {
+      "name": "Credential-pattern scan",
+      "count": 629,
+      "status": "passed",
+      "scope": "High-confidence token/private-key/credential-URL patterns; source inspection and synthetic capture provenance supplement scan, no production row export"
+    }
+  ],
+  "findings": [
+    {
+      "check": "Major feature source/symbol/table/test references",
+      "feature": "SAV-001",
+      "file": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Major feature source/symbol/table/test references",
+      "feature": "SAV-001",
+      "file": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Business rule source/symbol references",
+      "rule": "BR-011",
+      "file": "server/customer/saved-jobs.ts",
+      "symbol": "createSavedJobsRepository"
+    },
+    {
+      "check": "Business rule source/symbol references",
+      "rule": "BR-012",
+      "file": "server/customer/saved-jobs.ts",
+      "symbol": "createSavedJobsRepository"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "scripts/dev.mjs",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "scripts/migrate.mjs",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "scripts/sync-crash-fixture.mjs",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "scripts/test-worker.mjs",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "scripts/verify-admin-completion.mjs",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "scripts/verify-ingestion.mjs",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "scripts/verify-production-runtime.mjs",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "scripts/verify-step15-completion.mjs",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "scripts/verify-sync-edges.mjs",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "scripts/verify-sync.mjs",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/ats/extraction/engine.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/ats/extraction/mapping.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/ats/extraction/types.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/ats/http.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/ats/provider-slots.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/ats/repository.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/ats/service.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/companies/repository.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/customer/matching.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/customer/saved-jobs.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/customer/search.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/customer/service.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/imports/csv.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/jobs/management-queries.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/jobs/repository.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/jobs/runs.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/jobs/service.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/monitoring/repository.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "server/sync/worker.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/AdministrationPages.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/ats/BoardForm.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/ats/BoardWorkspace.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/ats/ExtractionDialog.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/companies/CompanyFilters.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/components/AdminHeader.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/Dashboard.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/intelligence/IntelligencePage.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/jobs/DuplicateReview.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/jobs/Ingestion.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/jobs/JobFilters.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/admin/SynchronizationPage.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/App.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/components/customer/CustomerNavigation.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/components/customer/JobCard.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/customer/CompaniesPages.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/customer/CustomerApp.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/customer/CustomerHomePage.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/customer/ExplorePage.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/customer/FoundationPages.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/customer/JobDetailPage.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/customer/ProfilePages.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/customer/SavedJobsPage.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/lib/customer/discovery.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/lib/customer/saved.tsx",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/shared/ats.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/shared/customer-completion.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/shared/intelligence.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/shared/jobs-discovery.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "src/shared/jobs.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "tests/admin-completion.spec.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "tests/ats.spec.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "tests/customer-completion.spec.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "tests/customer-discovery.spec.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "tests/customer.spec.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "tests/extraction.spec.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "tests/fixtures/providers.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "tests/ingestion.spec.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "tests/providers.spec.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "tests/qa-phase-4-6.spec.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Inspected module snapshot",
+      "file": "tests/synchronization.spec.ts",
+      "problem": "Source differs from inspected snapshot"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/02-PRODUCT-REQUIREMENTS.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/02-PRODUCT-REQUIREMENTS.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/11-BUSINESS-RULES.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/11-BUSINESS-RULES.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/scripts--verify-step15-completion.mjs.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--authorization.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--customer--eligibility.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--customer--saved-jobs.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--customer--service.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--CustomerNavigation.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--Feedback.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--Formatting.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--JobCard.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--JobCard.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--PageHeader.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--badge.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--button.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--button.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--card.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--dialog.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--label.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--select-field.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--CompaniesPages.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--CustomerApp.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--CustomerHomePage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--ExplorePage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--JobDetailPage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--SavedJobsPage.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--SavedJobsPage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--discovery.ts.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--discovery.ts.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--saved.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--saved.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--seo.ts.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--session.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer-completion.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer-completion.ts.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer-completion.ts.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer.ts.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.companies.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.jobs.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.job_categories.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.job_effective_values.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.job_roles.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current Markdown file links",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.saved_jobs.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/02-PRODUCT-REQUIREMENTS.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/02-PRODUCT-REQUIREMENTS.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/02-PRODUCT-REQUIREMENTS.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/02-PRODUCT-REQUIREMENTS.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/04-CODEBASE-MAP.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/11-BUSINESS-RULES.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/11-BUSINESS-RULES.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/11-BUSINESS-RULES.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/11-BUSINESS-RULES.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/23-PROJECT-STATUS.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/28-CHANGELOG.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/scripts--verify-step15-completion.mjs.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/scripts--verify-step15-completion.mjs.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--authorization.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--authorization.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--customer--eligibility.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--customer--eligibility.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--customer--saved-jobs.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--customer--saved-jobs.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--customer--saved-jobs.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--customer--service.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/server--customer--service.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--CustomerNavigation.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--CustomerNavigation.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--Feedback.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--Feedback.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--Formatting.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--Formatting.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--JobCard.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--JobCard.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--JobCard.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--JobCard.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--PageHeader.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--customer--PageHeader.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--badge.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--badge.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--button.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--button.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--button.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--button.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--card.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--card.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--dialog.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--dialog.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--label.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--label.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--select-field.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--components--ui--select-field.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--CompaniesPages.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--CompaniesPages.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--CustomerApp.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--CustomerApp.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--CustomerHomePage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--CustomerHomePage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--ExplorePage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--ExplorePage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--JobDetailPage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--JobDetailPage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--SavedJobsPage.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--SavedJobsPage.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--SavedJobsPage.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--SavedJobsPage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--customer--SavedJobsPage.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--discovery.ts.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--discovery.ts.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--discovery.ts.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--discovery.ts.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--saved.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--saved.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--saved.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--saved.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--saved.tsx.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--seo.ts.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--seo.ts.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--session.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--lib--customer--session.tsx.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer-completion.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer-completion.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer-completion.ts.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer-completion.ts.md",
+      "target": "src/customer/SavedJobsPage.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer-completion.ts.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer-completion.ts.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer.ts.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer.ts.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/CODEBASE/src--shared--customer.ts.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.companies.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.companies.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.jobs.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.jobs.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.job_categories.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.job_categories.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.job_effective_values.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.job_effective_values.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.job_roles.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.job_roles.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.saved_jobs.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DATABASE-REFERENCE/public.saved_jobs.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DIAGRAMS/00-INDEX.md",
+      "target": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/DIAGRAMS/00-INDEX.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/POSTGRESQL-INDEPENDENCE.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "Current prose source paths",
+      "file": "PROJECT_KNOWLEDGE/QA-REPORTS/QA_REPORT_PHASE_15.md",
+      "target": "server/customer/saved-jobs.ts"
+    },
+    {
+      "check": "API source contract references",
+      "handler": "server/ats/service.ts",
+      "problem": "Contract snapshot drift"
+    },
+    {
+      "check": "API source contract references",
+      "handler": "server/jobs/service.ts",
+      "problem": "Contract snapshot drift"
+    },
+    {
+      "check": "API source contract references",
+      "handler": "server/customer/service.ts",
+      "problem": "Contract snapshot drift"
+    },
+    {
+      "check": "Environment consumers",
+      "variable": "VITE_ADMIN_ENVIRONMENT",
+      "file": "src/admin/components/AdminHeader.tsx"
+    },
+    {
+      "check": "Mermaid parse and SVG rendering",
+      "diagram": "37-SAVED-JOB-FLOW",
+      "file": "src/lib/customer/saved.tsx"
+    },
+    {
+      "check": "Mermaid parse and SVG rendering",
+      "diagram": "37-SAVED-JOB-FLOW",
+      "file": "server/customer/saved-jobs.ts"
+    }
+  ],
+  "historical_broken_links": [],
+  "limitations": [
+    "No Git history/remote or production host inspected",
+    "Full endpoint behavior and runtime validators are not all represented by exhaustive OpenAPI schemas",
+    "External URLs and heading anchors are not independently crawled in this validator",
+    "Prior QA failures remain; no production recovery/launch tested",
+    "No new full live provider-to-screen replay; historical public-job evidence labelled"
+  ]
+}

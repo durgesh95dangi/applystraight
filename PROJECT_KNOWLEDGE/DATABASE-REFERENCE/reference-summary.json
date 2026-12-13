@@ -1,0 +1,8 @@
+{
+  "generated_at": "2026-12-10T19:55:51.755Z",
+  "features": 24,
+  "explicit_router_patterns": 51,
+  "rest_method_path_operations": 206,
+  "tables": 81,
+  "views": 1
+}

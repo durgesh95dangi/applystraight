@@ -1,0 +1,51 @@
+{
+  "status": "Passed",
+  "customer_email": "final-customer-99742269fd@example.test",
+  "default_role": "user",
+  "denials": [
+    {
+      "path": "dashboard",
+      "status": 403
+    },
+    {
+      "path": "companies",
+      "status": 403
+    },
+    {
+      "path": "jobs",
+      "status": 403
+    },
+    {
+      "path": "boards",
+      "status": 403
+    },
+    {
+      "path": "company-imports",
+      "status": 403
+    },
+    {
+      "path": "monitoring",
+      "status": 403
+    },
+    {
+      "path": "users",
+      "status": 403
+    },
+    {
+      "path": "audit-logs",
+      "status": 403
+    },
+    {
+      "path": "settings",
+      "status": 403
+    },
+    {
+      "path": "exports/companies",
+      "status": 403
+    }
+  ],
+  "session_revoked": true,
+  "restored": true,
+  "settings_saved_and_restored": true,
+  "audit_visible": true
+}

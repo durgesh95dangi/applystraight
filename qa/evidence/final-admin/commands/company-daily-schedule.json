@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/synchronization.spec.ts",
+  "started_at": "2026-12-04T03:50:07.049Z",
+  "completed_at": "2026-12-04T03:50:25.058Z",
+  "duration_ms": 18008,
+  "exit_code": 0,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0
+}

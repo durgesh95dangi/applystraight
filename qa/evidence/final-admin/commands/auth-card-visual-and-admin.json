@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --project=desktop tests/auth-design.spec.ts tests/admin.spec.ts --grep authentication cards|admin login, secure",
+  "started_at": "2026-12-03T09:53:02.796Z",
+  "completed_at": "2026-12-03T09:53:28.254Z",
+  "duration_ms": 25458,
+  "exit_code": 1,
+  "passed": 1,
+  "failed": 1,
+  "skipped": 0
+}

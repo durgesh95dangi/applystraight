@@ -1,0 +1,98 @@
+[
+  {
+    "file": "public-landing.png",
+    "route": "/",
+    "user": "guest",
+    "source": "src/App.tsx",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "captured_at": "2026-12-06T04:15:09.485Z",
+    "environment": "Disposable fixture database; synthetic accounts; no real customer data"
+  },
+  {
+    "file": "customer-explore-mobile.png",
+    "route": "/explore",
+    "user": "guest",
+    "source": "src/customer/ExplorePage.tsx",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "captured_at": "2026-12-06T04:15:10.855Z",
+    "environment": "Disposable fixture database; synthetic accounts; no real customer data"
+  },
+  {
+    "file": "customer-companies.png",
+    "route": "/companies",
+    "user": "guest",
+    "source": "src/customer/CompaniesPages.tsx",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "captured_at": "2026-12-06T04:15:12.355Z",
+    "environment": "Disposable fixture database; synthetic accounts; no real customer data"
+  },
+  {
+    "file": "design-system.png",
+    "route": "/design-system",
+    "user": "guest",
+    "source": "src/DesignSystem.tsx",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "captured_at": "2026-12-06T04:15:13.565Z",
+    "environment": "Disposable fixture database; synthetic accounts; no real customer data"
+  },
+  {
+    "file": "admin-dashboard.png",
+    "route": "/admin/dashboard",
+    "user": "QA administrator",
+    "source": "src/admin/Dashboard.tsx",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "captured_at": "2026-12-06T04:15:15.755Z",
+    "environment": "Disposable fixture database; synthetic accounts; no real customer data"
+  },
+  {
+    "file": "admin-companies.png",
+    "route": "/admin/companies",
+    "user": "QA administrator",
+    "source": "src/admin/companies/CompanyList.tsx",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "captured_at": "2026-12-06T04:15:17.673Z",
+    "environment": "Disposable fixture database; synthetic accounts; no real customer data"
+  },
+  {
+    "file": "admin-intelligence.png",
+    "route": "/admin/intelligence",
+    "user": "QA administrator",
+    "source": "src/admin/intelligence/IntelligencePage.tsx",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "captured_at": "2026-12-06T04:15:19.621Z",
+    "environment": "Disposable fixture database; synthetic accounts; no real customer data"
+  },
+  {
+    "file": "customer-onboarding.png",
+    "route": "/onboarding",
+    "user": "QA customer",
+    "source": "src/customer/OnboardingPage.tsx",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "captured_at": "2026-12-06T04:15:21.761Z",
+    "environment": "Disposable fixture database; synthetic accounts; no real customer data"
+  }
+]

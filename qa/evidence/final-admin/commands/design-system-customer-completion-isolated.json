@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --config=.local-checks/design-system-completion-isolated.config.ts --reporter=line",
+  "started_at": "2026-12-06T03:26:52.041Z",
+  "completed_at": "2026-12-06T03:27:41.091Z",
+  "duration_ms": 49050,
+  "exit_code": 0,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0
+}

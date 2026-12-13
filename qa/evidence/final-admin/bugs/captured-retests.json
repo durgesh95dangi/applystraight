@@ -1,0 +1,22 @@
+[
+  {
+    "company": "Cloudflare",
+    "mode": "captured original live response replay",
+    "original_sha256": "08edc450732a662062cfc0a0646f5eb68c7e382d7a42bd51d4653acaefe9aa51",
+    "status": "success",
+    "received": 544,
+    "extracted": 544,
+    "warnings": 0,
+    "complete": true
+  },
+  {
+    "company": "Notion",
+    "mode": "captured original live response replay",
+    "original_sha256": "061b1cb6d93d4b8c1ca2b5a196a06dfee32de92dd0a192a89afd2cb159de6ab8",
+    "status": "success",
+    "received": 180,
+    "extracted": 180,
+    "warnings": 0,
+    "complete": true
+  }
+]

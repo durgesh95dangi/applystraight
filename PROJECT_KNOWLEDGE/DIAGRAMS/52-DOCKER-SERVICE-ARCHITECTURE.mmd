@@ -1,0 +1,15 @@
+flowchart TB
+ status["NOT IMPLEMENTED - no Dockerfile or Compose stack in inspected snapshot"]:::error
+ status -. proposed only .-> proxy["Private reverse proxy and HTTPS"]:::infra
+ proxy -. proposed only .-> web["Production web service"]:::infra
+ web -. proposed only .-> pg[(Persistent PostgreSQL volume)]:::infra
+ worker["Independent worker service - proposed container"]:::infra -. proposed only .-> pg
+ scheduler["Scheduler service - proposed container"]:::infra -. proposed only .-> pg
+ backup["Encrypted external backup - unconfigured"]:::error -. proposed only .-> pg
+ classDef ui fill:#e7f0ff,stroke:#4d7ec4,color:#111;
+ classDef service fill:#f0e8fc,stroke:#8d72ab,color:#111;
+ classDef external fill:#fff0e1,stroke:#bc8650,color:#111;
+ classDef db fill:#e4f3e8,stroke:#62a47c,color:#111;
+ classDef worker fill:#fff4d5,stroke:#c2a45b,color:#111;
+ classDef error fill:#fbe7e7,stroke:#bd6b6b,color:#111;
+ classDef infra fill:#eceff2,stroke:#87929d,color:#111;

@@ -1,0 +1,10 @@
+{
+  "command": "npm run lint",
+  "started_at": "2026-12-06T03:25:09.333Z",
+  "completed_at": "2026-12-06T03:25:27.643Z",
+  "duration_ms": 18309,
+  "exit_code": 0,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0
+}

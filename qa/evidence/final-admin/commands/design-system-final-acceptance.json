@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- tests/auth-design.spec.ts tests/admin-foundation.spec.ts tests/desktop-admin.spec.ts tests/companies.spec.ts tests/ats.spec.ts tests/synchronization.spec.ts tests/job-management.spec.ts tests/ingestion.spec.ts tests/design-system.spec.ts tests/qa-phase-4-6.spec.ts",
+  "started_at": "2026-12-05T07:31:30.092Z",
+  "completed_at": "2026-12-05T07:38:48.291Z",
+  "duration_ms": 438184,
+  "exit_code": 1,
+  "passed": 137,
+  "failed": 4,
+  "skipped": 9
+}

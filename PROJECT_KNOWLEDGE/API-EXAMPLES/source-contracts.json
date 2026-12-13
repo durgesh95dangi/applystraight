@@ -1,0 +1,1684 @@
+{
+  "scope": "Exact source dispatch excerpts; may overlap by nested condition. No request was executed by extraction. See executable validators for shared types/defaults.",
+  "handlers": [
+    {
+      "handler": "server/auth.ts",
+      "sha256": "2cdefe9ecda8e56b4763902f6d60a0010d7b0589ade09a590693ae048fb5da75",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/admin/session"
+        },
+        {
+          "method": "GET",
+          "path": "/api/profile"
+        }
+      ],
+      "branches": [
+        {
+          "line": 83,
+          "condition": "ctx.path === \"/admin\" || ctx.path.startsWith(\"/admin/\")",
+          "implementation": "{\n          try {\n            const user = await authorization.requireAdmin(\n              ctx.headers ?? new Headers(),\n            );\n            await audit(\"admin.operation_blocked\", \"denied\", user.id);\n          } catch (error) {\n            if (!(error instanceof AccessError)) throw error;\n            throw ctx.error(\n              error.status === 401 ? \"UNAUTHORIZED\" : \"FORBIDDEN\",\n              { message: error.message },\n            );\n          }\n          throw ctx.error(\"FORBIDDEN\", {\n            message:\n              \"Administrative account operations are disabled. Use the trusted operator procedure.\",\n          });\n        }"
+        },
+        {
+          "line": 101,
+          "condition": "ctx.path === \"/update-user\" &&\n          ctx.body &&\n          [\"role\", \"banned\", \"banReason\", \"banExpires\"].some((key) =>\n            Object.hasOwn(ctx.body, key),\n          )",
+          "implementation": "{\n          await audit(\"account.role_edit_blocked\", \"denied\");\n          throw ctx.error(\"FORBIDDEN\", {\n            message: \"Account permissions cannot be modified here.\",\n          });\n        }"
+        },
+        {
+          "line": 170,
+          "condition": "![\"GET\", \"HEAD\", \"OPTIONS\"].includes(request.method) &&\n      request.headers.get(\"origin\") !== origin",
+          "implementation": "{\n      await audit(\"request.origin_denied\", \"denied\");\n      throw new AccessError(403, \"Untrusted request origin\");\n    }"
+        },
+        {
+          "line": 251,
+          "condition": "(request.method === \"GET\" || request.method === \"HEAD\") &&\n      isPublicSeoPath(path)",
+          "implementation": "{\n      if (path === \"/sitemap.xml\" || path.startsWith(\"/sitemaps/\")) {\n        return renderDynamicSitemapResponse(pool, path, origin);\n      }\n      return renderPublicSeoHtmlResponse(\n        pool,\n        request,\n        path,\n        origin,\n        serveAdminDocument,\n      );\n    }"
+        },
+        {
+          "line": 255,
+          "condition": "path === \"/sitemap.xml\" || path.startsWith(\"/sitemaps/\")",
+          "implementation": "{\n        return renderDynamicSitemapResponse(pool, path, origin);\n      }"
+        },
+        {
+          "line": 266,
+          "condition": "isAdminPath(path)",
+          "implementation": "{\n      if (path !== \"/admin/login\") {\n        const user = await authorization.requireAdmin(request.headers);\n        await audit(\"admin.access\", \"success\", user.id);\n      }\n      if (request.method !== \"GET\" && request.method !== \"HEAD\")\n        return new Response(\"Method not allowed\", {\n          status: 405,\n          headers: { Allow: \"GET, HEAD\" },\n        });\n      if (path === \"/admin\")\n        return Response.redirect(new URL(\"/admin/dashboard\", origin), 302);\n      return serveAdminDocument(request);\n    }"
+        },
+        {
+          "line": 267,
+          "condition": "path !== \"/admin/login\"",
+          "implementation": "{\n        const user = await authorization.requireAdmin(request.headers);\n        await audit(\"admin.access\", \"success\", user.id);\n      }"
+        },
+        {
+          "line": 271,
+          "condition": "request.method !== \"GET\" && request.method !== \"HEAD\"",
+          "implementation": "return new Response(\"Method not allowed\", {\n          status: 405,\n          headers: { Allow: \"GET, HEAD\" },\n        });"
+        },
+        {
+          "line": 276,
+          "condition": "path === \"/admin\"",
+          "implementation": "return Response.redirect(new URL(\"/admin/dashboard\", origin), 302);"
+        },
+        {
+          "line": 280,
+          "condition": "path === \"/api/admin\" || path.startsWith(\"/api/admin/\")",
+          "implementation": "{\n      if (\n        path.startsWith(\"/api/admin/company-imports\") ||\n        path === \"/api/admin/companies/bulk\" ||\n        path.startsWith(\"/api/admin/monitoring\") ||\n        path.startsWith(\"/api/admin/users\") ||\n        path === \"/api/admin/settings\" ||\n        path === \"/api/admin/audit-logs\" ||\n        path.startsWith(\"/api/admin/exports/\")\n      )\n        return administrationApi(request, path);\n      if (\n        path === \"/api/admin/sync\" ||\n        path.startsWith(\"/api/admin/sync/\") ||\n        /^\\/api\\/admin\\/(?:boards|companies)\\/[^/]+\\/sync$/.test(path)\n      )\n        return syncApi(request, path);\n      if (path === \"/api/admin/jobs\" || path.startsWith(\"/api/admin/jobs/\"))\n        return jobsApi(request, path);\n      if (\n        path === \"/api/admin/jobs\" ||\n        path === \"/api/admin/ingestions\" ||\n        path.startsWith(\"/api/admin/ingestions/\") ||\n        path.startsWith(\"/api/admin/ingestion/\") ||\n        /^\\/api\\/admin\\/boards\\/[^/]+\\/import$/.test(path)\n      )\n        return ingestionApi(request, path);\n      if (\n        path === \"/api/admin/normalization\" ||\n        path.startsWith(\"/api/admin/normalization/\")\n      )\n        return normalizationApi(request, path);\n      if (\n        path === \"/api/admin/intelligence\" ||\n        path.startsWith(\"/api/admin/intelligence/\")\n      )\n        return intelligenceApi(request, path);\n      if (\n        path === \"/api/admin/boards\" ||\n        path.startsWith(\"/api/admin/boards/\") ||\n        path.startsWith(\"/api/admin/ats/\")\n      )\n        return boardsApi(request, path);\n      if (\n        path === \"/api/admin/companies\" ||\n        path.startsWith(\"/api/admin/companies/\") ||\n        path === \"/api/admin/dashboard\"\n      )\n        return companiesApi(request, path);\n      const user = await authorization.requireAdmin(request.headers);\n      await checkOrigin(request);\n      if (path === \"/api/admin/session\" && request.method === \"GET\") {\n        await audit(\"admin.access\", \"success\", user.id);\n        return Response.json({ user, authorized: true });\n      }\n      return Response.json(\n        { error: \"Unknown admin API route\" },\n        { status: 404 },\n      );\n    }"
+        },
+        {
+          "line": 281,
+          "condition": "path.startsWith(\"/api/admin/company-imports\") ||\n        path === \"/api/admin/companies/bulk\" ||\n        path.startsWith(\"/api/admin/monitoring\") ||\n        path.startsWith(\"/api/admin/users\") ||\n        path === \"/api/admin/settings\" ||\n        path === \"/api/admin/audit-logs\" ||\n        path.startsWith(\"/api/admin/exports/\")",
+          "implementation": "return administrationApi(request, path);"
+        },
+        {
+          "line": 291,
+          "condition": "path === \"/api/admin/sync\" ||\n        path.startsWith(\"/api/admin/sync/\") ||\n        /^\\/api\\/admin\\/(?:boards|companies)\\/[^/]+\\/sync$/.test(path)",
+          "implementation": "return syncApi(request, path);"
+        },
+        {
+          "line": 297,
+          "condition": "path === \"/api/admin/jobs\" || path.startsWith(\"/api/admin/jobs/\")",
+          "implementation": "return jobsApi(request, path);"
+        },
+        {
+          "line": 299,
+          "condition": "path === \"/api/admin/jobs\" ||\n        path === \"/api/admin/ingestions\" ||\n        path.startsWith(\"/api/admin/ingestions/\") ||\n        path.startsWith(\"/api/admin/ingestion/\") ||\n        /^\\/api\\/admin\\/boards\\/[^/]+\\/import$/.test(path)",
+          "implementation": "return ingestionApi(request, path);"
+        },
+        {
+          "line": 307,
+          "condition": "path === \"/api/admin/normalization\" ||\n        path.startsWith(\"/api/admin/normalization/\")",
+          "implementation": "return normalizationApi(request, path);"
+        },
+        {
+          "line": 312,
+          "condition": "path === \"/api/admin/intelligence\" ||\n        path.startsWith(\"/api/admin/intelligence/\")",
+          "implementation": "return intelligenceApi(request, path);"
+        },
+        {
+          "line": 317,
+          "condition": "path === \"/api/admin/boards\" ||\n        path.startsWith(\"/api/admin/boards/\") ||\n        path.startsWith(\"/api/admin/ats/\")",
+          "implementation": "return boardsApi(request, path);"
+        },
+        {
+          "line": 323,
+          "condition": "path === \"/api/admin/companies\" ||\n        path.startsWith(\"/api/admin/companies/\") ||\n        path === \"/api/admin/dashboard\"",
+          "implementation": "return companiesApi(request, path);"
+        },
+        {
+          "line": 331,
+          "condition": "path === \"/api/admin/session\" && request.method === \"GET\"",
+          "implementation": "{\n        await audit(\"admin.access\", \"success\", user.id);\n        return Response.json({ user, authorized: true });\n      }"
+        },
+        {
+          "line": 340,
+          "condition": "path === \"/api/auth/admin\" || path.startsWith(\"/api/auth/admin/\")",
+          "implementation": "{\n      const user = await authorization.requireAdmin(request.headers);\n      await audit(\"admin.operation_blocked\", \"denied\", user.id);\n      throw new AccessError(\n        403,\n        \"Administrative account operations are disabled. Use the trusted operator procedure.\",\n        user.id,\n      );\n    }"
+        },
+        {
+          "line": 349,
+          "condition": "path.startsWith(\"/api/auth/\")",
+          "implementation": "{\n      await checkOrigin(request);\n      const actor =\n        path === \"/api/auth/sign-out\"\n          ? await auth.api.getSession({\n              headers: request.headers,\n              query: { disableCookieCache: true },\n            })\n          : null;\n      result = await auth.handler(request);\n      if (path === \"/api/auth/sign-in/email\") {\n        const body = await result\n          .clone()\n          .json()\n          .catch(() => null);\n        const id =\n          typeof body?.user?.id === \"string\" ? body.user.id : undefined;\n        await audit(\"auth.sign_in\", result.ok ? \"success\" : \"failure\", id);\n      } else if (path === \"/api/auth/sign-out\") {\n        await audit(\n          \"auth.sign_out\",\n          result.ok ? \"success\" : \"failure\",\n          actor?.user.id,\n        );\n      }\n    }"
+        },
+        {
+          "line": 359,
+          "condition": "path === \"/api/auth/sign-in/email\"",
+          "implementation": "{\n        const body = await result\n          .clone()\n          .json()\n          .catch(() => null);\n        const id =\n          typeof body?.user?.id === \"string\" ? body.user.id : undefined;\n        await audit(\"auth.sign_in\", result.ok ? \"success\" : \"failure\", id);\n      }"
+        },
+        {
+          "line": 367,
+          "condition": "path === \"/api/auth/sign-out\"",
+          "implementation": "{\n        await audit(\n          \"auth.sign_out\",\n          result.ok ? \"success\" : \"failure\",\n          actor?.user.id,\n        );\n      }"
+        },
+        {
+          "line": 374,
+          "condition": "path === \"/api/profile\" && request.method === \"GET\"",
+          "implementation": "{\n      const user = await authorization.requireAuth(request.headers);\n      const { rows } = await pool.query(\n        \"select id, created_at from public.profiles where id = $1\",\n        [user.id],\n      );\n      result = rows.length\n        ? Response.json(rows[0])\n        : Response.json({ error: \"Profile unavailable\" }, { status: 404 });\n    }"
+        },
+        {
+          "line": 383,
+          "condition": "path === \"/api/customer\" || path.startsWith(\"/api/customer/\")",
+          "implementation": "{\n      return customerApi(request, path);\n    }"
+        },
+        {
+          "line": 385,
+          "condition": "path === \"/api/jobs\" ||\n      path.startsWith(\"/api/jobs/\") ||\n      path === \"/api/companies\" ||\n      path.startsWith(\"/api/companies/\")",
+          "implementation": "{\n      return publicJobsApi(request, path);\n    }"
+        },
+        {
+          "line": 401,
+          "condition": "![\"GET\", \"HEAD\", \"OPTIONS\"].includes(request.method) &&\n        requestPath(request).startsWith(\"/api/admin/\")",
+          "implementation": "{\n        invalidatePublicDiscoveryCache();\n      }"
+        },
+        {
+          "line": 449,
+          "condition": "isAdminPath(path) ||\n          path.startsWith(\"/api/admin\") ||\n          path.startsWith(\"/api/auth/admin\")",
+          "implementation": "{\n          try {\n            await audit(\"admin.denied\", \"denied\", error.actorId);\n          } catch {\n            return secureResponse(\n              Response.json(\n                { error: \"Service temporarily unavailable\" },\n                { status: 503 },\n              ),\n            );\n          }\n        }"
+        },
+        {
+          "line": 465,
+          "condition": "isAdminPath(path)",
+          "implementation": "{\n          if (error.status === 401)\n            return secureResponse(\n              Response.redirect(new URL(\"/admin/login\", origin), 302),\n            );\n          return secureResponse(\n            new Response(\n              '<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Access denied</title><h1>Administrator access required</h1><p>This account cannot access the admin application.</p><a href=\"/admin/login\">Admin login</a></html>',\n              {\n                status: 403,\n                headers: {\n                  \"Content-Type\": \"text/html; charset=utf-8\",\n                  \"Content-Security-Policy\":\n                    \"default-src 'none'; frame-ancestors 'none'; base-uri 'none'\",\n                },\n              },\n            ),\n          );\n        }"
+        }
+      ]
+    },
+    {
+      "handler": "server/companies.ts",
+      "sha256": "e26c072e06d66bd34219b66a1272fdf15a07022e021b92b46f224e830717beeb",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/admin/dashboard"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/companies"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/companies"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/companies/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/companies/{id}"
+        }
+      ],
+      "branches": [
+        {
+          "line": 24,
+          "condition": "path === \"/api/admin/dashboard\" && request.method === \"GET\"",
+          "implementation": "{\n      const customerMetrics = await (async () => {\n        const client = await pool.connect();\n        try {\n          await client.query(\"begin read only\");\n          await client.query(\n            \"select set_config('directapply.actor_id', $1, true)\",\n            [actor.id],\n          );\n          const { rows } = await client.query(\n            \"select directapply_auth.admin_customer_metrics() as customer_metrics\",\n          );\n          await client.query(\"commit\");\n          return rows[0]?.customer_metrics ?? null;\n        } catch {\n          await client.query(\"rollback\").catch(() => {});\n          return null;\n        } finally {\n          client.release();\n        }\n      })();\n      return Response.json({\n        ...(await repository.dashboard()),\n        boards: await createBoardRepository(pool).overview(),\n        jobs: await createJobQueries(pool).statistics(),\n        synchronization: await createSyncRepository(pool).statistics(),\n        operations: (\n          await pool.query(\n            \"select (select data from public.monitoring_snapshots where id) monitoring,(select sampled_at from public.monitoring_snapshots where id) sampled_at,(select count(*)::int from public.operational_alerts where status<>'resolved') open_alerts,(select count(*)::int from public.company_import_batches where status in ('validating','pending','running')) active_imports\",\n          )\n        ).rows[0],\n        admin_activity: (\n          await pool.query(\n            \"select id,created_at,action,actor_name from directapply_auth.admin_audit_events order by created_at desc,id limit 5\",\n          )\n        ).rows,\n        extraction_activity: (\n          await pool.query(\n            \"select * from directapply_auth.recent_extractions()\",\n          )\n        ).rows,\n        ...(customerMetrics ? { customer_metrics: customerMetrics } : {}),\n      });\n    }"
+        },
+        {
+          "line": 68,
+          "condition": "path === \"/api/admin/companies\"",
+          "implementation": "{\n      if (request.method === \"GET\")\n        return Response.json(\n          await repository.list(new URL(request.url).searchParams),\n        );\n      if (request.method === \"POST\") {\n        const raw = await readJson(request);\n        const body =\n          raw && typeof raw === \"object\" && !Array.isArray(raw)\n            ? (raw as Record<string, unknown>)\n            : null;\n        const schedule = body?.sync_schedule;\n        const input = body\n          ? Object.fromEntries(\n              Object.entries(body).filter(([key]) => key !== \"sync_schedule\"),\n            )\n          : raw;\n        const parsed = validateCompany(input);\n        if (Object.keys(parsed.fields).length)\n          throw new CompanyError(\n            400,\n            \"VALIDATION_FAILED\",\n            \"Check the highlighted company fields.\",\n            parsed.fields,\n          );\n        const company = await repository.write(\n          actor.id,\n          parsed.data,\n          undefined,\n          undefined,\n          schedule,\n        );\n        return Response.json(company, {\n          status: 201,\n          headers: { Location: `/api/admin/companies/${company.id}` },\n        });\n      }\n      return Response.json(\n        { error: \"Method not allowed\" },\n        { status: 405, headers: { Allow: \"GET, POST\" } },\n      );\n    }"
+        },
+        {
+          "line": 69,
+          "condition": "request.method === \"GET\"",
+          "implementation": "return Response.json(\n          await repository.list(new URL(request.url).searchParams),\n        );"
+        },
+        {
+          "line": 73,
+          "condition": "request.method === \"POST\"",
+          "implementation": "{\n        const raw = await readJson(request);\n        const body =\n          raw && typeof raw === \"object\" && !Array.isArray(raw)\n            ? (raw as Record<string, unknown>)\n            : null;\n        const schedule = body?.sync_schedule;\n        const input = body\n          ? Object.fromEntries(\n              Object.entries(body).filter(([key]) => key !== \"sync_schedule\"),\n            )\n          : raw;\n        const parsed = validateCompany(input);\n        if (Object.keys(parsed.fields).length)\n          throw new CompanyError(\n            400,\n            \"VALIDATION_FAILED\",\n            \"Check the highlighted company fields.\",\n            parsed.fields,\n          );\n        const company = await repository.write(\n          actor.id,\n          parsed.data,\n          undefined,\n          undefined,\n          schedule,\n        );\n        return Response.json(company, {\n          status: 201,\n          headers: { Location: `/api/admin/companies/${company.id}` },\n        });\n      }"
+        },
+        {
+          "line": 113,
+          "condition": "request.method === \"GET\"",
+          "implementation": "return Response.json(await repository.get(match[1]));"
+        },
+        {
+          "line": 115,
+          "condition": "request.method === \"PATCH\"",
+          "implementation": "{\n        const parsed = validateCompany(await readJson(request), true);\n        if (Object.keys(parsed.fields).length)\n          throw new CompanyError(\n            400,\n            \"VALIDATION_FAILED\",\n            \"Check the highlighted company fields.\",\n            parsed.fields,\n          );\n        return Response.json(\n          await repository.write(\n            actor.id,\n            parsed.data,\n            match[1],\n            parsed.expectedVersion,\n          ),\n        );\n      }"
+        }
+      ]
+    },
+    {
+      "handler": "server/sync/service.ts",
+      "sha256": "92e13482a7415069813592f281851b0631fdf1236a69ceb78951ebaaf388901e",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/admin/companies/{id}/sync"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/companies/{id}/sync"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/companies/{id}/sync"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/boards/{id}/sync"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/sync"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/sync/{id}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/sync/{id}/cancel"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/sync/{id}/retry"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/sync/{id}/approve"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/sync/{id}/priority"
+        }
+      ],
+      "branches": [
+        {
+          "line": 20,
+          "condition": "method === \"GET\"",
+          "implementation": "return Response.json(await schedules.get(companySchedule[1]));"
+        },
+        {
+          "line": 22,
+          "condition": "method === \"PATCH\"",
+          "implementation": "return Response.json(\n          await schedules.save(\n            companySchedule[1],\n            actor.id,\n            await readJson(request),\n          ),\n        );"
+        },
+        {
+          "line": 30,
+          "condition": "method === \"POST\"",
+          "implementation": "{\n        const company = await schedules.get(companySchedule[1]);\n        if (company.company.status !== \"active\")\n          throw new CompanyError(\n            409,\n            \"INELIGIBLE_COMPANY\",\n            \"Activate the company before synchronizing.\",\n          );\n        const limit = (\n          await pool.query(\n            'insert into directapply_auth.\"rateLimit\"(key,count,\"lastRequest\") values($1,1,$2) on conflict(key) do update set count=case when directapply_auth.\"rateLimit\".\"lastRequest\"<$2-60000 then 1 else directapply_auth.\"rateLimit\".count+1 end,\"lastRequest\"=case when directapply_auth.\"rateLimit\".\"lastRequest\"<$2-60000 then $2 else directapply_auth.\"rateLimit\".\"lastRequest\" end returning count',\n            [\"company-sync:\" + actor.id, Date.now()],\n          )\n        ).rows[0];\n        if (limit.count > 8)\n          throw new CompanyError(\n            429,\n            \"RATE_LIMIT\",\n            \"Wait one minute before synchronizing again.\",\n          );\n        const boards = (\n          await pool.query(\n            \"select id from public.company_boards where company_id=$1 and is_enabled and connection_status='connected' order by id limit 101\",\n            [companySchedule[1]],\n          )\n        ).rows;\n        if (!boards.length || boards.length > 100)\n          throw new CompanyError(\n            409,\n            \"INELIGIBLE_COMPANY\",\n            \"Configure between one and 100 enabled, connected boards.\",\n          );\n        const client = await pool.connect();\n        try {\n          await client.query(\"begin\");\n          const runs = [];\n          for (const b of boards)\n            runs.push(\n              publicSyncRun(\n                await repo.enqueue(b.id, actor.id, \"manual_sync\", client),\n              ),\n            );\n          await client.query(\"commit\");\n          return Response.json({ runs }, { status: 202 });\n        } catch (error) {\n          await client.query(\"rollback\");\n          throw error;\n        } finally {\n          client.release();\n        }\n      }"
+        },
+        {
+          "line": 83,
+          "condition": "path === \"/api/admin/sync\" && method === \"GET\"",
+          "implementation": "return Response.json(await repo.overview(url.searchParams));"
+        },
+        {
+          "line": 89,
+          "condition": "method === \"GET\"",
+          "implementation": "{\n        const r = await pool.query(\n          \"select b.company_id,b.board_name,c.name company_name,(select count(*)::int from public.jobs j where j.board_id=b.id and j.source_status='active') active_jobs,(select status from public.sync_runs r where r.board_id=b.id order by scheduled_at desc limit 1) latest_status from public.company_boards b join public.companies c on c.id=b.company_id where b.id=$1\",\n          [board[1]],\n        );\n        return Response.json(r.rows[0] ?? {});\n      }"
+        },
+        {
+          "line": 106,
+          "condition": "method === \"GET\" && !run[2]",
+          "implementation": "return Response.json(await repo.detail(run[1]));"
+        },
+        {
+          "line": 108,
+          "condition": "method === \"POST\" && run[2]",
+          "implementation": "{\n        const rate = (\n          await pool.query(\n            'insert into directapply_auth.\"rateLimit\"(key,count,\"lastRequest\") values($1,1,$2) on conflict(key) do update set count=case when directapply_auth.\"rateLimit\".\"lastRequest\"<$2-60000 then 1 else directapply_auth.\"rateLimit\".count+1 end,\"lastRequest\"=case when directapply_auth.\"rateLimit\".\"lastRequest\"<$2-60000 then $2 else directapply_auth.\"rateLimit\".\"lastRequest\" end returning count',\n            [\"sync-action:\" + actor.id, Date.now()],\n          )\n        ).rows[0];\n        if (rate.count > 30)\n          throw new CompanyError(\n            429,\n            \"RATE_LIMIT\",\n            \"Wait one minute before another queue action.\",\n          );\n        const input = await readJson(request);\n        if (\n          !input ||\n          typeof input !== \"object\" ||\n          Array.isArray(input) ||\n          Object.keys(input).some(\n            (k) => k !== (run[2] === \"priority\" ? \"priority\" : \"reason\"),\n          )\n        )\n          throw new CompanyError(400, \"INVALID_INPUT\", \"Unknown task input.\");\n        await repo.action(\n          run[1],\n          run[2],\n          actor.id,\n          run[2] === \"priority\"\n            ? (input as { priority?: unknown }).priority\n            : (input as { reason?: unknown }).reason,\n        );\n        return Response.json({ saved: true });\n      }"
+        }
+      ]
+    },
+    {
+      "handler": "server/ats/service.ts",
+      "sha256": "f0486118abd9c897502d621327f3909b746e742a99b81216293cf18d6a10e6b0",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/admin/boards"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/boards"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/boards/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/boards/{id}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/ats/test"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/boards/{id}/test"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/boards/{id}/extract"
+        }
+      ],
+      "branches": [
+        {
+          "line": 42,
+          "condition": "request.method !== \"POST\"",
+          "implementation": "return Response.json(\n          { error: \"Method not allowed\" },\n          { status: 405, headers: { Allow: \"POST\" } },\n        );"
+        },
+        {
+          "line": 63,
+          "condition": "path === \"/api/admin/ats/test\" && request.method === \"POST\"",
+          "implementation": "{\n      const raw = await input(request);\n      if (\n        Object.keys(raw).some(\n          (key) =>\n            ![\"provider\", \"board_identifier\", \"api_region\"].includes(key),\n        )\n      )\n        throw new AtsError(\n          400,\n          \"PROTECTED_FIELDS\",\n          \"Only a supported provider, identifier and region may be submitted. The server generates the API endpoint.\",\n        );\n      const config = boardConfig(raw),\n        result = await repository.withTestLimit(actor.id, () =>\n          testConnection(config, fetcher),\n        );\n      await authorize(request);\n      await audit(\n        \"ats.connection_preview\",\n        result.status === \"connected\" ? \"success\" : \"failure\",\n        actor.id,\n      );\n      return Response.json({\n        result,\n        verification_receipt: receipts.issue(actor.id, config, result),\n      });\n    }"
+        },
+        {
+          "line": 91,
+          "condition": "path === \"/api/admin/boards\"",
+          "implementation": "{\n      if (request.method === \"GET\")\n        return Response.json(\n          await repository.list(new URL(request.url).searchParams),\n        );\n      if (request.method === \"POST\") {\n        const raw = await input(request),\n          { verification_receipt, ...fields } = raw,\n          parsed = validateBoard(fields);\n        const config = boardConfig(parsed.data),\n          verification = receipts.read(verification_receipt, actor.id, config);\n        const board = await repository.write(\n          actor.id,\n          parsed.data,\n          undefined,\n          undefined,\n          verification,\n        );\n        return Response.json(board, {\n          status: 201,\n          headers: { Location: `/api/admin/boards/${board.id}` },\n        });\n      }\n      return Response.json(\n        { error: \"Method not allowed\" },\n        { status: 405, headers: { Allow: \"GET, POST\" } },\n      );\n    }"
+        },
+        {
+          "line": 92,
+          "condition": "request.method === \"GET\"",
+          "implementation": "return Response.json(\n          await repository.list(new URL(request.url).searchParams),\n        );"
+        },
+        {
+          "line": 96,
+          "condition": "request.method === \"POST\"",
+          "implementation": "{\n        const raw = await input(request),\n          { verification_receipt, ...fields } = raw,\n          parsed = validateBoard(fields);\n        const config = boardConfig(parsed.data),\n          verification = receipts.read(verification_receipt, actor.id, config);\n        const board = await repository.write(\n          actor.id,\n          parsed.data,\n          undefined,\n          undefined,\n          verification,\n        );\n        return Response.json(board, {\n          status: 201,\n          headers: { Location: `/api/admin/boards/${board.id}` },\n        });\n      }"
+        },
+        {
+          "line": 122,
+          "condition": "match[2] && request.method === \"POST\"",
+          "implementation": "{\n        const raw = await input(request);\n        if (Object.keys(raw).some((key) => key !== \"expected_version\"))\n          throw new AtsError(\n            400,\n            \"PROTECTED_FIELDS\",\n            \"Tests use only the saved board configuration.\",\n          );\n        const current = await repository.get(match[1]);\n        if (raw.expected_version !== current.version)\n          throw new AtsError(\n            409,\n            \"STALE_VERSION\",\n            \"Reload the board before testing its current configuration.\",\n          );\n        const result = await repository.withTestLimit(actor.id, () =>\n          testConnection(current, fetcher),\n        );\n        await authorize(request);\n        const board = await repository.write(\n          actor.id,\n          {},\n          current.id,\n          current.version,\n          result,\n        );\n        return Response.json({ board, result });\n      }"
+        },
+        {
+          "line": 150,
+          "condition": "!match[2] && request.method === \"GET\"",
+          "implementation": "return Response.json(await repository.get(match[1]));"
+        },
+        {
+          "line": 152,
+          "condition": "!match[2] && request.method === \"PATCH\"",
+          "implementation": "{\n        const parsed = validateBoard(await input(request), true);\n        if (parsed.data.company_id !== undefined)\n          throw new AtsError(\n            400,\n            \"PROTECTED_FIELDS\",\n            \"A board cannot be moved to another company. Review its existing assignment.\",\n          );\n        return Response.json(\n          await repository.write(\n            actor.id,\n            parsed.data,\n            match[1],\n            parsed.expectedVersion,\n          ),\n        );\n      }"
+        }
+      ]
+    },
+    {
+      "handler": "server/jobs/service.ts",
+      "sha256": "250e5e6f06dc11efa06e056a5f87511e117e47e34e483aa731a9ba8c57c5447b",
+      "operations": [
+        {
+          "method": "POST",
+          "path": "/api/admin/boards/{id}/import"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/ingestion/previews/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/ingestions"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/ingestions/{id}"
+        }
+      ],
+      "branches": [
+        {
+          "line": 45,
+          "condition": "path === \"/api/admin/jobs\" && request.method === \"GET\"",
+          "implementation": "return Response.json(await queries.list(params));"
+        },
+        {
+          "line": 47,
+          "condition": "path === \"/api/admin/ingestions\" && request.method === \"GET\"",
+          "implementation": "return Response.json(await queries.history(params));"
+        },
+        {
+          "line": 50,
+          "condition": "detail && request.method === \"GET\"",
+          "implementation": "{\n      if (params.size || !uuid(detail[1]))\n        throw new IngestionError(\n          400,\n          \"INVALID_QUERY\",\n          \"Choose a valid ingestion run.\",\n        );\n      return Response.json(await runs.get(detail[1]));\n    }"
+        },
+        {
+          "line": 68,
+          "condition": "request.method !== \"POST\"",
+          "implementation": "return Response.json({ error: \"Method not allowed\" }, { status: 405 });"
+        }
+      ]
+    },
+    {
+      "handler": "server/jobs/management-service.ts",
+      "sha256": "b6b7ee8caa0e94384dddccbb8d1b2bbd4a4cbb7c654e555b24a04df171ee5741",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/admin/jobs"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/jobs"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/jobs/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/jobs/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/jobs/{id}/source"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/jobs/{id}/activity"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/jobs/{id}/overrides"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/jobs/statistics"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/jobs/duplicates"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/jobs/reports"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/jobs/normalize"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/jobs/bulk"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/jobs/{id}/actions"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/jobs/{id}/overrides"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/jobs/{id}/overrides/{overrideId}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/jobs/{id}/reviews/{issueId}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/jobs/duplicates/{id}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/jobs/reports/{id}/actions"
+        }
+      ],
+      "branches": [
+        {
+          "line": 31,
+          "condition": "request.method === \"GET\"",
+          "implementation": "{\n      if (path === \"/api/admin/jobs\")\n        return Response.json(await queries.list(params));\n      if (path === \"/api/admin/jobs/reports\")\n        return Response.json(await reports.list(params));\n      if (path === \"/api/admin/jobs/duplicates\")\n        return Response.json(await queries.duplicates(params));\n      if (path === \"/api/admin/jobs/statistics\") {\n        if (\n          params.size > 1 ||\n          [...params.keys()].some((key) => key !== \"company_id\") ||\n          params.getAll(\"company_id\").length > 1 ||\n          (params.get(\"company_id\") && !uuid(params.get(\"company_id\")!))\n        )\n          fail(\"Invalid statistics filter.\");\n        return Response.json(\n          await queries.statistics(params.get(\"company_id\") ?? undefined),\n        );\n      }\n      const match =\n        /^\\/api\\/admin\\/jobs\\/([0-9a-f-]{36})(?:\\/(source|activity|overrides))?$/.exec(\n          path,\n        );\n      if (!match || !uuid(match[1]))\n        return Response.json({ error: \"Unknown job route\" }, { status: 404 });\n      if (match[2] === \"activity\" || match[2] === \"overrides\") {\n        if (\n          [...params.keys()].some((key) => key !== \"page\") ||\n          params.getAll(\"page\").length > 1\n        )\n          fail(\"Invalid history query.\");\n        return Response.json({\n          items: await queries[match[2]](\n            match[1],\n            Number(params.get(\"page\") || 1),\n          ),\n        });\n      }\n      if (params.size)\n        fail(\"This detail route does not accept query parameters.\");\n      if (match[2] === \"source\") {\n        const row = (\n          await pool.query(\n            \"select source_provider,raw_source_data,source_metadata,accepted_input,source_content_hash,source_updated_at,captured_at from directapply_auth.job_source_payloads where job_id=$1\",\n            [match[1]],\n          )\n        ).rows[0];\n        if (!row) fail(\"Stored source not found.\", \"NOT_FOUND\", 404);\n        await authorize(request);\n        return Response.json(row);\n      }\n      return Response.json(await queries.detail(match[1]));\n    }"
+        },
+        {
+          "line": 32,
+          "condition": "path === \"/api/admin/jobs\"",
+          "implementation": "return Response.json(await queries.list(params));"
+        },
+        {
+          "line": 34,
+          "condition": "path === \"/api/admin/jobs/reports\"",
+          "implementation": "return Response.json(await reports.list(params));"
+        },
+        {
+          "line": 36,
+          "condition": "path === \"/api/admin/jobs/duplicates\"",
+          "implementation": "return Response.json(await queries.duplicates(params));"
+        },
+        {
+          "line": 38,
+          "condition": "path === \"/api/admin/jobs/statistics\"",
+          "implementation": "{\n        if (\n          params.size > 1 ||\n          [...params.keys()].some((key) => key !== \"company_id\") ||\n          params.getAll(\"company_id\").length > 1 ||\n          (params.get(\"company_id\") && !uuid(params.get(\"company_id\")!))\n        )\n          fail(\"Invalid statistics filter.\");\n        return Response.json(\n          await queries.statistics(params.get(\"company_id\") ?? undefined),\n        );\n      }"
+        },
+        {
+          "line": 84,
+          "condition": "![\"POST\", \"PATCH\"].includes(request.method)",
+          "implementation": "return Response.json({ error: \"Method not allowed\" }, { status: 405 });"
+        },
+        {
+          "line": 89,
+          "condition": "path === \"/api/admin/jobs/normalize\" && request.method === \"POST\"",
+          "implementation": "return Response.json(await management.normalizeManual(body));"
+        },
+        {
+          "line": 91,
+          "condition": "path === \"/api/admin/jobs\" && request.method === \"POST\"",
+          "implementation": "{\n      const result = await management.manual(actor.id, body);\n      await authorize(request);\n      return Response.json(\n        \"id\" in result ? await queries.detail(result.id!) : result,\n        { status: \"id\" in result ? 201 : 200 },\n      );\n    }"
+        },
+        {
+          "line": 99,
+          "condition": "path === \"/api/admin/jobs/bulk\" && request.method === \"POST\"",
+          "implementation": "{\n      const raw = object(body);\n      allow(raw, [\"jobs\", \"action\", \"reason\"]);\n      if (\n        !Array.isArray(raw.jobs) ||\n        raw.jobs.length < 1 ||\n        raw.jobs.length > 50\n      )\n        fail(\"Select between 1 and 50 jobs.\", \"BATCH_LIMIT\");\n      const operation = String(raw.action);\n      if (\n        ![\n          \"publish\",\n          \"unpublish\",\n          \"hide\",\n          \"restore\",\n          \"renormalize\",\n          \"close\",\n        ].includes(operation)\n      )\n        fail(\"Unsupported bulk action.\");\n      const why = reason(raw.reason),\n        seen = new Set<string>(),\n        selected = (raw.jobs as unknown[]).map((item) => {\n          const value = object(item);\n          allow(value, [\"id\", \"expected_version\"]);\n          if (\n            typeof value.id !== \"string\" ||\n            !uuid(value.id) ||\n            seen.has(value.id)\n          )\n            fail(\"Select unique valid job IDs.\");\n          seen.add(value.id as string);\n          if (\n            !Number.isSafeInteger(value.expected_version) ||\n            Number(value.expected_version) < 1\n          )\n            fail(\"Reload all selected jobs before the bulk action.\");\n          return {\n            id: value.id as string,\n            expected_version: value.expected_version,\n          };\n        });\n      const results = [];\n      for (const item of selected) {\n        await authorize(request);\n        try {\n          await management.action(actor.id, item.id, {\n            expected_version: item.expected_version,\n            action: operation,\n            reason: why,\n          });\n          results.push({ id: item.id, success: true });\n        } catch (error) {\n          results.push({\n            id: item.id,\n            success: false,\n            error:\n              error instanceof IngestionError\n                ? error.message\n                : \"This record could not be processed safely.\",\n            code:\n              error instanceof IngestionError ? error.code : \"OPERATION_FAILED\",\n          });\n        }\n      }\n      return Response.json({\n        requested: results.length,\n        succeeded: results.filter((result) => result.success).length,\n        failed: results.filter((result) => !result.success).length,\n        results,\n      });\n    }"
+        },
+        {
+          "line": 175,
+          "condition": "duplicate && request.method === \"POST\"",
+          "implementation": "return Response.json(await duplicates(actor.id, duplicate[1], body));"
+        },
+        {
+          "line": 179,
+          "condition": "reportAction && request.method === \"POST\"",
+          "implementation": "return Response.json(await reports.act(actor.id, reportAction[1], body));"
+        },
+        {
+          "line": 187,
+          "condition": "!match[2] && request.method === \"PATCH\"",
+          "implementation": "{\n      const result = await management.manual(actor.id, body, match[1]);\n      if (\"duplicate_warning\" in result) return Response.json(result);\n    }"
+        },
+        {
+          "line": 190,
+          "condition": "match[2] === \"actions\" && request.method === \"POST\"",
+          "implementation": "await management.action(actor.id, match[1], body);"
+        },
+        {
+          "line": 192,
+          "condition": "match[2] === \"overrides\" && !match[3] && request.method === \"POST\"",
+          "implementation": "await management.overrides(actor.id, match[1], body);"
+        },
+        {
+          "line": 194,
+          "condition": "match[2] === \"overrides\" && match[3] && request.method === \"POST\"",
+          "implementation": "await management.overrideDecision(actor.id, match[1], match[3], body);"
+        },
+        {
+          "line": 196,
+          "condition": "match[2] === \"reviews\" && match[3] && request.method === \"POST\"",
+          "implementation": "await management.reviewIssue(actor.id, match[1], match[3], body);"
+        }
+      ]
+    },
+    {
+      "handler": "server/normalization/service.ts",
+      "sha256": "735f75be476c36b83695c52855c81a08a4de56a6c3d1f3eb5ed117f79257cd51",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/admin/normalization/configuration"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/normalization/versions/{version}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/normalization/categories"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/normalization/categories/{id}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/normalization/roles"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/normalization/roles/{id}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/normalization/rules"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/normalization/rules/{id}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/normalization/rules/test"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/normalization/playground"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/normalization/extractions/{id}"
+        }
+      ],
+      "branches": [
+        {
+          "line": 110,
+          "condition": "path === \"/api/admin/normalization/configuration\" &&\n      request.method === \"GET\"",
+          "implementation": "return Response.json({\n        ...(await repository.configuration()),\n        geography: GEO_DATASET,\n      });"
+        },
+        {
+          "line": 119,
+          "condition": "version && request.method === \"GET\"",
+          "implementation": "return Response.json(await repository.version(Number(version[1])));"
+        },
+        {
+          "line": 126,
+          "condition": "(!edit[2] && request.method !== \"POST\") ||\n        (edit[2] && request.method !== \"PATCH\")",
+          "implementation": "return Response.json({ error: \"Method not allowed\" }, { status: 405 });"
+        },
+        {
+          "line": 142,
+          "condition": "request.method !== \"POST\"",
+          "implementation": "return Response.json({ error: \"Method not allowed\" }, { status: 405 });"
+        },
+        {
+          "line": 146,
+          "condition": "path === \"/api/admin/normalization/rules/test\"",
+          "implementation": "{\n      if (\n        Object.keys(raw).some(\n          (key) => ![\"rule\", \"input\", \"expected_version\"].includes(key),\n        ) ||\n        typeof raw.input !== \"string\" ||\n        raw.input.length > 4000 ||\n        !raw.rule ||\n        typeof raw.rule !== \"object\" ||\n        Array.isArray(raw.rule)\n      )\n        throw new NormalizationError(\n          400,\n          \"INVALID_INPUT\",\n          \"Supply a rule and bounded test text.\",\n        );\n      const { snapshot } = await repository.configuration();\n      if (raw.expected_version !== snapshot.version)\n        throw new NormalizationError(\n          409,\n          \"STALE_VERSION\",\n          \"Reload configuration before testing this rule.\",\n        );\n      const rule = raw.rule as NormalizationRule;\n      validateRule(rule, snapshot);\n      const engine = new RuleEngine({ ...snapshot, rules: [rule] });\n      return Response.json({\n        matched: engine.matches(rule.category, raw.input).length > 0,\n        output: rule.normalized_output,\n        version: snapshot.version,\n      });\n    }"
+        },
+        {
+          "line": 178,
+          "condition": "path === \"/api/admin/normalization/playground\"",
+          "implementation": "{\n      if (Object.keys(raw).some((key) => ![\"input\", \"version\"].includes(key)))\n        throw new NormalizationError(\n          400,\n          \"INVALID_INPUT\",\n          \"Supply only sample input and optional version.\",\n        );\n      const snapshot =\n        raw.version === undefined\n          ? (await repository.configuration()).snapshot\n          : await repository.version(Number(raw.version));\n      const input = playgroundInput(raw.input),\n        result = publicBatch(\n          new Normalizer(snapshot).normalizeJobs([input], {\n            mode: \"playground\",\n          }),\n        );\n      await authorize(request);\n      return Response.json(result);\n    }"
+        }
+      ]
+    },
+    {
+      "handler": "server/admin/service.ts",
+      "sha256": "d3af3dc7a98fe4601607b8cd1f641a3dacfa8db91d7c781bfd727ec9ee9baadb",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/admin/company-imports"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/company-imports"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/company-imports/template"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/company-imports/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/company-imports/{id}/export"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/company-imports/{id}/validate"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/company-imports/{id}/confirm"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/company-imports/{id}/exclude"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/company-imports/{id}/cancel"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/company-imports/{id}/retry"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/company-imports/{id}/retry-connections"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/companies/bulk"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/monitoring"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/monitoring/alerts"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/users"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/audit-logs"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/monitoring/refresh"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/monitoring/alerts/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/users/{id}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/users/{id}/actions"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/settings"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/settings"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/exports/companies"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/exports/boards"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/exports/synchronization"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/exports/quality"
+        }
+      ],
+      "branches": [
+        {
+          "line": 66,
+          "condition": "![\"GET\", \"HEAD\", \"OPTIONS\"].includes(method)",
+          "implementation": "{\n      const rate = (\n        await pool.query(\n          'insert into directapply_auth.\"rateLimit\"(key,count,\"lastRequest\") values($1,1,$2) on conflict(key) do update set count=case when directapply_auth.\"rateLimit\".\"lastRequest\"<$2-60000 then 1 else directapply_auth.\"rateLimit\".count+1 end,\"lastRequest\"=case when directapply_auth.\"rateLimit\".\"lastRequest\"<$2-60000 then $2 else directapply_auth.\"rateLimit\".\"lastRequest\" end returning count',\n          [\"administration:\" + actor.id, Date.now()],\n        )\n      ).rows[0];\n      if (rate.count > 30)\n        throw new CompanyError(\n          429,\n          \"RATE_LIMIT\",\n          \"Wait one minute before another administrative operation.\",\n        );\n    }"
+        },
+        {
+          "line": 80,
+          "condition": "path === \"/api/admin/company-imports/template\" && method === \"GET\"",
+          "implementation": "return csv(companyTemplate(), \"company-import-template.csv\");"
+        },
+        {
+          "line": 82,
+          "condition": "path === \"/api/admin/company-imports\"",
+          "implementation": "{\n      if (method === \"GET\")\n        return Response.json(await imports.history(url.searchParams));\n      if (method === \"POST\") {\n        let filename: string;\n        try {\n          filename = decodeURIComponent(\n            request.headers.get(\"x-filename\") ?? \"\",\n          );\n        } catch {\n          throw new CompanyError(\n            400,\n            \"INVALID_FILENAME\",\n            \"Choose a CSV filename.\",\n          );\n        }\n        const config = await imports.configuration();\n        const id = await imports.upload(\n          actor.id,\n          await bytes(request, config.csv_max_bytes),\n          filename,\n          request.headers.get(\"content-type\") ?? \"\",\n        );\n        return Response.json({ id }, { status: 201 });\n      }\n    }"
+        },
+        {
+          "line": 83,
+          "condition": "method === \"GET\"",
+          "implementation": "return Response.json(await imports.history(url.searchParams));"
+        },
+        {
+          "line": 85,
+          "condition": "method === \"POST\"",
+          "implementation": "{\n        let filename: string;\n        try {\n          filename = decodeURIComponent(\n            request.headers.get(\"x-filename\") ?? \"\",\n          );\n        } catch {\n          throw new CompanyError(\n            400,\n            \"INVALID_FILENAME\",\n            \"Choose a CSV filename.\",\n          );\n        }\n        const config = await imports.configuration();\n        const id = await imports.upload(\n          actor.id,\n          await bytes(request, config.csv_max_bytes),\n          filename,\n          request.headers.get(\"content-type\") ?? \"\",\n        );\n        return Response.json({ id }, { status: 201 });\n      }"
+        },
+        {
+          "line": 114,
+          "condition": "method === \"GET\" && !batch[2]",
+          "implementation": "return Response.json(await imports.get(batch[1], url.searchParams));"
+        },
+        {
+          "line": 116,
+          "condition": "method === \"GET\" && batch[2] === \"export\"",
+          "implementation": "return csv(\n          await imports.exportRows(\n            batch[1],\n            url.searchParams.get(\"invalid\") === \"true\",\n          ),\n          \"company-import-results.csv\",\n        );"
+        },
+        {
+          "line": 124,
+          "condition": "method === \"POST\"",
+          "implementation": "{\n        const input = recordInput(\n          await readJson(request),\n          batch[2] === \"validate\"\n            ? [\"mapping\"]\n            : batch[2] === \"confirm\"\n              ? [\"preferences\", \"version\"]\n              : batch[2] === \"exclude\"\n                ? [\"row_ids\", \"excluded\"]\n                : [],\n        );\n        if (batch[2] === \"validate\")\n          await imports.map(actor.id, batch[1], input.mapping);\n        else if (batch[2] === \"confirm\")\n          await imports.confirm(\n            actor.id,\n            batch[1],\n            input.preferences,\n            input.version,\n          );\n        else {\n          if (\n            batch[2] === \"exclude\" &&\n            (!Array.isArray(input.row_ids) ||\n              input.row_ids.some((id) => typeof id !== \"string\") ||\n              typeof input.excluded !== \"boolean\")\n          )\n            throw new CompanyError(\n              400,\n              \"INVALID_ROWS\",\n              \"Choose rows and an exclusion value.\",\n            );\n          await imports.action(\n            actor.id,\n            batch[1],\n            batch[2] ?? \"\",\n            input.row_ids as string[] | undefined,\n            input.excluded as boolean | undefined,\n          );\n        }\n        return Response.json({ accepted: true }, { status: 202 });\n      }"
+        },
+        {
+          "line": 167,
+          "condition": "path === \"/api/admin/companies/bulk\" && method === \"POST\"",
+          "implementation": "return Response.json(\n        await administration.bulk(actor.id, await readJson(request)),\n      );"
+        },
+        {
+          "line": 171,
+          "condition": "path === \"/api/admin/monitoring\" && method === \"GET\"",
+          "implementation": "return Response.json(await monitoring.overview(url.searchParams));"
+        },
+        {
+          "line": 173,
+          "condition": "path === \"/api/admin/monitoring/refresh\" && method === \"POST\"",
+          "implementation": "{\n      recordInput(await readJson(request), []);\n      await monitoring.sample();\n      return Response.json({ sampled: true });\n    }"
+        },
+        {
+          "line": 178,
+          "condition": "path === \"/api/admin/monitoring/alerts\" && method === \"GET\"",
+          "implementation": "return Response.json(await monitoring.listAlerts(url.searchParams));"
+        },
+        {
+          "line": 181,
+          "condition": "alert && method === \"POST\"",
+          "implementation": "{\n      const input = recordInput(await readJson(request), [\n        \"action\",\n        \"note\",\n        \"version\",\n      ]);\n      await monitoring.alertAction(\n        actor.id,\n        alert[1],\n        String(input.action),\n        input.note,\n        input.version,\n      );\n      return Response.json({ saved: true });\n    }"
+        },
+        {
+          "line": 196,
+          "condition": "path === \"/api/admin/users\" && method === \"GET\"",
+          "implementation": "return Response.json(await administration.users(url.searchParams));"
+        },
+        {
+          "line": 200,
+          "condition": "method === \"GET\"",
+          "implementation": "return Response.json(await administration.user(user[1]));"
+        },
+        {
+          "line": 202,
+          "condition": "method === \"POST\" && path.endsWith(\"/actions\")",
+          "implementation": "{\n        await administration.userAction(\n          actor.id,\n          user[1],\n          await readJson(request),\n        );\n        return Response.json({ saved: true });\n      }"
+        },
+        {
+          "line": 211,
+          "condition": "path === \"/api/admin/audit-logs\" && method === \"GET\"",
+          "implementation": "return Response.json(await administration.audit(url.searchParams));"
+        },
+        {
+          "line": 213,
+          "condition": "path === \"/api/admin/settings\"",
+          "implementation": "{\n      if (method === \"GET\")\n        return Response.json(await administration.settings());\n      if (method === \"PATCH\")\n        return Response.json(\n          await administration.saveSettings(actor.id, await readJson(request)),\n        );\n    }"
+        },
+        {
+          "line": 214,
+          "condition": "method === \"GET\"",
+          "implementation": "return Response.json(await administration.settings());"
+        },
+        {
+          "line": 216,
+          "condition": "method === \"PATCH\"",
+          "implementation": "return Response.json(\n          await administration.saveSettings(actor.id, await readJson(request)),\n        );"
+        },
+        {
+          "line": 225,
+          "condition": "exported && method === \"GET\"",
+          "implementation": "{\n      const ids = url.searchParams.getAll(\"id\");\n      return csv(\n        await administration.exportData(actor.id, exported[1], ids),\n        exported[1] + \".csv\",\n      );\n    }"
+        }
+      ]
+    },
+    {
+      "handler": "server/intelligence/service.ts",
+      "sha256": "2dec6ad31fcf276e6b28e1c6d1845a4a5bd4330568744c3db493aea468dbbb90",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/categories"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/categories"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/categories/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/categories/{id}"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/intelligence/categories/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/export/categories"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/template/categories"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/import/categories"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/families"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/families"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/families/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/families/{id}"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/intelligence/families/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/export/families"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/template/families"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/import/families"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/roles"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/roles"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/roles/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/roles/{id}"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/intelligence/roles/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/export/roles"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/template/roles"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/import/roles"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/aliases"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/aliases"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/aliases/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/aliases/{id}"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/intelligence/aliases/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/export/aliases"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/template/aliases"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/import/aliases"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/relationships"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/relationships"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/relationships/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/relationships/{id}"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/intelligence/relationships/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/export/relationships"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/template/relationships"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/import/relationships"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/skill_categories"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/skill_categories"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/skill_categories/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/skill_categories/{id}"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/intelligence/skill_categories/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/export/skill_categories"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/template/skill_categories"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/import/skill_categories"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/skills"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/skills"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/skills/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/skills/{id}"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/intelligence/skills/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/export/skills"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/template/skills"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/import/skills"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/skill_aliases"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/skill_aliases"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/skill_aliases/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/skill_aliases/{id}"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/intelligence/skill_aliases/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/export/skill_aliases"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/template/skill_aliases"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/import/skill_aliases"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/role_skills"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/role_skills"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/role_skills/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/role_skills/{id}"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/intelligence/role_skills/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/export/role_skills"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/template/role_skills"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/import/role_skills"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/rules"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/rules"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/rules/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/rules/{id}"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/intelligence/rules/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/export/rules"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/template/rules"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/import/rules"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/roles/{id}/merge"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/skills/{id}/merge"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/overview"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/configuration"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/review"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/batches"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/activity"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/job/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/intelligence/matching"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/test"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/matching-preview"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/impact"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/backfill"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/reprocess"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/override"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/approve"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/intelligence/release-override"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/settings"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/admin/intelligence/matching"
+        }
+      ],
+      "branches": [
+        {
+          "line": 77,
+          "condition": "method === \"GET\" && route === \"/configuration\"",
+          "implementation": "{\n      const config = await repo.configuration();\n      const roleTitles = [\n        ...config.roles\n          .filter((r) => r.is_enabled)\n          .map((r) => ({\n            role_id: r.id,\n            title: normalizeTitle(String(r.name)).title,\n            phrase: false,\n          })),\n        ...config.aliases\n          .filter((a) => a.is_enabled)\n          .map((a) => ({\n            role_id: String(a.role_id),\n            title: String(a.normalized_title),\n            phrase: a.match_type === \"phrase\",\n          })),\n      ];\n      const aliasConflicts = config.aliases.filter(\n        (a) =>\n          a.is_enabled &&\n          roleTitles.some(\n            (b) =>\n              b.role_id !== a.role_id &&\n              (b.title === a.normalized_title ||\n                (a.match_type === \"phrase\" &&\n                  phrase(b.title, String(a.normalized_title))) ||\n                (b.phrase && phrase(String(a.normalized_title), b.title))),\n          ),\n      );\n      const skillConflicts = [\n        ...config.skill_aliases.filter(\n          (a) =>\n            config.skill_aliases.some(\n              (b) =>\n                b.id !== a.id &&\n                b.skill_id !== a.skill_id &&\n                b.normalized_name === a.normalized_name &&\n                a.is_enabled &&\n                b.is_enabled,\n            ) ||\n            config.skills.some(\n              (s) =>\n                s.id !== a.skill_id &&\n                s.is_enabled &&\n                normalizedText(String(s.name)) === a.normalized_name,\n            ),\n        ),\n        ...config.skills.filter(\n          (skill) =>\n            skill.is_enabled &&\n            config.skills.some(\n              (other) =>\n                other.id !== skill.id &&\n                other.is_enabled &&\n                normalizedText(String(other.name)) ===\n                  normalizedText(String(skill.name)),\n            ),\n        ),\n      ];\n      return Response.json({\n        ...config,\n        conflicts: { aliases: aliasConflicts, skills: skillConflicts },\n      });\n    }"
+        },
+        {
+          "line": 142,
+          "condition": "method === \"GET\" && (route === \"\" || route === \"/overview\")",
+          "implementation": "return Response.json(await repo.overview());"
+        },
+        {
+          "line": 144,
+          "condition": "method === \"GET\" && route === \"/review\"",
+          "implementation": "return Response.json(await repo.review(url.searchParams));"
+        },
+        {
+          "line": 146,
+          "condition": "method === \"GET\" && route === \"/batches\"",
+          "implementation": "return Response.json(await repo.batches());"
+        },
+        {
+          "line": 149,
+          "condition": "method === \"GET\" && jobMatch",
+          "implementation": "{\n      const row = (\n        await pool.query(\n          \"select j.id,c.status,c.result,c.last_classified_at,t.status queue_status,t.error_code,exists(select 1 from public.classification_overrides where job_id=j.id) protected_override from public.jobs j left join public.job_classifications c on c.job_id=j.id left join public.classification_tasks t on t.job_id=j.id where j.id=$1\",\n          [jobMatch[1]],\n        )\n      ).rows[0];\n      if (!row) invalid(\"Job not found.\", 404);\n      return Response.json(row);\n    }"
+        },
+        {
+          "line": 159,
+          "condition": "method === \"GET\" && route === \"/activity\"",
+          "implementation": "{\n      const page = Number(url.searchParams.get(\"page\") ?? 1);\n      if (!Number.isSafeInteger(page) || page < 1 || page > 100000)\n        invalid(\"Choose a valid activity page.\");\n      const event = url.searchParams.get(\"event\") ?? \"\";\n      const total = (\n        await pool.query(\n          \"select count(*)::int n from public.classification_logs where ($1='' or event=$1)\",\n          [event],\n        )\n      ).rows[0].n;\n      const rows = (\n        await pool.query(\n          \"select * from public.classification_logs where ($1='' or event=$1) order by created_at desc,id limit 25 offset $2\",\n          [event, (page - 1) * 25],\n        )\n      ).rows;\n      return Response.json({ rows, total, page, page_size: 25 });\n    }"
+        },
+        {
+          "line": 178,
+          "condition": "method === \"POST\" && route === \"/matching-preview\"",
+          "implementation": "return Response.json(\n        await findMatchingJobs(\n          pool,\n          await repo.configuration(),\n          (await body()) as MatchingPreferences,\n        ),\n      );"
+        },
+        {
+          "line": 186,
+          "condition": "method === \"POST\" && route === \"/test\"",
+          "implementation": "{\n      const raw = await body(),\n        input = classificationInput(raw),\n        config = await repo.configuration(),\n        result = classify(input, config),\n        preference = typeof raw.preference === \"string\" ? raw.preference : \"\";\n      const matching = eligibleRoles(config, [preference]);\n      return Response.json({\n        ...result,\n        matching_preview: {\n          preference,\n          eligible_roles: [...matching.keys()],\n          included: result.assigned.some((r) => matching.has(r.role_id)),\n        },\n      });\n    }"
+        },
+        {
+          "line": 202,
+          "condition": "method === \"POST\" && route === \"/impact\"",
+          "implementation": "return Response.json(await repo.impact(await body()));"
+        },
+        {
+          "line": 204,
+          "condition": "method === \"POST\" && route === \"/backfill\"",
+          "implementation": "{\n      const raw = await body();\n      return Response.json(\n        await repo.backfill(\n          raw.scope as Record<string, unknown>,\n          raw.expected_total,\n          actor.id,\n        ),\n      );\n    }"
+        },
+        {
+          "line": 214,
+          "condition": "method === \"POST\" && route === \"/reprocess\"",
+          "implementation": "return Response.json(\n        await repo.reprocess(ids((await body()).job_ids), actor.id),\n      );"
+        },
+        {
+          "line": 218,
+          "condition": "method === \"POST\" && route === \"/override\"",
+          "implementation": "{\n      const raw = await body();\n      return Response.json(\n        await repo.override(ids(raw.job_ids), raw, actor.id),\n      );\n    }"
+        },
+        {
+          "line": 224,
+          "condition": "method === \"POST\" && route === \"/approve\"",
+          "implementation": "{\n      const raw = await body(),\n        jobIds = ids(raw.job_ids);\n      for (const jobId of jobIds) {\n        const result = (\n          await pool.query(\n            \"select result from public.job_classifications where job_id=$1\",\n            [jobId],\n          )\n        ).rows[0]?.result;\n        if (!result?.assigned?.length)\n          invalid(\"This job has no suggestions to approve.\");\n        await repo.override(\n          [jobId],\n          {\n            role_ids: result.assigned.map(\n              (r: { role_id: string }) => r.role_id,\n            ),\n            reason: \"Administrator approved suggested roles.\",\n          },\n          actor.id,\n        );\n      }\n      return Response.json({ updated: jobIds.length });\n    }"
+        },
+        {
+          "line": 249,
+          "condition": "method === \"POST\" && route === \"/release-override\"",
+          "implementation": "{\n      const raw = await body();\n      const jobIds = ids(raw.job_ids);\n      await transaction(pool, actor.id, async (db) => {\n        for (const id of jobIds) {\n          await db.query(\n            \"select pg_advisory_xact_lock(hashtextextended($1,13))\",\n            [id],\n          );\n          await db.query(\n            \"delete from public.classification_overrides where job_id=$1\",\n            [id],\n          );\n          await enqueue(db, id);\n          await intelligenceAudit(\n            db,\n            actor.id,\n            \"classification.override_released\",\n            null,\n            {},\n            id,\n          );\n        }\n      });\n      return Response.json({ queued: jobIds.length });\n    }"
+        },
+        {
+          "line": 275,
+          "condition": "method === \"PATCH\" && route === \"/settings\"",
+          "implementation": "{\n      const raw = await body(),\n        configuration = raw.configuration as Record<string, unknown>;\n      if (!Number.isInteger(raw.expected_version))\n        invalid(\"Supply the current configuration version.\");\n      if (\n        !configuration ||\n        typeof configuration !== \"object\" ||\n        Array.isArray(configuration)\n      )\n        invalid(\"Supply classification settings.\");\n      const current = (await repo.configuration()).settings;\n      if (Object.keys(configuration).some((k) => !Object.hasOwn(current, k)))\n        invalid(\"Unsupported classification setting.\");\n      const next = { ...current, ...configuration };\n      for (const [key, value] of Object.entries(next))\n        if (\n          typeof value !== \"number\" ||\n          !Number.isInteger(value) ||\n          value < 0 ||\n          value >\n            (key === \"batch_size\" ? 100 : key === \"max_attempts\" ? 3 : 100)\n        )\n          invalid(\"Use bounded whole-number settings.\");\n      if (\n        next.title_weight + next.skill_weight !== 100 ||\n        next.assign_threshold < 1 ||\n        next.review_threshold < next.assign_threshold ||\n        next.batch_size < 1 ||\n        next.max_attempts < 1\n      )\n        invalid(\n          \"Weights must sum to 100; review threshold must be at least assignment threshold.\",\n        );\n      await transaction(\n        pool,\n        actor.id,\n        async (db) => {\n          await db.query(\n            \"update public.classification_settings set configuration=$1 where id\",\n            [JSON.stringify(next)],\n          );\n          await bumpVersion(db, actor.id);\n          await intelligenceAudit(\n            db,\n            actor.id,\n            \"classification.settings\",\n            null,\n            next,\n          );\n        },\n        raw.expected_version,\n      );\n      return Response.json(next);\n    }"
+        },
+        {
+          "line": 338,
+          "condition": "match[3] && method === \"POST\"",
+          "implementation": "{\n        const raw = await body();\n        if (\n          ![\"roles\", \"skills\"].includes(kind) ||\n          typeof raw.target_id !== \"string\"\n        )\n          invalid(\"Choose a role or skill merge target.\");\n        return Response.json(\n          await mergeIntelligence(\n            pool,\n            kind as \"roles\" | \"skills\",\n            id,\n            raw.target_id,\n            actor.id,\n            raw.expected_version,\n          ),\n        );\n      }"
+        },
+        {
+          "line": 356,
+          "condition": "method === \"GET\"",
+          "implementation": "return Response.json(\n          id\n            ? await repo.detail(kind, id)\n            : await repo.list(kind, url.searchParams),\n        );"
+        },
+        {
+          "line": 362,
+          "condition": "method === \"DELETE\" && id",
+          "implementation": "return Response.json(\n          await repo.remove(\n            kind,\n            id,\n            actor.id,\n            (await body()).expected_version,\n          ),\n        );"
+        },
+        {
+          "line": 371,
+          "condition": "(method === \"POST\" && !id) || (method === \"PATCH\" && id)",
+          "implementation": "return Response.json(\n          await repo.write(kind, await body(), actor.id, id),\n        );"
+        },
+        {
+          "line": 382,
+          "condition": "method === \"GET\" && csv[1] !== \"import\"",
+          "implementation": "return new Response(\n          await exportIntelligence(pool, kind, csv[1] === \"template\"),\n          {\n            headers: {\n              \"Content-Type\": \"text/csv; charset=utf-8\",\n              \"Content-Disposition\": `attachment; filename=\"${kind}.csv\"`,\n            },\n          },\n        );"
+        },
+        {
+          "line": 392,
+          "condition": "method === \"POST\" && csv[1] === \"import\"",
+          "implementation": "{\n        const raw = await body();\n        if (typeof raw.preview !== \"boolean\")\n          invalid(\"Preview must be true or false.\");\n        return Response.json(\n          await importIntelligence(\n            pool,\n            kind,\n            raw.csv,\n            actor.id,\n            raw.expected_version,\n            raw.preview,\n          ),\n        );\n      }"
+        },
+        {
+          "line": 408,
+          "condition": "method === \"GET\" && route === \"/matching\"",
+          "implementation": "{\n      const { rows } = await pool.query(\n        \"select version, weights, updated_at from public.customer_matching_settings where id = true\",\n      );\n      return Response.json(\n        rows[0] ?? { version: 1, weights: {}, updated_at: null },\n      );\n    }"
+        },
+        {
+          "line": 416,
+          "condition": "method === \"PATCH\" && route === \"/matching\"",
+          "implementation": "{\n      const raw = await body();\n      const expectedVersion = raw.expected_version;\n      if (\n        typeof expectedVersion !== \"number\" ||\n        !Number.isInteger(expectedVersion)\n      ) {\n        invalid(\"Provide expected_version.\");\n      }\n      const partial = raw.weights;\n      if (!partial || typeof partial !== \"object\" || Array.isArray(partial)) {\n        invalid(\"Provide a weights configuration object.\");\n      }\n      return Response.json(\n        await transaction(pool, actor.id, async (client) => {\n          const cur = await client.query(\n            \"select version, weights from public.customer_matching_settings where id = true for update\",\n          );\n          if (!cur.rows[0]) invalid(\"Matching settings unavailable.\");\n          if (Number(cur.rows[0].version) !== expectedVersion) {\n            invalid(\n              \"Matching settings changed concurrently. Reload and retry.\",\n            );\n          }\n          const nextWeights = {\n            ...(cur.rows[0].weights as Record<string, number>),\n          };\n          for (const [key, val] of Object.entries(\n            partial as Record<string, unknown>,\n          )) {\n            if (\n              !(key in nextWeights) ||\n              typeof val !== \"number\" ||\n              !Number.isFinite(val) ||\n              val < 0 ||\n              val > 100\n            ) {\n              invalid(`Invalid matching weight setting: ${key}`);\n            }\n            nextWeights[key] = val;\n          }\n          const { rows } = await client.query(\n            \"update public.customer_matching_settings set weights = $1::jsonb where id = true returning version, weights, updated_at\",\n            [JSON.stringify(nextWeights)],\n          );\n          return rows[0];\n        }),\n      );\n    }"
+        }
+      ]
+    },
+    {
+      "handler": "server/customer/public-service.ts",
+      "sha256": "a4ff60961859434d4bc03a912695d600116ee32201564a13b1242f1b3717b547",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/jobs"
+        },
+        {
+          "method": "GET",
+          "path": "/api/jobs/recent"
+        },
+        {
+          "method": "GET",
+          "path": "/api/jobs/suggestions"
+        },
+        {
+          "method": "GET",
+          "path": "/api/jobs/filters"
+        },
+        {
+          "method": "GET",
+          "path": "/api/jobs/{slug}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/companies"
+        },
+        {
+          "method": "GET",
+          "path": "/api/companies/{slug}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/companies/{slug}/jobs"
+        },
+        {
+          "method": "POST",
+          "path": "/api/jobs/{id}/apply-click"
+        },
+        {
+          "method": "POST",
+          "path": "/api/jobs/{id}/report"
+        }
+      ],
+      "branches": [
+        {
+          "line": 85,
+          "condition": "request.method !== \"POST\"",
+          "implementation": "{\n          return Response.json(\n            { error: \"Method not allowed\" },\n            { status: 405, headers: { Allow: \"POST\" } },\n          );\n        }"
+        },
+        {
+          "line": 119,
+          "condition": "request.method !== \"POST\"",
+          "implementation": "{\n          return Response.json(\n            { error: \"Method not allowed\" },\n            { status: 405, headers: { Allow: \"POST\" } },\n          );\n        }"
+        },
+        {
+          "line": 151,
+          "condition": "request.method !== \"GET\"",
+          "implementation": "{\n        return Response.json(\n          { error: \"Method not allowed\" },\n          { status: 405, headers: { Allow: \"GET\" } },\n        );\n      }"
+        },
+        {
+          "line": 167,
+          "condition": "path === \"/api/jobs\"",
+          "implementation": "{\n        const filters = parseCustomerSearchParams(params);\n        return Response.json(\n          await searchPublicJobs(pool, filters, { logAnalytics: true }),\n        );\n      }"
+        },
+        {
+          "line": 174,
+          "condition": "path === \"/api/jobs/recent\"",
+          "implementation": "{\n        const filters = parseCustomerSearchParams(params, {\n          sort: \"discovered\",\n          defaultLimit: 20,\n        });\n        filters.sort = \"discovered\";\n        return Response.json(await searchPublicJobs(pool, filters));\n      }"
+        },
+        {
+          "line": 183,
+          "condition": "path === \"/api/jobs/suggestions\"",
+          "implementation": "{\n        const q = params.get(\"q\") ?? \"\";\n        if (q.length > 120 || /\\u0000/.test(q)) {\n          throw new CustomerError(\n            400,\n            \"INVALID_QUERY\",\n            \"Suggestion query must be 120 characters or fewer.\",\n          );\n        }\n        return Response.json({\n          suggestions: await getPublicSuggestions(pool, q),\n        });\n      }"
+        },
+        {
+          "line": 197,
+          "condition": "path === \"/api/jobs/filters\"",
+          "implementation": "{\n        return Response.json(await getPublicFilterFacets(pool));\n      }"
+        },
+        {
+          "line": 216,
+          "condition": "path === \"/api/companies\"",
+          "implementation": "{\n        const dirFilters = validateCompanyDirectoryParams(params);\n        return Response.json(await listPublicCompanies(pool, dirFilters));\n      }"
+        }
+      ]
+    },
+    {
+      "handler": "server/customer/service.ts",
+      "sha256": "cfa8a044f2748a5c81789e8e6e4181f62e0de074a55d738cbc941520ead40ba7",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/customer/session"
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/profile"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/customer/profile"
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/preferences"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/customer/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/onboarding"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/customer/onboarding"
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/onboarding/complete"
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/jobs/recommended"
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/saved-jobs/status"
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/taxonomy/roles"
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/taxonomy/locations"
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/account"
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/saved-jobs"
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/saved-jobs"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/customer/saved-jobs/{id}"
+        }
+      ],
+      "branches": [
+        {
+          "line": 28,
+          "condition": "path === \"/api/customer/session\"",
+          "implementation": "{\n        if (request.method !== \"GET\") {\n          return Response.json(\n            { error: \"Method not allowed\" },\n            { status: 405, headers: { Allow: \"GET\" } },\n          );\n        }\n        try {\n          const user = await authorize(request);\n          const full = await repository.getFullState(user);\n          return Response.json({ authenticated: true, ...full });\n        } catch (err) {\n          if (\n            (err instanceof AccessError || err instanceof CustomerError) &&\n            err.status === 401\n          ) {\n            return Response.json({ authenticated: false });\n          }\n          throw err;\n        }\n      }"
+        },
+        {
+          "line": 29,
+          "condition": "request.method !== \"GET\"",
+          "implementation": "{\n          return Response.json(\n            { error: \"Method not allowed\" },\n            { status: 405, headers: { Allow: \"GET\" } },\n          );\n        }"
+        },
+        {
+          "line": 52,
+          "condition": "path === \"/api/customer/profile\"",
+          "implementation": "{\n        if (request.method === \"GET\") {\n          return Response.json(await repository.getFullState(user));\n        }\n        if (request.method === \"PATCH\") {\n          const input = validateProfileUpdate(await readJson(request));\n          const profile = await repository.updateProfile(user, input);\n          return Response.json({ profile });\n        }\n        return Response.json(\n          { error: \"Method not allowed\" },\n          { status: 405, headers: { Allow: \"GET, PATCH\" } },\n        );\n      }"
+        },
+        {
+          "line": 53,
+          "condition": "request.method === \"GET\"",
+          "implementation": "{\n          return Response.json(await repository.getFullState(user));\n        }"
+        },
+        {
+          "line": 56,
+          "condition": "request.method === \"PATCH\"",
+          "implementation": "{\n          const input = validateProfileUpdate(await readJson(request));\n          const profile = await repository.updateProfile(user, input);\n          return Response.json({ profile });\n        }"
+        },
+        {
+          "line": 67,
+          "condition": "path === \"/api/customer/preferences\"",
+          "implementation": "{\n        if (request.method === \"GET\") {\n          const full = await repository.getFullState(user);\n          return Response.json(full.preferences);\n        }\n        if (request.method === \"PUT\") {\n          const input = validatePreferencesUpdate(\n            await readJson(request),\n            false,\n          );\n          const preferences = await repository.updatePreferences(user, input);\n          void recordCustomerSearchEvent(pool, {\n            eventType: \"preference_updated\",\n            userId: user.id,\n            filterMeta: { source: \"preferences_page\" },\n            resultCount: preferences.roles.length,\n          });\n          return Response.json({ preferences });\n        }\n        return Response.json(\n          { error: \"Method not allowed\" },\n          { status: 405, headers: { Allow: \"GET, PUT\" } },\n        );\n      }"
+        },
+        {
+          "line": 68,
+          "condition": "request.method === \"GET\"",
+          "implementation": "{\n          const full = await repository.getFullState(user);\n          return Response.json(full.preferences);\n        }"
+        },
+        {
+          "line": 72,
+          "condition": "request.method === \"PUT\"",
+          "implementation": "{\n          const input = validatePreferencesUpdate(\n            await readJson(request),\n            false,\n          );\n          const preferences = await repository.updatePreferences(user, input);\n          void recordCustomerSearchEvent(pool, {\n            eventType: \"preference_updated\",\n            userId: user.id,\n            filterMeta: { source: \"preferences_page\" },\n            resultCount: preferences.roles.length,\n          });\n          return Response.json({ preferences });\n        }"
+        },
+        {
+          "line": 92,
+          "condition": "path === \"/api/customer/onboarding\"",
+          "implementation": "{\n        if (request.method === \"GET\") {\n          return Response.json(await repository.getFullState(user));\n        }\n        if (request.method === \"PATCH\") {\n          const input = validatePreferencesUpdate(\n            await readJson(request),\n            true,\n          );\n          return Response.json(\n            await repository.saveOnboardingProgress(user, input),\n          );\n        }\n        return Response.json(\n          { error: \"Method not allowed\" },\n          { status: 405, headers: { Allow: \"GET, PATCH\" } },\n        );\n      }"
+        },
+        {
+          "line": 93,
+          "condition": "request.method === \"GET\"",
+          "implementation": "{\n          return Response.json(await repository.getFullState(user));\n        }"
+        },
+        {
+          "line": 96,
+          "condition": "request.method === \"PATCH\"",
+          "implementation": "{\n          const input = validatePreferencesUpdate(\n            await readJson(request),\n            true,\n          );\n          return Response.json(\n            await repository.saveOnboardingProgress(user, input),\n          );\n        }"
+        },
+        {
+          "line": 111,
+          "condition": "path === \"/api/customer/onboarding/complete\"",
+          "implementation": "{\n        if (request.method !== \"POST\") {\n          return Response.json(\n            { error: \"Method not allowed\" },\n            { status: 405, headers: { Allow: \"POST\" } },\n          );\n        }\n        let input: ReturnType<typeof validatePreferencesUpdate> | undefined;\n        const bodyText = await request.text();\n        if (bodyText.trim()) {\n          if (bodyText.length > 131072) {\n            throw new CustomerError(\n              413,\n              \"INPUT_TOO_LARGE\",\n              \"Payload is too large.\",\n            );\n          }\n          let parsed: unknown;\n          try {\n            parsed = JSON.parse(bodyText);\n          } catch {\n            throw new CustomerError(\n              400,\n              \"INVALID_JSON\",\n              \"Submit valid JSON data.\",\n            );\n          }\n          input = validatePreferencesUpdate(parsed, false);\n        }\n        const completed = await repository.completeOnboarding(user, input);\n        void recordCustomerSearchEvent(pool, {\n          eventType: \"preference_updated\",\n          userId: user.id,\n          filterMeta: { source: \"onboarding_complete\" },\n          resultCount: completed.preferences.roles.length,\n        });\n        return Response.json(completed);\n      }"
+        },
+        {
+          "line": 112,
+          "condition": "request.method !== \"POST\"",
+          "implementation": "{\n          return Response.json(\n            { error: \"Method not allowed\" },\n            { status: 405, headers: { Allow: \"POST\" } },\n          );\n        }"
+        },
+        {
+          "line": 150,
+          "condition": "path === \"/api/customer/jobs/recommended\" &&\n        request.method === \"GET\"",
+          "implementation": "{\n        const params = new URL(request.url).searchParams;\n        const rawLimit = params.get(\"limit\")?.trim();\n        let limit = 20;\n        if (rawLimit) {\n          const parsed = Number(rawLimit);\n          if (!Number.isInteger(parsed) || parsed < 1 || parsed > 50) {\n            throw new CustomerError(\n              400,\n              \"INVALID_LIMIT\",\n              \"Page size must be an integer between 1 and 50.\",\n            );\n          }\n          limit = parsed;\n        }\n        const cursor = params.get(\"cursor\")?.trim();\n        let offset = 0;\n        if (cursor) {\n          if (!/^[A-Za-z0-9_-]+$/.test(cursor)) {\n            throw new CustomerError(\n              400,\n              \"INVALID_CURSOR\",\n              \"Pagination cursor is invalid.\",\n            );\n          }\n          try {\n            const parsed = JSON.parse(\n              Buffer.from(cursor, \"base64url\").toString(\"utf8\"),\n            ) as { offset?: number };\n            if (\n              typeof parsed?.offset !== \"number\" ||\n              !Number.isInteger(parsed.offset) ||\n              parsed.offset < 0\n            ) {\n              throw new Error(\"bad offset\");\n            }\n            offset = parsed.offset;\n          } catch {\n            throw new CustomerError(\n              400,\n              \"INVALID_CURSOR\",\n              \"Pagination cursor is invalid.\",\n            );\n          }\n        }\n        return Response.json(\n          await getPersonalizedRecommendations(pool, user, { limit, offset }),\n          { headers: { \"Cache-Control\": \"private, no-store\" } },\n        );\n      }"
+        },
+        {
+          "line": 204,
+          "condition": "path === \"/api/customer/saved-jobs/status\"",
+          "implementation": "{\n        if (request.method !== \"GET\") {\n          return Response.json(\n            { error: \"Method not allowed\" },\n            { status: 405, headers: { Allow: \"GET\" } },\n          );\n        }\n        const raw = new URL(request.url).searchParams.get(\"job_ids\") ?? \"\";\n        const ids = raw\n          .split(\",\")\n          .map((s) => s.trim())\n          .filter(Boolean);\n        return Response.json(await savedJobs.getBatchSavedStatus(user, ids), {\n          headers: { \"Cache-Control\": \"private, no-store\" },\n        });\n      }"
+        },
+        {
+          "line": 205,
+          "condition": "request.method !== \"GET\"",
+          "implementation": "{\n          return Response.json(\n            { error: \"Method not allowed\" },\n            { status: 405, headers: { Allow: \"GET\" } },\n          );\n        }"
+        },
+        {
+          "line": 221,
+          "condition": "path === \"/api/customer/saved-jobs\"",
+          "implementation": "{\n        if (request.method === \"GET\") {\n          const query = validateSavedJobsParams(\n            new URL(request.url).searchParams,\n          );\n          return Response.json(await savedJobs.listSavedJobs(user, query), {\n            headers: { \"Cache-Control\": \"private, no-store\" },\n          });\n        }\n        if (request.method === \"POST\") {\n          const raw = (await readJson(request)) as Record<\n            string,\n            unknown\n          > | null;\n          const jobId = typeof raw?.job_id === \"string\" ? raw.job_id : \"\";\n          const result = await savedJobs.saveJob(user, jobId);\n          return Response.json(result, {\n            status: 201,\n            headers: { \"Cache-Control\": \"private, no-store\" },\n          });\n        }\n        return Response.json(\n          { error: \"Method not allowed\" },\n          { status: 405, headers: { Allow: \"GET, POST\" } },\n        );\n      }"
+        },
+        {
+          "line": 222,
+          "condition": "request.method === \"GET\"",
+          "implementation": "{\n          const query = validateSavedJobsParams(\n            new URL(request.url).searchParams,\n          );\n          return Response.json(await savedJobs.listSavedJobs(user, query), {\n            headers: { \"Cache-Control\": \"private, no-store\" },\n          });\n        }"
+        },
+        {
+          "line": 230,
+          "condition": "request.method === \"POST\"",
+          "implementation": "{\n          const raw = (await readJson(request)) as Record<\n            string,\n            unknown\n          > | null;\n          const jobId = typeof raw?.job_id === \"string\" ? raw.job_id : \"\";\n          const result = await savedJobs.saveJob(user, jobId);\n          return Response.json(result, {\n            status: 201,\n            headers: { \"Cache-Control\": \"private, no-store\" },\n          });\n        }"
+        },
+        {
+          "line": 252,
+          "condition": "request.method !== \"DELETE\"",
+          "implementation": "{\n          return Response.json(\n            { error: \"Method not allowed\" },\n            { status: 405, headers: { Allow: \"DELETE\" } },\n          );\n        }"
+        },
+        {
+          "line": 267,
+          "condition": "path === \"/api/customer/taxonomy/roles\" && request.method === \"GET\"",
+          "implementation": "{\n        const params = new URL(request.url).searchParams;\n        const q = (params.get(\"q\") ?? \"\").slice(0, 120);\n        const categoryId = params.get(\"category_id\")?.slice(0, 80) || undefined;\n        return Response.json(await repository.searchRoles(q, categoryId));\n      }"
+        },
+        {
+          "line": 274,
+          "condition": "path === \"/api/customer/taxonomy/locations\" &&\n        request.method === \"GET\"",
+          "implementation": "{\n        const q = (new URL(request.url).searchParams.get(\"q\") ?? \"\").slice(\n          0,\n          120,\n        );\n        return Response.json({\n          locations: await repository.searchLocations(q),\n        });\n      }"
+        },
+        {
+          "line": 287,
+          "condition": "path === \"/api/customer/account\" && request.method === \"GET\"",
+          "implementation": "{\n        const full = await repository.getFullState(user);\n        return Response.json({\n          profile: full.profile,\n          account_deletion_supported: false,\n          account_deletion_reason:\n            \"Self-service account deletion is awaiting retention policy approval. Contact support or sign out to end active sessions.\",\n        });\n      }"
+        }
+      ]
+    }
+  ]
+}

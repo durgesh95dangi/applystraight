@@ -1,0 +1,10 @@
+{
+  "command": "npm test -- --grep two verified users --repeat-each=2",
+  "started_at": "2026-12-02T17:39:12.305Z",
+  "completed_at": "2026-12-02T17:39:41.539Z",
+  "duration_ms": 29233,
+  "exit_code": 0,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0
+}
