@@ -16,9 +16,10 @@ import {
 } from "./code-auth";
 
 /**
- * New-user onboarding from the implementation plan: email code sign-up,
- * Name, Role, Preferences, first results, the routing guard, the code send
- * limits, expired and locked codes, phone width and the funnel events.
+ * New-user onboarding: Name, Role, Preferences asked first, then email code
+ * sign-up, then first results with the answers saved to the account. Also
+ * the routing guards, the code send limits, expired and locked codes, phone
+ * width and the funnel events.
  */
 
 const origin = testOrigin;
@@ -134,7 +135,7 @@ async function publishDesignJob(browser: import("@playwright/test").Browser) {
   }
 }
 
-test("email code sign-up through onboarding to first results, with every funnel event once", async ({
+test("questions first, then email code sign-up, then first results, with every funnel event once", async ({
   page,
   browser,
 }) => {
@@ -143,8 +144,32 @@ test("email code sign-up through onboarding to first results, with every funnel 
   const jobTitle = await publishDesignJob(browser);
   const email = makeEmail();
 
-  // Sign up: one wrong code first, then the right one.
+  // Create account starts with the questions, not the email.
   await page.goto("/signup");
+  await expect(page).toHaveURL(/\/onboarding\/name$/);
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+  // The guard keeps a visitor on the first unanswered question.
+  await page.goto("/onboarding/preferences");
+  await expect(page).toHaveURL(/\/onboarding\/name/);
+  await page.goto("/onboarding/name");
+
+  await completeOnboarding(page, {
+    name: "Riya Tester",
+    roleSearch: "Product Designer",
+    workMode: "Remote",
+    level: "Senior",
+    signedOut: true,
+  });
+  // Nothing is saved to the server before sign-up.
+  const before = await db.query(
+    'select count(*)::int as n from directapply_auth."user" where email = $1',
+    [email],
+  );
+  expect(before.rows[0].n).toBe(0);
+
+  // Email last: one wrong code first, then the right one.
+  await expect(page).toHaveURL(/\/signup$/);
   await expect(
     page.getByRole("heading", { name: /^Find new jobs while they/ }),
   ).toBeVisible();
@@ -161,25 +186,9 @@ test("email code sign-up through onboarding to first results, with every funnel 
   // Focus returns to the first box after a wrong code.
   await expect(codeBox(page, 1)).toBeFocused();
   await enterCode(page, code);
-  await expect(page).toHaveURL(/\/onboarding\/name$/);
-  await expect(page.getByText("Step 1 of 3")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
-
-  // The guard keeps an unfinished user on their step.
-  await page.goto("/explore");
-  await expect(page).toHaveURL(/\/onboarding\/name\?next=%2Fexplore$/);
-  await page.goto("/onboarding/preferences");
-  await expect(page).toHaveURL(/\/onboarding\/name/);
-  await page.goto("/onboarding/name");
-
-  await completeOnboarding(page, {
-    name: "Riya Tester",
-    roleSearch: "Product Designer",
-    workMode: "Remote",
-    level: "Senior",
-  });
+  // The answers are saved to the new account and results open straight away.
   // ?welcome=1 is dropped once read.
-  await expect(page).toHaveURL(/\/explore$/);
+  await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });
   await expect(
     page.getByText(/^Newest jobs for Product Designer\./),
   ).toBeVisible();
@@ -198,16 +207,16 @@ test("email code sign-up through onboarding to first results, with every funnel 
   const aid = await anonymousIdOf(page);
   expect(aid).toMatch(/^[A-Za-z0-9-]{8,64}$/);
   const expected = [
-    "signup_viewed",
-    "signup_method_chosen",
-    "code_sent",
-    "code_failed",
-    "code_verified",
     "name_completed",
     "role_viewed",
     "role_selected",
     "preferences_viewed",
     "preferences_completed",
+    "signup_viewed",
+    "signup_method_chosen",
+    "code_sent",
+    "code_failed",
+    "code_verified",
     "first_results_viewed",
     "job_apply_clicked",
   ];
@@ -222,15 +231,15 @@ test("email code sign-up through onboarding to first results, with every funnel 
   // signup_method_chosen and code_sent are sent at the same moment, so only
   // the steps a person takes one after another are checked for order.
   for (const [before, after] of [
-    ["signup_viewed", "code_failed"],
-    ["code_sent", "code_failed"],
-    ["code_failed", "code_verified"],
-    ["code_verified", "name_completed"],
     ["name_completed", "role_viewed"],
     ["role_viewed", "role_selected"],
     ["role_selected", "preferences_viewed"],
     ["preferences_viewed", "preferences_completed"],
-    ["preferences_completed", "first_results_viewed"],
+    ["preferences_completed", "signup_viewed"],
+    ["signup_viewed", "code_failed"],
+    ["code_sent", "code_failed"],
+    ["code_failed", "code_verified"],
+    ["code_verified", "first_results_viewed"],
     ["first_results_viewed", "job_apply_clicked"],
   ])
     expect(order.indexOf(before), `${before} before ${after}`).toBeLessThan(
@@ -265,6 +274,13 @@ test("email code sign-up through onboarding to first results, with every funnel 
     [email],
   );
   const userId = rows[0].id;
+  // The answers given before sign-up are on the account.
+  const saved = await (await page.request.get("/api/customer/profile")).json();
+  expect(saved.profile.display_name).toBe("Riya Tester");
+  expect(saved.preferences.roles[0].role_name).toBe("Product Designer");
+  expect(saved.preferences.workplace_types).toEqual(["remote"]);
+  expect(saved.preferences.experience_level).toBe("senior");
+  expect(saved.profile.onboarding_next).toBe("done");
   for (const event of events) {
     const signedIn =
       order.indexOf(event.event_name) >= order.indexOf("code_verified");
@@ -420,7 +436,9 @@ test("expired code, too many tries and resend on the code screen", async ({
   // The page clock lets the 60-second resend wait pass without waiting.
   await page.clock.install();
   const email = makeEmail();
-  await page.goto("/signup");
+  // The sign-in screen also creates an account for a new email; that account
+  // answers the questions after sign-in.
+  await page.goto("/login");
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page).toHaveURL(/\/verify$/);
@@ -476,6 +494,11 @@ test("expired code, too many tries and resend on the code screen", async ({
   const third = await waitForCode(page.request, email, 3);
   await enterCode(page, third);
   await expect(page).toHaveURL(/\/onboarding\/name$/);
+  // The guard keeps a signed-in, unfinished user on their step.
+  await page.goto("/explore");
+  await expect(page).toHaveURL(/\/onboarding\/name\?next=%2Fexplore$/);
+  await page.goto("/onboarding/preferences");
+  await expect(page).toHaveURL(/\/onboarding\/name/);
 
   const events = await eventsFor((await anonymousIdOf(page))!);
   const reasons = events
@@ -496,26 +519,6 @@ test("every onboarding screen works on a 360px phone, and skip lands on results"
   const email = makeEmail();
 
   await page.goto("/signup");
-  expect(await noHorizontalOverflow(page)).toBe(true);
-  const sendButton = page.getByRole("button", { name: "Send code" });
-  expect((await sendButton.boundingBox())!.height).toBeGreaterThanOrEqual(40);
-  await page.getByLabel("Email address").fill(email);
-  await sendButton.click();
-  await expect(page).toHaveURL(/\/verify$/);
-  expect(await noHorizontalOverflow(page)).toBe(true);
-  // All six code boxes sit side by side inside the screen.
-  const boxes = await Promise.all(
-    [1, 2, 3, 4, 5, 6].map((i) => codeBox(page, i).boundingBox()),
-  );
-  for (const box of boxes) {
-    expect(box!.x).toBeGreaterThanOrEqual(0);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(360);
-    expect(Math.abs(box!.y - boxes[0]!.y)).toBeLessThan(1);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
-  }
-  await expect(codeBox(page)).toBeFocused();
-  await enterCode(page, await waitForCode(page.request, email));
-
   await expect(page).toHaveURL(/\/onboarding\/name$/);
   expect(await noHorizontalOverflow(page)).toBe(true);
   await expect(page.getByLabel("Name")).toBeFocused();
@@ -544,9 +547,32 @@ test("every onboarding screen works on a 360px phone, and skip lands on results"
     expect(box!.x + box!.width, name).toBeLessThanOrEqual(360);
     expect(box!.height, name).toBeGreaterThanOrEqual(44);
   }
+  // A reload keeps the answers given so far.
   await page.reload();
   await expect(page).toHaveURL(/\/onboarding\/preferences$/);
   await page.getByRole("button", { name: "Skip for now" }).click();
+
+  // Email and code come last.
+  await expect(page).toHaveURL(/\/signup$/);
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  const sendButton = page.getByRole("button", { name: "Send code" });
+  expect((await sendButton.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  await page.getByLabel("Email address").fill(email);
+  await sendButton.click();
+  await expect(page).toHaveURL(/\/verify$/);
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  // All six code boxes sit side by side inside the screen.
+  const boxes = await Promise.all(
+    [1, 2, 3, 4, 5, 6].map((i) => codeBox(page, i).boundingBox()),
+  );
+  for (const box of boxes) {
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+    expect(Math.abs(box!.y - boxes[0]!.y)).toBeLessThan(1);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(codeBox(page)).toBeFocused();
+  await enterCode(page, await waitForCode(page.request, email));
   await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });
   expect(await noHorizontalOverflow(page)).toBe(true);
   await expect(
@@ -561,7 +587,7 @@ test("every onboarding screen works on a 360px phone, and skip lands on results"
     events.find((e) => e.event_name === "role_selected")!.properties,
   ).toEqual({ via: "free_text", role: "Underwater basket weaver" });
 
-  // The saved answers survive: the profile holds the name and custom role.
+  // The answers given before sign-up are on the account.
   const profile = await (
     await page.request.get("/api/customer/profile")
   ).json();
@@ -589,6 +615,15 @@ test("returning user signs in with a new code and goes straight to jobs", async 
   try {
     const again = await fresh.newPage();
     await skipResendWait(db, email);
+    // Answering the questions as a visitor, then signing in to an account
+    // that already finished onboarding, keeps that account's answers.
+    await again.goto("/signup");
+    await completeOnboarding(again, {
+      name: "Someone Else",
+      roleSearch: "Product Designer",
+      skipPreferences: true,
+      signedOut: true,
+    });
     await again.goto("/login?next=%2Fcompanies");
     await expect(
       again.getByRole("heading", { name: "Welcome back" }),
@@ -599,6 +634,12 @@ test("returning user signs in with a new code and goes straight to jobs", async 
     await enterCode(again, await waitForCode(again.request, email, 2));
     // Onboarding is done, so they land on the page they came for.
     await expect(again).toHaveURL(/\/companies$/);
+    const kept = await (
+      await again.request.get("/api/customer/profile")
+    ).json();
+    expect(kept.profile.display_name).toBe("Return Tester");
+    expect(kept.preferences.roles).toHaveLength(1);
+    expect(kept.preferences.roles[0].role_name).toBe("Software Engineer");
     const { rows } = await db.query(
       'select count(*)::int as n from directapply_auth."user" where lower(email) = $1',
       [email],

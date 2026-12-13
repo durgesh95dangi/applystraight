@@ -88,9 +88,14 @@ test.describe("Customer Step 13 Foundation", () => {
     const unauthApi = await request.get("/api/customer/profile");
     expect(unauthApi.status()).toBe(401);
 
+    // Onboarding questions come before sign-up, so a visitor may open them,
+    // starting at the first one.
+    for (const path of ["/onboarding", "/onboarding/role"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/onboarding\/name$/);
+    }
+
     for (const path of [
-      "/onboarding",
-      "/onboarding/role",
       "/profile",
       "/profile/edit",
       "/profile/preferences",
@@ -100,9 +105,10 @@ test.describe("Customer Step 13 Foundation", () => {
       await expect(page).toHaveURL(/\/login\?next=/);
     }
 
-    // Without a code waiting, /verify goes back to sign-up.
+    // Without a code waiting, /verify goes back to sign-up, which asks the
+    // onboarding questions first.
     await page.goto("/verify");
-    await expect(page).toHaveURL(/\/signup$/);
+    await expect(page).toHaveURL(/\/onboarding\/name$/);
 
     await page.goto("/login?next=https://evil.test/phish");
     await expect(

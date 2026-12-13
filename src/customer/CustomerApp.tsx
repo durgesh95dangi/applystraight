@@ -13,7 +13,12 @@ import {
   ExplorePage,
   JobDetailPage,
 } from "./FoundationPages";
-import { PrivacyPage, TermsPage } from "./LegalPages";
+import {
+  PricingPage,
+  PrivacyPage,
+  RefundPolicyPage,
+  TermsPage,
+} from "./LegalPages";
 import {
   NameStep,
   OnboardingResume,
@@ -21,6 +26,10 @@ import {
   RoleStep,
 } from "./OnboardingFlow";
 import { JobDetailsOverlay } from "./JobDetailsOverlay";
+import {
+  draftNextStep,
+  readOnboardingDraft,
+} from "@/lib/customer/onboarding-draft";
 import {
   onboardingPaths,
   sanitizeCustomerRedirect,
@@ -30,7 +39,7 @@ import {
 
 const STEP_ORDER: OnboardingNext[] = ["name", "role", "preferences", "done"];
 /** Pages a signed-in person may open before finishing onboarding. */
-const ALWAYS_OPEN = ["/privacy", "/terms"];
+const ALWAYS_OPEN = ["/privacy", "/terms", "/pricing", "/refund-policy"];
 
 /**
  * Keeps a signed-in person on the onboarding screen that fits their saved
@@ -72,11 +81,39 @@ import {
   ProfileOverviewPage,
 } from "./ProfilePages";
 
+/**
+ * Signed-out visitors answer the onboarding questions before they sign up.
+ * Same rule as onboardingRedirect: no skipping past an unanswered question;
+ * earlier screens stay open so Back works. Their step comes from the answers
+ * kept in this browser.
+ */
+function guestOnboardingRedirect(
+  pathname: string,
+  search: string,
+): string | null {
+  if (pathname === "/onboarding") return null;
+  const next = draftNextStep(readOnboardingDraft());
+  const page = STEP_ORDER.find((s) => onboardingPaths[s] === pathname);
+  if (
+    next !== "done" &&
+    (!page || STEP_ORDER.indexOf(page) > STEP_ORDER.indexOf(next))
+  ) {
+    const keep = new URLSearchParams(search).get("next");
+    return (
+      onboardingPaths[next] + (keep ? `?next=${encodeURIComponent(keep)}` : "")
+    );
+  }
+  return null;
+}
+
 function ProtectedCustomer({
   hideNavigation = false,
+  allowGuest = false,
   children,
 }: {
   hideNavigation?: boolean;
+  /** Onboarding questions: signed-out visitors answer them before sign-up. */
+  allowGuest?: boolean;
   children: ReactNode;
 }) {
   const location = useLocation();
@@ -88,6 +125,19 @@ function ProtectedCustomer({
         <CustomerPageContainer>
           <LoadingSkeleton rows={3} />
         </CustomerPageContainer>
+      </CustomerLayout>
+    );
+  }
+
+  if (status === "guest" && allowGuest) {
+    const redirect = guestOnboardingRedirect(
+      location.pathname,
+      location.search,
+    );
+    if (redirect) return <Navigate to={redirect} replace />;
+    return (
+      <CustomerLayout session={null} hideNavigation={hideNavigation}>
+        {children}
       </CustomerLayout>
     );
   }
@@ -172,7 +222,9 @@ export default function CustomerApp() {
               key={path}
               path={path}
               element={
-                <ProtectedCustomer hideNavigation>{page}</ProtectedCustomer>
+                <ProtectedCustomer hideNavigation allowGuest>
+                  {page}
+                </ProtectedCustomer>
               }
             />
           ))}
@@ -254,6 +306,22 @@ export default function CustomerApp() {
             element={
               <PublicOrCustomer>
                 <TermsPage />
+              </PublicOrCustomer>
+            }
+          />
+          <Route
+            path="/pricing"
+            element={
+              <PublicOrCustomer>
+                <PricingPage />
+              </PublicOrCustomer>
+            }
+          />
+          <Route
+            path="/refund-policy"
+            element={
+              <PublicOrCustomer>
+                <RefundPolicyPage />
               </PublicOrCustomer>
             }
           />

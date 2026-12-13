@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { resolveRoleScope, storedRoleCondition } from "../roles/scope.ts";
 import { CustomerError } from "../../src/shared/customer.ts";
 import {
   type CustomerFacetOption,
@@ -344,11 +345,9 @@ export async function searchPublicJobs(
       );
     }
     if (matchedRoleIds.length > 0) {
+      // A role named in the search box matches jobs by their stored role tag.
       const pMRoles = push(matchedRoleIds);
-      indexBranches.push(`e.normalized_role_id = any(${pMRoles}::text[])`);
-      indexBranches.push(
-        `exists (select 1 from public.job_role_mappings rm where rm.job_id = j.id and rm.role_id = any(${pMRoles}::text[]))`,
-      );
+      indexBranches.push(storedRoleCondition("j", pMRoles));
     }
     if (matchedCatIds.length > 0) {
       const pMCats = push(matchedCatIds);
@@ -366,16 +365,21 @@ export async function searchPublicJobs(
   }
 
   // Filters: OR within category, AND across categories
+  // Role filter: the stored role tag only (job_role_tags), never title text.
+  // Same-role group by default; adjacent roles only with adjacent=1.
+  let roleScope: CustomerFeedResponse["role_scope"] = undefined;
   if (filters.roles.length) {
-    const pRoles = push(filters.roles);
-    whereClauses.push(`(
-      e.normalized_role_id = any(${pRoles}::text[])
-      or exists (
-        select 1 from public.job_role_mappings rm
-        where rm.job_id = j.id
-          and rm.role_id = any(${pRoles}::text[])
-      )
-    )`);
+    const scope = await resolveRoleScope(pool, filters.roles);
+    const ids = [
+      ...scope.same,
+      ...(filters.adjacent ? scope.adjacent.map((role) => role.id) : []),
+    ];
+    whereClauses.push(storedRoleCondition("j", push(ids)));
+    roleScope = {
+      roles: scope.same,
+      adjacent: scope.adjacent,
+      adjacent_included: Boolean(filters.adjacent),
+    };
   }
 
   if (filters.categories.length) {
@@ -825,6 +829,7 @@ export async function searchPublicJobs(
     has_more: hasMore,
     sort: filters.sort,
     filters_applied: filtersApplied,
+    ...(roleScope ? { role_scope: roleScope } : {}),
   };
 }
 
@@ -847,14 +852,14 @@ export async function getPublicFilterFacets(
         select
           grouping(
             e.job_category_id,
-            e.normalized_role_id,
+            rt.role_id,
             e.workplace_type,
             e.employment_type,
             e.seniority_level,
             j.company_id
           ) as grp,
           e.job_category_id,
-          e.normalized_role_id,
+          rt.role_id as normalized_role_id,
           e.workplace_type,
           e.employment_type,
           e.seniority_level,
@@ -863,11 +868,12 @@ export async function getPublicFilterFacets(
         from public.jobs j
         join public.companies c on c.id = j.company_id
         join public.job_effective_values e on e.job_id = j.id
+        left join public.job_role_tags rt on rt.job_id = j.id
         where ${CUSTOMER_ELIGIBLE_SQL}
         group by grouping sets (
           (),
           (e.job_category_id),
-          (e.normalized_role_id),
+          (rt.role_id),
           (e.workplace_type),
           (e.employment_type),
           (e.seniority_level),

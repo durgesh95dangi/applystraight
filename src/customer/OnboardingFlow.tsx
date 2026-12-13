@@ -1,5 +1,5 @@
 import { Check, Plus, Search } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,13 @@ import { OnboardingProgress } from "@/components/customer/OnboardingControls";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
 import { customerRequest } from "@/lib/customer/api";
 import { fetchJobFilterFacets } from "@/lib/customer/discovery";
+import {
+  applyOnboardingDraft,
+  draftNextStep,
+  pathAfterDraft,
+  readOnboardingDraft,
+  saveOnboardingDraft,
+} from "@/lib/customer/onboarding-draft";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
 import { track, trackView } from "@/lib/onboarding-analytics";
@@ -33,9 +40,13 @@ import {
 } from "../shared/customer";
 
 /**
- * New-user onboarding: Name, Role, Preferences, then matching jobs.
- * Each screen has one job and one main button. The server keeps the step
- * (see onboardingNextStep) and CustomerApp's guard keeps people on it.
+ * New-user onboarding: Name, Role, Preferences, then email and code, then
+ * matching jobs. Signed-out visitors answer first: their answers are kept in
+ * this browser (lib/customer/onboarding-draft) and saved to the account right
+ * after sign-in. Signed-in people who have not finished (older accounts, or
+ * a new email typed on the sign-in screen) answer the same screens with each
+ * answer saved straight away. The server keeps a signed-in person's step (see
+ * onboardingNextStep) and CustomerApp's guard keeps people on it.
  */
 
 const TOTAL_STEPS = 3;
@@ -61,10 +72,63 @@ async function saveStep(input: OnboardingStepInput) {
   );
 }
 
-/** /onboarding sends people to their current step (also Google's return). */
+/** Signed-out visitors: their answers so far, if any. */
+function useGuestDraft() {
+  const { status } = useCustomerSession();
+  const guest = status === "guest";
+  const [draft] = useState(() => (guest ? readOnboardingDraft() : null));
+  return { guest, draft };
+}
+
+/**
+ * /onboarding sends people to their current step. It is also where Google
+ * returns: answers given before sign-in are saved to the account first.
+ */
 export function OnboardingResume() {
-  const { data } = useCustomerSession();
+  const { status, data, setData } = useCustomerSession();
   const { next, withNext } = useNextParam();
+  const navigate = useNavigate();
+  const started = useRef(false);
+  const [pending, setPending] = useState(
+    () => status === "authenticated" && readOnboardingDraft() !== null,
+  );
+
+  useEffect(() => {
+    if (!pending || started.current) return;
+    started.current = true;
+    applyOnboardingDraft()
+      .then((state) => {
+        if (!state) {
+          setPending(false);
+          return;
+        }
+        setData(state);
+        const path = pathAfterDraft(state, next);
+        // Full load so Explore fetches matches with the saved preferences.
+        if (state.profile.onboarding_next === "done")
+          window.location.replace(path);
+        else navigate(path, { replace: true });
+      })
+      .catch(() => setPending(false));
+  }, [pending, next, navigate, setData]);
+
+  if (pending)
+    return (
+      <CustomerPageContainer className="max-w-xl">
+        <Skeleton className="h-64 w-full" aria-label="Saving your answers" />
+      </CustomerPageContainer>
+    );
+  if (status === "guest") {
+    const step = draftNextStep(readOnboardingDraft());
+    if (step === "done")
+      return (
+        <Navigate
+          to={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}
+          replace
+        />
+      );
+    return <Navigate to={withNext(onboardingPaths[step])} replace />;
+  }
   const step = data?.profile.onboarding_next ?? "name";
   if (step === "done")
     return <Navigate to={sanitizeCustomerRedirect(next, "/explore")} replace />;
@@ -184,8 +248,11 @@ export function NameStep() {
   const navigate = useNavigate();
   const { withNext } = useNextParam();
   const { data, setData } = useCustomerSession();
+  const { guest, draft } = useGuestDraft();
   const [name, setName] = useState(
-    data?.profile.display_name ?? data?.profile.name ?? "",
+    guest
+      ? (draft?.name ?? "")
+      : (data?.profile.display_name ?? data?.profile.name ?? ""),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -196,7 +263,8 @@ export function NameStep() {
     setError("");
     setBusy(true);
     try {
-      setData(await saveStep({ step: "name", name: clean }));
+      if (guest) saveOnboardingDraft({ name: clean });
+      else setData(await saveStep({ step: "name", name: clean }));
       track("name_completed");
       navigate(withNext(onboardingPaths.role));
     } catch (err) {
@@ -264,20 +332,35 @@ export function RoleStep() {
   const navigate = useNavigate();
   const { withNext } = useNextParam();
   const { data, setData } = useCustomerSession();
+  const { guest, draft } = useGuestDraft();
   const saved = data?.preferences.roles[0];
   const [selected, setSelected] = useState<RoleChoice | null>(() =>
-    saved
-      ? {
-          key: saved.normalized_role_id
-            ? `norm:${saved.normalized_role_id}`
-            : `custom:${saved.custom_role_text}`,
-          label: saved.role_name ?? saved.custom_role_text ?? "",
-          normalized_role_id: saved.normalized_role_id,
-          custom_role_text: saved.custom_role_text,
-        }
-      : null,
+    guest
+      ? draft?.role
+        ? {
+            key: draft.role.normalized_role_id
+              ? `norm:${draft.role.normalized_role_id}`
+              : `custom:${(draft.role.custom_role_text ?? "").toLowerCase()}`,
+            ...draft.role,
+          }
+        : null
+      : saved
+        ? {
+            key: saved.normalized_role_id
+              ? `norm:${saved.normalized_role_id}`
+              : `custom:${saved.custom_role_text}`,
+            label: saved.role_name ?? saved.custom_role_text ?? "",
+            normalized_role_id: saved.normalized_role_id,
+            custom_role_text: saved.custom_role_text,
+          }
+        : null,
   );
   const [popular, setPopular] = useState<RoleChoice[] | null>(null);
+  // Open jobs per role right now, so nobody picks a role with nothing behind
+  // it without knowing. null until loaded.
+  const [roleCounts, setRoleCounts] = useState<Map<string, number> | null>(
+    null,
+  );
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<RoleChoice[]>([]);
   const [searching, setSearching] = useState(false);
@@ -290,7 +373,8 @@ export function RoleStep() {
   useEffect(() => {
     const controller = new AbortController();
     fetchJobFilterFacets(controller.signal)
-      .then((facets) =>
+      .then((facets) => {
+        setRoleCounts(new Map(facets.roles.map((r) => [r.value, r.count])));
         setPopular(
           [...facets.roles]
             .sort((a, b) => b.count - a.count)
@@ -302,8 +386,8 @@ export function RoleStep() {
               custom_role_text: null,
               via: "chip" as const,
             })),
-        ),
-      )
+        );
+      })
       .catch(() => {
         if (!controller.signal.aborted) setPopular([]);
       });
@@ -366,14 +450,23 @@ export function RoleStep() {
     setError("");
     setBusy(true);
     try {
-      setData(
-        await saveStep({
-          step: "role",
-          role: selected.normalized_role_id
-            ? { normalized_role_id: selected.normalized_role_id }
-            : { custom_role_text: selected.custom_role_text },
-        }),
-      );
+      if (guest)
+        saveOnboardingDraft({
+          role: {
+            normalized_role_id: selected.normalized_role_id ?? null,
+            custom_role_text: selected.custom_role_text ?? null,
+            label: selected.label,
+          },
+        });
+      else
+        setData(
+          await saveStep({
+            step: "role",
+            role: selected.normalized_role_id
+              ? { normalized_role_id: selected.normalized_role_id }
+              : { custom_role_text: selected.custom_role_text },
+          }),
+        );
       track("role_selected", {
         via: selected.via ?? "chip",
         role: selected.label,
@@ -385,8 +478,9 @@ export function RoleStep() {
     }
   }
 
-  // Email sign-ups typed their name here; Google sign-ups never saw that step.
-  const canGoBack = Boolean(data?.profile.display_name);
+  // Visitors and email sign-ups typed their name here; Google sign-ups that
+  // skipped it have nothing to go back to.
+  const canGoBack = guest || Boolean(data?.profile.display_name);
   const shown = term ? results : (popular ?? []);
 
   return (
@@ -454,6 +548,13 @@ export function RoleStep() {
                 onClick={() => setSelected(role)}
               >
                 {role.label}
+                {roleCounts && role.normalized_role_id && (
+                  <span className="ml-1.5 font-normal tabular-nums opacity-70">
+                    {(
+                      roleCounts.get(role.normalized_role_id) ?? 0
+                    ).toLocaleString()}
+                  </span>
+                )}
               </Chip>
             ))}
             {selected &&
@@ -465,6 +566,19 @@ export function RoleStep() {
               )}
           </ChipGroup>
         )}
+        {roleCounts && (
+          <p className="text-xs text-muted-foreground">
+            Numbers show open jobs for each role right now.
+          </p>
+        )}
+        {selected?.normalized_role_id &&
+          roleCounts &&
+          !roleCounts.get(selected.normalized_role_id) && (
+            <p className="text-sm text-muted-foreground" role="status">
+              No open {selected.label} jobs right now. You can still pick it:
+              new ones show up as soon as companies post them.
+            </p>
+          )}
         {term && !searching && results.length === 0 && (
           <p className="text-sm text-muted-foreground" role="status">
             No roles match “{term}”.
@@ -520,8 +634,20 @@ export function PreferencesStep() {
     noindex: true,
   });
   const { next } = useNextParam();
+  const navigate = useNavigate();
   const { data, setData } = useCustomerSession();
-  const prefs = data?.preferences;
+  const { guest, draft } = useGuestDraft();
+  const drafted =
+    draft?.preferences && !draft.preferences.skip ? draft.preferences : null;
+  const prefs = guest
+    ? drafted
+      ? {
+          locations: drafted.locations,
+          workplace_types: drafted.workplace_types,
+          experience_level: drafted.experience_level,
+        }
+      : undefined
+    : data?.preferences;
   const [cities, setCities] = useState<CityChoice[] | null>(null);
   const [picked, setPicked] = useState<Set<string>>(
     () =>
@@ -586,22 +712,33 @@ export function PreferencesStep() {
   async function finish(skip: boolean) {
     setError("");
     setBusy(skip ? "skip" : "save");
+    const locations = chosenCities.map(({ key: _k, label: _l, ...loc }) => loc);
     try {
-      setData(
-        await saveStep(
-          skip
-            ? { step: "preferences", skip: true }
+      if (guest)
+        saveOnboardingDraft({
+          preferences: skip
+            ? { skip: true }
             : {
-                step: "preferences",
                 skip: false,
-                locations: chosenCities.map(
-                  ({ key: _k, label: _l, ...loc }) => loc,
-                ),
+                locations,
                 workplace_types: modes,
                 experience_level: level ?? "open",
               },
-        ),
-      );
+        });
+      else
+        setData(
+          await saveStep(
+            skip
+              ? { step: "preferences", skip: true }
+              : {
+                  step: "preferences",
+                  skip: false,
+                  locations,
+                  workplace_types: modes,
+                  experience_level: level ?? "open",
+                },
+          ),
+        );
       if (skip) track("preferences_skipped");
       else
         track("preferences_completed", {
@@ -609,6 +746,11 @@ export function PreferencesStep() {
           work_modes: modes,
           level: level ?? "open",
         });
+      // Visitors give their email last; the answers are saved after sign-in.
+      if (guest) {
+        navigate(next ? `/signup?next=${encodeURIComponent(next)}` : "/signup");
+        return;
+      }
       // Full load so Explore fetches matches with the saved preferences.
       window.location.replace(
         sanitizeCustomerRedirect(next, "/explore?welcome=1"),

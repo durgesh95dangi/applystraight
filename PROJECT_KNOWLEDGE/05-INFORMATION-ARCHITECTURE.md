@@ -55,6 +55,8 @@ Routes below come from explicit React Router JSX. Parameterized patterns stand f
 | /companies/:slug | Public or public/customer adaptive layout | [src/customer/CustomerApp.tsx](../src/customer/CustomerApp.tsx) · {               <PublicOrCustomer>                 <CompanyProfilePage />               </PublicOrCustomer>             } | Eligible public discovery projection |
 | /privacy | Public or public/customer adaptive layout | [src/customer/CustomerApp.tsx](../src/customer/CustomerApp.tsx) · {               <PublicOrCustomer>                 <PrivacyPage />               </PublicOrCustomer>             } | See page module and auth/session state |
 | /terms | Public or public/customer adaptive layout | [src/customer/CustomerApp.tsx](../src/customer/CustomerApp.tsx) · {               <PublicOrCustomer>                 <TermsPage />               </PublicOrCustomer>             } | See page module and auth/session state |
+| /pricing | Public or public/customer adaptive layout | [src/customer/CustomerApp.tsx](../src/customer/CustomerApp.tsx) · {               <PublicOrCustomer>                 <PricingPage />               </PublicOrCustomer>             } | See page module and auth/session state |
+| /refund-policy | Public or public/customer adaptive layout | [src/customer/CustomerApp.tsx](../src/customer/CustomerApp.tsx) · {               <PublicOrCustomer>                 <RefundPolicyPage />               </PublicOrCustomer>             } | See page module and auth/session state |
 
 ## Job Intelligence sections
 

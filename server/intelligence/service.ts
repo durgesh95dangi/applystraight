@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { mostFlaggedTitles } from "../roles/repository.ts";
 import { readJson } from "../input.ts";
 import {
   intelligenceKinds,
@@ -73,6 +74,17 @@ export function createIntelligenceService(
       if (!value || typeof value !== "object" || Array.isArray(value))
         invalid("Submit a JSON object.");
       return value as Record<string, unknown>;
+    }
+    if (method === "GET" && route === "/relevance-flags") {
+      // Titles customers marked "Not relevant", most flagged first, per role.
+      const days = Math.min(
+        365,
+        Math.max(1, Number(url.searchParams.get("days")) || 90),
+      );
+      return Response.json({
+        rows: await mostFlaggedTitles(pool, { perRole: 20, days }),
+        days,
+      });
     }
     if (method === "GET" && route === "/unmatched-titles") {
       // Open listings whose title matched no role, grouped by normalized title.

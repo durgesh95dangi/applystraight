@@ -335,6 +335,10 @@ export function ExplorePage() {
   const [broaderMatches, setBroaderMatches] = useState<CustomerJobCardItem[]>(
     [],
   );
+  const [elsewhereMatches, setElsewhereMatches] = useState<
+    CustomerJobCardItem[]
+  >([]);
+  const [matchesLoaded, setMatchesLoaded] = useState(false);
   // "Jobs for you" stays while only the bar filters are used; a search or a
   // filter from a link (role, category, company…) shows plain results instead.
   const barOnlyKeys = new Set([
@@ -342,7 +346,12 @@ export function ExplorePage() {
     "country",
     "employment",
     "discovered",
+    "adjacent",
   ]);
+  const showAdjacent = parsedState.filters.adjacent === true;
+  const [adjacentRoles, setAdjacentRoles] = useState<
+    { id: string; name: string }[]
+  >([]);
   // ?welcome=1 marks the first visit right after onboarding: remember it for
   // the first_results_viewed event, then drop it from the address.
   const firstVisit = useRef(searchParams.get("welcome") === "1");
@@ -360,18 +369,28 @@ export function ExplorePage() {
   useEffect(() => {
     setMatches([]);
     setBroaderMatches([]);
+    setElsewhereMatches([]);
+    setMatchesLoaded(false);
     if (!showMatches) return;
     const controller = new AbortController();
-    fetchRecommendedJobs({ limit: 30 }, controller.signal)
+    fetchRecommendedJobs(
+      { limit: 30, adjacent: showAdjacent },
+      controller.signal,
+    )
       .then((result) => {
         if (!controller.signal.aborted) {
+          setAdjacentRoles(result.role_scope?.adjacent ?? []);
           setMatches(result.exact_matches);
           setBroaderMatches(result.broader_matches);
+          setElsewhereMatches(result.elsewhere_matches ?? []);
+          setMatchesLoaded(true);
           if (firstVisit.current) {
             firstVisit.current = false;
             track("first_results_viewed", {
               result_count:
-                result.exact_matches.length + result.broader_matches.length,
+                result.exact_matches.length +
+                result.broader_matches.length +
+                (result.elsewhere_matches?.length ?? 0),
               used_fallback: result.exact_matches.length === 0,
             });
           }
@@ -379,8 +398,25 @@ export function ExplorePage() {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [showMatches, data]);
-  const { filters, paramError } = parsedState;
+  }, [showMatches, showAdjacent, data]);
+  const { filters: urlFilters, paramError } = parsedState;
+  // Signed in with a chosen role and no search: "All jobs" also lists only
+  // that role (by each job's stored role tag), so no unrelated titles appear.
+  const preferredRoleIds = useMemo(
+    () =>
+      (data?.preferences?.roles ?? [])
+        .map((role) => role.normalized_role_id)
+        .filter((id): id is string => Boolean(id)),
+    [data],
+  );
+  const filters = useMemo(
+    () =>
+      showMatches && preferredRoleIds.length && !urlFilters.roles.length
+        ? { ...urlFilters, roles: preferredRoleIds }
+        : urlFilters,
+    [showMatches, preferredRoleIds, urlFilters],
+  );
+  const roleFromPreferences = filters !== urlFilters;
   const queryKey = useMemo(() => toUrlParams(filters).toString(), [filters]);
 
   const [facets, setFacets] = useState<CustomerFilterFacets | null>(null);
@@ -392,7 +428,12 @@ export function ExplorePage() {
   const [reloadNonce, setReloadNonce] = useState(0);
 
   function commitFilters(next: CustomerSearchFilters) {
-    const params = toUrlParams(next);
+    // The preferred role is applied by the page, not written to the address.
+    const params = toUrlParams(
+      roleFromPreferences && next.roles === filters.roles
+        ? { ...next, roles: urlFilters.roles }
+        : next,
+    );
     // "this week" is the default and stays out of the URL; "any date" must
     // be written because leaving it out means the default.
     if (next.discovered === DEFAULT_WINDOW) params.delete("discovered");
@@ -514,7 +555,7 @@ export function ExplorePage() {
     return map;
   }, [facets]);
 
-  const activeFilterCount = countActiveFilters(filters);
+  const activeFilterCount = countActiveFilters(urlFilters);
 
   const activeChips: { key: string; label: string; remove: () => void }[] = [];
   if (filters.q) {
@@ -599,35 +640,43 @@ export function ExplorePage() {
     "30d": 30 * 24 * 3_600_000,
   };
   const maxAge = windowMs[filters.discovered];
-  const forYou = showMatches
-    ? [...matches, ...broaderMatches]
-        .filter(
-          (job) =>
-            !filters.workplaces.length ||
-            filters.workplaces.includes(
-              job.workplace_type as DiscoveryWorkplaceFilter,
-            ),
-        )
-        .filter(
-          (job) =>
-            !filters.countries.length ||
-            job.locations.some((loc) =>
-              filters.countries.includes(loc.country_code ?? ""),
-            ),
-        )
-        .filter(
-          (job) =>
-            !filters.employments.length ||
-            filters.employments.includes(job.employment_type),
-        )
-        .filter(
-          (job) =>
-            maxAge === null ||
-            Date.now() - Date.parse(job.discovered_at) <= maxAge,
-        )
-        .slice(0, 10)
-    : [];
-  const hasMatches = forYou.length > 0;
+  const barFilter = (list: CustomerJobCardItem[]) =>
+    list
+      .filter(
+        (job) =>
+          !filters.workplaces.length ||
+          filters.workplaces.includes(
+            job.workplace_type as DiscoveryWorkplaceFilter,
+          ),
+      )
+      .filter(
+        (job) =>
+          !filters.countries.length ||
+          job.locations.some((loc) =>
+            filters.countries.includes(loc.country_code ?? ""),
+          ),
+      )
+      .filter(
+        (job) =>
+          !filters.employments.length ||
+          filters.employments.includes(job.employment_type),
+      )
+      .filter(
+        (job) =>
+          maxAge === null ||
+          Date.now() - Date.parse(job.discovered_at) <= maxAge,
+      );
+  // Jobs for the chosen role in the chosen places come first. When there are
+  // few, the same role in other places, then hand-picked similar roles; never
+  // unrelated jobs.
+  const forYou = showMatches ? barFilter(matches).slice(0, 10) : [];
+  const fewMatches = forYou.length < 3;
+  const otherPlaces =
+    showMatches && fewMatches ? barFilter(elsewhereMatches).slice(0, 6) : [];
+  const similarRoles =
+    showMatches && fewMatches ? barFilter(broaderMatches).slice(0, 4) : [];
+  const personal = [...forYou, ...otherPlaces, ...similarRoles];
+  const hasMatches = personal.length > 0;
   // "Jobs for Product Designer in Bengaluru", from the saved preferences.
   const prefs = data?.preferences;
   const roleName =
@@ -635,6 +684,15 @@ export function ExplorePage() {
   const placeNames = (prefs?.locations ?? [])
     .map((l) => l.city ?? l.state_or_region ?? l.country_name)
     .filter(Boolean);
+  // Opt-in adjacent roles ("Also show Visual Designer jobs").
+  const adjacentOptions = feed?.role_scope?.adjacent?.length
+    ? feed.role_scope.adjacent
+    : adjacentRoles;
+  const adjacentLabel = adjacentOptions.map((role) => role.name);
+  const adjacentText =
+    adjacentLabel.length > 1
+      ? `${adjacentLabel.slice(0, -1).join(", ")} and ${adjacentLabel.at(-1)}`
+      : (adjacentLabel[0] ?? "");
   const matchSummary = roleName
     ? `Newest jobs for ${roleName}${placeNames.length ? ` in ${placeNames.join(", ")}` : ""}.`
     : null;
@@ -660,6 +718,17 @@ export function ExplorePage() {
         </div>
       </section>
 
+      {adjacentOptions.length > 0 && (
+        <Label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-muted-foreground">
+          <Switch
+            checked={filters.adjacent === true}
+            onCheckedChange={(on) =>
+              commitFilters({ ...filters, adjacent: on, cursor: null })
+            }
+          />
+          Also show {adjacentText} jobs
+        </Label>
+      )}
       {signedIn && showMatches && matchSummary && (
         <p className="text-sm text-muted-foreground">
           {matchSummary}{" "}
@@ -668,33 +737,73 @@ export function ExplorePage() {
           </Link>
         </p>
       )}
-      {hasMatches && (
-        <section aria-label="Jobs for you" className="space-y-3">
-          <ListHeading title="Jobs for you" />
-          {matches.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              No exact matches yet, so these are close to your role.
+      {signedIn &&
+        showMatches &&
+        matchesLoaded &&
+        roleName &&
+        forYou.length === 0 && (
+          <div
+            role="status"
+            className="rounded-xl border border-border bg-card p-4 text-sm"
+          >
+            <p className="font-medium text-foreground">
+              No {roleName} jobs
+              {placeNames.length ? ` in ${placeNames.join(", ")}` : ""} right
+              now.
             </p>
-          )}
-          <div className="space-y-3">
-            {forYou.map((job, index) => (
-              <JobCard
-                key={job.id}
-                job={job}
-                sourceContext="for_you"
-                onApply={() =>
-                  track("job_apply_clicked", {
-                    job_id: job.id,
-                    position_in_list: index + 1,
-                  })
-                }
-              />
-            ))}
+            <p className="mt-1 text-muted-foreground">
+              New ones show up here as companies post them.
+              {otherPlaces.length > 0
+                ? " Meanwhile, here are the same jobs in other places."
+                : ""}{" "}
+              <Link className="text-link" to="/profile/preferences">
+                Change your role or places
+              </Link>
+            </p>
           </div>
-        </section>
+        )}
+      {(
+        [
+          ["Jobs for you", forYou, 0],
+          [
+            roleName ? `${roleName} jobs in other places` : "In other places",
+            otherPlaces,
+            forYou.length,
+          ],
+          ["Similar roles", similarRoles, forYou.length + otherPlaces.length],
+        ] as [string, CustomerJobCardItem[], number][]
+      ).map(([title, list, offset]) =>
+        list.length ? (
+          <section key={title} aria-label={title} className="space-y-3">
+            <ListHeading title={title} />
+            <div className="space-y-3">
+              {list.map((job, index) => (
+                <JobCard
+                  key={job.id}
+                  job={job}
+                  sourceContext="for_you"
+                  onApply={() =>
+                    track("job_apply_clicked", {
+                      job_id: job.id,
+                      position_in_list: offset + index + 1,
+                    })
+                  }
+                />
+              ))}
+            </div>
+          </section>
+        ) : null,
       )}
       <section aria-label="Job search results" className="min-w-0 space-y-4">
-        {hasMatches && <ListHeading title="All jobs" />}
+        {hasMatches && (
+          <ListHeading
+            title={
+              roleFromPreferences && roleName
+                ? `All ${roleName} jobs`
+                : "All jobs"
+            }
+          />
+        )}
         {/* Result count, sort, and chips for filters not in the bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
           <p role="status">
@@ -796,7 +905,7 @@ export function ExplorePage() {
             <div className="grid min-w-0 grid-cols-1 gap-3">
               {(hasMatches
                 ? items.filter(
-                    (job) => !forYou.some((match) => match.id === job.id),
+                    (job) => !personal.some((match) => match.id === job.id),
                   )
                 : items
               ).map((job, index) => (
@@ -810,8 +919,7 @@ export function ExplorePage() {
                       ? () =>
                           track("job_apply_clicked", {
                             job_id: job.id,
-                            position_in_list:
-                              (hasMatches ? forYou.length : 0) + index + 1,
+                            position_in_list: personal.length + index + 1,
                           })
                       : undefined
                   }

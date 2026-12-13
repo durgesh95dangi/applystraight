@@ -11,6 +11,7 @@ import {
   type AdmissionPolicy,
 } from "./admission.ts";
 import { loadConfiguration } from "../intelligence/repository.ts";
+import { saveRoleTags } from "../roles/repository.ts";
 import type { Normalizer } from "../normalization/engine.ts";
 import {
   acceptedInput,
@@ -480,6 +481,16 @@ export function createJobRepository(pool: Pool) {
             ],
           );
         await saveSourceRelationships(client, prepared);
+        // One role per job from the editable title rules; customers filter on it.
+        await saveRoleTags(
+          client,
+          prepared.map((row) => ({
+            job_id: row.id,
+            title: row.job.title_original,
+            description: row.job.description_text,
+          })),
+          policy.roleRules,
+        );
         if (context.sync) {
           const outcomes = prepared.map((row) => ({
             external_job_id: row.job.external_job_id,

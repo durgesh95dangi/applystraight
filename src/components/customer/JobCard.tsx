@@ -1,7 +1,11 @@
-import { ArrowRight, Clock3, Lock, MapPin } from "lucide-react";
-import { useContext, type MouseEvent } from "react";
+import { ArrowRight, Clock3, Lock, MapPin, ThumbsDown } from "lucide-react";
+import { useContext, useState, type MouseEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useOptionalCustomerSession } from "@/lib/customer/session";
+import {
+  markJobNotRelevant,
+  undoJobNotRelevant,
+} from "@/lib/customer/discovery";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -30,6 +34,9 @@ export function JobCard({
   /** Called when Apply is pressed, before the details open. */
   onApply?: () => void;
 }) {
+  const [flag, setFlag] = useState<"idle" | "saving" | "flagged" | "error">(
+    "idle",
+  );
   const openDetails = useContext(JobDetailsContext);
   const session = useOptionalCustomerSession();
   const routerLocation = useLocation();
@@ -107,6 +114,34 @@ export function JobCard({
             date={date}
             posted={Boolean(job.source_published_at)}
           />
+          {session?.status === "authenticated" && (
+            <NotRelevantButton
+              state={flag}
+              title={job.title}
+              onFlag={async () => {
+                setFlag("saving");
+                try {
+                  await markJobNotRelevant(
+                    job.id,
+                    session.data?.preferences.roles[0]?.normalized_role_id ??
+                      null,
+                  );
+                  setFlag("flagged");
+                } catch {
+                  setFlag("error");
+                }
+              }}
+              onUndo={async () => {
+                setFlag("saving");
+                try {
+                  await undoJobNotRelevant(job.id);
+                  setFlag("idle");
+                } catch {
+                  setFlag("error");
+                }
+              }}
+            />
+          )}
         </div>
         {/* Apply opens the job details first; the official apply link
             (with click tracking) lives inside the details view. */}
@@ -126,6 +161,46 @@ export function JobCard({
         </Button>
       </CardContent>
     </Card>
+  );
+}
+
+/** Small "Not relevant" flag: tells us this job does not fit the chosen role. */
+function NotRelevantButton({
+  state,
+  title,
+  onFlag,
+  onUndo,
+}: {
+  state: "idle" | "saving" | "flagged" | "error";
+  title: string;
+  onFlag: () => void;
+  onUndo: () => void;
+}) {
+  if (state === "flagged")
+    return (
+      <p
+        className="flex items-center gap-1 text-xs text-muted-foreground"
+        role="status"
+      >
+        Thanks, we will show fewer jobs like this.
+        <Button type="button" variant="link" size="xs" onClick={onUndo}>
+          Undo
+        </Button>
+      </p>
+    );
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      className="-ml-2 font-normal text-muted-foreground"
+      disabled={state === "saving"}
+      onClick={onFlag}
+      aria-label={`Mark ${title} as not relevant to your role`}
+    >
+      <ThumbsDown aria-hidden="true" />
+      {state === "error" ? "Could not save. Try again" : "Not relevant"}
+    </Button>
   );
 }
 

@@ -212,6 +212,8 @@ export const defaultCustomerMatchingWeights: CustomerMatchingWeights = {
 export type CustomerSearchFilters = {
   q: string;
   roles: string[];
+  /** Also show the roles' opt-in adjacent roles (URL adjacent=1). */
+  adjacent?: boolean;
   categories: string[];
   countries: string[];
   regions: string[];
@@ -262,7 +264,15 @@ export type CustomerSuggestion = {
   country_code?: string;
 };
 
+/** Roles a role filter covered, and the opt-in adjacent roles it can add. */
+export type CustomerRoleScope = {
+  roles: string[];
+  adjacent: { id: string; name: string }[];
+  adjacent_included: boolean;
+};
+
 export type CustomerFeedResponse = {
+  role_scope?: CustomerRoleScope;
   items: CustomerJobCardItem[];
   total: number;
   limit: number;
@@ -275,7 +285,15 @@ export type CustomerFeedResponse = {
 export type CustomerRecommendationsResponse = {
   mode: "personalized" | "general";
   exact_matches: CustomerJobCardItem[];
+  /**
+   * The chosen role with a weaker fit (for example experience level), plus
+   * adjacent roles only when the customer turned them on.
+   */
   broader_matches: CustomerJobCardItem[];
+  role_scope?: CustomerRoleScope;
+  /** The chosen role outside the chosen places; filled when exact matches are few. */
+  elsewhere_matches: CustomerJobCardItem[];
+  /** Newest jobs of any role; general mode only (no role chosen). */
   recent_fallback: CustomerJobCardItem[];
   total_exact: number;
   limit: number;
@@ -512,9 +530,13 @@ export function parseCustomerSearchParams(
     );
   }
 
+  const rawAdjacent = params.get("adjacent");
+  const adjacent = rawAdjacent === "1" || rawAdjacent === "true";
+
   return {
     q,
     roles,
+    adjacent,
     categories,
     countries,
     regions,
@@ -540,6 +562,7 @@ export function buildSearchQueryString(
   const params = new URLSearchParams();
   if (filters.q) params.set("q", filters.q);
   if (filters.roles?.length) params.set("role", filters.roles.join(","));
+  if (filters.adjacent) params.set("adjacent", "1");
   if (filters.categories?.length)
     params.set("category", filters.categories.join(","));
   if (filters.countries?.length)

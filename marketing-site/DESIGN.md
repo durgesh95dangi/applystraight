@@ -11,17 +11,18 @@ promise: jobs from careers pages, apply direct, no middlemen.
   Blue `#2347E8`, hover `#1B37C4`, soft `#EEF2FF`. Green is used only for "Open" badges.
   Radii are 8, 12, 20 and 28. The app theme (`src/theme.css` primary, accent and ring) and the auth
   emails (`server/auth-email.ts`) switched to the same blue.
+- **Type:** paragraphs are 20% smaller than first built (founder request, 13 Dec), never below 13 px.
 - **Page:**
-  1. hero with live job count and two CTAs
+  1. hero ("Find fresh jobs. Apply straight to the company.") with live job count, two CTAs and four icon points (Free account, No card needed, Newest jobs first, No middleman)
   2. a browser-framed copy of the real `/explore` guest board (same header, "Find a job", Remote only / Filters bar, count and sort, and guest job cards with a lock icon, blurred "Hidden company", meta line and blue Apply), filled with live jobs from `/api/jobs/recent` and using the same fields as `JobCard.tsx`. Titles that name a company are skipped.
   3. fields strip
   4. the problem (3 cards)
-  5. "What you get" bento (5 cards)
+  5. "What you get" bento (5 cards: one wide, four single, so the 3- and 2-column grids have no empty cell; card text uses the full card width)
   6. dark "How it works" with 3 step cards
   7. "For your search" tabs (changing jobs / first job / remote only)
   8. big job sites vs ApplyStraight
   9. three rules
-  10. pricing (free, one card)
+  10. pricing (two cards: Free $0 and Premium $9/month, billed monthly, no annual plan; full details on /pricing)
   11. FAQ (6) with side card
   12. blue final CTA
   13. footer

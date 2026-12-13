@@ -117,6 +117,11 @@ export async function migrate(pool) {
       "onboarding_events_v1",
       "20261213010000_onboarding_events.sql",
     ]);
+    migrations.push([
+      "consulting_role_relationships_v1",
+      "20261213020000_consulting_role_relationships.sql",
+    ]);
+    migrations.push(["job_role_tags_v1", "20261213030000_job_role_tags.sql"]);
     for (const [version, file] of migrations) {
       if (result.rows[0].history || version !== "better_auth_v1") {
         const applied = await client.query(

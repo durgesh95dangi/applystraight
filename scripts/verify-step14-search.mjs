@@ -338,6 +338,14 @@ async function insertJob(pool, adminId, spec) {
          ON CONFLICT (job_id, role_id) DO NOTHING`,
         [jobId, spec.roleId],
       );
+      // Customer role filters read the stored role tag (job_role_tags).
+      await client.query(
+        `INSERT INTO public.job_role_tags
+          (job_id, title_clean, rule_status, rule_role_id, rules_version, role_id, match_source)
+         VALUES ($1, lower($3), 'matched', $2, 'fixture', $2, 'rule')
+         ON CONFLICT (job_id) DO NOTHING`,
+        [jobId, spec.roleId, spec.title],
+      );
     }
 
     for (const [idx, loc] of locs.entries()) {
@@ -1315,6 +1323,11 @@ try {
               'salary_ranges', '[]'::jsonb
             )
           FROM ins_jobs
+        ),
+        ins_tags AS (
+          INSERT INTO public.job_role_tags (job_id, title_clean, rule_status, rule_role_id, rules_version, role_id, match_source)
+          SELECT id, lower(title_original), 'matched', normalized_role_id, 'fixture', normalized_role_id, 'rule'
+          FROM ins_jobs WHERE normalized_role_id IS NOT NULL
         )
         INSERT INTO public.job_effective_locations (job_id, ordinal, original_location, city, country, country_code, location_type, normalization_status)
         SELECT id, 0, 'Berlin, DE', 'Berlin', 'Germany', 'DE', 'city', 'normalized'

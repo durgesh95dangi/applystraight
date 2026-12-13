@@ -38,3 +38,11 @@ flowchart TB
  classDef error fill:#fbe7e7,stroke:#bd6b6b,color:#111;
  classDef infra fill:#eceff2,stroke:#87929d,color:#111;
 ```
+
+## Same role in other places, never unrelated jobs (13 December 2026)
+
+Whole role families and job categories are no longer used for "Jobs for you" (for a Management Consultant they brought in Executive Assistant, Facilities Manager and warehouse jobs). When a person has fewer than 3 matches in their chosen places, `matching.ts` runs a second pass without the location condition and returns the chosen role elsewhere as `elsewhere_matches` (remote first, up to 10). The personalized response no longer fills `recent_fallback` with newest jobs of any role. `/explore` shows "Jobs for you", then "<Role> jobs in other places", then "Similar roles" (opt-in adjacent roles), and a plain message when there are none ("No <Role> jobs in <places> right now…"). The onboarding role step shows open jobs per role from the same facet counts. Curated consulting links: migration `consulting_role_relationships_v1`.
+
+## Stored role filter (13 December 2026)
+
+Role filters on `/explore` (`server/customer/search.ts`) and "Jobs for you" (`server/customer/matching.ts`) now use only the stored role in `job_role_tags`, never the raw title, `job_role_mappings` secondary roles or automatic related roles. A chosen role covers its role group (Product Designer = Product, UI/UX, UX, UI, Interaction Designer). Adjacent roles are added only with `adjacent=1` (the "Also show … jobs" switch). Signed-in users' "All jobs" view defaults to their preferred roles. Custom role text is mapped to a role through the same rules; unknown text matches nothing. See [ROLE-RULES](ROLE-RULES.md).

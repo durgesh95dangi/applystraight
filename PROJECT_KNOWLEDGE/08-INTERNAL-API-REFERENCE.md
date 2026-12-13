@@ -222,7 +222,7 @@ Validation, query keys, error codes, frontend callers, tests and literal SQL ref
 | POST | `/api/auth/sign-in/email-otp` | Better Auth email-OTP sign-in; creates a verified user for a new email; INVALID_OTP / OTP_EXPIRED / TOO_MANY_ATTEMPTS | [server/auth.ts](../server/auth.ts) | `{ email, otp }` |
 | POST | `/api/customer/onboarding/complete` | Complete validated preferences | [server/customer/service.ts](../server/customer/service.ts) | Optional validated preferences body → Handler's Response.json result |
 | GET | `/api/customer/jobs/recommended` | Own jobs/recommended | [server/customer/service.ts](../server/customer/service.ts) | No request body → Handler's Response.json result |
-| GET | `/api/customer/taxonomy/roles` | Own taxonomy/roles | [server/customer/service.ts](../server/customer/service.ts) | No request body → Handler's Response.json result |
+| GET | `/api/customer/taxonomy/roles` | Public (no session needed; used by onboarding before sign-up) | [server/customer/service.ts](../server/customer/service.ts) | No request body → Handler's Response.json result |
 | GET | `/api/customer/taxonomy/locations` | Own taxonomy/locations | [server/customer/service.ts](../server/customer/service.ts) | No request body → Handler's Response.json result |
 | GET | `/api/customer/account` | Own account | [server/customer/service.ts](../server/customer/service.ts) | No request body → Handler's Response.json result |
 

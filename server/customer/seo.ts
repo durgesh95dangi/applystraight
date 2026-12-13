@@ -399,6 +399,8 @@ function buildStaticUrls(origin: string): string[] {
     ["/companies", "daily", "0.8"],
     ["/privacy", "monthly", "0.3"],
     ["/terms", "monthly", "0.3"],
+    ["/pricing", "monthly", "0.5"],
+    ["/refund-policy", "monthly", "0.3"],
   ] as const;
   return staticPaths.map(
     ([loc, freq, prio]) =>

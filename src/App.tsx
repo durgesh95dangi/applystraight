@@ -758,6 +758,8 @@ const customerAppPrefixes = [
   "/profile",
   "/privacy",
   "/terms",
+  "/pricing",
+  "/refund-policy",
 ];
 
 export default function App() {

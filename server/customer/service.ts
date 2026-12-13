@@ -10,6 +10,7 @@ import {
 } from "../../src/shared/customer.ts";
 import { createCustomerRepository } from "./repository.ts";
 import { getPersonalizedRecommendations } from "./matching.ts";
+import { removeRelevanceFlag, saveRelevanceFlag } from "../roles/flags.ts";
 import { recordCustomerSearchEvent } from "./search.ts";
 
 export function createCustomerService(
@@ -43,6 +44,15 @@ export function createCustomerService(
           }
           throw err;
         }
+      }
+
+      // Role search is public taxonomy (no account data): signed-out visitors
+      // pick their role during onboarding, before they give an email.
+      if (path === "/api/customer/taxonomy/roles" && request.method === "GET") {
+        const params = new URL(request.url).searchParams;
+        const q = (params.get("q") ?? "").slice(0, 120);
+        const categoryId = params.get("category_id")?.slice(0, 80) || undefined;
+        return Response.json(await repository.searchRoles(q, categoryId));
       }
 
       const user = await authorize(request);
@@ -217,16 +227,73 @@ export function createCustomerService(
           }
         }
         return Response.json(
-          await getPersonalizedRecommendations(pool, user, { limit, offset }),
+          await getPersonalizedRecommendations(pool, user, {
+            limit,
+            offset,
+            adjacent: ["1", "true"].includes(params.get("adjacent") ?? ""),
+          }),
           { headers: { "Cache-Control": "private, no-store" } },
         );
       }
 
-      if (path === "/api/customer/taxonomy/roles" && request.method === "GET") {
-        const params = new URL(request.url).searchParams;
-        const q = (params.get("q") ?? "").slice(0, 120);
-        const categoryId = params.get("category_id")?.slice(0, 80) || undefined;
-        return Response.json(await repository.searchRoles(q, categoryId));
+      // "Not relevant" on a job card: POST saves (user, job, role), DELETE undoes.
+      const notRelevant = path.match(
+        /^\/api\/customer\/jobs\/([0-9a-f-]{36})\/not-relevant$/i,
+      );
+      if (notRelevant) {
+        const jobId = notRelevant[1].toLowerCase();
+        if (request.method === "DELETE") {
+          await removeRelevanceFlag(pool, user.id, jobId);
+          return Response.json(
+            { flagged: false },
+            { headers: { "Cache-Control": "no-store" } },
+          );
+        }
+        if (request.method !== "POST") {
+          return Response.json(
+            { error: "Method not allowed" },
+            { status: 405, headers: { Allow: "POST, DELETE" } },
+          );
+        }
+        const bodyText = await request.text();
+        if (bodyText.length > 4096) {
+          throw new CustomerError(
+            413,
+            "INPUT_TOO_LARGE",
+            "Payload is too large.",
+          );
+        }
+        let roleId: string | null = null;
+        if (bodyText.trim()) {
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(bodyText);
+          } catch {
+            throw new CustomerError(
+              400,
+              "INVALID_JSON",
+              "Submit valid JSON data.",
+            );
+          }
+          const value = (parsed as { role_id?: unknown })?.role_id;
+          if (value !== undefined && value !== null) {
+            if (
+              typeof value !== "string" ||
+              !/^[a-z0-9][a-z0-9-]{0,79}$/.test(value)
+            ) {
+              throw new CustomerError(400, "INVALID_ROLE", "Invalid role.");
+            }
+            roleId = value;
+          }
+        }
+        const saved = await saveRelevanceFlag(pool, user.id, jobId, roleId);
+        if (!saved) {
+          throw new CustomerError(404, "JOB_NOT_FOUND", "Job not found.");
+        }
+        return Response.json(
+          { flagged: true },
+          { status: 201, headers: { "Cache-Control": "no-store" } },
+        );
       }
 
       if (

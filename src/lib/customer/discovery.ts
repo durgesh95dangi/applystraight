@@ -68,12 +68,13 @@ export function fetchJobFilterFacets(
 }
 
 export function fetchRecommendedJobs(
-  params?: { limit?: number; cursor?: string | null },
+  params?: { limit?: number; cursor?: string | null; adjacent?: boolean },
   signal?: AbortSignal,
 ): Promise<CustomerRecommendationsResponse> {
   const search = new URLSearchParams();
   if (params?.limit) search.set("limit", String(params.limit));
   if (params?.cursor) search.set("cursor", params.cursor);
+  if (params?.adjacent) search.set("adjacent", "1");
   const qs = search.toString();
   return customerRequest<CustomerRecommendationsResponse>(
     `/api/customer/jobs/recommended${qs ? `?${qs}` : ""}`,
@@ -189,5 +190,29 @@ export function fetchPublicCompanyJobs(
   return customerRequest<CustomerFeedResponse & CustomerCompanyProfileResponse>(
     `/api/companies/${encodeURIComponent(slug)}/jobs${fullQs ? `?${fullQs}` : ""}`,
     { signal },
+  );
+}
+
+/** "Not relevant" on a job card: saves (user, job, role). */
+export function markJobNotRelevant(
+  jobId: string,
+  roleId: string | null,
+): Promise<{ flagged: boolean }> {
+  return customerRequest<{ flagged: boolean }>(
+    `/api/customer/jobs/${encodeURIComponent(jobId)}/not-relevant`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role_id: roleId }),
+    },
+  );
+}
+
+export function undoJobNotRelevant(
+  jobId: string,
+): Promise<{ flagged: boolean }> {
+  return customerRequest<{ flagged: boolean }>(
+    `/api/customer/jobs/${encodeURIComponent(jobId)}/not-relevant`,
+    { method: "DELETE" },
   );
 }

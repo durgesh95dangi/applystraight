@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { loadRoleRules, saveRoleTags } from "../roles/repository.ts";
 import type { Pool, PoolClient } from "pg";
 import type {
   NormalizationInput,
@@ -160,6 +161,18 @@ export function createJobManagement(pool: Pool) {
     await saveSourceRelationships(client, [
       { id, source: input, job, hash, old },
     ]);
+    // Manual jobs get their role tag right away, like scraped ones.
+    await saveRoleTags(
+      client,
+      [
+        {
+          job_id: id,
+          title: job.title_original,
+          description: job.description_text,
+        },
+      ],
+      await loadRoleRules(client),
+    );
   }
   async function replaceOverrides(
     client: PoolClient,

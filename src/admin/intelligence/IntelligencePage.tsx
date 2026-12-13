@@ -76,6 +76,7 @@ const moreTabs = [
   ["categories", "Categories"],
   ["families", "Role families"],
   ["rules", "Matching rules"],
+  ["flagged", "Marked not relevant"],
   ["transfer", "Import and export"],
 ] as const;
 const intelligenceTabs = [...primaryTabs, ...moreTabs] as const;
@@ -2181,6 +2182,70 @@ type UnmatchedRow = {
   latest_seen: string;
   sample_companies: string[] | null;
 };
+type FlaggedRow = {
+  role_id: string | null;
+  role_name: string | null;
+  title: string;
+  job_role_id: string | null;
+  flags: number;
+  users: number;
+  last_flagged_at: string;
+};
+/** Job titles customers marked "Not relevant", grouped by the role they chose. */
+function Flagged() {
+  const resource = useRetainedResource<{ rows: FlaggedRow[]; days: number }>(
+    `${base}/relevance-flags`,
+  );
+  const data = resource.data;
+  return (
+    <SectionCard title="Marked not relevant">
+      <p className="ji-help">
+        Titles customers marked &ldquo;Not relevant&rdquo; on a job card in the
+        last 90 days, grouped by the role they were browsing, most flagged
+        first. A title that keeps showing up here usually needs an exclude term
+        for that role in server/roles/role-rules.config.ts.
+      </p>
+      {resource.error ? (
+        <ErrorState
+          description={resource.error.message}
+          onRetry={resource.reload}
+        />
+      ) : !data ? (
+        <LoadingSkeleton />
+      ) : !data.rows.length ? (
+        <EmptyState
+          title="No flags yet"
+          description="Customers have not marked any job as not relevant in this period."
+        />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Role chosen</TableHead>
+              <TableHead>Job title</TableHead>
+              <TableHead>Job tagged as</TableHead>
+              <TableHead>Flags</TableHead>
+              <TableHead>Customers</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.rows.map((row) => (
+              <TableRow key={`${row.role_id ?? "none"}:${row.title}`}>
+                <TableCell>{row.role_name ?? row.role_id ?? "None"}</TableCell>
+                <TableCell>
+                  <strong>{row.title}</strong>
+                </TableCell>
+                <TableCell>{row.job_role_id ?? "No role"}</TableCell>
+                <TableCell>{row.flags.toLocaleString()}</TableCell>
+                <TableCell>{row.users.toLocaleString()}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </SectionCard>
+  );
+}
 function Unmatched({
   config,
   changed,
@@ -2387,6 +2452,7 @@ export default function IntelligencePage() {
     content = <Transfer config={config} changed={resource.reload} />;
   else if (section === "unmatched")
     content = <Unmatched config={config} changed={resource.reload} />;
+  else if (section === "flagged") content = <Flagged />;
   else if (
     ["categories", "families", "roles", "skills", "rules"].includes(section)
   )

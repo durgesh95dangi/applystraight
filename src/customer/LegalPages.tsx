@@ -1,97 +1,454 @@
+import type { ReactNode } from "react";
+import { Check } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   CustomerPageContainer,
   PageHeader,
 } from "@/components/customer/PageHeader";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 
+/**
+ * Business details shown on the pricing and policy pages.
+ * PLACEHOLDERS: Durga fills these in before the payment provider review.
+ */
+export const BUSINESS = {
+  legalName: "[LEGAL ENTITY NAME]",
+  address: "[REGISTERED BUSINESS ADDRESS]",
+  contactEmail: "[CONTACT EMAIL]",
+  jurisdiction: "[GOVERNING LAW / JURISDICTION]",
+  lastUpdated: "13 December 2026",
+} as const;
+
+export const PREMIUM_PRICE = "$9";
+
+const FREE_FEATURES = [
+  "Browse every open job from company careers pages",
+  "Newest jobs first, with role, location, remote and job type filters",
+  "Personalized job feed from your role, location and job type",
+  "Company names and apply links to the employer’s own site",
+];
+
+const PREMIUM_FEATURES = [
+  "Everything in Free",
+  "Early alerts when new jobs that match you are posted",
+  "Advanced matching for a sharper personalized feed",
+  "Cancel anytime from your account",
+];
+
+function LegalHeader({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <PageHeader
+      eyebrow="Legal"
+      title={title}
+      description={description}
+      actions={
+        <Button asChild variant="outline" className="min-h-11">
+          <Link to="/">Back to home</Link>
+        </Button>
+      }
+    />
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm leading-relaxed text-muted-foreground">
+        {children}
+      </CardContent>
+    </Card>
+  );
+}
+
+function LastUpdated() {
+  return (
+    <p className="text-xs text-muted-foreground">
+      Last updated {BUSINESS.lastUpdated}. ApplyStraight is operated by{" "}
+      {BUSINESS.legalName}, {BUSINESS.address}. Contact: {BUSINESS.contactEmail}
+      .
+    </p>
+  );
+}
+
+function FeatureList({ items }: { items: string[] }) {
+  return (
+    <ul className="space-y-2.5 text-sm text-foreground">
+      {items.map((item) => (
+        <li key={item} className="flex items-start gap-2.5">
+          <Check
+            className="mt-0.5 size-4 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+          <span>{item}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function PricingPage() {
+  useCustomerDocumentMeta({
+    title: "Pricing",
+    description: `Browsing jobs on ApplyStraight is free. Premium is ${PREMIUM_PRICE} a month for early alerts and advanced matching. Cancel anytime.`,
+    canonicalPath: "/pricing",
+  });
+
+  return (
+    <CustomerPageContainer className="max-w-4xl space-y-6">
+      <PageHeader
+        eyebrow="Pricing"
+        title="Free to browse. Premium when you want more."
+        description="Look through jobs, get a personalized feed and apply on the employer’s site for free. Premium adds early alerts and advanced matching."
+      />
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card className="flex flex-col">
+          <CardHeader className="space-y-2">
+            <CardTitle className="text-lg">Free</CardTitle>
+            <CardDescription>For anyone looking for a job.</CardDescription>
+            <p className="text-3xl font-semibold tracking-tight text-foreground">
+              $0
+              <span className="ml-1 text-sm font-normal text-muted-foreground">
+                no card needed
+              </span>
+            </p>
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col gap-6">
+            <FeatureList items={FREE_FEATURES} />
+            <Button asChild variant="outline" className="mt-auto min-h-11">
+              <Link to="/explore">Browse jobs</Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="flex flex-col border-primary">
+          <CardHeader className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="text-lg">Premium</CardTitle>
+              <Badge variant="secondary">Monthly</Badge>
+            </div>
+            <CardDescription>
+              For people who want to hear about new jobs first.
+            </CardDescription>
+            <p className="text-3xl font-semibold tracking-tight text-foreground">
+              {PREMIUM_PRICE}
+              <span className="ml-1 text-sm font-normal text-muted-foreground">
+                per month, billed monthly
+              </span>
+            </p>
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col gap-6">
+            <FeatureList items={PREMIUM_FEATURES} />
+            <div className="mt-auto space-y-2">
+              <Button asChild className="min-h-11 w-full">
+                <Link to="/signup?next=%2Fexplore">Create a free account</Link>
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                Premium checkout is coming soon. You’ll upgrade from your
+                account.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Section title="How billing works">
+        <p>
+          Premium is a single monthly subscription at {PREMIUM_PRICE} (USD) a
+          month. There is no annual plan. Applicable taxes may be added at
+          checkout depending on where you live.
+        </p>
+        <p>
+          Payment is taken through our payment partner’s secure hosted checkout.
+          Premium unlocks as soon as the payment goes through and renews every
+          month until you cancel.
+        </p>
+        <p>
+          You can cancel anytime from your account. Premium stays active until
+          the end of the month you have paid for, and you won’t be charged
+          again. See our{" "}
+          <Link
+            className="font-medium text-primary underline-offset-4 hover:underline"
+            to="/refund-policy"
+          >
+            Refund Policy
+          </Link>{" "}
+          for refunds.
+        </p>
+        <p>
+          ApplyStraight is a software service only. We never charge for job
+          placement, we never apply for you, and we don’t take payment from
+          employers to show their jobs.
+        </p>
+      </Section>
+
+      <LastUpdated />
+    </CustomerPageContainer>
+  );
+}
+
+export function RefundPolicyPage() {
+  useCustomerDocumentMeta({
+    title: "Refund Policy",
+    description:
+      "Cancellation and refund policy for the ApplyStraight Premium monthly subscription.",
+    canonicalPath: "/refund-policy",
+  });
+
+  return (
+    <CustomerPageContainer className="max-w-3xl space-y-6">
+      <LegalHeader
+        title="Refund Policy"
+        description="How cancellation and refunds work for ApplyStraight Premium."
+      />
+
+      <Section title="What you pay for">
+        <p>
+          Browsing jobs and your personalized feed are free. The only paid
+          product is ApplyStraight Premium, a monthly subscription at{" "}
+          {PREMIUM_PRICE} (USD) a month that renews automatically until you
+          cancel. There is no annual plan.
+        </p>
+      </Section>
+
+      <Section title="Cancelling">
+        <p>
+          You can cancel Premium anytime from your account. Cancelling stops
+          future charges. Premium stays active until the end of the billing
+          month you have already paid for.
+        </p>
+      </Section>
+
+      <Section title="Refunds">
+        <p>
+          If you are not happy with Premium, email {BUSINESS.contactEmail}{" "}
+          within 7 days of a charge and we will refund that charge in full.
+        </p>
+        <p>
+          After 7 days, the current month is not refunded, but you can cancel so
+          you are not charged again.
+        </p>
+        <p>
+          If you were charged by mistake, charged twice, or charged after you
+          cancelled, contact us and we will refund the charge in full, whenever
+          you tell us.
+        </p>
+        <p>
+          Refunds go back to the original payment method through our payment
+          partner. Depending on your bank, they usually show within 5 to 10
+          business days.
+        </p>
+      </Section>
+
+      <Section title="How to ask for a refund">
+        <p>
+          Email {BUSINESS.contactEmail} from the address on your account, with
+          the date of the charge. We reply within 2 business days.
+        </p>
+      </Section>
+
+      <LastUpdated />
+    </CustomerPageContainer>
+  );
+}
+
 export function PrivacyPage() {
   useCustomerDocumentMeta({
     title: "Privacy Policy",
     description:
-      "How ApplyStraight handles customer authentication, preferences, and external career applications.",
+      "How ApplyStraight handles your account, job preferences, payments and applications on employer sites.",
     canonicalPath: "/privacy",
   });
 
   return (
     <CustomerPageContainer className="max-w-3xl space-y-6">
-      <PageHeader
-        eyebrow="Legal"
+      <LegalHeader
         title="Privacy Policy"
-        description="Clear handling for your account and job discovery preferences."
-        actions={
-          <Button asChild variant="outline" className="min-h-11">
-            <Link to="/">Back to home</Link>
-          </Button>
-        }
+        description="What we collect, why, and what we never do with it."
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">What ApplyStraight stores</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 text-sm leading-relaxed text-muted-foreground">
-          <p>
-            ApplyStraight collects your account registration details (name,
-            email, and password hash handled through Better Auth) and any job
-            preferences you choose to configure during onboarding or inside your
-            profile.
-          </p>
-          <p>
-            Your preferences and profile data are isolated per account in
-            PostgreSQL and are never visible to other customers.
-          </p>
-          <p>
-            When you click an application link, you leave ApplyStraight and
-            apply directly on the hiring company’s official career page. We do
-            not submit applications on your behalf or request resumes, phone
-            numbers, or government identifiers.
-          </p>
-        </CardContent>
-      </Card>
+      <Section title="What ApplyStraight stores">
+        <p>
+          Your account details: your name and email address, confirmed with a
+          one-time code (or your Google sign-in if you use it).
+        </p>
+        <p>
+          The job preferences you choose, such as role, location, remote work
+          and job type, used to build your personalized feed.
+        </p>
+        <p>
+          Basic usage events, such as which onboarding step you reached, so we
+          can improve sign-up. These never include your sign-in code.
+        </p>
+        <p>
+          Your preferences and profile data are kept per account and are never
+          visible to other users.
+        </p>
+      </Section>
+
+      <Section title="Payments">
+        <p>
+          If you subscribe to Premium, payment is handled by our payment
+          partner, Dodo Payments, on its secure hosted checkout. We do not see
+          or store your full card details. We keep only what we need to know
+          your subscription status, such as plan, renewal date and payment
+          status.
+        </p>
+      </Section>
+
+      <Section title="Applying for jobs">
+        <p>
+          When you click an apply link, you leave ApplyStraight and apply
+          directly on the employer’s own careers page. We do not submit
+          applications for you, and we do not ask for resumes, phone numbers or
+          government identifiers.
+        </p>
+      </Section>
+
+      <Section title="What we never do">
+        <p>
+          We do not sell your personal data, and we do not share it with
+          employers or recruiters.
+        </p>
+      </Section>
+
+      <Section title="Your choices">
+        <p>
+          You can change your preferences from your profile at any time. To get
+          a copy of your data or delete your account, email{" "}
+          {BUSINESS.contactEmail}.
+        </p>
+      </Section>
+
+      <LastUpdated />
     </CustomerPageContainer>
   );
 }
 
 export function TermsPage() {
   useCustomerDocumentMeta({
-    title: "Terms of Use",
-    description: "Terms of use for ApplyStraight job discovery.",
+    title: "Terms of Service",
+    description:
+      "Terms of service for ApplyStraight job discovery and the Premium subscription.",
     canonicalPath: "/terms",
   });
 
   return (
     <CustomerPageContainer className="max-w-3xl space-y-6">
-      <PageHeader
-        eyebrow="Legal"
-        title="Terms of Use"
-        description="Platform guidelines for ApplyStraight accounts."
-        actions={
-          <Button asChild variant="outline" className="min-h-11">
-            <Link to="/">Back to home</Link>
-          </Button>
-        }
+      <LegalHeader
+        title="Terms of Service"
+        description="The rules for using ApplyStraight and ApplyStraight Premium."
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Direct company discovery</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 text-sm leading-relaxed text-muted-foreground">
-          <p>
-            ApplyStraight indexes publicly available openings from supported
-            official company career boards and directs you to the employer’s
-            official application destination.
-          </p>
-          <p>
-            Availability, compensation, and eligibility requirements remain
-            governed by the hiring organization. You are responsible for keeping
-            your account credentials confidential.
-          </p>
-        </CardContent>
-      </Card>
+      <Section title="The service">
+        <p>
+          ApplyStraight (applystraight.com) is a job search platform operated by{" "}
+          {BUSINESS.legalName}. We collect open roles from companies’ own career
+          pages and show them newest first, with filters and a personalized
+          feed.
+        </p>
+        <p>
+          ApplyStraight is a software service only. We are not a recruiter or
+          employment agency, we do not charge for job placement, and we never
+          apply to jobs on your behalf. You apply directly on the employer’s
+          website.
+        </p>
+      </Section>
+
+      <Section title="Job listings">
+        <p>
+          Listings come from publicly available official company career pages.
+          We do not list agency postings. Availability, pay and eligibility are
+          set by the employer, and a job may close or change after we show it.
+          We do not guarantee interviews, offers or employment.
+        </p>
+      </Section>
+
+      <Section title="Your account">
+        <p>
+          You need a valid email address to create an account. Keep access to
+          your email secure, because sign-in codes are sent there. You are
+          responsible for activity on your account.
+        </p>
+        <p>
+          Don’t misuse the service, for example by scraping it in bulk,
+          interfering with it, or using it for anything unlawful. We may suspend
+          accounts that do.
+        </p>
+      </Section>
+
+      <Section title="Free and Premium plans">
+        <p>
+          Browsing jobs is free. ApplyStraight Premium is an optional monthly
+          subscription at {PREMIUM_PRICE} (USD) a month, plus any applicable
+          taxes, for premium features such as early alerts and advanced
+          matching. There is no annual plan.
+        </p>
+        <p>
+          Premium is paid through our payment partner’s hosted checkout, unlocks
+          right away and renews automatically each month until you cancel. You
+          can cancel anytime from your account. Premium stays active until the
+          end of the paid month. Refunds follow our{" "}
+          <Link
+            className="font-medium text-primary underline-offset-4 hover:underline"
+            to="/refund-policy"
+          >
+            Refund Policy
+          </Link>
+          .
+        </p>
+        <p>
+          If we change the price, we will tell you by email at least 30 days
+          before it applies to your next renewal.
+        </p>
+      </Section>
+
+      <Section title="Liability">
+        <p>
+          The service is provided “as is”. To the extent the law allows,{" "}
+          {BUSINESS.legalName} is not liable for indirect or consequential
+          losses, and our total liability is limited to the amount you paid us
+          in the 12 months before the claim.
+        </p>
+      </Section>
+
+      <Section title="Changes and governing law">
+        <p>
+          We may update these terms. If a change matters, we will tell you by
+          email or on the site before it takes effect. These terms are governed
+          by the laws of {BUSINESS.jurisdiction}.
+        </p>
+        <p>
+          Questions? Email {BUSINESS.contactEmail}. See also our{" "}
+          <Link
+            className="font-medium text-primary underline-offset-4 hover:underline"
+            to="/privacy"
+          >
+            Privacy Policy
+          </Link>
+          .
+        </p>
+      </Section>
+
+      <LastUpdated />
     </CustomerPageContainer>
   );
 }

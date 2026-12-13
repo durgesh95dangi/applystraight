@@ -1,11 +1,44 @@
 # Evidence-based changelog
 
+## 13 December 2026 · Pricing page ($9/month Premium), refund policy, fuller terms and privacy
+
+- For Dodo Payments merchant review. New public pages `/pricing` (Free $0 and Premium $9/month, billed monthly, no annual plan, cancel anytime) and `/refund-policy`; `/terms` (now "Terms of Service") and `/privacy` rewritten to match: browsing free, Premium = early alerts and advanced matching, software service only, no placement fees, never applies for you, payments through Dodo's hosted checkout. All in `src/customer/LegalPages.tsx`.
+- No checkout yet: Premium buttons lead to sign-up / `/pricing` with "Checkout coming soon". Premium features themselves are not built.
+- **Placeholders to fill** in `BUSINESS` at the top of `LegalPages.tsx`: legal entity name, registered address, contact email, governing law/jurisdiction. The 7-day refund window, 2-business-day reply and 30-day price-change notice are proposed defaults for Durga to confirm.
+- Footer: new `CustomerFooter` in `CustomerNavigation.tsx` (Pricing, Terms, Privacy, Refund) on every customer page; homepage footer links Pricing to `/pricing` and adds Refund Policy.
+- Homepage (`marketing-site/`): pricing section now two cards (Free, Premium $9/month); removed "$0 free, always", "That's the whole plan" and "you never pay"; FAQ "Is it free?" mentions optional Premium. Asset version 10.9 → 11.0.
+- Routes added to `customerAppPrefixes` (App.tsx), `ALWAYS_OPEN` (onboarding guard), sitemap (`server/customer/seo.ts`, `public/sitemap.xml`) and `robots.txt`.
+- Verified: tsc, eslint, prettier, design-token and admin-UI checks pass; vite build passes in a cloud copy and the four pages plus homepage pricing were screenshotted at 1280 and 390 px. Backups in `.claude-backup/2026-12-13-pricing-pages/`.
+
+## 13 December 2026 · Relevant jobs only for a chosen role
+
+- Found on live: a Management Consultant in Bengaluru had 0 matches (0 such jobs in India; 10 worldwide), so "Jobs for you" filled with same-family/category jobs (Executive Assistant, Facilities Manager, operations).
+- `matching.ts`: no family/category matching; new `elsewhere_matches` (same role outside the chosen places when fewer than 3 matches); no any-role `recent_fallback` in personalized mode. `/explore` sections and empty message; role step shows open jobs per role. Migration `consulting_role_relationships_v1` adds curated Management/Strategy Consultant links (used by the opt-in "Also show … jobs" switch). See [18](18-SEARCH-MATCHING.md).
+
+## 13 December 2026 · Onboarding asks the questions first, email and code last
+
+- New visitors now answer Name → Role → Preferences first, then give their email and the 6-digit code. `/signup` sends anyone with unanswered questions to `/onboarding/name`. No question or wording added or changed.
+- Answers before sign-in are kept in the browser (`src/lib/customer/onboarding-draft.ts`) and saved to the account straight after the code (or Google) sign-in, through the existing `PATCH /api/customer/onboarding/step`. A finished account is never overwritten.
+- `GET /api/customer/taxonomy/roles` is now public so role search works before sign-up. `/login` unchanged.
+- Files: `OnboardingFlow.tsx`, `CustomerApp.tsx` (guest guard), `EmailCodeAuth.tsx`, `server/customer/service.ts`, tests `onboarding.spec.ts`, `code-auth.ts` (`signUpWithCode` now uses `/login`), `customer.spec.ts`. Backups in `.claude-backup/2026-12-13-onboarding-order/`.
+- Verified in a cloud copy: `tests/onboarding.spec.ts` 11 of 11 pass on desktop and mobile; tsc, eslint, prettier, ui:check and design-token check pass. Other customer specs fail the same way with and without this change (blocked font host in that sandbox), so they say nothing either way. The role-count change another session made to the role screen at the same time was kept.
+
+## 13 December 2026 · Stored role per job, exclude rules, "Not relevant"
+
+- New editable rules file `server/roles/role-rules.config.ts` (include/exclude terms per role, role groups, adjacent roles). Title cleanup + tagging at ingestion stores one role and `match_source` (rule/ai/none) in new table `job_role_tags` (migration `job_role_tags_v1`); exclude terms win.
+- `/explore` and "Jobs for you" filter on the stored role only. Product Designer covers the product-design group; Visual Designer etc. only with the new "Also show … jobs" switch (`adjacent=1`).
+- Backfill/report: `npm run roles:backfill -- --local`. Worker re-tags stale jobs when rules change.
+- Optional AI for unclear titles (`ROLE_AI_CLASSIFIER=on` + `ANTHROPIC_API_KEY`), cached once per job. Not tested against the live API.
+- "Not relevant" button on job cards (`job_relevance_flags`) and admin Intelligence → "Marked not relevant".
+- Tests: `npm run test:roles` (28 pass), `scripts/verify-role-tags.mjs` pass, `verify-step14-search` fixtures now insert tags. Lint unchanged from before (two pre-existing unused variables in ExplorePage.tsx). See [ROLE-RULES](ROLE-RULES.md).
+
 ## 13 December 2026 · Onboarding analytics, code-flow tests, new copy and release scripts
 
 - First-party drop-off events: `public.onboarding_events` (migration `onboarding_events_v1`), `POST /api/events`, `src/lib/onboarding-analytics.ts`. No email or code is stored; see [the table reference](DATABASE-REFERENCE/public.onboarding_events.md). `google_completed` is defined but not wired (Google deferred).
 - Playwright: new `tests/onboarding.spec.ts` (funnel events, hourly send limits per email and IP, expired code, too many tries, 360 px phone, returning user) and `tests/customer.spec.ts` moved to the email-code flow; all pass on desktop and mobile. `tests/auth.spec.ts` keeps the `/auth/*` password pages for operators; email-link verify and password reset now return to `/auth/sign-in`.
 - Copy: sign-up heading "Find new jobs while they’re fresh" with the problem shown under it (`AuthCard showSubtitle`), sign-in "Welcome back", spam hint on the code screen, role and preferences hints, "Newest jobs for …" on first results.
 - Release scripts in `scripts/deploy/` (database backup, build in a new release folder, migrate, switch, health check with automatic switch-back; `rollback.sh`) and a GitHub workflow for a `deploy` branch (needs the `DEPLOY_SSH_KEY` secret; not active yet).
+- Homepage (`marketing-site/`): hero title "Find fresh jobs. Apply straight to the company.", "No agency, no middleman" in the lead, icon before each hero point (Free account, No card needed, Newest jobs first, No middleman). Paragraph text 20% smaller, with a 13 px floor; a base `p{font-size:.8em}` covers paragraphs without their own size.
 - Not run: a full-suite comparison against the previous commit (many admin/ingestion specs already failed before this change).
 
 ## 13 December 2026 · Email-code sign-up and three-step onboarding

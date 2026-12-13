@@ -29,12 +29,21 @@ import {
   track,
   trackView,
 } from "@/lib/onboarding-analytics";
+import {
+  applyOnboardingDraft,
+  draftComplete,
+  draftNextStep,
+  pathAfterDraft,
+  readOnboardingDraft,
+} from "@/lib/customer/onboarding-draft";
 import { AuthCard } from "./AuthCard";
 
 /**
  * Email-code sign-up and sign-in. One flow serves new and returning people:
  * enter an email, get a 6-digit code, enter it. A new email becomes an
  * account once its code is entered. There are no passwords here.
+ * Sign-up comes last: /signup first sends a visitor through the onboarding
+ * questions, and their answers are saved to the account once signed in.
  */
 
 const PENDING_KEY = "applystraight.pending-code";
@@ -64,6 +73,13 @@ function writePending(value: PendingCode | null) {
 
 /** After a sign-in, the server says which screen comes next. */
 async function destinationAfterSignIn(next: string | null): Promise<string> {
+  // Answers given before sign-up are saved to the new account first.
+  try {
+    const saved = await applyOnboardingDraft();
+    if (saved) return pathAfterDraft(saved, next);
+  } catch {
+    // Kept in the browser; the onboarding screens ask for what is missing.
+  }
   try {
     const response = await fetch("/api/customer/session", {
       credentials: "same-origin",
@@ -111,6 +127,8 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
   }, []);
   useEffect(() => {
     if (loading || session?.user.emailVerified) return;
+    // Not yet shown: a visitor with questions left is sent to them first.
+    if (mode === "sign-up" && !session && !draftComplete()) return;
     trackView("signup_viewed", {
       source: next?.startsWith("/jobs/") ? "job_link" : "direct",
       page: mode === "sign-up" ? "signup" : "login",
@@ -126,6 +144,17 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
         replace
       />
     );
+
+  // New visitors answer the onboarding questions first; email comes last.
+  if (mode === "sign-up" && !loading && !session && !busy && !draftComplete()) {
+    const path = onboardingPaths[draftNextStep(readOnboardingDraft())];
+    return (
+      <Navigate
+        to={next ? `${path}?next=${encodeURIComponent(next)}` : path}
+        replace
+      />
+    );
+  }
 
   async function sendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

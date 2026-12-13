@@ -10,6 +10,7 @@ import {
   NEW_JOB_MAX_AGE_DAYS,
 } from "../../src/shared/jobs-discovery.ts";
 import { publicationTimestamp } from "../normalization/values.ts";
+import { rulesFromIntelligence } from "../roles/repository.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -87,6 +88,8 @@ export function createAdmissionPolicy(config: IntelligenceConfig) {
       : "roleMismatch";
   }
   return {
+    /** Editable title rules (server/roles/role-rules.config.ts) for role tags. */
+    roleRules: rulesFromIntelligence(config),
     enabledCount: enabled.size,
     /** Import-enabled role IDs; the extractor uses them to skip details for indexed titles. */
     enabledRoleIds: enabled as ReadonlySet<string>,

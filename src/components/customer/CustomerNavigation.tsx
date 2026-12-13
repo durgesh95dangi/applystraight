@@ -373,6 +373,36 @@ export function CustomerLayout({
       <main className={cn("min-w-0", hideNavigation ? "pb-10" : "pb-12")}>
         {children}
       </main>
+      <CustomerFooter />
     </div>
+  );
+}
+
+const footerLinks = [
+  ["/pricing", "Pricing"],
+  ["/terms", "Terms of Service"],
+  ["/privacy", "Privacy Policy"],
+  ["/refund-policy", "Refund Policy"],
+] as const;
+
+/** Pricing and policy links on every customer page (payment provider review). */
+export function CustomerFooter() {
+  return (
+    <footer className="border-t border-border bg-card">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <p>© {new Date().getFullYear()} ApplyStraight</p>
+        <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
+          {footerLinks.map(([to, label]) => (
+            <Link
+              key={to}
+              to={to}
+              className="hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+    </footer>
   );
 }

@@ -17,6 +17,11 @@ import { createOperationsWorker } from "../imports/worker.ts";
 import { createMonitoringRepository } from "../monitoring/repository.ts";
 import { withProviderSlot } from "../ats/provider-slots.ts";
 import { createClassificationWorker } from "../intelligence/worker.ts";
+import { tagStaleJobs } from "../roles/repository.ts";
+import {
+  aiClassifierConfig,
+  classifyUnclearJobs,
+} from "../roles/ai-classifier.ts";
 import { connectGuarded } from "../pg-client.ts";
 import { createListingIndex } from "../jobs/listings.ts";
 import { publicationRequirementSql } from "../jobs/publication-rules.ts";
@@ -185,6 +190,11 @@ export function createSyncWorker(
     try {
       // Taxonomy changes reclassify stored listing titles (no re-scrape needed).
       await listings.reclassify();
+      // Role tags: tag jobs with no tag or older rules, then (if enabled)
+      // send a few unclear titles to the AI step. Each job is asked once.
+      await tagStaleJobs(pool, 500);
+      if (aiClassifierConfig().enabled)
+        await classifyUnclearJobs(pool, { limit: 20 });
       if (Date.now() - lastTierRefresh > 6 * 3_600_000) {
         await pool.query("select directapply_auth.refresh_company_tiers()");
         lastTierRefresh = Date.now();

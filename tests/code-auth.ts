@@ -75,11 +75,16 @@ export async function enterCode(page: Page, code: string) {
   await first.fill(code);
 }
 
-/** From the sign-up screen to a signed-in account; returns the code used. */
+/**
+ * From the email screen to a signed-in account; returns the code used.
+ * /signup asks the onboarding questions first, so by default this uses
+ * /login, which also creates an account for a new email; that account then
+ * answers the questions after sign-in.
+ */
 export async function signUpWithCode(
   page: Page,
   email: string,
-  path = "/signup",
+  path = "/login",
 ): Promise<string> {
   await page.goto(path);
   await page.getByLabel("Email address").fill(email);
@@ -103,6 +108,8 @@ export async function completeOnboarding(
     workMode?: "Remote" | "Hybrid" | "Office";
     level?: "Intern" | "Junior" | "Mid" | "Senior" | "Lead";
     skipPreferences?: boolean;
+    /** Signed-out visitor: the questions end on the email screen. */
+    signedOut?: boolean;
   },
 ) {
   await expect(page).toHaveURL(/\/onboarding\/name/);
@@ -136,7 +143,8 @@ export async function completeOnboarding(
         .click();
     await page.getByRole("button", { name: "Show my jobs" }).click();
   }
-  await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
+  if (options.signedOut) await expect(page).toHaveURL(/\/signup/);
+  else await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
 }
 
 export async function noHorizontalOverflow(page: Page) {

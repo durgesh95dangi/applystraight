@@ -56,3 +56,7 @@ Verification: migrations applied to fresh PostgreSQL 16; requirement and held-co
 ## Schedule guard speed fix (11 December 2026)
 
 On Durga's database, the first tier refresh touched ~6,700 schedules and kept the worker busy for about 5 minutes. The cause was `guard_company_sync_schedule` checking `pg_timezone_names` on every update. Migration `20261211040000_schedule_guard_fast.sql` checks the timezone and daily times only when they change. In a scratch database with 6,700 companies, updating every row's tier took 0.2 seconds.
+
+## Role tagging (13 December 2026)
+
+Each ingested job gets one stored role in `public.job_role_tags` (rules in `server/roles/role-rules.config.ts`, exclude wins). The worker re-tags up to 500 stale jobs per cycle and, when enabled, asks AI about 20 unclear titles. No job rows are deleted or changed. See [ROLE-RULES](ROLE-RULES.md).

@@ -1,0 +1,58 @@
+# Role rules: one stored role per job
+
+Added 13 December 2026. Goal: a job only shows for a role when its title really is that role (no Graphic Designer jobs for a Product Designer).
+
+## Where things live
+
+| Piece | File |
+| --- | --- |
+| Editable include/exclude terms, role groups, adjacent roles | `server/roles/role-rules.config.ts` |
+| Title cleanup and rule matching | `server/roles/title-tagging.ts` |
+| Saving tags, stale re-tagging, backfill report, samples, flagged titles | `server/roles/repository.ts` |
+| Optional AI classification for unclear titles | `server/roles/ai-classifier.ts` |
+| Role scope used by `/explore` and recommendations | `server/roles/scope.ts` |
+| "Not relevant" flags | `server/roles/flags.ts` |
+| Tables `job_role_tags`, `job_relevance_flags` | `database/migrations/20261213030000_job_role_tags.sql` |
+| CLI | `scripts/role-tags.mjs` (`npm run roles:backfill`, `roles:ai`, `roles:flags`) |
+| Unit tests | `server/roles/title-tagging.test.ts` (`npm run test:roles`) |
+| DB check | `scripts/verify-role-tags.mjs` (needs an empty scratch `DATABASE_URL`) |
+
+The existing role list (`job_roles`, aliases, categories) and the old classifier (`server/intelligence/engine.ts`, `jobs.normalized_role_id`) are kept. Role tags live in a separate table so the guarded `public.jobs` write triggers are untouched.
+
+## How a title is tagged
+
+1. **Clean**: decode entities, drop requisition codes (`R-102345`, `#4411`), split on ` - `, `|`, `@`, `:`, `,`, ` / ` and drop trailing fragments that are places, remote/hybrid, gender markers, contract words or seniority only. Seniority words (senior, sr, lead, principal, staff, II, III, level 2, ...) are removed except in protected phrases (lead generation, staff nurse, ...).
+2. **Exclude first**: if any exclude term of a role appears, that role is out, even if an include term matches.
+3. **Include**: the longest include term wins. Ties between roles of different groups give `multiple`; inside one group the role whose own name equals the term wins.
+4. Result: `rule_status` = `matched`, `multiple` or `none`; `role_id` and `match_source` = `rule`, `ai` or `none`.
+
+Roles in the config file are curated. Enabled roles in the DB that are not in the file use their name and aliases as include terms (no excludes).
+
+## When tagging runs
+
+- At ingestion (`ingestChunk` in `server/jobs/repository.ts`) and on manual admin job create/update.
+- The worker's `retain()` step re-tags up to 500 active jobs whose tag is missing or was made by older rules (`rules_version` = hash of the config + taxonomy version), so editing the config file re-tags jobs on its own.
+- Full backfill: `npm run roles:backfill -- --local --out outputs/role-tags-backfill.md` (prints count per role, jobs with no role, jobs with more than one, and random samples per role; `--samples 20`). Nothing is deleted.
+
+## Groups and adjacent roles
+
+- `roleGroups`: roles shown together by default. `product-design` = Product, UI/UX, UX, UI and Interaction Designer.
+- `adjacentRoles`: opt-in only. Product Designer → Visual Designer. On `/explore` a switch "Also show Visual Designer jobs" adds `adjacent=1` to the URL. Enabled `role_relationships` rows (weight ≥ 70) also count as adjacent, but only when the switch is on.
+
+## AI for unclear titles
+
+Off unless `ROLE_AI_CLASSIFIER=on` and `ANTHROPIC_API_KEY` is set (`ROLE_AI_MODEL` optional, default `claude-opus-5-5`). Sends title + first 500 characters of the description, gets back one role id or `none` (structured output). Asked once per job; the answer is cached with a hash of the input and only re-asked if the title or description changes. Runs 20 jobs per worker cycle, or `npm run roles:ai -- --limit 200`. A rule match always wins over AI.
+
+## Not relevant
+
+Job cards have a "Not relevant" button for signed-in users (`POST/DELETE /api/customer/jobs/:uuid/not-relevant`), saved as (user, job, role) in `job_relevance_flags`. Admin: Intelligence → "Marked not relevant" (`GET /api/admin/intelligence/relevance-flags`), or `npm run roles:flags`. Use the most-flagged titles to add exclude terms.
+
+## Editing rules
+
+Edit `server/roles/role-rules.config.ts`, run `npm run test:roles`, then `npm run roles:backfill -- --local` (or let the worker catch up). Add a test case for any title you fix.
+
+## Known limits
+
+- "UI/UX Designer II" is tagged UI/UX Designer, which is in the Product Designer group, so it shows for Product Designer users.
+- Custom role text typed in onboarding only matches if it maps to a known role; there is no raw title search any more.
+- Job counts on role suggestions and "similar jobs" on the job page still use the old `normalized_role_id`.
