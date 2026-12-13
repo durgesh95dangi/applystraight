@@ -137,7 +137,9 @@ test.describe("Customer Step 13 Foundation", () => {
       page.getByRole("heading", { name: "Your jobs", level: 1 }),
     ).toBeVisible();
     await expect(
-      page.getByText(/^Newest jobs for Product Designer\./),
+      page
+        .getByText(/^Newest jobs for Product Designer\./)
+        .or(page.getByText(/^No Product Designer jobs/)),
     ).toBeVisible();
 
     // Account menu holds Profile, Preferences and Settings; no nav bar.

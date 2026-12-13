@@ -31,6 +31,7 @@ import {
   onboardingPaths,
   sanitizeCustomerRedirect,
   type CustomerExperienceLevel,
+  type CustomerLocationOption,
   type CustomerOnboardingData,
   type CustomerRoleOption,
   type CustomerWorkplaceType,
@@ -613,6 +614,17 @@ export function RoleStep() {
 
 type CityChoice = PreferredLocationInput & { key: string; label: string };
 
+/** One key per place, the same for a popular chip, a search result and a saved place. */
+function placeKey(l: {
+  country_code: string;
+  city?: string | null;
+  state_or_region?: string | null;
+  location_type: PreferredLocationInput["location_type"];
+}) {
+  if (l.location_type === "country") return `country|${l.country_code}`;
+  return `${l.country_code}|${(l.city ?? l.state_or_region ?? "").toLowerCase()}`;
+}
+
 const WORK_MODES: { value: CustomerWorkplaceType; label: string }[] = [
   { value: "remote", label: "Remote" },
   { value: "hybrid", label: "Hybrid" },
@@ -649,14 +661,18 @@ export function PreferencesStep() {
       : undefined
     : data?.preferences;
   const [cities, setCities] = useState<CityChoice[] | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(
-    () =>
-      new Set(
-        (prefs?.locations ?? [])
-          .filter((l) => l.location_type === "city" && l.city)
-          .map((l) => `${l.country_code}|${l.city}`),
-      ),
+  // Places chosen so far: popular cities, or any city or country found by
+  // search. Up to 5. Empty means anywhere.
+  const [chosen, setChosen] = useState<CityChoice[]>(() =>
+    (prefs?.locations ?? []).map((l) => ({
+      ...l,
+      key: placeKey(l),
+      label: l.city ?? l.state_or_region ?? l.country_name,
+    })),
   );
+  const [placeQuery, setPlaceQuery] = useState("");
+  const [placeResults, setPlaceResults] = useState<CityChoice[]>([]);
+  const [placeSearching, setPlaceSearching] = useState(false);
   const [modes, setModes] = useState<CustomerWorkplaceType[]>(
     () => prefs?.workplace_types.filter((w) => w !== "flexible") ?? [],
   );
@@ -678,7 +694,11 @@ export function PreferencesStep() {
         const seen = new Set<string>();
         const top: CityChoice[] = [];
         for (const c of [...facets.cities].sort((a, b) => b.count - a.count)) {
-          const key = `${c.country_code}|${c.value}`;
+          const key = placeKey({
+            country_code: c.country_code ?? "",
+            city: c.value,
+            location_type: "city",
+          });
           if (seen.has(key) || !c.country_code) continue;
           seen.add(key);
           const country =
@@ -703,11 +723,63 @@ export function PreferencesStep() {
     return () => controller.abort();
   }, []);
 
-  const anywhere = picked.size === 0;
-  const chosenCities = useMemo(
-    () => (cities ?? []).filter((c) => picked.has(c.key)),
-    [cities, picked],
-  );
+  // Any city or country, from the public place search.
+  const placeTerm = placeQuery.trim();
+  useEffect(() => {
+    if (placeTerm.length < 2) {
+      setPlaceResults([]);
+      setPlaceSearching(false);
+      return;
+    }
+    let active = true;
+    setPlaceSearching(true);
+    const timer = window.setTimeout(() => {
+      void customerRequest<{ locations: CustomerLocationOption[] }>(
+        `/api/customer/taxonomy/locations?${new URLSearchParams({ q: placeTerm })}`,
+      )
+        .then((res) => {
+          if (!active) return;
+          // Names starting with what was typed first ("ger" → Germany before
+          // Algeria), then any word starting with it, then the rest.
+          const lower = placeTerm.toLowerCase();
+          const rank = (label: string) => {
+            const name = label.toLowerCase();
+            if (name.startsWith(lower)) return 0;
+            if (name.split(/[\s,]+/).some((w) => w.startsWith(lower))) return 1;
+            return 2;
+          };
+          setPlaceResults(
+            [...res.locations]
+              .sort((a, b) => rank(a.label) - rank(b.label))
+              .slice(0, 8)
+              .map((l) => ({
+                key: placeKey(l),
+                label: l.label,
+                country_code: l.country_code,
+                country_name: l.country_name,
+                state_or_region: l.state_or_region,
+                city: l.city,
+                location_type: l.location_type,
+                normalized_location_id: l.normalized_location_id,
+              })),
+          );
+        })
+        .catch(() => {
+          if (active) setPlaceResults([]);
+        })
+        .finally(() => {
+          if (active) setPlaceSearching(false);
+        });
+    }, 200);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [placeTerm]);
+
+  const anywhere = chosen.length === 0;
+  const chosenCities = chosen;
+  const isChosen = (key: string) => chosen.some((c) => c.key === key);
 
   async function finish(skip: boolean) {
     setError("");
@@ -761,13 +833,19 @@ export function PreferencesStep() {
     }
   }
 
-  const toggleCity = (key: string) =>
-    setPicked((curr) => {
-      const nextSet = new Set(curr);
-      if (nextSet.has(key)) nextSet.delete(key);
-      else if (nextSet.size < 5) nextSet.add(key);
-      return nextSet;
-    });
+  const togglePlace = (place: CityChoice) =>
+    setChosen((curr) =>
+      curr.some((c) => c.key === place.key)
+        ? curr.filter((c) => c.key !== place.key)
+        : curr.length < 5
+          ? [...curr, place]
+          : curr,
+    );
+  // Chosen places that aren't among the popular chips, shown so they can be
+  // removed.
+  const extraChosen = chosen.filter(
+    (c) => !(cities ?? []).some((city) => city.key === c.key),
+  );
 
   return (
     <StepShell
@@ -804,29 +882,87 @@ export function PreferencesStep() {
         <h2 id="pref-location" className="text-sm font-medium text-foreground">
           Location
         </h2>
-        {cities === null ? (
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            id="place-search"
+            type="search"
+            autoComplete="off"
+            aria-label="Search a city or country"
+            placeholder="Search a city or country"
+            value={placeQuery}
+            onChange={(event) => setPlaceQuery(event.target.value)}
+            disabled={busy !== null}
+            className="pl-9"
+          />
+        </div>
+        {placeTerm.length >= 2 ? (
+          <>
+            <ChipGroup label="Matching places">
+              {placeResults.map((place) => (
+                <Chip
+                  key={place.key}
+                  pressed={isChosen(place.key)}
+                  disabled={busy !== null}
+                  onClick={() => {
+                    togglePlace(place);
+                    setPlaceQuery("");
+                  }}
+                >
+                  {place.label}
+                  {place.location_type === "country" && (
+                    <span className="ml-1.5 font-normal opacity-70">
+                      country
+                    </span>
+                  )}
+                </Chip>
+              ))}
+            </ChipGroup>
+            {!placeSearching && placeResults.length === 0 && (
+              <p className="text-sm text-muted-foreground" role="status">
+                No places match “{placeTerm}”.
+              </p>
+            )}
+          </>
+        ) : cities === null ? (
           <ChipSkeletons />
         ) : (
           <ChipGroup label="Location">
             <Chip
               pressed={anywhere}
               disabled={busy !== null}
-              onClick={() => setPicked(new Set())}
+              onClick={() => setChosen([])}
             >
               Anywhere
             </Chip>
+            {extraChosen.map((place) => (
+              <Chip
+                key={place.key}
+                pressed
+                disabled={busy !== null}
+                onClick={() => togglePlace(place)}
+              >
+                {place.label}
+              </Chip>
+            ))}
             {cities.map((city) => (
               <Chip
                 key={city.key}
-                pressed={picked.has(city.key)}
+                pressed={isChosen(city.key)}
                 disabled={busy !== null}
-                onClick={() => toggleCity(city.key)}
+                onClick={() => togglePlace(city)}
               >
                 {city.label}
               </Chip>
             ))}
           </ChipGroup>
         )}
+        <p className="text-xs text-muted-foreground">
+          Up to 5 places. Choose a place and Remote below to see both.
+        </p>
       </section>
 
       <section className="space-y-2" aria-labelledby="pref-mode">

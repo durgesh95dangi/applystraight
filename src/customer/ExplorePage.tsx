@@ -348,10 +348,6 @@ export function ExplorePage() {
     "discovered",
     "adjacent",
   ]);
-  const showAdjacent = parsedState.filters.adjacent === true;
-  const [adjacentRoles, setAdjacentRoles] = useState<
-    { id: string; name: string }[]
-  >([]);
   // ?welcome=1 marks the first visit right after onboarding: remember it for
   // the first_results_viewed event, then drop it from the address.
   const firstVisit = useRef(searchParams.get("welcome") === "1");
@@ -373,13 +369,11 @@ export function ExplorePage() {
     setMatchesLoaded(false);
     if (!showMatches) return;
     const controller = new AbortController();
-    fetchRecommendedJobs(
-      { limit: 30, adjacent: showAdjacent },
-      controller.signal,
-    )
+    // Hand-picked similar roles are always fetched; the page shows them only
+    // when the chosen role has few jobs (no switch).
+    fetchRecommendedJobs({ limit: 30, adjacent: true }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
-          setAdjacentRoles(result.role_scope?.adjacent ?? []);
           setMatches(result.exact_matches);
           setBroaderMatches(result.broader_matches);
           setElsewhereMatches(result.elsewhere_matches ?? []);
@@ -398,7 +392,7 @@ export function ExplorePage() {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [showMatches, showAdjacent, data]);
+  }, [showMatches, data]);
   const { filters: urlFilters, paramError } = parsedState;
   // Signed in with a chosen role and no search: "All jobs" also lists only
   // that role (by each job's stored role tag), so no unrelated titles appear.
@@ -684,15 +678,6 @@ export function ExplorePage() {
   const placeNames = (prefs?.locations ?? [])
     .map((l) => l.city ?? l.state_or_region ?? l.country_name)
     .filter(Boolean);
-  // Opt-in adjacent roles ("Also show Visual Designer jobs").
-  const adjacentOptions = feed?.role_scope?.adjacent?.length
-    ? feed.role_scope.adjacent
-    : adjacentRoles;
-  const adjacentLabel = adjacentOptions.map((role) => role.name);
-  const adjacentText =
-    adjacentLabel.length > 1
-      ? `${adjacentLabel.slice(0, -1).join(", ")} and ${adjacentLabel.at(-1)}`
-      : (adjacentLabel[0] ?? "");
   const matchSummary = roleName
     ? `Newest jobs for ${roleName}${placeNames.length ? ` in ${placeNames.join(", ")}` : ""}.`
     : null;
@@ -718,25 +703,6 @@ export function ExplorePage() {
         </div>
       </section>
 
-      {adjacentOptions.length > 0 && (
-        <Label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-muted-foreground">
-          <Switch
-            checked={filters.adjacent === true}
-            onCheckedChange={(on) =>
-              commitFilters({ ...filters, adjacent: on, cursor: null })
-            }
-          />
-          Also show {adjacentText} jobs
-        </Label>
-      )}
-      {signedIn && showMatches && matchSummary && (
-        <p className="text-sm text-muted-foreground">
-          {matchSummary}{" "}
-          <Link className="text-link" to="/profile/preferences">
-            Change preferences
-          </Link>
-        </p>
-      )}
       {signedIn &&
         showMatches &&
         matchesLoaded &&
@@ -775,7 +741,21 @@ export function ExplorePage() {
       ).map(([title, list, offset]) =>
         list.length ? (
           <section key={title} aria-label={title} className="space-y-3">
-            <ListHeading title={title} />
+            <ListHeading
+              title={title}
+              // What the list is for, and how to change it, on the title's
+              // own row so the jobs start higher.
+              action={
+                offset === 0 && matchSummary ? (
+                  <p className="text-sm text-muted-foreground">
+                    {matchSummary}{" "}
+                    <Link className="text-link" to="/profile/preferences">
+                      Change preferences
+                    </Link>
+                  </p>
+                ) : undefined
+              }
+            />
             <div className="space-y-3">
               {list.map((job, index) => (
                 <JobCard

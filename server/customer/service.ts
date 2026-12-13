@@ -54,6 +54,20 @@ export function createCustomerService(
         const categoryId = params.get("category_id")?.slice(0, 80) || undefined;
         return Response.json(await repository.searchRoles(q, categoryId));
       }
+      // Place search is public for the same reason: countries plus cities and
+      // regions that have jobs, no account data.
+      if (
+        path === "/api/customer/taxonomy/locations" &&
+        request.method === "GET"
+      ) {
+        const q = (new URL(request.url).searchParams.get("q") ?? "").slice(
+          0,
+          120,
+        );
+        return Response.json({
+          locations: await repository.searchLocations(q),
+        });
+      }
 
       const user = await authorize(request);
 
@@ -294,19 +308,6 @@ export function createCustomerService(
           { flagged: true },
           { status: 201, headers: { "Cache-Control": "no-store" } },
         );
-      }
-
-      if (
-        path === "/api/customer/taxonomy/locations" &&
-        request.method === "GET"
-      ) {
-        const q = (new URL(request.url).searchParams.get("q") ?? "").slice(
-          0,
-          120,
-        );
-        return Response.json({
-          locations: await repository.searchLocations(q),
-        });
       }
 
       if (path === "/api/customer/account" && request.method === "GET") {

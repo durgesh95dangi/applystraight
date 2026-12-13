@@ -595,7 +595,7 @@ test("every onboarding screen works on a 360px phone, and skip lands on results"
   await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });
   expect(await noHorizontalOverflow(page)).toBe(true);
   await expect(
-    page.getByText(/^Newest jobs for Underwater basket weaver\./),
+    page.getByText(/^No Underwater basket weaver jobs right now\./),
   ).toBeVisible();
 
   const events = await eventsFor((await anonymousIdOf(page))!);

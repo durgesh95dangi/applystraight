@@ -1,5 +1,12 @@
 # Evidence-based changelog
 
+## 13 December 2026 · Any city or country in onboarding, no similar-roles switch
+
+- Preferences step: a "Search a city or country" box next to the popular city chips. Results come from the public `/api/customer/taxonomy/locations` (now open to signed-out visitors like role search; place names only). Names that start with the typed text come first. Up to 5 places; a place and Remote can be picked together.
+- Explore: the "Also show … jobs" switch is gone. Hand-picked similar roles are always fetched and shown under "Similar roles" only when the chosen role has fewer than 3 jobs.
+- Explore: "Newest jobs for … Change preferences" sits on the "Jobs for you" heading row instead of its own row, so jobs start higher.
+- Live database: role tags backfilled after the job_role_tags release (17,665 of 21,413 jobs have a role).
+
 ## 13 December 2026 · Pricing page ($9/month Premium), refund policy, fuller terms and privacy
 
 - For Dodo Payments merchant review. New public pages `/pricing` (Free $0 and Premium $9/month, billed monthly, no annual plan, cancel anytime) and `/refund-policy`; `/terms` (now "Terms of Service") and `/privacy` rewritten to match: browsing free, Premium = early alerts and advanced matching, software service only, no placement fees, never applies for you, payments through Dodo's hosted checkout. All in `src/customer/LegalPages.tsx`.
