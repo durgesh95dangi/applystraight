@@ -35,6 +35,12 @@ for _ in $(seq 1 30); do
     || curl -fsS --max-time 5 http://127.0.0.1:3000/ > /dev/null; then
     echo "$CURRENT" > "$BASE/previous-release"
     echo "Live: $TARGET (was $CURRENT)"
+    # Put the sync worker on the same code (see release.sh restart_sync).
+    systemctl stop directapply-sync
+    sudo -u postgres psql -X -q -d directapply -c \
+      "select pg_terminate_backend(pid) from pg_stat_activity
+        where usename = 'directapply_sync' and query ilike '%refresh_company_tiers%'" > /dev/null || true
+    systemctl start directapply-sync
     exit 0
   fi
   sleep 2

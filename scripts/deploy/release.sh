@@ -11,9 +11,11 @@
 #    service, then checks /api/auth-options. If that fails it switches back
 #    to the previous release and restarts again.
 #
-# The sync worker is left running on its current code: restarting it re-runs
-# refresh_company_tiers(), which takes minutes. Restart it separately when its
-# code changes.
+# 5. Once the web service is healthy, restarts the sync worker
+#    (directapply-sync) so it runs the same code. A worker left on old code
+#    saves jobs without what newer code adds (14 Dec: new jobs got
+#    no role tag, so role feeds went empty). On start the worker re-runs
+#    refresh_company_tiers(), which takes a few minutes before syncing resumes.
 #
 # Roll back by hand: sudo bash rollback.sh (previous release), or
 # sudo bash rollback.sh <release-id>. Migrations are not undone by a code
@@ -69,9 +71,23 @@ healthy() {
   done
   return 1
 }
+# Stop the worker, end any tier refresh it left running (its row locks would
+# block the next one), then start it on the current release.
+restart_sync() {
+  echo "== Restarting sync worker"
+  systemctl stop directapply-sync
+  sudo -u postgres psql -X -q -d directapply -c \
+    "select pg_terminate_backend(pid) from pg_stat_activity
+      where usename = 'directapply_sync' and query ilike '%refresh_company_tiers%'" > /dev/null || true
+  systemctl start directapply-sync
+  systemctl is-active --quiet directapply-sync \
+    && echo "Sync worker running on $(readlink -f "$BASE/current")" \
+    || echo "WARNING: directapply-sync did not start; check: journalctl -u directapply-sync -n 50" >&2
+}
 switch_to "$RELEASE"
 if healthy "$HEALTH_URL"; then
   echo "Live: $RELEASE"
+  restart_sync
   echo "$PREVIOUS" > "$BASE/previous-release"
   # The deploy scripts update themselves from the release that just went live.
   install -d -m 755 "$BASE/bin"
