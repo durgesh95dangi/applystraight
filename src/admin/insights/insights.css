@@ -1,0 +1,251 @@
+@reference "../../theme.css";
+
+/* Hiring insights: charts, rankings and sparklines in admin. */
+.ins-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-block-end: var(--space-6);
+}
+.ins-toolbar p {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.ins-switch {
+  display: inline-flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--radius-lg);
+  background: var(--adm-surface);
+}
+.ins-kpis {
+  margin-block-end: var(--space-6);
+}
+.ins-kpi {
+  min-height: auto;
+  gap: var(--space-2);
+}
+.ins-kpi-value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ins-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  margin-block-start: var(--space-6);
+}
+.ins-change {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--adm-soft);
+  color: var(--adm-muted);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  font-weight: var(--weight-550);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ins-change svg {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+}
+.ins-change[data-direction="up"] {
+  color: var(--success);
+}
+.ins-change[data-direction="down"] {
+  color: var(--destructive);
+}
+.ins-trend {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--primary);
+}
+.ins-trend[aria-busy="true"] {
+  opacity: 0.6;
+}
+.ins-trend-plot {
+  position: relative;
+  block-size: var(--dimension-81);
+  inline-size: 100%;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+.ins-chart-skeleton {
+  block-size: var(--dimension-81);
+  inline-size: 100%;
+}
+.ins-trend .recharts-cartesian-grid line {
+  stroke: var(--adm-border);
+}
+.ins-trend .recharts-cartesian-axis-tick-value {
+  fill: var(--muted-foreground);
+  font-size: var(--font-size-caption);
+}
+.ins-trend .recharts-active-dot circle,
+.ins-trend .recharts-active-dot path {
+  stroke: var(--card);
+}
+.ins-trend .recharts-line-dots circle {
+  stroke: var(--card);
+}
+.ins-cursor {
+  stroke: var(--muted-foreground);
+  stroke-dasharray: 3 3;
+}
+.ins-tooltip {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--radius-md);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-card);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.ins-tooltip span {
+  color: var(--muted-foreground);
+}
+.ins-table-toggle {
+  margin-block-start: var(--space-3);
+  color: var(--adm-text);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.ins-table-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--dimension-94), 1fr));
+  gap: var(--space-1) var(--space-6);
+  margin-block-start: var(--space-2);
+}
+.ins-table-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  border-block-end: var(--dimension-3) solid var(--adm-border);
+  padding-block: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+.ins-rank {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ins-rank li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.ins-rank-number {
+  min-inline-size: var(--space-6);
+  color: var(--adm-muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ins-rank-body {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  gap: var(--space-1);
+}
+.ins-rank-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.ins-rank-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ins-rank-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--adm-text);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  font-weight: var(--weight-600);
+  font-variant-numeric: tabular-nums;
+}
+.ins-rank-track {
+  display: block;
+  inline-size: 100%;
+  block-size: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--adm-soft);
+}
+.ins-rank-bar {
+  fill: var(--primary);
+}
+.ins-rank-meta,
+.ins-empty {
+  color: var(--adm-muted);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+}
+.ins-spark {
+  display: inline-block;
+  inline-size: var(--dimension-7);
+  block-size: var(--dimension-20);
+  color: var(--primary);
+  vertical-align: middle;
+}
+.ins-spark svg {
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+.ins-spark polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--dimension-1);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.ins-spark circle {
+  fill: currentColor;
+}
+.ins-spark-empty {
+  border-block-end: var(--dimension-3) dashed var(--adm-border);
+  block-size: var(--space-3);
+}
+.ins-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-6);
+}
+@media (max-width: 64rem) {
+  .ins-grid,
+  .ins-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ins-subheading {
+  margin-block-end: var(--space-3);
+  color: var(--adm-text);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  font-weight: var(--weight-600);
+}
+.ins-entity .adm-stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

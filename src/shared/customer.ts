@@ -105,7 +105,7 @@ export function onboardingNextStep(profile: {
 
 export type OnboardingStepInput =
   | { step: "name"; name: string }
-  | { step: "role"; role: PreferredRoleInput }
+  | { step: "role"; roles: PreferredRoleInput[] }
   | {
       step: "preferences";
       skip: boolean;
@@ -137,20 +137,36 @@ export function validateOnboardingStep(raw: unknown): OnboardingStepInput {
     return { step: "name", name };
   }
   if (source.step === "role") {
-    const role = (source.role ?? {}) as Record<string, unknown>;
-    const parsed = validatePreferencesUpdate({ roles: [role] }).roles?.[0];
-    const custom = parsed?.custom_role_text ?? null;
+    // One or more roles (up to 10). An older client may still send one
+    // `role` object; it is read as a list of one.
+    const list = Array.isArray(source.roles)
+      ? source.roles
+      : source.role !== undefined
+        ? [source.role]
+        : [];
+    const fail = (message: string) =>
+      new CustomerError(400, "VALIDATION_FAILED", message, { role: message });
+    if (list.length === 0)
+      throw fail("Pick a role, or type one between 2 and 60 characters.");
+    if (list.length > 10) throw fail("Pick up to 10 roles.");
+    let parsed: PreferredRoleInput[] | undefined;
+    try {
+      parsed = validatePreferencesUpdate({
+        roles: list.map((item) => (item ?? {}) as Record<string, unknown>),
+      }).roles;
+    } catch {
+      parsed = undefined;
+    }
+    // validatePreferencesUpdate also drops repeats of the same role.
     if (
-      !parsed ||
-      (custom !== null && (custom.length < 2 || custom.length > 60))
+      !parsed?.length ||
+      parsed.some((role) => {
+        const custom = role.custom_role_text ?? null;
+        return custom !== null && (custom.length < 2 || custom.length > 60);
+      })
     )
-      throw new CustomerError(
-        400,
-        "VALIDATION_FAILED",
-        "Pick a role, or type one between 2 and 60 characters.",
-        { role: "Pick a role, or type one between 2 and 60 characters." },
-      );
-    return { step: "role", role: parsed };
+      throw fail("Pick a role, or type one between 2 and 60 characters.");
+    return { step: "role", roles: parsed };
   }
   if (source.step === "preferences") {
     if (source.skip === true) return { step: "preferences", skip: true };

@@ -599,3 +599,59 @@
 .rb .rb-chip-add {
   padding: 0;
 }
+
+/* Jobs by role (role-jobs tab). */
+.rj-filters {
+  align-items: end;
+}
+.rj-field {
+  display: grid;
+  gap: var(--space-inline);
+  min-width: calc(var(--space-unit) * 44);
+}
+.rj-table {
+  overflow-x: auto;
+}
+.rj-table[aria-busy="true"] {
+  opacity: 0.6;
+}
+.rj-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rj-num[data-active="true"] {
+  font-weight: var(--weight-600);
+  background: var(--adm-soft);
+}
+.rj-sort {
+  height: auto;
+  padding-inline: 0;
+  font-weight: var(--weight-600);
+  color: var(--adm-muted);
+}
+.rj-sort[data-active="true"] {
+  color: var(--adm-text);
+}
+.rj-num .rj-sort {
+  margin-left: auto;
+}
+.rj-role {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.rj-rank {
+  min-width: calc(var(--space-unit) * 6);
+  color: var(--adm-muted);
+  font-variant-numeric: tabular-nums;
+}
+.rj-off {
+  margin-left: var(--space-2);
+}
+.rj-table table {
+  min-width: calc(var(--space-unit) * 190);
+}
+.rj-table td:first-child {
+  min-width: calc(var(--space-unit) * 60);
+}

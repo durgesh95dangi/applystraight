@@ -37,6 +37,7 @@ import { Alert, AlertDescription } from "./components/ui/alert";
 import { AuthCard as AuthLayout } from "./components/auth/AuthCard";
 import { PasswordInput } from "./components/auth/PasswordInput";
 import { EmailCodeSignUp, VerifyCode } from "./components/auth/EmailCodeAuth";
+import { SetPassword } from "./components/auth/SetPassword";
 
 const AdminApp = lazy(() => import("./admin/AdminApp"));
 const CustomerApp = lazy(() => import("./customer/CustomerApp"));
@@ -835,6 +836,14 @@ export default function App() {
           element={<EmailCodeSignUp key="customer-sign-up" mode="sign-up" />}
         />
         <Route path="/verify" element={<VerifyCode />} />
+        {/* Optional password, offered after a code sign-in. */}
+        <Route path="/set-password" element={<SetPassword />} />
+        <Route
+          path="/login/password"
+          element={
+            <AuthForm key="customer-password" mode="sign-in" customerFlow />
+          }
+        />
         <Route
           path="/forgot-password"
           element={

@@ -39,6 +39,9 @@ export type DraftPreferences =
 
 export type OnboardingDraft = {
   name?: string;
+  /** The roles picked, in the order picked (one or more). */
+  roles?: DraftRole[];
+  /** Older drafts kept a single role here; read as a list of one. */
   role?: DraftRole;
   preferences?: DraftPreferences;
   savedAt: number;
@@ -53,6 +56,9 @@ export function readOnboardingDraft(): OnboardingDraft | null {
       localStorage.removeItem(DRAFT_KEY);
       return null;
     }
+    // Drafts saved before roles became a list.
+    if (!value.roles?.length && value.role) value.roles = [value.role];
+    delete value.role;
     return value;
   } catch {
     return null;
@@ -81,7 +87,7 @@ export function clearOnboardingDraft(): void {
 /** The next question a signed-out visitor has not answered yet. */
 export function draftNextStep(draft: OnboardingDraft | null): OnboardingNext {
   if (!draft?.name) return "name";
-  if (!draft.role) return "role";
+  if (!draft.roles?.length) return "role";
   if (!draft.preferences) return "preferences";
   return "done";
 }
@@ -94,14 +100,16 @@ export function draftComplete(): boolean {
 function stepInputs(draft: OnboardingDraft): OnboardingStepInput[] {
   const steps: OnboardingStepInput[] = [];
   if (draft.name) steps.push({ step: "name", name: draft.name });
-  if (draft.role)
+  if (draft.roles?.length)
     steps.push({
       step: "role",
-      role: draft.role.normalized_role_id
-        ? { normalized_role_id: draft.role.normalized_role_id }
-        : { custom_role_text: draft.role.custom_role_text },
+      roles: draft.roles.map((role) =>
+        role.normalized_role_id
+          ? { normalized_role_id: role.normalized_role_id }
+          : { custom_role_text: role.custom_role_text },
+      ),
     });
-  if (draft.role && draft.preferences) {
+  if (draft.roles?.length && draft.preferences) {
     const p = draft.preferences;
     steps.push(
       p.skip

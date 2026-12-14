@@ -8,6 +8,7 @@ import type { Pool } from "pg";
 import { createAuthorization } from "./authorization.ts";
 import { createSyncService } from "./sync/service.ts";
 import { createAdministrationService } from "./admin/service.ts";
+import { createInsightsService } from "./admin/insights.ts";
 import { createCompanyServices } from "./companies.ts";
 import { CompanyError } from "../src/shared/companies.ts";
 import { AtsError } from "../src/shared/ats.ts";
@@ -401,6 +402,67 @@ export function createApi(
     }
   }
 
+  /**
+   * Customers sign in with an emailed code (or Google). After a code sign-in
+   * they are offered a password, so they can also sign in with one later.
+   * GET says whether the account has one; POST adds one (only if it has
+   * none: changing a password stays on /account/change-password).
+   */
+  async function customerPassword(request: Request): Promise<Response> {
+    const user = await authorization.requireAuth(request.headers);
+    const hasPassword = async () =>
+      (
+        await pool.query(
+          `select 1 from directapply_auth.account
+           where "userId" = $1 and "providerId" = 'credential' and password is not null
+           limit 1`,
+          [user.id],
+        )
+      ).rows.length > 0;
+    if (request.method === "GET")
+      return Response.json(
+        { has_password: await hasPassword() },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    if (request.method !== "POST")
+      return Response.json({ error: "Method not allowed" }, { status: 405 });
+    await checkOrigin(request);
+    const body = (await request.json().catch(() => null)) as {
+      password?: unknown;
+    } | null;
+    const password = typeof body?.password === "string" ? body.password : "";
+    if (password.length < 12 || password.length > 128)
+      return Response.json(
+        {
+          code: "PASSWORD_LENGTH",
+          error: "Use between 12 and 128 characters.",
+        },
+        { status: 400 },
+      );
+    if (await hasPassword())
+      return Response.json(
+        {
+          code: "PASSWORD_ALREADY_SET",
+          error: "You already have a password. Use Change password instead.",
+        },
+        { status: 409 },
+      );
+    try {
+      await auth.api.setPassword({
+        body: { newPassword: password },
+        headers: request.headers,
+      });
+    } catch {
+      await audit("auth.password_set", "failure", user.id);
+      return Response.json(
+        { error: "We could not save your password. Please try again." },
+        { status: 400 },
+      );
+    }
+    await audit("auth.password_set", "success", user.id);
+    return Response.json({ has_password: true });
+  }
+
   const companiesApi = createCompanyServices(pool, async (request) => {
     const user = await authorization.requireAdmin(request.headers);
     await checkOrigin(request);
@@ -425,6 +487,11 @@ export function createApi(
     },
     secret,
   );
+  const insightsApi = createInsightsService(pool, async (request) => {
+    const user = await authorization.requireAdmin(request.headers);
+    await checkOrigin(request);
+    return user;
+  });
   const intelligenceApi = createIntelligenceService(pool, async (request) => {
     const user = await authorization.requireAdmin(request.headers);
     await checkOrigin(request);
@@ -534,6 +601,11 @@ export function createApi(
         path.startsWith("/api/admin/normalization/")
       )
         return normalizationApi(request, path);
+      if (
+        path === "/api/admin/insights" ||
+        path.startsWith("/api/admin/insights/")
+      )
+        return insightsApi(request, path);
       if (
         path === "/api/admin/intelligence" ||
         path.startsWith("/api/admin/intelligence/")
@@ -656,6 +728,8 @@ export function createApi(
       result = rows.length
         ? Response.json(rows[0])
         : Response.json({ error: "Profile unavailable" }, { status: 404 });
+    } else if (path === "/api/customer/password") {
+      result = await customerPassword(request);
     } else if (path === "/api/customer" || path.startsWith("/api/customer/")) {
       return customerApi(request, path);
     } else if (

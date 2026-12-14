@@ -18,6 +18,7 @@ import BoardWorkspace from "./ats/BoardWorkspace";
 import MethodsPage from "./ats/MethodsPage";
 import NormalizationPage from "./normalization/NormalizationPage";
 import IntelligencePage from "./intelligence/IntelligencePage";
+import InsightsPage from "./insights/InsightsPage";
 import StoredJobs from "./jobs/StoredJobs";
 import JobForm from "./jobs/JobForm";
 import JobDetails from "./jobs/JobDetails";
@@ -75,6 +76,11 @@ export default function AdminApp() {
           element={<Navigate to="/admin/dashboard" replace />}
         />
         <Route caseSensitive path="/admin/dashboard" element={<Dashboard />} />
+        <Route
+          caseSensitive
+          path="/admin/insights"
+          element={<InsightsPage />}
+        />
         <Route caseSensitive path="/admin/methods" element={<MethodsPage />} />
         <Route
           caseSensitive
@@ -186,6 +192,7 @@ export default function AdminApp() {
             (page) =>
               ![
                 "/admin/dashboard",
+                "/admin/insights",
                 "/admin/sync",
                 "/admin/settings",
                 "/admin/companies",

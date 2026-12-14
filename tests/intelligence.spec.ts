@@ -607,3 +607,94 @@ test("Role builder: add a role, attach titles and skills by drag and drop, all a
     ),
   ).toBeTruthy();
 });
+
+test("Jobs by role: admin only, counts match the database, sortable", async ({
+  page,
+  context,
+  browser,
+}) => {
+  expect((await context.request.get(base + "/role-jobs")).status()).toBe(401);
+  const customer = await browser.newContext();
+  await account(customer, "user");
+  expect(
+    (await customer.request.get(origin + base + "/role-jobs")).status(),
+  ).toBe(403);
+  await customer.close();
+  await account(context);
+
+  // Every role, most jobs all time first, read page by page.
+  const all: Record<string, number>[] = [];
+  let summary: Record<string, number> = {};
+  for (let pageNo = 1; pageNo < 50; pageNo++) {
+    const res = await context.request.get(
+      `${base}/role-jobs?status=all&sort=jobs_total&dir=desc&page=${pageNo}`,
+    );
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    summary = body.summary;
+    all.push(...body.rows);
+    if (pageNo * body.page_size >= body.total) break;
+  }
+  const roleCount = (
+    await db.query("select count(*)::int n from public.job_roles")
+  ).rows[0].n;
+  expect(all.length).toBe(roleCount);
+  for (let i = 1; i < all.length; i++)
+    expect(all[i - 1].jobs_total).toBeGreaterThanOrEqual(all[i].jobs_total);
+  // The per-role totals add up to the jobs that have a role.
+  expect(all.reduce((n, r) => n + r.jobs_total, 0)).toBe(
+    summary.with_role_total,
+  );
+  const truth = (
+    await db.query(
+      `select count(*)::int total,
+              count(t.role_id)::int with_role,
+              count(*) filter (where j.first_seen_at>=now()-interval '24 hours')::int d1
+         from public.jobs j left join public.job_role_tags t on t.job_id=j.id`,
+    )
+  ).rows[0];
+  expect(summary.jobs_total).toBe(truth.total);
+  expect(summary.with_role_total).toBe(truth.with_role);
+  expect(summary.jobs_24h).toBe(truth.d1);
+  for (const row of all)
+    (expect(row.jobs_24h).toBeLessThanOrEqual(row.jobs_7d),
+      expect(row.jobs_month).toBeLessThanOrEqual(row.jobs_total));
+
+  // Unknown sort and status values fall back safely.
+  const odd = await context.request.get(
+    `${base}/role-jobs?sort=drop%20table&status=x&dir=sideways`,
+  );
+  expect(odd.status()).toBe(200);
+  expect((await odd.json()).sort).toBe("jobs_24h");
+
+  // The page: stats, table, sort by clicking a column.
+  await page.goto("/admin/intelligence/role-jobs");
+  await expect(
+    page.getByRole("tab", { name: "Jobs by role", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Jobs found · all time")).toBeVisible();
+  const table = page.locator(".rj-table table");
+  await expect(table.locator("tbody tr").first()).toBeVisible();
+  await table.getByRole("button", { name: "All time", exact: true }).click();
+  await expect(page).toHaveURL(/sort=jobs_total/);
+  await expect(page).toHaveURL(/dir=desc/);
+  await expect(
+    table.getByRole("columnheader", { name: "All time" }),
+  ).toHaveAttribute("aria-sort", "descending");
+  const cells = table.locator('tbody tr td[data-active="true"]');
+  await expect(cells.first()).toBeVisible();
+  const values = (await cells.allTextContents()).map((t) =>
+    Number(t.replaceAll(",", "")),
+  );
+  for (let i = 1; i < values.length; i++)
+    expect(values[i - 1]).toBeGreaterThanOrEqual(values[i]);
+  // The sort menu does the same.
+  await page.getByRole("combobox", { name: "Sort by" }).click();
+  await page.getByRole("option", { name: "Role name, A to Z" }).click();
+  await expect(page).toHaveURL(/sort=name/);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  ).toBeTruthy();
+});

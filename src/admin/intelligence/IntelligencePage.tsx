@@ -61,13 +61,16 @@ import {
   type ClassificationResult,
 } from "../../shared/intelligence";
 import { RoleBuilder } from "./RoleBuilder";
+import { RoleJobs } from "./RoleJobs";
 import "./intelligence.css";
+import { HiringTrend } from "../insights/EntityTrend";
 const base = "/api/admin/intelligence",
   root = "/admin/intelligence";
 // Everyday tabs first; setup and bulk tools live under "More".
 const primaryTabs = [
   ["overview", "Start here"],
   ["roles", "Roles"],
+  ["role-jobs", "Jobs by role"],
   ["unmatched", "Titles without a role"],
   ["tester", "Test a title"],
   ["skills", "Skills"],
@@ -90,6 +93,7 @@ const names: Record<string, string> = {
   rules: "Matching rules",
   review: "Jobs to check",
   unmatched: "Titles without a role",
+  "role-jobs": "Jobs by role",
   tester: "Test a title",
   transfer: "Import and Export",
   overview: "Job Intelligence",
@@ -1024,6 +1028,7 @@ function Detail({
         title={row.name}
         description={`${names[kind]} · Stable ID: ${row.id}`}
       />
+      {kind === "roles" && <HiringTrend kind="role" id={id} />}
       <Tabs defaultValue="general">
         <TabsList className="ji-tabs">
           <TabsTrigger value="general">General</TabsTrigger>
@@ -2455,6 +2460,7 @@ export default function IntelligencePage() {
   else if (section === "unmatched")
     content = <Unmatched config={config} changed={resource.reload} />;
   else if (section === "flagged") content = <Flagged />;
+  else if (section === "role-jobs") content = <RoleJobs config={config} />;
   else if (section === "roles" && !tableView)
     content = (
       <>

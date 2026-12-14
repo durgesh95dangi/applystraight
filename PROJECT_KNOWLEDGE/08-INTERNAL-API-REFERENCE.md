@@ -17,6 +17,10 @@ Validation, query keys, error codes, frontend callers, tests and literal SQL ref
 | GET | `/api/admin/session` | Inspect current administrator identity | [server/auth.ts](../server/auth.ts) | No request body → Handler's Response.json result |
 | GET | `/api/profile` | Legacy authenticated profile projection | [server/auth.ts](../server/auth.ts) | None → {id,created_at} or 404 |
 | GET | `/api/admin/dashboard` | Aggregate current database counts | [server/companies.ts](../server/companies.ts) | No request body → Handler's Response.json result |
+| GET | `/api/admin/insights` | Jobs over time, top roles and companies | [server/admin/insights.ts](../server/admin/insights.ts) | `period=week\|month\|year`, `limit` 1–50 → {series, totals, top_roles, top_companies} |
+| GET | `/api/admin/insights/roles/{id}` | One role's trend and top companies | [server/admin/insights.ts](../server/admin/insights.ts) | `period`, `limit` → {role, series, totals, top_companies}; 404 unknown role |
+| GET | `/api/admin/insights/companies/{id}` | One company's trend and top roles | [server/admin/insights.ts](../server/admin/insights.ts) | `period`, `limit` → {company, series, totals, top_roles}; 404 unknown company |
+| GET | `/api/admin/insights/sparklines` | Weekly counts, last 8 weeks | [server/admin/insights.ts](../server/admin/insights.ts) | `kind=role\|company`, `ids` (≤100, comma separated) → {weeks, series} |
 | GET | `/api/admin/companies` | List/create companies | [server/companies.ts](../server/companies.ts) | POST: validateCompany input and optional sync_schedule → GET paginated list; POST company (201) |
 | POST | `/api/admin/companies` | List/create companies | [server/companies.ts](../server/companies.ts) | POST: validateCompany input and optional sync_schedule → GET paginated list; POST company (201) |
 | GET | `/api/admin/companies/{id}` | Inspect/update a company | [server/companies.ts](../server/companies.ts) | PATCH: validated fields with expected_version → Handler's Response.json result |

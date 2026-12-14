@@ -29,6 +29,7 @@ import {
 } from "../components/Page";
 import { companyRequest, useCompanyResource } from "./api";
 import { CompanyBulkActions } from "./CompanyBulkActions";
+import { Sparkline, useSparklines } from "../insights/charts";
 import {
   CompanyLoading,
   CompanyLogo,
@@ -54,6 +55,10 @@ function CompanyTable({
   onSelect: (id: string, checked: boolean) => void;
 }) {
   const location = useLocation();
+  const sparklines = useSparklines(
+    "company",
+    items.map((company) => company.id),
+  );
   return (
     <div
       className="cmp-table-scroll"
@@ -79,6 +84,12 @@ function CompanyTable({
               Jobs · 24h
             </TableHead>
             <TableHead scope="col">Jobs · all time</TableHead>
+            <TableHead
+              scope="col"
+              title="New jobs per week for the last 8 weeks, newest on the right"
+            >
+              Last 8 weeks
+            </TableHead>
             <TableHead scope="col">Status</TableHead>
             <TableHead scope="col">Actions</TableHead>
           </TableRow>
@@ -115,6 +126,9 @@ function CompanyTable({
               </TableCell>
               <TableCell className="cmp-company-count">
                 {(company.total_tracked_jobs ?? 0).toLocaleString()}
+              </TableCell>
+              <TableCell>
+                <Sparkline values={sparklines?.[company.id]} />
               </TableCell>
 
               <TableCell>

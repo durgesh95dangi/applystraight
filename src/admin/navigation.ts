@@ -10,6 +10,7 @@ import {
   Settings2,
   Activity,
   Brain,
+  ChartColumn,
   type LucideIcon,
 } from "lucide-react";
 
@@ -34,6 +35,14 @@ export const adminNavigation: {
         description:
           "Monitor companies, job listings, integrations and platform activity.",
         icon: LayoutDashboard,
+        planned: [],
+      },
+      {
+        path: "/admin/insights",
+        title: "Insights",
+        description:
+          "See which roles have the most jobs, which companies are hiring most, and hiring trends by week, month or year.",
+        icon: ChartColumn,
         planned: [],
       },
     ],
@@ -172,6 +181,7 @@ const intelligenceSectionTitles: Record<string, string> = {
   rules: "Matching rules",
   review: "Jobs to check",
   unmatched: "Titles without a role",
+  "role-jobs": "Jobs by role",
   tester: "Test a title",
   transfer: "Import and export",
 };

@@ -10,6 +10,7 @@ import {
   makeEmail,
   noHorizontalOverflow,
   signUpWithCode,
+  skipPasswordPrompt,
   skipResendWait,
   testDb,
   waitForCode,
@@ -205,6 +206,8 @@ test("questions first, then email code sign-up, then first results, with every f
   // Focus returns to the first box after a wrong code.
   await expect(codeBox(page, 1)).toBeFocused();
   await enterCode(page, code);
+  // A password is offered (optional); skipping goes on to the results.
+  await skipPasswordPrompt(page);
   // The answers are saved to the new account and results open straight away.
   // ?welcome=1 is dropped once read.
   await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });
@@ -512,6 +515,7 @@ test("expired code, too many tries and resend on the code screen", async ({
   await page.getByRole("button", { name: "Send a new code" }).click();
   const third = await waitForCode(page.request, email, 3);
   await enterCode(page, third);
+  await skipPasswordPrompt(page);
   await expect(page).toHaveURL(/\/onboarding\/name$/);
   // The guard keeps a signed-in, unfinished user on their step.
   await page.goto("/explore");
@@ -592,6 +596,7 @@ test("every onboarding screen works on a 360px phone, and skip lands on results"
   }
   await expect(codeBox(page)).toBeFocused();
   await enterCode(page, await waitForCode(page.request, email));
+  await skipPasswordPrompt(page);
   await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });
   expect(await noHorizontalOverflow(page)).toBe(true);
   await expect(
@@ -651,6 +656,7 @@ test("returning user signs in with a new code and goes straight to jobs", async 
     await again.getByRole("button", { name: "Send code" }).click();
     await expect(again).toHaveURL(/\/verify\?next=%2Fcompanies$/);
     await enterCode(again, await waitForCode(again.request, email, 2));
+    await skipPasswordPrompt(again);
     // Onboarding is done, so they land on the page they came for.
     await expect(again).toHaveURL(/\/companies$/);
     const kept = await (
@@ -731,4 +737,87 @@ test("no jobs for the role in the chosen place: honest message and the same role
   ).toContain(berlinJob);
   for (const job of [...api.elsewhere_matches, ...api.broader_matches])
     expect(job.title).toMatch(/Consultant|Strategy|Analyst/);
+});
+
+test("several roles can be picked, and the feed covers each of them", async ({
+  page,
+}) => {
+  const email = makeEmail();
+  await page.goto("/signup");
+  await page.getByLabel("Name").fill("Multi Role");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/onboarding\/role/);
+  const popular = page.getByRole("group", { name: "Popular roles" });
+  const chips = popular.getByRole("button");
+  await expect(chips.nth(1)).toBeVisible({ timeout: 20000 });
+  await chips.nth(0).click();
+  await chips.nth(1).click();
+  await expect(chips.nth(0)).toHaveAttribute("aria-pressed", "true");
+  await expect(chips.nth(1)).toHaveAttribute("aria-pressed", "true");
+  // A second click unpicks, a third picks again.
+  await chips.nth(1).click();
+  await expect(chips.nth(1)).toHaveAttribute("aria-pressed", "false");
+  await chips.nth(1).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await enterCode(page, await waitForCode(page.request, email));
+  await skipPasswordPrompt(page);
+  await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
+  const saved = await (await page.request.get("/api/customer/profile")).json();
+  expect(saved.preferences.roles).toHaveLength(2);
+  await expect(page.getByText(/^Newest jobs for .+ or .+\./)).toBeVisible();
+});
+
+test("after a code sign-in a password can be set, then used to sign in", async ({
+  page,
+}) => {
+  const email = makeEmail();
+  const password = `pw-${randomUUID()}`;
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await enterCode(page, await waitForCode(page.request, email));
+  await expect(page).toHaveURL(/\/set-password/, { timeout: 20000 });
+  // Too short, then mismatched, then right.
+  await page.getByLabel("New password").fill("short");
+  await page.getByRole("textbox", { name: "Confirm password" }).fill("short");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page.getByRole("alert")).toContainText("at least 12");
+  await page.getByLabel("New password").fill(password);
+  await page
+    .getByRole("textbox", { name: "Confirm password" })
+    .fill(password + "x");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page.getByRole("alert")).toContainText("do not match");
+  await page.getByRole("textbox", { name: "Confirm password" }).fill(password);
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page).not.toHaveURL(/\/set-password/, { timeout: 20000 });
+  const status = await (
+    await page.request.get("/api/customer/password")
+  ).json();
+  expect(status.has_password).toBe(true);
+
+  // Signed out, the password signs in without a code.
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Sign in with password" }).click();
+  await expect(page).toHaveURL(/\/login\/password/);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 20000 });
+
+  // A code sign-in no longer asks for a password.
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(email);
+  await skipResendWait(db, email);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await enterCode(page, await waitForCode(page.request, email, 2));
+  await expect(page).not.toHaveURL(/\/verify|\/set-password/, {
+    timeout: 20000,
+  });
 });

@@ -86,6 +86,88 @@ export function createIntelligenceService(
         days,
       });
     }
+    if (method === "GET" && route === "/role-jobs") {
+      // Jobs found per role (job_role_tags, the role customers see) in the
+      // last 24 hours, the last 7 days, this calendar month (UTC) and all time,
+      // plus how many are open now. Sortable, filterable, 50 a page.
+      const params = url.searchParams;
+      const q = (params.get("q") ?? "").trim().slice(0, 100);
+      const category = (params.get("category") ?? "").slice(0, 80);
+      const status = params.get("status") ?? "on";
+      const sorts: Record<string, string> = {
+        jobs_24h: "jobs_24h",
+        jobs_7d: "jobs_7d",
+        jobs_month: "jobs_month",
+        jobs_total: "jobs_total",
+        open_jobs: "open_jobs",
+        companies: "companies",
+        name: "lower(r.name)",
+      };
+      const sortKey = sorts[params.get("sort") ?? ""]
+        ? (params.get("sort") as string)
+        : "jobs_24h";
+      const dir =
+        params.get("dir") === "asc" ||
+        (sortKey === "name" && !params.get("dir"))
+          ? "asc"
+          : "desc";
+      const page = Math.min(1000, Math.max(1, Number(params.get("page")) || 1));
+      const where = `($1='' or strpos(lower(r.name),lower($1))>0) and ($2='' or r.category_id=$2) and ($3='all' or r.is_enabled=($3='on'))`;
+      const counts = `select t.role_id,
+          count(*) filter (where j.first_seen_at>=clock_timestamp()-interval '24 hours')::int jobs_24h,
+          count(*) filter (where j.first_seen_at>=clock_timestamp()-interval '7 days')::int jobs_7d,
+          count(*) filter (where j.first_seen_at>=date_trunc('month',clock_timestamp() at time zone 'UTC') at time zone 'UTC')::int jobs_month,
+          count(*)::int jobs_total,
+          count(*) filter (where j.source_status='active')::int open_jobs,
+          count(distinct j.company_id)::int companies,
+          max(j.first_seen_at) latest_job_at
+        from public.job_role_tags t join public.jobs j on j.id=t.job_id
+        where t.role_id is not null group by t.role_id`;
+      const values = [
+        q,
+        category,
+        ["on", "off", "all"].includes(status) ? status : "on",
+      ];
+      const [rows, total, summary] = await Promise.all([
+        pool.query(
+          `with s as (${counts})
+           select r.id,r.name,r.is_enabled,r.category_id,c.name category_name,
+                  coalesce(s.jobs_24h,0) jobs_24h,coalesce(s.jobs_7d,0) jobs_7d,coalesce(s.jobs_month,0) jobs_month,
+                  coalesce(s.jobs_total,0) jobs_total,coalesce(s.open_jobs,0) open_jobs,coalesce(s.companies,0) companies,s.latest_job_at
+             from public.job_roles r
+             left join public.job_categories c on c.id=r.category_id
+             left join s on s.role_id=r.id
+            where ${where}
+            order by ${sorts[sortKey]} ${dir} nulls last,lower(r.name),r.id
+            limit 50 offset $4`,
+          [...values, (page - 1) * 50],
+        ),
+        pool.query(
+          `select count(*)::int n from public.job_roles r where ${where}`,
+          values,
+        ),
+        pool.query(
+          `select count(*) filter (where j.first_seen_at>=clock_timestamp()-interval '24 hours')::int jobs_24h,
+                  count(*) filter (where j.first_seen_at>=clock_timestamp()-interval '7 days')::int jobs_7d,
+                  count(*) filter (where j.first_seen_at>=date_trunc('month',clock_timestamp() at time zone 'UTC') at time zone 'UTC')::int jobs_month,
+                  count(*)::int jobs_total,
+                  count(*) filter (where t.role_id is not null and j.first_seen_at>=clock_timestamp()-interval '24 hours')::int with_role_24h,
+                  count(*) filter (where t.role_id is not null and j.first_seen_at>=date_trunc('month',clock_timestamp() at time zone 'UTC') at time zone 'UTC')::int with_role_month,
+                  count(*) filter (where t.role_id is not null)::int with_role_total,
+                  to_char(date_trunc('month',clock_timestamp() at time zone 'UTC'),'YYYY-MM-DD') month_start
+             from public.jobs j left join public.job_role_tags t on t.job_id=j.id`,
+        ),
+      ]);
+      return Response.json({
+        rows: rows.rows,
+        total: total.rows[0].n,
+        summary: summary.rows[0],
+        page,
+        page_size: 50,
+        sort: sortKey,
+        dir,
+      });
+    }
     if (method === "GET" && route === "/unmatched-titles") {
       // Open listings whose title matched no role, grouped by normalized title.
       const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);

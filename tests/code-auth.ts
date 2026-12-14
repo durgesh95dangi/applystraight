@@ -76,6 +76,16 @@ export async function enterCode(page: Page, code: string) {
 }
 
 /**
+ * After a code sign-in, an account with no password is offered one first.
+ * Skips it, which goes on to where the sign-in was heading.
+ */
+export async function skipPasswordPrompt(page: Page) {
+  await expect(page).toHaveURL(/\/set-password/, { timeout: 20000 });
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page).not.toHaveURL(/\/set-password/);
+}
+
+/**
  * From the email screen to a signed-in account; returns the code used.
  * /signup asks the onboarding questions first, so by default this uses
  * /login, which also creates an account for a new email; that account then
@@ -95,7 +105,7 @@ export async function signUpWithCode(
   ).toBeVisible();
   const code = await waitForCode(page.request, email);
   await enterCode(page, code);
-  await expect(page).not.toHaveURL(/\/verify/, { timeout: 20000 });
+  await skipPasswordPrompt(page);
   return code;
 }
 

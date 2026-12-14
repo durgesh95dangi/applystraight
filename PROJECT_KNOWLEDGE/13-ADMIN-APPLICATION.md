@@ -21,6 +21,10 @@ Source paths are complete in [04](04-CODEBASE-MAP.md); every REST operation is i
 
 [Admin screenshot](SCREENSHOTS/admin-dashboard.png) and [companies screenshot](SCREENSHOTS/admin-companies.png) use dedicated fixture accounts. The navigation label planned metadata is historical copy; explicit routed modules above are implemented. New unknown routes still receive the designed not-found behavior.
 
+## Insights (role and company rankings)
+
+`/admin/insights` answers "which roles have the most jobs" and "who is hiring most". KPI cards, a new-jobs line chart and ranked bars for roles and companies, each with a change badge vs the period before. Weekly / Monthly / Yearly sets chart buckets (12 weeks, 12 months, 5 years, UTC) and the ranking window (last 7, 30 or 365 days). Role details and Company details (Overview tab) show a Hiring trend card for that role or company; Companies and Jobs by role show a Last 8 weeks sparkline per row. A job counts on the day it was first found (`first_seen_at`); the role is `job_role_tags`. Code: `src/admin/insights/`, `server/admin/insights.ts`; charts use Recharts with colors from theme.css via CSS.
+
 ## Company registry sorting and job counts
 
 The company list can be sorted by recently updated/added, company name A to Z or Z to A, jobs first discovered during the current 09:00–09:00 Asia/Kolkata window, and total tracked ATS jobs. “Jobs found (24h)” means first discovered by DirectApply during this fixed daily window; it does not mean the source’s posted-date field. Both counts are returned by the admin company-list API and are zero-safe in the UI.
@@ -37,7 +41,9 @@ The company list can be sorted by recently updated/added, company name A to Z or
 
 Issues already handled appear under "Review history" in the Overview tab.
 
-**Job Intelligence layout.** The main tabs are Start here, Roles, Titles without a role, Test a title and Skills. Jobs to check, Categories, Role families, Matching rules and Import and export are under "More". Start here explains the flow in three steps and has **Add a role** (`/admin/intelligence/roles?new=1` puts the cursor in the builder's "New role" box), **Titles without a role** and **Test a title**. Backfill, coverage, settings and activity are folded under "Technical details".
+**Job Intelligence layout.** The main tabs are Start here, Roles, Jobs by role, Titles without a role, Test a title and Skills. Jobs to check, Categories, Role families, Matching rules and Import and export are under "More". Start here explains the flow in three steps and has **Add a role** (`/admin/intelligence/roles?new=1` puts the cursor in the builder's "New role" box), **Titles without a role** and **Test a title**. Backfill, coverage, settings and activity are folded under "Technical details".
+
+**Jobs by role.** `/admin/intelligence/role-jobs` shows jobs found in the last 24 hours, this month and all time (cards; the info icon shows how many have a role), then a table of every role with Last 24 hours, Last 7 days, This month, All time, Open now and Companies. Click a column heading or use **Sort by** (for example \"Most jobs in the last 24 hours\"); filter by role name, category and on/off. Filters and sort are kept in the address, so a view can be shared. A job counts on the day it was first found; the role is the one customers see (`job_role_tags`).
 
 **Roles: visual builder.** `/admin/intelligence/roles` opens the role builder (`src/admin/intelligence/RoleBuilder.tsx`); the full table is at `/admin/intelligence/roles?view=table`. Three panels:
 

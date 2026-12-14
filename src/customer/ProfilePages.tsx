@@ -906,6 +906,8 @@ export function AccountSettingsPage() {
   const { data, signOut } = useCustomerSession();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  // null until known; false for code/Google accounts with no password yet.
+  const [hasPassword, setHasPassword] = useState<boolean | null>(null);
   const [deletionNotice, setDeletionNotice] = useState(
     "Self-service account deletion awaits formal retention-policy approval in a future milestone. Signing out immediately closes your active session.",
   );
@@ -920,6 +922,11 @@ export function AccountSettingsPage() {
         if (active && res.account_deletion_reason) {
           setDeletionNotice(res.account_deletion_reason);
         }
+      })
+      .catch(() => {});
+    void customerRequest<{ has_password: boolean }>("/api/customer/password")
+      .then((res) => {
+        if (active) setHasPassword(res.has_password);
       })
       .catch(() => {});
     return () => {
@@ -978,14 +985,23 @@ export function AccountSettingsPage() {
             <div>
               <p className="font-medium text-foreground">Password</p>
               <p className="text-caption">
-                Update your account password securely.
+                {hasPassword === false
+                  ? "Set a password to sign in without waiting for a code."
+                  : "Update your account password securely."}
               </p>
             </div>
             <Button asChild variant="outline" className="min-h-11 gap-2">
-              <Link to="/account/change-password?next=%2Fprofile%2Fsettings">
-                <KeyRound className="size-4" aria-hidden="true" />
-                Change password
-              </Link>
+              {hasPassword === false ? (
+                <Link to="/set-password?next=%2Fprofile%2Fsettings">
+                  <KeyRound className="size-4" aria-hidden="true" />
+                  Set password
+                </Link>
+              ) : (
+                <Link to="/account/change-password?next=%2Fprofile%2Fsettings">
+                  <KeyRound className="size-4" aria-hidden="true" />
+                  Change password
+                </Link>
+              )}
             </Button>
           </div>
         </CardContent>

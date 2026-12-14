@@ -26,6 +26,8 @@ Migration `20261211020000_job_listings_and_tiers.sql`; code `server/jobs/listing
 
 ## Unmatched titles
 
+Admin: Job Intelligence → Jobs by role (`/admin/intelligence/role-jobs`). API `GET /api/admin/intelligence/role-jobs?q=&category=&status=on|off|all&sort=jobs_24h|jobs_7d|jobs_month|jobs_total|open_jobs|companies|name&dir=asc|desc&page=` (admin only, 50 rows a page) counts jobs per role from `job_role_tags` (the role customers see) joined to `jobs.first_seen_at`: last 24 hours, last 7 days, this calendar month (UTC), all time, open now (`source_status='active'`) and distinct companies. `summary` gives the same windows for all jobs plus how many have a role. Unknown sort or status values fall back to `jobs_24h` and `on`. On local data (21,513 jobs) the query takes about 0.2 s.
+
 Admin: Job Intelligence → Unmatched Titles (`/admin/intelligence/unmatched`). API `GET /api/admin/intelligence/unmatched-titles?q=&page=` lists open listings whose title matched no role, grouped by `title_key`, most common first. "Add alias" creates a normalized title alias through the existing aliases API, which bumps the taxonomy version and triggers reclassification.
 
 ## Adaptive per-company schedules

@@ -20,6 +20,7 @@ import {
 import { Button } from "../../components/ui/button";
 import type { Company, CompanyDetailsData } from "../../shared/companies";
 import { AdminPageHeader, ErrorState, SectionCard } from "../components/Page";
+import { HiringTrend } from "../insights/EntityTrend";
 import { useCompanyResource } from "./api";
 import BoardWorkspace from "../ats/BoardWorkspace";
 import StoredJobs, { IngestionHistory } from "../jobs/StoredJobs";
@@ -262,6 +263,7 @@ export default function CompanyDetails() {
           ))}
         </TabsList>
         <TabsContent value="overview">
+          <HiringTrend kind="company" id={company.id} />
           <CompanyOverview company={company} />
         </TabsContent>
         <TabsContent value="jobs">

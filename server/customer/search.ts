@@ -643,7 +643,7 @@ export async function searchPublicJobs(
     } else if (filters.sort === "published") {
       const pPub = push(cursor.p ?? cursor.t);
       cursorConditions.push(
-        `(coalesce(j.source_published_at, to_timestamp(0)), j.first_seen_at, j.id) < (${pPub}::timestamptz, ${pTs}::timestamptz, ${pId}::uuid)`,
+        `(coalesce(j.source_published_at, j.first_seen_at), j.first_seen_at, j.id) < (${pPub}::timestamptz, ${pTs}::timestamptz, ${pId}::uuid)`,
       );
     } else if (filters.sort === "company") {
       const pStr = push(cursor.str ?? "");
@@ -667,7 +667,7 @@ export async function searchPublicJobs(
     filters.sort === "discovered"
       ? "order by j.first_seen_at desc, j.id desc"
       : filters.sort === "published"
-        ? "order by coalesce(j.source_published_at, to_timestamp(0)) desc, j.first_seen_at desc, j.id desc"
+        ? "order by coalesce(j.source_published_at, j.first_seen_at) desc, j.first_seen_at desc, j.id desc"
         : filters.sort === "company"
           ? "order by lower(c.name) asc, j.first_seen_at desc, j.id desc"
           : filters.sort === "salary_asc"
@@ -697,7 +697,7 @@ export async function searchPublicJobs(
         j.id as job_id,
         ${sortNumExpr} as sort_num,
         j.first_seen_at as discovered_at,
-        coalesce(j.source_published_at, to_timestamp(0)) as sort_published,
+        coalesce(j.source_published_at, j.first_seen_at) as sort_published,
         lower(c.name) as sort_company
       ${baseFrom}
       ${combinedWhere}

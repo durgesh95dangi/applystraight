@@ -15,6 +15,7 @@ export type AuditEvent =
   | "auth.sign_out"
   | "auth.code_sent"
   | "auth.code_rate_limited"
+  | "auth.password_set"
   | "admin.access"
   | "admin.denied"
   | "admin.operation_blocked"

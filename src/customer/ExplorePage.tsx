@@ -673,8 +673,17 @@ export function ExplorePage() {
   const hasMatches = personal.length > 0;
   // "Jobs for Product Designer in Bengaluru", from the saved preferences.
   const prefs = data?.preferences;
-  const roleName =
-    prefs?.roles[0]?.role_name ?? prefs?.roles[0]?.custom_role_text ?? null;
+  // Every chosen role, e.g. "Product Designer or UX Designer".
+  const roleNames = (prefs?.roles ?? [])
+    .map((r) => r.role_name ?? r.custom_role_text)
+    .filter((n): n is string => Boolean(n));
+  const roleName = roleNames.length
+    ? roleNames.length <= 3
+      ? roleNames.length === 1
+        ? roleNames[0]
+        : `${roleNames.slice(0, -1).join(", ")} or ${roleNames[roleNames.length - 1]}`
+      : `${roleNames.slice(0, 3).join(", ")} or ${roleNames.length - 3} more`
+    : null;
   const placeNames = (prefs?.locations ?? [])
     .map((l) => l.city ?? l.state_or_region ?? l.country_name)
     .filter(Boolean);

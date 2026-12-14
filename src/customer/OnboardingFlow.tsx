@@ -51,6 +51,8 @@ import {
  */
 
 const TOTAL_STEPS = 3;
+/** Most roles one person can pick (the preferences API allows 10). */
+const MAX_ROLES = 10;
 
 function useNextParam() {
   const [params] = useSearchParams();
@@ -334,28 +336,34 @@ export function RoleStep() {
   const { withNext } = useNextParam();
   const { data, setData } = useCustomerSession();
   const { guest, draft } = useGuestDraft();
-  const saved = data?.preferences.roles[0];
-  const [selected, setSelected] = useState<RoleChoice | null>(() =>
+  const roleKey = (r: PreferredRoleInput) =>
+    r.normalized_role_id
+      ? `norm:${r.normalized_role_id}`
+      : `custom:${(r.custom_role_text ?? "").toLowerCase()}`;
+  // Several roles can be picked; jobs for any of them are shown.
+  const [selected, setSelected] = useState<RoleChoice[]>(() =>
     guest
-      ? draft?.role
-        ? {
-            key: draft.role.normalized_role_id
-              ? `norm:${draft.role.normalized_role_id}`
-              : `custom:${(draft.role.custom_role_text ?? "").toLowerCase()}`,
-            ...draft.role,
-          }
-        : null
-      : saved
-        ? {
-            key: saved.normalized_role_id
-              ? `norm:${saved.normalized_role_id}`
-              : `custom:${saved.custom_role_text}`,
-            label: saved.role_name ?? saved.custom_role_text ?? "",
-            normalized_role_id: saved.normalized_role_id,
-            custom_role_text: saved.custom_role_text,
-          }
-        : null,
+      ? (draft?.roles ?? []).map((r) => ({ key: roleKey(r), ...r }))
+      : (data?.preferences.roles ?? []).map((r) => ({
+          key: roleKey(r),
+          label: r.role_name ?? r.custom_role_text ?? "",
+          normalized_role_id: r.normalized_role_id,
+          custom_role_text: r.custom_role_text,
+        })),
   );
+  const isSelected = (key: string) => selected.some((r) => r.key === key);
+  function toggle(role: RoleChoice) {
+    setError("");
+    if (isSelected(role.key)) {
+      setSelected((curr) => curr.filter((r) => r.key !== role.key));
+      return;
+    }
+    if (selected.length >= MAX_ROLES) {
+      setError(`You can pick up to ${MAX_ROLES} roles.`);
+      return;
+    }
+    setSelected((curr) => [...curr, role]);
+  }
   const [popular, setPopular] = useState<RoleChoice[] | null>(null);
   // Open jobs per role right now, so nobody picks a role with nothing behind
   // it without knowing. null until loaded.
@@ -447,31 +455,34 @@ export function RoleStep() {
   );
 
   async function save() {
-    if (!selected) return;
+    if (!selected.length) return;
     setError("");
     setBusy(true);
     try {
       if (guest)
         saveOnboardingDraft({
-          role: {
-            normalized_role_id: selected.normalized_role_id ?? null,
-            custom_role_text: selected.custom_role_text ?? null,
-            label: selected.label,
-          },
+          roles: selected.map((r) => ({
+            normalized_role_id: r.normalized_role_id ?? null,
+            custom_role_text: r.custom_role_text ?? null,
+            label: r.label,
+          })),
         });
       else
         setData(
           await saveStep({
             step: "role",
-            role: selected.normalized_role_id
-              ? { normalized_role_id: selected.normalized_role_id }
-              : { custom_role_text: selected.custom_role_text },
+            roles: selected.map((r) =>
+              r.normalized_role_id
+                ? { normalized_role_id: r.normalized_role_id }
+                : { custom_role_text: r.custom_role_text },
+            ),
           }),
         );
-      track("role_selected", {
-        via: selected.via ?? "chip",
-        role: selected.label,
-      });
+      for (const r of selected)
+        track("role_selected", {
+          via: r.via ?? "chip",
+          role: r.label,
+        });
       navigate(withNext(onboardingPaths.preferences));
     } catch (err) {
       setError((err as Error).message);
@@ -489,7 +500,7 @@ export function RoleStep() {
       step={2}
       stepTitle="Your role"
       title="What job are you looking for?"
-      hint="Pick one role. We’ll show jobs for it first, so you don’t have to dig through everything else. You can change it later."
+      hint="Pick one or more roles. We’ll show jobs for them first, so you don’t have to dig through everything else. You can change them later."
       error={error}
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -503,7 +514,7 @@ export function RoleStep() {
           <Button
             type="button"
             loading={busy}
-            disabled={!selected}
+            disabled={!selected.length}
             onClick={() => void save()}
             className="min-h-11 w-full sm:w-auto sm:px-8"
           >
@@ -544,9 +555,9 @@ export function RoleStep() {
             {shown.map((role) => (
               <Chip
                 key={role.key}
-                pressed={selected?.key === role.key}
+                pressed={isSelected(role.key)}
                 disabled={busy}
-                onClick={() => setSelected(role)}
+                onClick={() => toggle(role)}
               >
                 {role.label}
                 {roleCounts && role.normalized_role_id && (
@@ -558,13 +569,19 @@ export function RoleStep() {
                 )}
               </Chip>
             ))}
-            {selected &&
-              !shown.some((r) => r.key === selected.key) &&
-              !term && (
-                <Chip pressed disabled={busy} onClick={() => {}}>
-                  {selected.label}
-                </Chip>
-              )}
+            {!term &&
+              selected
+                .filter((r) => !shown.some((s) => s.key === r.key))
+                .map((r) => (
+                  <Chip
+                    key={r.key}
+                    pressed
+                    disabled={busy}
+                    onClick={() => toggle(r)}
+                  >
+                    {r.label}
+                  </Chip>
+                ))}
           </ChipGroup>
         )}
         {roleCounts && (
@@ -572,14 +589,22 @@ export function RoleStep() {
             Numbers show open jobs for each role right now.
           </p>
         )}
-        {selected?.normalized_role_id &&
-          roleCounts &&
-          !roleCounts.get(selected.normalized_role_id) && (
-            <p className="text-sm text-muted-foreground" role="status">
-              No open {selected.label} jobs right now. You can still pick it:
-              new ones show up as soon as companies post them.
-            </p>
-          )}
+        {roleCounts &&
+          selected
+            .filter(
+              (r) =>
+                r.normalized_role_id && !roleCounts.get(r.normalized_role_id),
+            )
+            .map((r) => (
+              <p
+                key={r.key}
+                className="text-sm text-muted-foreground"
+                role="status"
+              >
+                No open {r.label} jobs right now. You can still pick it: new
+                ones show up as soon as companies post them.
+              </p>
+            ))}
         {term && !searching && results.length === 0 && (
           <p className="text-sm text-muted-foreground" role="status">
             No roles match “{term}”.
@@ -592,13 +617,15 @@ export function RoleStep() {
             size="sm"
             disabled={busy || term.length > 60}
             onClick={() => {
-              setSelected({
-                key: `custom:${term.toLowerCase()}`,
-                label: term,
-                normalized_role_id: null,
-                custom_role_text: term,
-                via: "free_text",
-              });
+              const key = `custom:${term.toLowerCase()}`;
+              if (!isSelected(key))
+                toggle({
+                  key,
+                  label: term,
+                  normalized_role_id: null,
+                  custom_role_text: term,
+                  via: "free_text",
+                });
               setQuery("");
             }}
             className="min-h-10 gap-2"

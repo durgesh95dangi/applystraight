@@ -680,7 +680,7 @@ export function createCustomerRepository(pool: Pool) {
             "Tell us your name first.",
           );
         await writePreferencesInTx(client, user.id, {
-          roles: [input.role],
+          roles: input.roles,
           open_to_any_role: false,
         });
         await advance(3);

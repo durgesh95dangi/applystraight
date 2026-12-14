@@ -1,5 +1,37 @@
 # Evidence-based changelog
 
+## 14 December 2026 · Several roles in onboarding, and an optional password after code sign-in
+
+- Onboarding role screen (`src/customer/OnboardingFlow.tsx` RoleStep) is now multi-select: click a chip to pick or unpick, up to 10 roles, typed roles too. The step API takes `{ step: "role", roles: [...] }` (`src/shared/customer.ts`); an older client's single `role` is still accepted. The signed-out draft keeps `roles` (old drafts with one `role` are read as a list of one). Profile > Preferences already allowed 10 roles.
+- Jobs for you and Explore already matched any chosen role (stored role tag, `any(...)`); Explore's headings now name every role ("Newest jobs for A or B", "All A or B jobs"; 4+ roles show the first three and "or N more").
+- After an email-code sign-in, an account with no password is sent to `/set-password` (`src/components/auth/SetPassword.tsx`) before its next page. Optional: "Skip for now" goes on; it is offered again at the next code sign-in until a password is set. Min 12 characters, same as the rest of the app.
+- New `GET/POST /api/customer/password` (`server/auth.ts`): GET `{ has_password }`; POST `{ password }` adds a password through Better Auth `setPassword` only when the account has none (409 otherwise; changing stays on `/account/change-password`). Audit event `auth.password_set`.
+- `/login` has a "Sign in with password" link to the new `/login/password` (the existing password form, customer flow). Settings shows "Set password" instead of "Change password" when there is none.
+- Tests: `tests/onboarding.spec.ts` gains "several roles can be picked…" and "after a code sign-in a password can be set, then used to sign in"; existing code sign-ins skip the prompt (`skipPasswordPrompt` in `tests/code-auth.ts`). Cloud copy: all 9 onboarding specs pass; customer.spec flows complete but fail only on the known blocked-font console errors. tsc, eslint and prettier clean on changed files (only error repo-wide: missing `recharts` in local node_modules, run `npm install`).
+- Backups in `.claude-backup/2026-12-14-multirole-password/originals/`.
+
+## 14 December 2026 · Admin Insights: role and company rankings with charts
+
+- New admin page **Insights** (`/admin/insights`, `src/admin/insights/InsightsPage.tsx`, under Overview in the menu): KPI cards (new jobs, companies hiring, roles with jobs, jobs without a role, each with change vs the period before), a "New jobs over time" line chart, and ranked bar lists for roles and companies (top 10/25/50). A Weekly / Monthly / Yearly switch sets the chart buckets (12 weeks, 12 months, 5 years, UTC, weeks start Monday) and the ranking window (last 7, 30 or 365 days vs the same span before). The choice is remembered in the browser.
+- Role details (`/admin/intelligence/roles/{id}`) and Company details (Overview tab) now open with a **Hiring trend** card: the same chart plus top companies for that role, or top roles at that company.
+- **Last 8 weeks** sparkline column on Companies and on Jobs by role.
+- New admin-only, read-only API `GET /api/admin/insights`, `/api/admin/insights/roles/{id}`, `/api/admin/insights/companies/{id}`, `/api/admin/insights/sparklines?kind=role|company&ids=` (`server/admin/insights.ts`, routed in `server/auth.ts`). A job counts on `jobs.first_seen_at`; role is `job_role_tags.role_id`. No schema change.
+- New dependency: `recharts` ^3.11.3 (admin chunk only). Run `npm install` after pulling.
+- Checks (cloud copy of the tree): `npm run lint` passed (UI check, eslint, design tokens, tsc unused, prettier); `npm run build` passed (admin chunk 751 kB, over Vite's 500 kB warning). API queries run against Postgres 16 with 3,000 synthetic jobs: weekly sum matched a direct count, 404/400 on bad role/period. Insights page checked in headless Chromium with a stub session and synthetic data (desktop and phone width); Role and Company detail cards not opened in a browser. No Playwright spec added yet.
+- Backups of edited files in `.claude-backup/2026-12-14-insights/originals/`.
+
+## 14 December 2026 · Freshest jobs first in customer feeds
+
+- Jobs for you (`server/customer/matching.ts`) sorted by match score first, so an older, better-scored job sat above a newer one. It now sorts by the date the card shows (`source_published_at`, else `first_seen_at`) newest first; score only breaks ties. The 800-job candidate pick uses the same date.
+- Explore's default "published" sort (`server/customer/search.ts`) put jobs with no posted date at the very bottom (`to_timestamp(0)`), even when found today. It now falls back to `first_seen_at`, matching the card date. Cursor uses the same expression.
+- TypeScript check passed. Backups in `.claude-backup/2026-12-14-feed-order/`.
+
+## 14 December 2026 · Jobs by role page
+
+- New Job Intelligence tab **Jobs by role** (`/admin/intelligence/role-jobs`, `src/admin/intelligence/RoleJobs.tsx`): jobs found per role in the last 24 hours, 7 days, this month (UTC) and all time, open now and companies, with totals cards. Sort by any column or the Sort by menu; filter by name, category and on/off roles.
+- New admin-only API `GET /api/admin/intelligence/role-jobs` (`server/intelligence/service.ts`). Read only; no schema change.
+- Test "Jobs by role…" in `tests/intelligence.spec.ts`: admin only, counts match the database, sorting works, no sideways scroll on phones.
+
 ## 14 December 2026 · Visual role builder in Job Intelligence
 
 - `/admin/intelligence/roles` now opens a visual builder (`src/admin/intelligence/RoleBuilder.tsx`). The old table is at `/admin/intelligence/roles?view=table`, with a link each way.
