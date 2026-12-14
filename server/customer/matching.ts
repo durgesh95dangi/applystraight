@@ -265,7 +265,7 @@ export async function getPersonalizedRecommendations(
       salaryMin: null,
       salaryCurrency: null,
       salaryPeriod: null,
-      sort: "discovered",
+      sort: "published",
       hasExplicitSort: false,
       limit: Math.min(limit, 8),
       cursor: null,

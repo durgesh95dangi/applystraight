@@ -393,7 +393,7 @@ export function CustomerHomePage() {
               title="Recently discovered"
               description={
                 recentTotal > 0
-                  ? `${recentTotal.toLocaleString()} eligible opportunities ordered by latest discovery timestamp.`
+                  ? `${recentTotal.toLocaleString()} eligible opportunities newest first.`
                   : "Latest eligible opportunities collected directly from official company career pages."
               }
               action={
@@ -403,7 +403,7 @@ export function CustomerHomePage() {
                   size="sm"
                   className="min-h-10 gap-1.5"
                 >
-                  <Link to="/explore?sort=discovered">
+                  <Link to="/explore">
                     View all
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Link>

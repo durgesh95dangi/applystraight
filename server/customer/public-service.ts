@@ -173,10 +173,11 @@ export function createPublicJobsService(
 
       if (path === "/api/jobs/recent") {
         const filters = parseCustomerSearchParams(params, {
-          sort: "discovered",
+          sort: "published",
           defaultLimit: 20,
         });
-        filters.sort = "discovered";
+        // Freshest first by the date the card shows (posted, else found).
+        filters.sort = "published";
         return Response.json(await searchPublicJobs(pool, filters));
       }
 

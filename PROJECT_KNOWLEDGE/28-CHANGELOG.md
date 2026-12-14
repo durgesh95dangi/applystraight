@@ -24,7 +24,8 @@
 
 - Jobs for you (`server/customer/matching.ts`) sorted by match score first, so an older, better-scored job sat above a newer one. It now sorts by the date the card shows (`source_published_at`, else `first_seen_at`) newest first; score only breaks ties. The 800-job candidate pick uses the same date.
 - Explore's default "published" sort (`server/customer/search.ts`) put jobs with no posted date at the very bottom (`to_timestamp(0)`), even when found today. It now falls back to `first_seen_at`, matching the card date. Cursor uses the same expression.
-- TypeScript check passed. Backups in `.claude-backup/2026-12-14-feed-order/`.
+- Homepage "Recently discovered" (`/api/jobs/recent` in `server/customer/public-service.ts`) and the For You recent fallback (`matching.ts`) were forced to sort by `first_seen_at`, so a job found today but posted 7 days ago sat above one posted 3 days ago. Both now use the "published" sort (posted date, else found date). The section text now says "newest first" and View all opens Explore's default sort.
+- TypeScript check passed. Backups in `.claude-backup/2026-12-14-feed-order/` and `.claude-backup/2026-12-14-feed-order-home/`.
 
 ## 14 December 2026 · Jobs by role page
 
