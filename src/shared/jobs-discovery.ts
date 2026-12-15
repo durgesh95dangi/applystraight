@@ -30,6 +30,9 @@ export const discoveredWindowValues = [
 ] as const;
 export type DiscoveredWindow = (typeof discoveredWindowValues)[number];
 
+/** Explore's date window when the address names none ("This week"). */
+export const EXPLORE_DEFAULT_WINDOW: DiscoveredWindow = "7d";
+
 export const DAILY_JOB_CUTOFF_HOUR = 9;
 /**
  * New-job admission is based on job identity, not on a posting-date window.
@@ -267,6 +270,8 @@ export type CustomerSuggestion = {
 /** Roles a role filter covered, and the opt-in adjacent roles it can add. */
 export type CustomerRoleScope = {
   roles: string[];
+  /** The roles named in the filter, with names (for the role chip). */
+  chosen?: { id: string; name: string }[];
   adjacent: { id: string; name: string }[];
   adjacent_included: boolean;
 };

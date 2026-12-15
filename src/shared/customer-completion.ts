@@ -345,7 +345,7 @@ export type CustomerJobDetail = CustomerJobCardItem & {
   description_text: string | null;
   last_checked_at: string;
   canonical_url: string;
-  company_website_url: string;
+  company_website_url: string | null;
   company_website_domain: string;
   company_careers_url: string | null;
   company_description: string | null;
@@ -389,7 +389,7 @@ export type CustomerJobDetailResponse =
     };
 
 export type CustomerCompanyDirectoryItem = CustomerPublicCompany & {
-  website_url: string;
+  website_url: string | null;
   careers_url: string | null;
   company_size: string | null;
 };

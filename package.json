@@ -30,6 +30,7 @@
     "roles:backfill": "node --env-file-if-exists=.env --experimental-strip-types scripts/role-tags.mjs backfill",
     "roles:ai": "node --env-file-if-exists=.env --experimental-strip-types scripts/role-tags.mjs ai",
     "roles:flags": "node --env-file-if-exists=.env --experimental-strip-types scripts/role-tags.mjs flags",
+    "review:cleanup": "node --env-file-if-exists=.env --experimental-strip-types scripts/review-cleanup.mjs",
     "admin:role": "node --env-file-if-exists=.env scripts/admin-role.mjs",
     "sync:worker": "node --env-file-if-exists=.env scripts/sync-worker.mjs",
     "sync:scheduler": "node --env-file-if-exists=.env scripts/sync-worker.mjs --scheduler",

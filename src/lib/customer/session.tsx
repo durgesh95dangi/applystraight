@@ -74,8 +74,9 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await authClient.signOut();
-    setData(null);
-    setStatus("guest");
+    // Dec 14 review: after signing out, go to the home page, not the sign-in
+    // page. A full load, so "/" reaches the homepage gate.
+    window.location.assign("/");
   }, []);
 
   return (

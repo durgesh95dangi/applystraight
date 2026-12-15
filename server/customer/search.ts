@@ -213,12 +213,15 @@ export async function recordCustomerSearchEvent(
   }
 }
 
-export async function searchPublicJobs(
-  pool: Pool,
-  filters: CustomerSearchFilters,
-  options?: { userId?: string | null; logAnalytics?: boolean },
-): Promise<CustomerFeedResponse> {
-  const cursor = decodeCursor(filters.cursor, filters.sort);
+/** Up to this many words, a search matches titles, roles and companies only. */
+export const SHORT_QUERY_MAX_WORDS = 3;
+
+/** 'a & (b | c)' -> 'a:A & (b:A | c:A)': match title words only. */
+function titleWeighted(tsQuery: string): string {
+  return tsQuery.replace(/([a-z0-9]+)/gi, "$1:A");
+}
+
+async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
   const prepared = prepareSearchQuery(filters.q);
 
   let matchedRoleIds: string[] = [];
@@ -308,7 +311,7 @@ export async function searchPublicJobs(
     pExp: string;
     pLike: string;
     pOrigLike: string;
-    pTs: string;
+    pTs: string | null;
     fuzzyCond: string;
   } | null = null;
 
@@ -316,8 +319,10 @@ export async function searchPublicJobs(
     const pExp = push(prepared.expandedPhrase);
     const pLike = push(prepared.phraseLike);
     const pOrigLike = push(`%${prepared.raw.replace(/[\\%_]/g, "\\$&")}%`);
-    const pTs = push(prepared.tsQueryText);
-    const pVarTs = variantTsQuery ? push(variantTsQuery) : null;
+    const titleWordsOnly = prepared.tokens.length <= SHORT_QUERY_MAX_WORDS;
+    const pVarTs = variantTsQuery
+      ? push(titleWordsOnly ? titleWeighted(variantTsQuery) : variantTsQuery)
+      : null;
 
     let fuzzyCond = "false";
     if (prepared.fuzzyEligible) {
@@ -333,12 +338,24 @@ export async function searchPublicJobs(
     }
 
     // Index-friendly WHERE branches (no unindexed regexp_replace inside WHERE!)
+    // Dec 14 review: "designer" returned 401 jobs, mostly with the word only in
+    // the description. A short search (up to 3 words) matches the title, the
+    // stored role, the category or the company only; description text counts
+    // from 4 words up. search_document weights the title "A" (migration
+    // 20261215010000), so 'word:A' matches title words only.
+    const titleOnly = prepared.tokens.length <= SHORT_QUERY_MAX_WORDS;
     const indexBranches: string[] = [
       `lower(e.title_normalized) ilike ${pLike}`,
       `lower(j.title_original) ilike ${pOrigLike}`,
-      `e.search_document @@ websearch_to_tsquery('simple', ${pTs})`,
-      `exists (select 1 from public.job_departments jd where jd.job_id = j.id and lower(jd.normalized_name) ilike ${pLike})`,
     ];
+    // Pushed only when used: an unused $n makes Postgres reject the query.
+    const pTs = titleOnly ? null : push(prepared.tsQueryText);
+    if (!titleOnly) {
+      indexBranches.push(
+        `e.search_document @@ websearch_to_tsquery('simple', ${pTs})`,
+        `exists (select 1 from public.job_departments jd where jd.job_id = j.id and lower(jd.normalized_name) ilike ${pLike})`,
+      );
+    }
     if (pVarTs) {
       indexBranches.push(
         `e.search_document @@ to_tsquery('simple', ${pVarTs})`,
@@ -375,8 +392,15 @@ export async function searchPublicJobs(
       ...(filters.adjacent ? scope.adjacent.map((role) => role.id) : []),
     ];
     whereClauses.push(storedRoleCondition("j", push(ids)));
+    const chosen = (
+      await pool.query(
+        `select id, name from public.job_roles where id = any($1::text[]) order by name`,
+        [filters.roles],
+      )
+    ).rows.map((row) => ({ id: String(row.id), name: String(row.name) }));
     roleScope = {
       roles: scope.same,
+      chosen,
       adjacent: scope.adjacent,
       adjacent_included: Boolean(filters.adjacent),
     };
@@ -508,6 +532,56 @@ export async function searchPublicJobs(
   `;
   const whereSql = `where ${whereClauses.join(" and ")}`;
 
+  return {
+    prepared,
+    values,
+    push,
+    whereClauses,
+    baseFrom,
+    whereSql,
+    searchSqlRefs,
+    exactRoleIds,
+    aliasExactRoleIds,
+    aliasLikeRoleIds,
+    exactCompIds,
+    roleScope,
+  };
+}
+
+/** Jobs matching these filters: the same query the results page counts. */
+export async function countPublicJobs(
+  pool: Pool,
+  filters: CustomerSearchFilters,
+): Promise<number> {
+  const { baseFrom, whereSql, values } = await buildSearchWhere(pool, filters);
+  const result = await pool.query(
+    `select count(*)::int as total ${baseFrom} ${whereSql}`,
+    values,
+  );
+  return Number(result.rows[0]?.total ?? 0);
+}
+
+export async function searchPublicJobs(
+  pool: Pool,
+  filters: CustomerSearchFilters,
+  options?: { userId?: string | null; logAnalytics?: boolean },
+): Promise<CustomerFeedResponse> {
+  const cursor = decodeCursor(filters.cursor, filters.sort);
+  const {
+    prepared,
+    values,
+    push,
+    whereClauses,
+    baseFrom,
+    whereSql,
+    searchSqlRefs,
+    exactRoleIds,
+    aliasExactRoleIds,
+    aliasLikeRoleIds,
+    exactCompIds,
+    roleScope,
+  } = await buildSearchWhere(pool, filters);
+
   let total = 0;
   if (whereClauses.length === 1) {
     const cachedTotal =
@@ -534,7 +608,8 @@ export async function searchPublicJobs(
 
   let relevanceExpr = "0::numeric";
   if (filters.sort === "relevance" && prepared && searchSqlRefs) {
-    const { pExp, pLike, pOrigLike, pTs, fuzzyCond } = searchSqlRefs;
+    const { pExp, pLike, pOrigLike, fuzzyCond } = searchSqlRefs;
+    const pTs = searchSqlRefs.pTs ?? push(prepared.tsQueryText);
     const pNorm = push(prepared.normalized);
 
     const tokenTitleConds: string[] = [];
@@ -833,9 +908,51 @@ export async function searchPublicJobs(
   };
 }
 
+/**
+ * Filter options with counts. With a role (the chosen or preferred role on
+ * Explore), the location counts are for that role's jobs only, so "Spain (12)"
+ * means 12 jobs you would actually see (Dec 14 review).
+ */
 export async function getPublicFilterFacets(
   pool: Pool,
+  scope?: { roles: string[]; adjacent: boolean },
 ): Promise<CustomerFilterFacets> {
+  const base = await getAllJobFacets(pool);
+  if (!scope?.roles.length) return base;
+  const key = `facets:roles:${[...scope.roles].sort().join(",")}:${scope.adjacent ? 1 : 0}`;
+  const cached = getPublicDiscoveryCache<CustomerFilterFacets>(key);
+  if (cached) return cached;
+  const roleScope = await resolveRoleScope(pool, scope.roles);
+  const ids = [
+    ...roleScope.same,
+    ...(scope.adjacent ? roleScope.adjacent.map((role) => role.id) : []),
+  ];
+  const countriesRes = await pool.query(
+    `select l.country_code as value, count(distinct j.id)::int as count
+       from public.jobs j
+       join public.companies c on c.id = j.company_id
+       join public.job_effective_values e on e.job_id = j.id
+       join public.job_effective_locations l on l.job_id = j.id and l.country_code is not null
+      where ${CUSTOMER_ELIGIBLE_SQL}
+        and ${storedRoleCondition("j", "$1")}
+      group by l.country_code
+      order by count desc, l.country_code asc
+      limit 50`,
+    [ids],
+  );
+  const facets: CustomerFilterFacets = {
+    ...base,
+    countries: countriesRes.rows.map((row) => ({
+      value: String(row.value),
+      label: countryNameFromCode(String(row.value)),
+      count: Number(row.count),
+    })),
+  };
+  setPublicDiscoveryCache(key, facets);
+  return facets;
+}
+
+async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
   const cached = getPublicDiscoveryCache<CustomerFilterFacets>("facets");
   if (cached) return cached;
 
@@ -1083,9 +1200,10 @@ export async function getPublicFilterFacets(
 export async function getPublicSuggestions(
   pool: Pool,
   rawQuery: string,
+  context?: CustomerSearchFilters,
 ): Promise<CustomerSuggestion[]> {
   const q = rawQuery.replace(/\s+/g, " ").trim();
-  const cacheKey = `suggestions:${q.toLowerCase()}`;
+  const cacheKey = `suggestions:${q.toLowerCase()}:${context ? buildContextKey(context) : ""}`;
   const cached = getPublicDiscoveryCache<CustomerSuggestion[]>(cacheKey);
   if (cached) return cached;
 
@@ -1221,6 +1339,74 @@ export async function getPublicSuggestions(
   }
 
   const bounded = suggestions.slice(0, 10);
+  // Dec 14 review: "Product Designer · 68 open" but 70 shown after the pick.
+  // Each count is now the results page's own count for the page you land on:
+  // the current filters (date window, remote, country…) plus the suggestion.
+  if (context) {
+    const counts = await Promise.all(
+      bounded.map((suggestion) =>
+        countPublicJobs(pool, applySuggestionToFilters(context, suggestion)),
+      ),
+    );
+    bounded.forEach((suggestion, index) => {
+      const cnt = counts[index];
+      suggestion.job_count = cnt;
+      if (suggestion.type === "role")
+        suggestion.meta = `${suggestion.meta?.split(" · ")[0] ?? "Role"} · ${cnt > 0 ? `${cnt} open` : "No open jobs"}`;
+      else if (suggestion.type === "alias")
+        suggestion.meta = cnt > 0 ? `${cnt} open` : "No open jobs";
+      else if (suggestion.type === "company")
+        suggestion.meta = `Company · ${cnt} open`;
+      else if (suggestion.type === "location")
+        suggestion.meta = `Location · ${cnt} open`;
+    });
+  }
   setPublicDiscoveryCache(cacheKey, bounded);
   return bounded;
+}
+
+function buildContextKey(filters: CustomerSearchFilters): string {
+  return JSON.stringify([
+    filters.roles,
+    filters.categories,
+    filters.countries,
+    filters.regions,
+    filters.cities,
+    filters.workplaces,
+    filters.employments,
+    filters.seniorities,
+    filters.companies,
+    filters.discovered,
+    filters.adjacent ?? false,
+    filters.salaryMin,
+    filters.salaryCurrency,
+    filters.salaryPeriod,
+  ]);
+}
+
+/** The filters Explore shows after picking this suggestion in the header. */
+export function applySuggestionToFilters(
+  context: CustomerSearchFilters,
+  suggestion: CustomerSuggestion,
+): CustomerSearchFilters {
+  const next: CustomerSearchFilters = { ...context, q: "", cursor: null };
+  const add = (list: string[], value: string) =>
+    list.includes(value) ? list : [...list, value];
+  switch (suggestion.filter_key) {
+    case "role":
+      next.roles = add(context.roles, suggestion.value);
+      break;
+    case "company":
+      next.companies = add(context.companies, suggestion.value);
+      break;
+    case "city":
+      next.cities = add(context.cities, suggestion.value);
+      break;
+    case "country":
+      next.countries = add(context.countries, suggestion.value);
+      break;
+    default:
+      next.q = suggestion.value;
+  }
+  return next;
 }

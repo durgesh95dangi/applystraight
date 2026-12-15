@@ -7,7 +7,10 @@ import {
   validateCompanyDirectoryParams,
   validateJobReportInput,
 } from "../../src/shared/customer-completion.ts";
-import { parseCustomerSearchParams } from "../../src/shared/jobs-discovery.ts";
+import {
+  EXPLORE_DEFAULT_WINDOW,
+  parseCustomerSearchParams,
+} from "../../src/shared/jobs-discovery.ts";
 import {
   getPublicCompanyProfile,
   listPublicCompanies,
@@ -23,6 +26,8 @@ import {
   getPublicSuggestions,
   searchPublicJobs,
 } from "./search.ts";
+
+const ROLE_ID_RE = /^[a-z0-9][a-z0-9_.:-]{0,119}$/i;
 
 export function createPublicJobsService(
   pool: Pool,
@@ -190,13 +195,31 @@ export function createPublicJobsService(
             "Suggestion query must be 120 characters or fewer.",
           );
         }
+        // The rest of the query string is the page's current filters, so each
+        // count matches the results shown after the pick (Dec 14 review).
+        const contextParams = new URLSearchParams(params);
+        for (const key of ["q", "cursor", "sort", "limit", "welcome"])
+          contextParams.delete(key);
+        const context = parseCustomerSearchParams(contextParams);
+        if (!contextParams.has("discovered"))
+          context.discovered = EXPLORE_DEFAULT_WINDOW;
         return Response.json({
-          suggestions: await getPublicSuggestions(pool, q),
+          suggestions: await getPublicSuggestions(pool, q, context),
         });
       }
 
       if (path === "/api/jobs/filters") {
-        return Response.json(await getPublicFilterFacets(pool));
+        const roles = (params.get("role") ?? "")
+          .split(",")
+          .map((value) => value.trim())
+          .filter((value) => ROLE_ID_RE.test(value))
+          .slice(0, 20);
+        return Response.json(
+          await getPublicFilterFacets(pool, {
+            roles,
+            adjacent: params.get("adjacent") === "1",
+          }),
+        );
       }
 
       const jobDetailMatch = /^\/api\/jobs\/([^/]+)$/.exec(path);

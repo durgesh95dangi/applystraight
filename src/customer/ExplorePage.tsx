@@ -30,6 +30,7 @@ import {
 import { useCustomerSession } from "@/lib/customer/session";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { track } from "@/lib/onboarding-analytics";
+import { cn } from "@/lib/utils";
 import {
   buildSearchQueryString,
   parseCustomerSearchParams,
@@ -40,6 +41,7 @@ import {
   type CustomerSortOption,
   type DiscoveredWindow,
   type DiscoveryWorkplaceFilter,
+  EXPLORE_DEFAULT_WINDOW,
 } from "../shared/jobs-discovery";
 
 const DISCOVERED_WINDOW_LABELS: { value: DiscoveredWindow; label: string }[] = [
@@ -51,7 +53,7 @@ const DISCOVERED_WINDOW_LABELS: { value: DiscoveredWindow; label: string }[] = [
   { value: "any", label: "Any date" },
 ];
 
-const DEFAULT_WINDOW: DiscoveredWindow = "7d";
+const DEFAULT_WINDOW: DiscoveredWindow = EXPLORE_DEFAULT_WINDOW;
 
 function createEmptyFilters(): CustomerSearchFilters {
   return {
@@ -116,10 +118,13 @@ function toUrlParams(filters: CustomerSearchFilters): URLSearchParams {
 function ExploreFilterBar({
   filters,
   facets,
+  roleFilterCount,
   onChange,
 }: {
   filters: CustomerSearchFilters;
   facets: CustomerFilterFacets | null;
+  /** Roles picked from search or a link (not the saved preference). */
+  roleFilterCount: number;
   onChange: (next: CustomerSearchFilters) => void;
 }) {
   const set = (patch: Partial<CustomerSearchFilters>) =>
@@ -129,7 +134,9 @@ function ExploreFilterBar({
   const menu = "w-72 max-w-full";
   const remoteOnly =
     filters.workplaces.length === 1 && filters.workplaces[0] === "remote";
+  // The role picked from search counts too, so the badge matches the chips.
   const hiddenCount =
+    roleFilterCount +
     filters.countries.length +
     filters.employments.length +
     (filters.discovered !== DEFAULT_WINDOW ? 1 : 0);
@@ -175,6 +182,7 @@ function ExploreFilterBar({
               selected={filters.countries}
               searchable
               searchPlaceholder="Search countries…"
+              closeOnSelect
               onClear={() => set({ countries: [] })}
               onToggle={(value) =>
                 set({ countries: toggleStringValue(filters.countries, value) })
@@ -226,6 +234,7 @@ function ExploreFilterBar({
               className="w-full"
               onClick={() =>
                 set({
+                  roles: [],
                   countries: [],
                   employments: [],
                   discovered: DEFAULT_WINDOW,
@@ -439,18 +448,29 @@ export function ExplorePage() {
     setSearchParams(new URLSearchParams(), { replace: true });
   }
 
-  // Load dynamic filter facets once and on explicit retries
+  // Filter options. Location counts follow the role being shown (picked or
+  // from preferences), so a country's number matches what you would see.
+  const roleKey = filters.roles.join(",");
+  const adjacentOn = Boolean(filters.adjacent);
   useEffect(() => {
     const controller = new AbortController();
-    fetchJobFilterFacets(controller.signal)
+    fetchJobFilterFacets(controller.signal, {
+      roles: roleKey ? roleKey.split(",") : [],
+      adjacent: adjacentOn,
+    })
       .then((res) => setFacets(res))
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
       });
     return () => controller.abort();
-  }, [reloadNonce]);
+  }, [reloadNonce, roleKey, adjacentOn]);
 
-  // Execute live PostgreSQL job search whenever URL parameters change
+  // Search again when the filters really change (queryKey), not when the
+  // session finishes loading and rebuilds an equal filters object: that
+  // re-run made results flash back to placeholders and draw twice (Dec 14
+  // review, mobile with ?q=).
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
   useEffect(() => {
     if (paramError) {
       setLoading(false);
@@ -462,7 +482,7 @@ export function ExplorePage() {
     setLoading(true);
     setError(null);
 
-    fetchPublicJobs(filters, controller.signal)
+    fetchPublicJobs(filtersRef.current, controller.signal)
       .then((res) => {
         setFeed(res);
         setItems(res.items);
@@ -480,7 +500,7 @@ export function ExplorePage() {
       });
 
     return () => controller.abort();
-  }, [queryKey, filters, paramError, reloadNonce]);
+  }, [queryKey, paramError, reloadNonce]);
 
   // Preserve scroll position when returning to Explore from a job detail page
   useEffect(() => {
@@ -552,6 +572,23 @@ export function ExplorePage() {
   const activeFilterCount = countActiveFilters(urlFilters);
 
   const activeChips: { key: string; label: string; remove: () => void }[] = [];
+  // A role picked from the search suggestions gets a chip like other filters.
+  const roleLabelById = new Map([
+    ...(facets?.roles ?? []).map((r) => [r.value, r.label] as const),
+    ...(feed?.role_scope?.chosen ?? []).map((r) => [r.id, r.name] as const),
+  ]);
+  for (const role of urlFilters.roles) {
+    activeChips.push({
+      key: `role:${role}`,
+      label: `Role: ${roleLabelById.get(role) ?? "Selected role"}`,
+      remove: () =>
+        commitFilters({
+          ...urlFilters,
+          roles: urlFilters.roles.filter((x) => x !== role),
+          cursor: null,
+        }),
+    });
+  }
   if (filters.q) {
     activeChips.push({
       key: "q",
@@ -707,6 +744,7 @@ export function ExplorePage() {
           <ExploreFilterBar
             filters={filters}
             facets={facets}
+            roleFilterCount={urlFilters.roles.length}
             onChange={commitFilters}
           />
         </div>
@@ -861,7 +899,7 @@ export function ExplorePage() {
               ) : undefined
             }
           />
-        ) : loading ? (
+        ) : loading && items.length === 0 ? (
           <LoadingSkeleton rows={4} />
         ) : items.length === 0 ? (
           <EmptyState
@@ -891,7 +929,13 @@ export function ExplorePage() {
           />
         ) : (
           <>
-            <div className="grid min-w-0 grid-cols-1 gap-3">
+            <div
+              className={cn(
+                "grid min-w-0 grid-cols-1 gap-3 transition-opacity",
+                loading && "opacity-60",
+              )}
+              aria-busy={loading || undefined}
+            >
               {(hasMatches
                 ? items.filter(
                     (job) => !personal.some((match) => match.id === job.id),

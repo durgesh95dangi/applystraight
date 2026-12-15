@@ -162,6 +162,7 @@ export function MultiSelectField({
   contentClassName,
   searchable = false,
   searchPlaceholder = "Filter options…",
+  closeOnSelect = false,
   "aria-label": ariaLabel,
 }: {
   allLabel?: string;
@@ -177,9 +178,16 @@ export function MultiSelectField({
   contentClassName?: string;
   searchable?: boolean;
   searchPlaceholder?: string;
+  /** Close the list after a pick (one choice at a time, e.g. a country). */
+  closeOnSelect?: boolean;
   "aria-label"?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  const afterPick = () => {
+    if (!closeOnSelect) return;
+    setOpen(false);
+    setSearch("");
+  };
   const [search, setSearch] = React.useState("");
 
   const visibleOptions = searchable
@@ -245,7 +253,10 @@ export function MultiSelectField({
                 <Label className="flex min-h-9 cursor-pointer flex-row items-center gap-2 rounded-md px-2 py-1.5 text-sm font-normal text-popover-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
                   <Checkbox
                     checked={selected.length === 0}
-                    onCheckedChange={() => onClear()}
+                    onCheckedChange={() => {
+                      onClear();
+                      afterPick();
+                    }}
                   />
                   <span className="truncate">{allLabel}</span>
                 </Label>
@@ -263,7 +274,10 @@ export function MultiSelectField({
                     <Checkbox
                       disabled={opt.disabled}
                       checked={isChecked}
-                      onCheckedChange={() => onToggle(opt.value)}
+                      onCheckedChange={() => {
+                        onToggle(opt.value);
+                        afterPick();
+                      }}
                     />
                     <span className="truncate">{opt.label}</span>
                   </span>

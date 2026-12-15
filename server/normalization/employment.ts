@@ -28,6 +28,32 @@ export function normalizeEmploymentType(
     conflict: result.conflict || contract.conflict,
   };
 }
+const TITLE_REMOTE =
+  /(?:^|[\s([{\-–—,/|:])(?:100\s*%\s*|fully\s+|full\s+|all\s+)?remote\b/i;
+const TITLE_NOT_REMOTE =
+  /\b(?:non|not|no)[\s-]+remote\b|\bremote[\s-]+(?:option|options|possible|eligible|friendly)\b|\bhybrid\b|\bon[\s-]?site\b|\bremote[\s-]+(?:sensing|monitoring|patient|pilot|piloted|operated|control|access|surgery|desktop)\b/i;
+const DESCRIPTION_REMOTE =
+  /\b(?:100\s*%\s*remote|this\s+(?:position|role|job|opportunity)\s+(?:is|will\s+be)\s+(?:100\s*%\s+|fully\s+)?remote)\b/i;
+const DESCRIPTION_NOT_REMOTE =
+  /\b(?:not\s+(?:a\s+)?remote|non[\s-]remote|remote\s+work\s+is\s+not\s+(?:permitted|allowed)|no\s+remote\s+work)\b/i;
+
+/** A clear "this job is remote" statement in the title or description. */
+export function remoteStatement(
+  title: string | null | undefined,
+  description: string,
+): { source: string; evidence: string } | null {
+  const t = title ?? "";
+  if (TITLE_REMOTE.test(t) && !TITLE_NOT_REMOTE.test(t))
+    return { source: "title", evidence: t };
+  if (
+    DESCRIPTION_REMOTE.test(description) &&
+    !DESCRIPTION_NOT_REMOTE.test(description)
+  ) {
+    const match = description.match(DESCRIPTION_REMOTE);
+    return { source: "explicit description", evidence: match?.[0] ?? "remote" };
+  }
+  return null;
+}
 export function normalizeWorkplaceType(
   input: NormalizationInput,
   description: string,
@@ -84,6 +110,20 @@ export function normalizeWorkplaceType(
     !first || conflicts || negative
       ? "unknown"
       : (first.rule!.normalized_output.value as Workplace);
+  // Dec 14 site review: "Staff Product Designer (100% Remote within Spain)"
+  // came through as Hybrid because Ashby's own field said Hybrid. A clear
+  // remote statement in the title, or "100% remote" / "this role is remote" in
+  // the description, wins over the source field when they disagree and fills
+  // a blank workplace. Generic mentions of "remote" in a description do not.
+  const textRemote = remoteStatement(input.title, description);
+  if (textRemote && value !== "remote")
+    return {
+      value: "remote" as Workplace,
+      ids: [],
+      evidence: textRemote.evidence,
+      source: textRemote.source,
+      conflict: false,
+    };
   return {
     value,
     ids: first?.rule ? [first.rule.id] : [],

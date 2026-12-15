@@ -60,13 +60,10 @@ export function CompanyCard({
         </CardHeader>
 
         <CardContent className="space-y-3 px-5">
-          {company.description ? (
+          {/* No description: leave it empty rather than show a domain. */}
+          {company.description && (
             <p className="line-clamp-3 text-sm text-muted-foreground">
               {company.description}
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {company.website_domain}
             </p>
           )}
         </CardContent>

@@ -221,7 +221,7 @@ test("questions first, then email code sign-up, then first results, with every f
   await page.goto("/onboarding/role");
   await expect(page).toHaveURL(/\/explore$/);
   await forYou
-    .getByRole("link", { name: new RegExp(`Apply for ${jobTitle}`) })
+    .getByRole("link", { name: new RegExp(`View job: ${jobTitle}`) })
     .click();
 
   // Funnel events: each once, in order, with the right properties, joined

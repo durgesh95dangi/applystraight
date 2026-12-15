@@ -768,6 +768,10 @@ export default function App() {
   const isAuthPage =
     pathname.startsWith("/auth/") ||
     pathname === "/login" ||
+    // Dec 14 review: these showed the older app header above the shared
+    // sign-in card; now they look like /login.
+    pathname === "/login/password" ||
+    pathname === "/set-password" ||
     pathname === "/signup" ||
     pathname === "/verify" ||
     pathname === "/forgot-password" ||

@@ -97,7 +97,13 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setSuggestionsLoading(true);
-      fetchJobSuggestions(trimmed, controller.signal)
+      fetchJobSuggestions(
+        trimmed,
+        controller.signal,
+        location.pathname === "/explore"
+          ? new URLSearchParams(location.search)
+          : undefined,
+      )
         .then((result) => setSuggestions(result.suggestions))
         .catch((error) => {
           if (error instanceof DOMException && error.name === "AbortError")
@@ -112,7 +118,7 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [focused, query]);
+  }, [focused, query, location.pathname, location.search]);
 
   useEffect(() => {
     if (!focused) return;
@@ -127,6 +133,38 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
     document.addEventListener("mousedown", handlePointerDown);
     return () => document.removeEventListener("mousedown", handlePointerDown);
   }, [focused]);
+
+  // Dec 14 review: the list stayed open after Enter or a pick and covered the
+  // filter chips and "Clear all filters". Close it and leave the box.
+  function closeSuggestions() {
+    setFocused(false);
+    setSuggestions([]);
+    setSuggestionsLoading(false);
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && searchBoxRef.current?.contains(active))
+      active.blur();
+  }
+
+  function submitQuery() {
+    const normalized = query.replace(/\s+/g, " ").trim();
+    pendingInputRef.current = false;
+    closeSuggestions();
+    if (location.pathname === "/explore" && normalized === currentQuery) return;
+    const params =
+      location.pathname === "/explore"
+        ? new URLSearchParams(location.search)
+        : new URLSearchParams();
+    if (normalized) params.set("q", normalized);
+    else params.delete("q");
+    params.delete("cursor");
+    navigate(
+      {
+        pathname: "/explore",
+        search: params.size > 0 ? `?${params.toString()}` : "",
+      },
+      { replace: location.pathname === "/explore" },
+    );
+  }
 
   function applySuggestion(suggestion: CustomerSuggestion) {
     const params =
@@ -148,6 +186,7 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
     setFocused(false);
     setQuery(filterKey === "q" ? suggestion.value : "");
     setSuggestions([]);
+    closeSuggestions();
     navigate(
       {
         pathname: "/explore",
@@ -168,6 +207,12 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
           event.preventDefault();
           setFocused(false);
         }
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          // Buttons (a suggestion, the clear button) handle their own Enter.
+          if (!(event.target instanceof HTMLInputElement)) return;
+          event.preventDefault();
+          submitQuery();
+        }
       }}
       className={cn("relative min-w-0", className)}
     >
@@ -182,6 +227,7 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
         value={query}
         onValueChange={(value) => {
           pendingInputRef.current = true;
+          setFocused(true);
           setQuery(value.slice(0, 120));
         }}
         placeholder="Search jobs, companies, or skills…"
@@ -364,13 +410,17 @@ export function CustomerLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="customer-shell min-h-screen bg-background text-foreground">
+    // Column layout: on a short page the footer sits at the bottom of the
+    // window, with no grey band under it (Dec 14 review).
+    <div className="customer-shell flex min-h-screen flex-col bg-background text-foreground">
       <CustomerHeader
         session={session}
         onSignOut={onSignOut}
         showSearch={!hideNavigation}
       />
-      <main className={cn("min-w-0", hideNavigation ? "pb-10" : "pb-12")}>
+      <main
+        className={cn("min-w-0 flex-1", hideNavigation ? "pb-10" : "pb-12")}
+      >
         {children}
       </main>
       <CustomerFooter />

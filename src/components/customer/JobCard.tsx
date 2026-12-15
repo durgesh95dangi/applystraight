@@ -84,7 +84,7 @@ export function JobCard({
       >
         <Avatar name={job.company_name} src={job.company_logo_url} />
         <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="truncate text-base leading-snug font-semibold">
+          <h3 className="line-clamp-2 text-base leading-snug font-semibold break-words">
             <Link
               to={jobPath}
               onClick={showDetails}
@@ -153,9 +153,10 @@ export function JobCard({
               showDetails(event);
             }}
             aria-haspopup={openDetails ? "dialog" : undefined}
-            aria-label={`Apply for ${job.title} at ${job.company_name}: view job details`}
+            aria-label={`View job: ${job.title} at ${job.company_name}`}
           >
-            Apply
+            {/* Opens our job page; "Apply directly" there goes to the company. */}
+            View job
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>
@@ -230,11 +231,12 @@ function JobMeta({
   ].filter((part): part is string => Boolean(part));
   if (!parts.length && !date) return null;
   return (
-    <p className="flex min-w-0 items-center gap-2 text-sm whitespace-nowrap text-muted-foreground">
+    // Wraps on narrow screens instead of cutting the place off with "…".
+    <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
       {parts.length > 0 && (
-        <span className="inline-flex min-w-0 items-center gap-1">
-          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">{parts.join(" · ")}</span>
+        <span className="inline-flex min-w-0 items-start gap-1">
+          <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">{parts.join(" · ")}</span>
         </span>
       )}
       {date && (
@@ -295,7 +297,7 @@ function GuestJobCard({
           <Lock className="size-4" />
         </span>
         <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="truncate text-base leading-snug font-semibold">
+          <h3 className="line-clamp-2 text-base leading-snug font-semibold break-words">
             <Link
               to={signupHref}
               className="relative rounded-sm hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"

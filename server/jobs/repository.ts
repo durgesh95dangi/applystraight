@@ -22,6 +22,7 @@ import {
 } from "./content.ts";
 import type { RunContext } from "./runs.ts";
 import { refreshEffectiveJobs } from "./effective.ts";
+import { linkExactDuplicates } from "./dedupe.ts";
 type Counts = {
   excluded_records: number;
   role_review_exclusions: number;
@@ -90,6 +91,7 @@ export const sourceColumns = [
   "locations_hash",
   "departments_hash",
   "salary_hash",
+  "dedupe_key",
   "last_ingestion_run_id",
 ];
 const identity = new Set([
@@ -116,6 +118,7 @@ const normalizationMetadata = new Set([
   "missing_fields",
   "invalid_fields",
   "data_quality_score",
+  "dedupe_key",
 ]);
 const changed =
     "jobs.source_content_hash is distinct from excluded.source_content_hash",
@@ -490,6 +493,13 @@ export function createJobRepository(pool: Pool) {
             description: row.job.description_text,
           })),
           policy.roleRules,
+        );
+        // Same company + title + places as an older open job: link it to that
+        // job instead of showing it twice (no data is deleted).
+        await linkExactDuplicates(
+          client,
+          prepared.map((row) => row.id),
+          context.sync ? "sync_dedupe" : "admin",
         );
         if (context.sync) {
           const outcomes = prepared.map((row) => ({

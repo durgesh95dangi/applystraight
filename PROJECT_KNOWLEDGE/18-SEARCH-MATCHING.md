@@ -46,3 +46,7 @@ Whole role families and job categories are no longer used for "Jobs for you" (fo
 ## Stored role filter (13 December 2026)
 
 Role filters on `/explore` (`server/customer/search.ts`) and "Jobs for you" (`server/customer/matching.ts`) now use only the stored role in `job_role_tags`, never the raw title, `job_role_mappings` secondary roles or automatic related roles. A chosen role covers its role group (Product Designer = Product, UI/UX, UX, UI, Interaction Designer). Adjacent roles are added only with `adjacent=1` (the "Also show … jobs" switch). Signed-in users' "All jobs" view defaults to their preferred roles. Custom role text is mapped to a role through the same rules; unknown text matches nothing. See [ROLE-RULES](ROLE-RULES.md).
+
+## Short searches match titles (15 December 2026)
+
+A search of up to 3 words matches the job title (`title_normalized`, `title_original`, or title words via `search_document @@ 'word:A'`), the stored role, the category or the company. Description text is searched from 4 words up. `job_effective_values.search_document` weights the title `A` and the description `C` (migration `20261215010000`). Reason: "designer" returned 401 jobs, mostly non-design roles mentioning designers in the description. Suggestion counts come from `countPublicJobs`, the same query the results page counts, with the current Explore filters applied. `/api/jobs/filters?role=` gives role-scoped country counts. Customer lists only include jobs whose stored role is an enabled role.

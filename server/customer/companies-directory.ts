@@ -8,6 +8,11 @@ import type {
 } from "../../src/shared/customer-completion.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
 import { CUSTOMER_ELIGIBLE_SQL, validateSafeApplyUrl } from "./eligibility.ts";
+import {
+  companyDisplayDescription,
+  companyDisplayName,
+  companyWebsite,
+} from "../../src/shared/company-display.ts";
 
 type CompanyCursor = {
   v: 1;
@@ -54,12 +59,14 @@ function decodeCompanyCursor(
 function toDirectoryItem(
   row: Record<string, any>,
 ): CustomerCompanyDirectoryItem {
-  const safeWebsite =
-    validateSafeApplyUrl(row.website_url) ??
-    `https://${String(row.website_domain)}`;
+  // Dec 14 review: website from the careers page domain, never a name match;
+  // name never a web address; HTML codes decoded; no domain as description.
+  const safeWebsite = validateSafeApplyUrl(
+    companyWebsite(row.website_url, row.careers_url),
+  );
   return {
     id: String(row.id),
-    name: String(row.name),
+    name: companyDisplayName(String(row.name), String(row.website_domain)),
     slug: String(row.slug),
     website_domain: String(row.website_domain),
     website_url: safeWebsite,
@@ -74,7 +81,7 @@ function toDirectoryItem(
       typeof row.headquarters_country === "string"
         ? row.headquarters_country
         : null,
-    description: typeof row.description === "string" ? row.description : null,
+    description: companyDisplayDescription(row.description, row.website_domain),
     active_job_count: Number(row.active_job_count ?? 0),
   };
 }

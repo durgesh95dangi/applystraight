@@ -5,6 +5,7 @@ import type {
   NormalizedJob,
 } from "../../src/shared/normalization.ts";
 import { validateTimestamp } from "../normalization/values.ts";
+import { dedupeKey } from "./dedupe.ts";
 const sourceFields = [
   "source_internal_job_id",
   "requisition_id",
@@ -99,6 +100,8 @@ export function hashes(source: NormalizationInput, job: NormalizedJob) {
     source_content_hash: digest(original),
     normalized_content_hash: digest(business),
     locations_hash: digest(job.locations),
+    // Same opening under another source id (see server/jobs/dedupe.ts).
+    dedupe_key: dedupeKey(job),
     departments_hash: digest({
       departments_original: job.departments_original,
       departments_normalized: job.departments_normalized,

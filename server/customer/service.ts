@@ -316,7 +316,7 @@ export function createCustomerService(
           profile: full.profile,
           account_deletion_supported: false,
           account_deletion_reason:
-            "Self-service account deletion is awaiting retention policy approval. Contact support or sign out to end active sessions.",
+            "To delete your account, contact support from your account email. We will delete it and confirm by email.",
         });
       }
 

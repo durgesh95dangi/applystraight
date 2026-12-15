@@ -35,6 +35,7 @@ import {
 import { customerRequest } from "@/lib/customer/api";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
+import { BUSINESS } from "./LegalPages";
 import {
   customerEmploymentLabels,
   customerEmploymentTypes,
@@ -72,7 +73,6 @@ export function ProfileOverviewPage() {
     noindex: true,
   });
 
-  const navigate = useNavigate();
   const { data, signOut } = useCustomerSession();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -92,7 +92,7 @@ export function ProfileOverviewPage() {
     setSigningOut(true);
     try {
       await signOut();
-      navigate("/login", { replace: true });
+      // signOut() moves to the home page itself.
     } finally {
       setSigningOut(false);
     }
@@ -101,7 +101,6 @@ export function ProfileOverviewPage() {
   return (
     <CustomerPageContainer className="space-y-6">
       <PageHeader
-        eyebrow="Customer Account"
         title={displayName}
         description={profile.email}
         actions={
@@ -705,9 +704,7 @@ export function PreferencesEditPage() {
         <Alert variant="success" role="status">
           <CheckCircle2 aria-hidden="true" />
           <AlertTitle>Preferences updated</AlertTitle>
-          <AlertDescription>
-            Your saved preferences are updated in PostgreSQL.
-          </AlertDescription>
+          <AlertDescription>Your preferences are saved.</AlertDescription>
         </Alert>
       )}
       {error && (
@@ -902,28 +899,14 @@ export function AccountSettingsPage() {
     noindex: true,
   });
 
-  const navigate = useNavigate();
   const { data, signOut } = useCustomerSession();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   // null until known; false for code/Google accounts with no password yet.
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
-  const [deletionNotice, setDeletionNotice] = useState(
-    "Self-service account deletion awaits formal retention-policy approval in a future milestone. Signing out immediately closes your active session.",
-  );
 
   useEffect(() => {
     let active = true;
-    void customerRequest<{
-      account_deletion_supported: boolean;
-      account_deletion_reason: string;
-    }>("/api/customer/account")
-      .then((res) => {
-        if (active && res.account_deletion_reason) {
-          setDeletionNotice(res.account_deletion_reason);
-        }
-      })
-      .catch(() => {});
     void customerRequest<{ has_password: boolean }>("/api/customer/password")
       .then((res) => {
         if (active) setHasPassword(res.has_password);
@@ -940,7 +923,7 @@ export function AccountSettingsPage() {
     setSigningOut(true);
     try {
       await signOut();
-      navigate("/login", { replace: true });
+      // signOut() moves to the home page itself.
     } finally {
       setSigningOut(false);
     }
@@ -1031,9 +1014,20 @@ export function AccountSettingsPage() {
               Sign out
             </Button>
           </div>
+          {/* Dec 14 review: plain wording and a working support link until
+              self-service deletion is built. */}
           <Alert variant="info">
-            <AlertTitle>Self-service account deletion</AlertTitle>
-            <AlertDescription>{deletionNotice}</AlertDescription>
+            <AlertTitle>Delete your account</AlertTitle>
+            <AlertDescription>
+              To delete your account, your preferences and your sign-in,{" "}
+              <a
+                className="text-link"
+                href={`mailto:${BUSINESS.contactEmail}?subject=${encodeURIComponent("Delete my ApplyStraight account")}`}
+              >
+                Contact support
+              </a>{" "}
+              from {data.profile.email}. We will delete it and confirm by email.
+            </AlertDescription>
           </Alert>
         </CardContent>
       </Card>

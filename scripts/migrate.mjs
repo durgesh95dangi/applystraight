@@ -130,6 +130,10 @@ export async function migrate(pool) {
       "workday_rippling_gem_greenhouse_eu_v1",
       "20261214020000_workday_rippling_gem_greenhouse_eu.sql",
     ]);
+    migrations.push([
+      "search_weights_dedupe_key_v1",
+      "20261215010000_search_weights_dedupe_key.sql",
+    ]);
     for (const [version, file] of migrations) {
       if (result.rows[0].history || version !== "better_auth_v1") {
         const applied = await client.query(

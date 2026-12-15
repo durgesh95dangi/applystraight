@@ -1,5 +1,6 @@
 import english from "i18n-iso-countries/langs/en.json" with { type: "json" };
 import { buildJobSlug } from "../../src/shared/customer-completion.ts";
+import { companyDisplayName } from "../../src/shared/company-display.ts";
 import type { CustomerJobCardItem } from "../../src/shared/jobs-discovery.ts";
 
 const ISO_COUNTRY_NAMES: Record<string, string> = Object.fromEntries(
@@ -20,6 +21,8 @@ export function countryNameFromCode(code: string): string {
  * Enforces: active company, active source job, published visibility, valid effective
  * publication state, valid HTTP(S) apply URL, zero open blocking issues,
  * not duplicate-suppressed, and not administratively blocked.
+ * Dec 14 review: the job's stored role (job_role_tags) must be one of the
+ * enabled roles, so jobs outside the role list (non-tech) are left out.
  */
 export const CUSTOMER_ELIGIBLE_SQL = `
   j.is_customer_eligible
@@ -31,6 +34,12 @@ export const CUSTOMER_ELIGIBLE_SQL = `
     where b.job_id = j.id
       and b.severity = 'blocking'
       and b.status = 'open'
+  )
+  and exists (
+    select 1
+    from public.job_role_tags rt
+    join public.job_roles jr on jr.id = rt.role_id and jr.is_enabled
+    where rt.job_id = j.id
   )
 `.trim();
 
@@ -125,7 +134,8 @@ export function mapRowToCustomerJobCard(
     ),
     title: String(row.title),
     company_id: String(row.company_id),
-    company_name: String(row.company_name),
+    // Never a web address or page title (Dec 14 review).
+    company_name: companyDisplayName(String(row.company_name), null),
     company_slug: String(row.company_slug),
     company_logo_url:
       typeof row.company_logo_url === "string" ? row.company_logo_url : null,

@@ -1,3 +1,9 @@
+import {
+  cleanCompanyText,
+  companyWebsite,
+  isNotACompanyName,
+} from "./company-display.ts";
+import { decodeHTML } from "entities";
 export const companySizes = [
   "1-10",
   "11-50",
@@ -262,7 +268,14 @@ export function validateCompany(
           "headquarters_country",
         ].includes(key)
       )
-        text = text.replace(/\s+/g, " ");
+        // Decode HTML codes such as "&#x2B;" from scraped sources (Dec 14 review).
+        text = cleanCompanyText(text);
+      else if (key === "description") text = decodeHTML(text).trim();
+      if (key === "name" && isNotACompanyName(text)) {
+        fields.name =
+          "Enter the company's name, not a web address or page title.";
+        continue;
+      }
       if (text.length > limits[key]) {
         fields[key] =
           `Use ${limits[key].toLocaleString()} characters or fewer.`;
@@ -277,6 +290,13 @@ export function validateCompany(
       }
     }
     Object.assign(data, { [key]: text });
+  }
+  // The website comes from the careers page domain when the careers page is on
+  // the company's own site, never from a name match (Dec 14 review).
+  if (data.website_url && data.careers_url) {
+    const fromCareers = companyWebsite(data.website_url, data.careers_url);
+    if (fromCareers && fromCareers !== data.website_url)
+      data.website_url = fromCareers;
   }
   if (
     partial &&

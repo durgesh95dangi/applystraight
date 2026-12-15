@@ -10,6 +10,11 @@ import {
   type JobReportReason,
 } from "../../src/shared/customer-completion.ts";
 import type { CustomerJobCardItem } from "../../src/shared/jobs-discovery.ts";
+import {
+  companyDisplayDescription,
+  companyDisplayName,
+  companyWebsite,
+} from "../../src/shared/company-display.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
 import {
   CUSTOMER_ELIGIBLE_SQL,
@@ -193,7 +198,7 @@ export async function getPublicJobDetail(
         slug: canonicalSlug,
         title: String(closed.title),
         company_id: String(closed.company_id),
-        company_name: String(closed.company_name),
+        company_name: companyDisplayName(String(closed.company_name), null),
         company_slug: String(closed.company_slug),
         company_logo_url:
           typeof closed.company_logo_url === "string"
@@ -310,9 +315,10 @@ export async function getPublicJobDetail(
     ),
   ]);
 
-  const companyWebsiteUrl =
-    validateSafeApplyUrl(row.company_website_url) ??
-    `https://${row.company_website_domain}`;
+  // Website from the careers page domain, not a name match (Dec 14 review).
+  const companyWebsiteUrl = validateSafeApplyUrl(
+    companyWebsite(row.company_website_url, row.company_careers_url),
+  );
   const detail: CustomerJobDetail = {
     ...baseCard,
     remote_label: formatRemoteLabel({
@@ -338,10 +344,10 @@ export async function getPublicJobDetail(
     company_website_url: companyWebsiteUrl,
     company_website_domain: String(row.company_website_domain),
     company_careers_url: validateSafeApplyUrl(row.company_careers_url),
-    company_description:
-      typeof row.company_description === "string"
-        ? row.company_description
-        : null,
+    company_description: companyDisplayDescription(
+      row.company_description,
+      row.company_website_domain,
+    ),
     company_industry:
       typeof row.company_industry === "string" ? row.company_industry : null,
     company_size:

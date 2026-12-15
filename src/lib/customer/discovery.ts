@@ -47,11 +47,18 @@ export function fetchRecentJobs(
   );
 }
 
+/**
+ * `context` is the current Explore address (filters), so each suggestion's
+ * count is the number of jobs shown after picking it.
+ */
 export function fetchJobSuggestions(
   q: string,
   signal?: AbortSignal,
+  context?: URLSearchParams,
 ): Promise<{ suggestions: CustomerSuggestion[] }> {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams(context);
+  for (const key of ["q", "cursor", "sort", "limit", "welcome"])
+    params.delete(key);
   if (q.trim()) params.set("q", q.trim());
   return customerRequest<{ suggestions: CustomerSuggestion[] }>(
     `/api/jobs/suggestions?${params.toString()}`,
@@ -59,12 +66,19 @@ export function fetchJobSuggestions(
   );
 }
 
+/** With roles, location counts are for those roles' jobs only. */
 export function fetchJobFilterFacets(
   signal?: AbortSignal,
+  scope?: { roles: string[]; adjacent?: boolean },
 ): Promise<CustomerFilterFacets> {
-  return customerRequest<CustomerFilterFacets>("/api/jobs/filters", {
-    signal,
-  });
+  const params = new URLSearchParams();
+  if (scope?.roles.length) params.set("role", scope.roles.join(","));
+  if (scope?.adjacent) params.set("adjacent", "1");
+  const qs = params.toString();
+  return customerRequest<CustomerFilterFacets>(
+    `/api/jobs/filters${qs ? `?${qs}` : ""}`,
+    { signal },
+  );
 }
 
 export function fetchRecommendedJobs(

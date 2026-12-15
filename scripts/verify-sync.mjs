@@ -414,6 +414,46 @@ try {
       repo.saveSettings(actor, { version: 1, concurrency: 100 }),
     );
     report.checks.push("unsafe settings rejected");
+    // Dec 14 review: the same opening posted twice on one board (two source
+    // ids, same title and places) is linked to the older copy, not shown twice.
+    {
+      const before = records;
+      records = [
+        ashbyPosting(41, "sync-dedupe", { title: "Software Engineer (m/f/d)" }),
+        ashbyPosting(42, "sync-dedupe", { title: "Software Engineer (m/w/d)" }),
+      ];
+      const db = await board("ashby", "sync-dedupe");
+      const dr = await run(db);
+      const rows = (
+        await owner.query(
+          "select id,duplicate_suppressed,canonical_job_id,is_customer_eligible from public.jobs where board_id=$1 order by first_seen_at,id",
+          [db.id],
+        )
+      ).rows;
+      const links = (
+        await owner.query(
+          "select review_status,detection_rule_version from public.job_duplicate_candidates where job_id=any($1::uuid[]) or candidate_job_id=any($1::uuid[])",
+          [rows.map((row) => row.id)],
+        )
+      ).rows;
+      check("same opening under two source ids is linked, not deleted", () => {
+        assert.equal(dr.status, "completed");
+        assert.equal(rows.length, 2);
+        assert.equal(rows.filter((row) => row.duplicate_suppressed).length, 1);
+        const kept = rows.find((row) => !row.duplicate_suppressed);
+        const linked = rows.find((row) => row.duplicate_suppressed);
+        assert.equal(linked.canonical_job_id, kept.id);
+        assert.equal(linked.is_customer_eligible, false);
+        assert.equal(links.length, 1);
+        assert.equal(links[0].review_status, "confirmed");
+        assert.equal(links[0].detection_rule_version, "auto-1.1.0");
+      });
+      const again = await run(db);
+      check("re-sync keeps one link and no new rows", () => {
+        assert.equal(again.new_jobs, 0);
+      });
+      records = before;
+    }
     for (const provider of ["greenhouse", "lever"]) {
       const pb = await board(provider, "sync-" + provider);
       const pr = await run(pb);
