@@ -48,7 +48,7 @@ export function createMonitoringRepository(pool: Pool) {
     const dates = range(params);
     return (
       await pool.query(
-        `with groups(provider,region) as(values('greenhouse','global'),('lever','global'),('lever','eu'),('ashby','global'),('workable','global'),('teamtailor','global'),('teamtailor','na'),('teamtailor','au'),('smartrecruiters','global'),('recruitee','global'),('bamboohr','global')) select g.provider,g.region,
+        `with groups(provider,region) as(values('greenhouse','global'),('lever','global'),('lever','eu'),('ashby','global'),('workable','global'),('teamtailor','global'),('teamtailor','na'),('teamtailor','au'),('smartrecruiters','global'),('recruitee','global'),('bamboohr','global'),('greenhouse','eu'),('workday','global'),('rippling','global'),('gem','global')) select g.provider,g.region,
  (select count(*)::int from public.company_boards b where b.provider=g.provider and b.api_region=g.region) configured,
  (select count(*)::int from public.company_boards b where b.provider=g.provider and b.api_region=g.region and b.is_enabled) enabled,
  (select count(*)::int from public.company_boards b where b.provider=g.provider and b.api_region=g.region and b.connection_status='connected') verified,

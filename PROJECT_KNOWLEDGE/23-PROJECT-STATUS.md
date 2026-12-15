@@ -22,6 +22,10 @@ Snapshot date: 11 December 2026. Git HEAD is unavailable in this checkout; sourc
 | 16                                | Final QA and production preparation                                       | Standalone Node frontend/API (`npm start`) and core PostgreSQL path locally verified (17 runtime checks, `34` sync checks, `20` customer+project E2E resolving `QA-003`, `249` non-customer regression specs with `9` expected skips, `0` failures). Docker/CI/backups/restore/production launch remain absent or unverified |
 | 17                                | Centralized knowledge and handover                                        | This documentation task; final validation report establishes its scope                                                                                                                                                                                                                                                       |
 
+## 14 December 2026 · 100 remote companies and new ATS methods
+
+Workday, Rippling, Gem and Greenhouse EU methods are built and checked locally (not deployed). 80 of the 100 companies from the Notion plan are ready to import from `outputs/remote-100/remote-100-import.csv`, then set to once a day with `outputs/remote-100/remote-100-daily-schedule.sql`. 20 need methods not built yet (iCIMS, Phenom, Manatal, general Oracle, HTML career pages) or have no usable board; see `outputs/remote-100/remote-100-skipped.csv`.
+
 ## Known issues and debt
 
 See [QA-REPORTS/KNOWN-ISSUES.md](QA-REPORTS/KNOWN-ISSUES.md) for exact evidence and safe next steps. Important boundaries: process-local discovery caching is not a distributed invalidation system; backup/restore cannot be operated from a nonexistent script; no public production origin is established; missing Git history limits historical rationale/version references.

@@ -4,7 +4,7 @@ An extraction method is the reusable recipe for one ATS. It records how a compan
 
 - Code: [src/shared/extraction-methods.ts](../src/shared/extraction-methods.ts) `extractionMethods`, one entry per provider in `src/shared/ats.ts`.
 - Admin page: `/admin/methods` (Extraction Methods, under Data & Integrations), [src/admin/ats/MethodsPage.tsx](../src/admin/ats/MethodsPage.tsx).
-- Status: Greenhouse, Ashby, Workable and SmartRecruiters are `documented` (the last three since 12 December 2026). Every other provider is `adapter_only`: its adapter works, but its method sheet is not written yet. "Adapter only" never means the provider is broken.
+- Status: Greenhouse, Ashby, Workable and SmartRecruiters are `documented` (the last three since 12 December 2026); Workday, Rippling and Gem are new and `documented` since 14 December 2026, and Greenhouse gained an EU region the same day. Every other provider is `adapter_only`: its adapter works, but its method sheet is not written yet. "Adapter only" never means the provider is broken.
 
 ## Greenhouse
 
@@ -68,3 +68,23 @@ Written from the adapters ([ashby.ts](../server/ats/extraction/ashby.ts), [worka
 | Special | `isListed: false` excluded; `isRemote` kept as metadata only (also true for hybrid) | Multi-location postings arrive as items sharing a shortcode and are merged; HTTP 429 when pushed, so keep provider concurrency at 2 | `active: false` in the detail excluded; large boards hit the 250-detail / 60 s budget and finish partial |
 
 All three are full-feed methods: the whole board is read every run, with no light-list skip as Greenhouse has. Every listed id is observed. A stored job closes only after it has been missing from 2 complete runs and for at least 6 hours (`missing_confirmations`, `missing_hours`). Unseen ids older than 30 days (7 on a first sync) are not admitted, and undated ids are. Other unseen ids are stored only when they match an import-enabled role. Tracked jobs are rewritten only when their content hash changes. Possible next step (not built): conditional requests (ETag/304) for Ashby, and a body hash for Workable and SmartRecruiters lists, to skip unchanged boards.
+
+## Workday, Rippling, Gem and Greenhouse EU (14 December 2026)
+
+Added for the "100 remote companies" plan (Notion page "Extraction plan: 100 remote companies"). Code: [workday.ts](../server/ats/extraction/workday.ts), [rippling.ts](../server/ats/extraction/rippling.ts), [gem.ts](../server/ats/extraction/gem.ts), providers in `src/shared/ats.ts`, hosts and the Workday POST in `server/ats/http.ts` (`workdayRequest`), DB checks in `database/migrations/20261214020000_workday_rippling_gem_greenhouse_eu.sql`. Full sheets are in `extractionMethods` and on `/admin/methods`.
+
+| | Workday | Rippling | Gem | Greenhouse EU |
+| --- | --- | --- | --- | --- |
+| Paste | `https://{host}.wd{N}.myworkdayjobs.com/{site}` | `https://ats.rippling.com/{board}/jobs` | `https://jobs.gem.com/{board}` | `https://job-boards.eu.greenhouse.io/{token}` |
+| Identifier | `{host}.wd{N}/{tenant}/{site}` (e.g. `osv-chegg.wd5/osv_chegg/Chegg`) | board slug | board slug | token, region `eu` |
+| List | `POST /wday/cxs/{tenant}/{site}/jobs`, body offset/limit, 20 per page, max 100 pages | `GET api/v2/board/{board}/jobs?page=&pageSize=100` | `GET api.gem.com/job_board/v0/{board}/job_posts/` | `GET boards-api.eu.greenhouse.io/v1/boards/{token}/jobs` |
+| Detail | `GET /wday/cxs/{tenant}/{site}{externalPath}`, only for jobs posted in the last 30 days, 4 at a time | none | none (inline) | same as Greenhouse |
+| Job id | requisition id (after the last `_` in externalPath) | UUID | Gem id | Greenhouse id |
+| Posting date | detail `startDate`; else day-precision from "Posted N Days Ago" ("30+" = 31 days) | none (first_seen) | `first_published_at` | `first_published` |
+| Workplace | `remoteType` | `locations[].workplaceType` | `location_type` | not provided |
+
+Workday tenant: the API path uses the tenant name, which is usually the host with `-` as `_`. URL detection assumes that; if a connection test fails, copy the tenant from the site's own `/wday/cxs/...` request in browser dev tools and enter the identifier by hand.
+
+Verification on 14 December 2026: tsc (with unused checks) passed; `.local-checks/remote100/verify-new-methods.ts` (mocked responses shaped like the live ones) checks detection, endpoints, the Workday POST paging and detail budget, and a run per method; the migration was applied on PostgreSQL 16 over the earlier provider-constraint migrations and accepted/rejected sample rows as expected. Live list calls were made from a browser for all 7 Workday sites, Rippling joinroot and Gem promptql; boards-api.eu.greenhouse.io could not be opened from that browser, so the EU boards were checked on job-boards.eu.greenhouse.io (Binance 237, Invisible 18). The first real runs happen after deploy.
+
+Not built yet (companies from the same plan left out): iCIMS HTML lists (Yelp, PowerSchool, Cactus), Phenom (Circle), Manatal (Welocalize), a general Oracle Recruiting method (Akamai; today's Oracle adapter only serves Hexaware), page-data/HTML career sites (Revolut, Remote.com, Toptal, Surge AI, Automattic). See `outputs/remote-100/remote-100-skipped.csv`.

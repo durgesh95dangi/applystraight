@@ -6,6 +6,9 @@ export type AtsFetch = (url: string, init: RequestInit) => Promise<Response>;
 const allowedHosts = new Set([
   "fa-etqo-saasfaprod1.fa.ocs.oraclecloud.com",
   "boards-api.greenhouse.io",
+  "boards-api.eu.greenhouse.io",
+  "ats.rippling.com",
+  "api.gem.com",
   "api.lever.co",
   "api.eu.lever.co",
   "api.ashbyhq.com",
@@ -27,8 +30,10 @@ const reservedHostPrefixes = new Set([
 ]);
 const allowedSubdomainHost =
   /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.(?:(?:na|au)\.)?(?:teamtailor|recruitee|bamboohr)\.com$/i;
+const workdayHost =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.wd\d{1,3}\.myworkdayjobs\.com$/i;
 function isAllowedAtsHost(hostname: string) {
-  if (allowedHosts.has(hostname)) return true;
+  if (allowedHosts.has(hostname) || workdayHost.test(hostname)) return true;
   if (
     /\.na\.recruitee\.com$|\.au\.recruitee\.com$|\.na\.bamboohr\.com$|\.au\.bamboohr\.com$/i.test(
       hostname,
@@ -73,6 +78,36 @@ export class ProviderError extends Error {
   }
 }
 
+// Workday's job search is a POST. The engine and the connection test pass the page
+// as ?offset=&limit= on the list URL; it becomes the JSON body here. Detail URLs
+// (/wday/cxs/{tenant}/{site}/job/...) stay plain GETs.
+export function workdayRequest(url: URL) {
+  if (!workdayHost.test(url.hostname)) return null;
+  if (!/^\/wday\/cxs\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/jobs$/.test(url.pathname))
+    return null;
+  if (
+    [...url.searchParams].some(
+      ([key, value]) =>
+        !["offset", "limit"].includes(key) || !/^\d{1,5}$/.test(value),
+    )
+  )
+    throw new Error("Invalid Workday search URL");
+  const offset = Number(url.searchParams.get("offset") ?? 0),
+    limit = Math.min(
+      20,
+      Math.max(1, Number(url.searchParams.get("limit") ?? 20)),
+    );
+  const init: RequestInit = {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ appliedFacets: {}, limit, offset, searchText: "" }),
+  };
+  return { init };
+}
+
 export function requestAtsJson(
   endpoint: string,
   fetcher: AtsFetch = fetch,
@@ -100,6 +135,7 @@ async function requestAts(
 ) {
   const url = new URL(endpoint);
   const sap = htmlPage ? null : sapRequest(url);
+  const workday = htmlPage ? null : workdayRequest(url);
   if (
     url.protocol !== "https:" ||
     (!htmlPage && !sap && !isAllowedAtsHost(url.hostname)) ||
@@ -126,8 +162,8 @@ async function requestAts(
   try {
     response = await Promise.race([
       fetcher(
-        sap
-          ? url.origin + url.pathname + (sap.html ? url.search : "")
+        sap || workday
+          ? url.origin + url.pathname + (sap?.html ? url.search : "")
           : endpoint,
         {
           method: "GET",
@@ -135,6 +171,7 @@ async function requestAts(
           redirect: "manual",
           headers: { Accept: htmlPage ? "text/html" : "application/json" },
           ...sap?.init,
+          ...workday?.init,
           signal: controller.signal,
         },
       ),

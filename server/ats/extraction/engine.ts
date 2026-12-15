@@ -42,6 +42,9 @@ import type {
 import { oracle } from "./oracle.ts";
 import { successfactors } from "./successfactors.ts";
 import { capgemini } from "./capgemini.ts";
+import { workday } from "./workday.ts";
+import { rippling } from "./rippling.ts";
+import { gem } from "./gem.ts";
 export const adapters: Record<Provider, ExtractionAdapter> = {
   oracle,
   capgemini,
@@ -54,6 +57,9 @@ export const adapters: Record<Provider, ExtractionAdapter> = {
   smartrecruiters,
   recruitee,
   bamboohr,
+  workday,
+  rippling,
+  gem,
 };
 export async function extractJobs(
   board: BoardSource,
@@ -124,7 +130,13 @@ export async function extractJobs(
   }
   const identifiers = new Set<string>(),
     at = new Date().toISOString(),
-    pageLimit = config.provider === "lever" ? 201 : 41,
+    // Workday serves 20 per page and at most 2000 results per query.
+    pageLimit =
+      config.provider === "lever"
+        ? 201
+        : config.provider === "workday"
+          ? 100
+          : 41,
     maxPages = Math.min(options.maxPages ?? pageLimit, pageLimit);
   let terminal = false,
     nextUrl: string | null = null,

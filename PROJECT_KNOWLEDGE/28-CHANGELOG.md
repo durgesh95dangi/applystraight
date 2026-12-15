@@ -1,5 +1,14 @@
 # Evidence-based changelog
 
+## 14 December 2026 · Workday, Rippling, Gem and Greenhouse EU methods; 100 remote companies prepared
+
+- New providers `workday`, `rippling`, `gem` in `src/shared/ats.ts` (detection, identifiers, endpoints) with adapters in `server/ats/extraction/`. Greenhouse accepts region `eu` (boards-api.eu.greenhouse.io, job-boards.eu.greenhouse.io). Workday's list is a POST, built in `server/ats/http.ts` `workdayRequest` from `?offset=&limit=` on the list URL; details are fetched only for jobs posted in the last 30 days. Engine allows 100 Workday pages (2000 jobs).
+- Migration `20261214020000_workday_rippling_gem_greenhouse_eu.sql` (version `workday_rippling_gem_greenhouse_eu_v1`, in `scripts/migrate.mjs`) widens the provider, region, identifier, board URL and API URL checks with OR, keeping every earlier rule.
+- Method sheets for the three new providers in `src/shared/extraction-methods.ts` (shown on `/admin/methods`); see `PROJECT_KNOWLEDGE/EXTRACTION-METHODS.md`. Monitoring provider groups include the new providers and Greenhouse EU.
+- Import file for 80 of the 100 companies: `outputs/remote-100/remote-100-import.csv`; skipped list with reasons: `outputs/remote-100/remote-100-skipped.csv`; once-a-day schedule SQL: `outputs/remote-100/remote-100-daily-schedule.sql`.
+- Checks: tsc with unused checks passed; `.local-checks/remote100/verify-new-methods.ts` and `verify-import-csv.ts` pass (80/80 rows valid); migration tested on PostgreSQL 16 over the earlier constraint migrations. Playwright suites not run. Not deployed.
+- Backups in `.claude-backup/2026-12-14-remote100/`.
+
 ## 14 December 2026 · Several roles in onboarding, and an optional password after code sign-in
 
 - Onboarding role screen (`src/customer/OnboardingFlow.tsx` RoleStep) is now multi-select: click a chip to pick or unpick, up to 10 roles, typed roles too. The step API takes `{ step: "role", roles: [...] }` (`src/shared/customer.ts`); an older client's single `role` is still accepted. The signed-out draft keeps `roles` (old drafts with one `role` are read as a list of one). Profile > Preferences already allowed 10 roles.

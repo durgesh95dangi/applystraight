@@ -1,0 +1,21 @@
+company,platform,reason
+Indeed,Custom,Own site only; scraping indeed.com needs a terms check first (Notion plan flag).
+Revolut,Custom,Own Next.js careers site (206 jobs). Needs a new page-data method; not built yet.
+Akamai,Oracle,Oracle Recruiting Cloud; the API host is not known yet and our Oracle adapter only serves Hexaware. Needs the Oracle method generalised.
+Spotify,Lever,Lever board spotify returns 0 jobs; real jobs are on lifeatspotify.com (custom).
+Yelp,iCIMS,iCIMS HTML list page (16 jobs). No iCIMS method yet.
+BairesDev,Custom,Talent site shows no job list.
+PowerSchool,iCIMS,iCIMS HTML list page (50 jobs). No iCIMS method yet.
+Welocalize,Manatal,careers-page.com (Manatal) loads by JavaScript. No method yet.
+Appen,Lever,Lever boards appen and appen-2 both return 0 jobs.
+Circle (USDC),Phenom,Phenom site loads by JavaScript. No method yet.
+SurveyMonkey,Custom,Careers page unreadable in the plan check; not retried.
+Remote (remote.com),Custom,Own HTML careers page. Needs a generic HTML method.
+Toptal,Custom,Own HTML careers page. Needs a generic HTML method.
+Cactus Communications,iCIMS/Jibe,Jibe front end over iCIMS; JSON route unconfirmed.
+ShareChat (Mohalla Tech),None,No job board found.
+Automattic,Custom,Greenhouse token automatticcareers now 404; jobs are 5 WordPress pages on automattic.com/work-with-us/jobs with no JSON-LD. Needs a generic HTML method.
+Chainlink Labs,Ashby,Board chainlink-labs exists but its public posting API returns 404 (API turned off by the company); the board page API is disallowed by robots.txt.
+Appsmith,None,No openings.
+DataAnnotation (Surge AI),Custom,Own HTML careers page. Needs a generic HTML method.
+Crossover (Trilogy/ESW Capital),Custom,Now redirects to an EdTech hiring site; the plan suggests dropping it.

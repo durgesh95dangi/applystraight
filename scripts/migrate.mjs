@@ -126,6 +126,10 @@ export async function migrate(pool) {
       "tech_only_roles_and_companies_v1",
       "20261214010000_tech_only_roles_and_companies.sql",
     ]);
+    migrations.push([
+      "workday_rippling_gem_greenhouse_eu_v1",
+      "20261214020000_workday_rippling_gem_greenhouse_eu.sql",
+    ]);
     for (const [version, file] of migrations) {
       if (result.rows[0].history || version !== "better_auth_v1") {
         const applied = await client.query(

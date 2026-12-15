@@ -48,6 +48,7 @@ const greenhouse: ExtractionMethod = {
       "Career page URL that embeds a Greenhouse board (the page is inspected for the board link)",
       "Hosted board URL: https://job-boards.greenhouse.io/{token} or https://boards.greenhouse.io/{token}",
       "Embed URL: https://boards.greenhouse.io/embed/job_board?for={token}",
+      "EU boards: https://job-boards.eu.greenhouse.io/{token} (region eu, API host boards-api.eu.greenhouse.io; since 14 December 2026)",
       "The board token itself (manual setup)",
     ],
     identifier:
@@ -441,11 +442,228 @@ const smartrecruiters: ExtractionMethod = {
   officialDocs: "https://developers.smartrecruiters.com/docs/posting-api",
 };
 
+const workday: ExtractionMethod = {
+  provider: "workday",
+  label: "Workday",
+  status: "documented",
+  kind: "public_ats_api",
+  summary:
+    "Workday career sites (*.myworkdayjobs.com). The job list is a JSON POST of 20 jobs per page; each job's description comes from one GET. No key needed.",
+  setup: {
+    accepts: [
+      "Career site URL: https://{host}.wd{N}.myworkdayjobs.com/{site} (with or without a locale such as /en-US, or a job URL on that site)",
+      "The identifier {host}.wd{N}/{tenant}/{site} (manual setup)",
+    ],
+    identifier:
+      "{host}.wd{N}/{tenant}/{site}. The tenant is the name in the site's own /wday/cxs/{tenant}/{site}/jobs request; it is usually the host with '-' written as '_' (osv-chegg becomes osv_chegg), which is what URL detection assumes. If a test fails, open the site with browser dev tools and copy the tenant from that request.",
+    examples: [
+      {
+        input: "https://redhat.wd5.myworkdayjobs.com/jobs",
+        identifier: "redhat.wd5/redhat/jobs",
+      },
+      {
+        input: "https://osv-chegg.wd5.myworkdayjobs.com/en-US/Chegg",
+        identifier: "osv-chegg.wd5/osv_chegg/Chegg",
+      },
+    ],
+  },
+  endpoints: [
+    {
+      name: "Job list",
+      method: "POST",
+      url: "https://{host}.wd{N}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs",
+      note: 'Body {"appliedFacets":{},"limit":20,"offset":0,"searchText":""}. limit is capped at 20; offset grows by 20 until a page returns fewer than 20. total is only reliable on the first page.',
+    },
+    {
+      name: "Job detail",
+      method: "GET",
+      url: "https://{host}.wd{N}.myworkdayjobs.com/wday/cxs/{tenant}/{site}{externalPath}",
+      note: "jobPostingInfo: jobDescription, startDate, timeType, location, additionalLocations, remoteType, jobReqId, externalUrl, country. Requested only for jobs the list shows as posted in the last 30 days, 4 at a time.",
+    },
+  ],
+  pagination:
+    "offset/limit in the POST body, 20 per page, at most 100 pages (Workday serves only the first 2000 results of a search).",
+  postingDate: {
+    field: "startDate (detail)",
+    trusted: true,
+    note: 'startDate is the posting date. Jobs without a detail request get a day-precision date from the list text ("Posted 3 Days Ago"); "Posted 30+ Days Ago" is stored as 31 days, so it stays outside the 30-day window.',
+  },
+  updatedField: null,
+  incremental: {
+    serverSideDateFilter: false,
+    strategy: "Full list every run, details only for recent jobs",
+    steps: [
+      "POST the list page by page until a page has fewer than 20 jobs.",
+      "Every listed job is observed by its requisition id (the text after the last '_' in externalPath), so open jobs are never closed by mistake.",
+      "Jobs posted in the last 30 days get one detail request for description, date and locations; older jobs keep list fields only and are not admitted.",
+      "Tracked jobs are rewritten only when their content hash changes; a job closes after it is missing from 2 complete runs and for at least 6 hours.",
+    ],
+  },
+  fields: [
+    {
+      source: "externalPath (suffix) / jobReqId",
+      target: "external_job_id / requisition_id",
+    },
+    { source: "title", target: "title" },
+    {
+      source: "location + additionalLocations (detail), else locationsText",
+      target: "location_raw / locations_raw",
+    },
+    {
+      source: "remoteType",
+      target: "workplace_type_raw",
+      note: "Remote, Hybrid, On-site as Workday labels them",
+    },
+    { source: "timeType", target: "employment_type_raw" },
+    { source: "jobDescription", target: "description_html / description_text" },
+    { source: "startDate", target: "source_published_at" },
+    { source: "externalUrl", target: "source_job_url and apply_url" },
+    { source: "postedOn", target: "source_metadata", note: "Shown as Posted" },
+  ],
+  limits: [
+    "No salary and no updated timestamp.",
+    "Up to 250 detail requests and 60 seconds per run; a busy site's first run can finish partial, which never closes jobs.",
+    "Keep about 1 request per second per site and back off on HTTP 429 (Workday rate limits per tenant).",
+  ],
+  officialDocs: null,
+};
+
+const rippling: ExtractionMethod = {
+  provider: "rippling",
+  label: "Rippling",
+  status: "documented",
+  kind: "public_ats_api",
+  summary:
+    "Rippling ATS public board API. Returns title, department, locations with workplace type and the job URL, 100 per page. No posting date and no description.",
+  setup: {
+    accepts: [
+      "Board URL: https://ats.rippling.com/{board}/jobs, or a job URL on it",
+      "The board slug (manual setup)",
+    ],
+    identifier: "Board slug, the first path segment on ats.rippling.com.",
+    examples: [
+      {
+        input: "https://ats.rippling.com/joinroot/jobs",
+        identifier: "joinroot",
+      },
+    ],
+  },
+  endpoints: [
+    {
+      name: "Job list",
+      method: "GET",
+      url: "https://ats.rippling.com/api/v2/board/{board}/jobs?page=0&pageSize=100",
+      note: "items[], page, totalPages, totalItems. The next page is requested while page + 1 < totalPages.",
+    },
+  ],
+  pagination: "page and pageSize (100).",
+  postingDate: {
+    field: null,
+    trusted: false,
+    note: "None in the API. Newness comes from the job id (first_seen).",
+  },
+  updatedField: null,
+  incremental: {
+    serverSideDateFilter: false,
+    strategy: "Full feed every run",
+    steps: [
+      "Read every page; every job id is observed.",
+      "Unseen ids are stored when their title matches an import-enabled role; undated jobs are admitted by id newness.",
+      "Tracked jobs are rewritten only when their content hash changes.",
+    ],
+  },
+  fields: [
+    { source: "id", target: "external_job_id" },
+    { source: "name", target: "title" },
+    {
+      source: "locations[] (name, city, state, country, countryCode)",
+      target: "location_raw / locations_raw / structured_locations",
+    },
+    {
+      source: "locations[].workplaceType",
+      target: "workplace_type_raw",
+      note: "REMOTE, HYBRID, ON_SITE",
+    },
+    { source: "department.name", target: "source_departments" },
+    { source: "language", target: "source_language" },
+    { source: "url", target: "source_job_url and apply_url" },
+  ],
+  limits: [
+    "No description, salary, employment type or dates. The job page carries a description in __NEXT_DATA__, not read yet.",
+  ],
+  officialDocs: null,
+};
+
+const gem: ExtractionMethod = {
+  provider: "gem",
+  label: "Gem",
+  status: "documented",
+  kind: "public_ats_api",
+  summary:
+    "Gem job board API. One response holds every posting with its HTML description, in a Greenhouse-like shape.",
+  setup: {
+    accepts: [
+      "Board URL: https://jobs.gem.com/{board}, or a job URL on it",
+      "The board slug (manual setup)",
+    ],
+    identifier: "Board slug, the first path segment on jobs.gem.com.",
+    examples: [
+      { input: "https://jobs.gem.com/promptql", identifier: "promptql" },
+    ],
+  },
+  endpoints: [
+    {
+      name: "All postings",
+      method: "GET",
+      url: "https://api.gem.com/job_board/v0/{board}/job_posts/",
+      note: "Array of postings with content (HTML) and content_plain.",
+    },
+  ],
+  pagination: "None.",
+  postingDate: {
+    field: "first_published_at",
+    trusted: true,
+    note: "first_published_at, else created_at.",
+  },
+  updatedField: "updated_at",
+  incremental: {
+    serverSideDateFilter: false,
+    strategy: "Full feed every run",
+    steps: [
+      "Read the whole board; every id is observed.",
+      "Unseen ids older than 30 days are not admitted; others are stored when their title matches an import-enabled role.",
+      "Tracked jobs are rewritten only when their content hash changes.",
+    ],
+  },
+  fields: [
+    { source: "id", target: "external_job_id" },
+    { source: "internal_job_id", target: "source_internal_job_id" },
+    { source: "requisition_id", target: "requisition_id" },
+    { source: "title", target: "title" },
+    { source: "location.name", target: "location_raw" },
+    { source: "location_type", target: "workplace_type_raw" },
+    { source: "employment_type", target: "employment_type_raw" },
+    {
+      source: "departments[].name / offices[].name",
+      target: "source_departments / source_offices",
+    },
+    { source: "content", target: "description_html / description_text" },
+    { source: "absolute_url", target: "source_job_url and apply_url" },
+    { source: "first_published_at", target: "source_published_at" },
+    { source: "updated_at", target: "source_updated_at" },
+  ],
+  limits: ["No salary."],
+  officialDocs: null,
+};
+
 const documented: Partial<Record<Provider, ExtractionMethod>> = {
   greenhouse,
   ashby,
   workable,
   smartrecruiters,
+  workday,
+  rippling,
+  gem,
 };
 
 function adapterOnly(provider: Provider): ExtractionMethod {

@@ -17,9 +17,35 @@ export const atsProviderIds = [
   "successfactors",
   "oracle",
   "capgemini",
+  "workday",
+  "rippling",
+  "gem",
 ] as const;
 export type Provider = (typeof atsProviderIds)[number];
 export const leverPageSize = 50;
+// Workday boards are identified as "{host}.{wdN}/{tenant}/{site}", for example
+// "redhat.wd5/redhat/jobs" for https://redhat.wd5.myworkdayjobs.com/jobs. The
+// tenant in the API path is usually the host label with "-" written as "_"
+// (osv-chegg.wd5/osv_chegg/Chegg), so it is part of the identifier.
+export const workdayPageSize = 20;
+const workdayIdentifierPattern =
+  /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.(wd\d{1,3})\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})$/;
+export function workdayParts(id: string) {
+  const match = workdayIdentifierPattern.exec(id);
+  if (!match) return null;
+  const [, host, pod, tenant, site] = match;
+  return {
+    host: `${host}.${pod}.myworkdayjobs.com`,
+    tenant,
+    site,
+  };
+}
+function workdayPart(id: string, key: "host" | "tenant" | "site") {
+  const parts = workdayParts(id);
+  if (!parts)
+    throw new AtsError(400, "INVALID_IDENTIFIER", "Invalid Workday board.");
+  return parts[key];
+}
 export const atsRegionIds = ["global", "eu", "na", "au"] as const;
 export type ApiRegion = (typeof atsRegionIds)[number];
 export type ConnectionStatus = "untested" | "connected" | "failed";
@@ -261,16 +287,27 @@ export const providers: Record<Provider, ProviderAdapter> = {
       compensation: false,
       publication_timestamp: true,
       modification_timestamp: true,
-      regional: false,
+      regional: true,
     },
     id: "greenhouse",
     label: "Greenhouse",
-    domains: ["boards.greenhouse.io", "job-boards.greenhouse.io"],
-    regions: ["global"],
-    apiHost: () => "boards-api.greenhouse.io",
+    domains: [
+      "boards.greenhouse.io",
+      "job-boards.greenhouse.io",
+      "boards.eu.greenhouse.io",
+      "job-boards.eu.greenhouse.io",
+    ],
+    regions: ["global", "eu"],
+    apiHost: (region) =>
+      region === "eu"
+        ? "boards-api.eu.greenhouse.io"
+        : "boards-api.greenhouse.io",
     extractionEndpoint: (config) => apiEndpoint(config) + "?content=true",
     apiPath: (id) => `/v1/boards/${encodeURIComponent(id)}/jobs`,
-    boardHost: () => "job-boards.greenhouse.io",
+    boardHost: (region) =>
+      region === "eu"
+        ? "job-boards.eu.greenhouse.io"
+        : "job-boards.greenhouse.io",
     validateResponse: (value) =>
       validJobs(
         jobsArray(value),
@@ -484,6 +521,107 @@ export const providers: Record<Provider, ProviderAdapter> = {
           typeof job.jobOpeningName === "string",
       ),
   },
+  workday: {
+    capabilities: {
+      pagination: true,
+      multiple_locations: true,
+      workplace: true,
+      employment: true,
+      compensation: false,
+      publication_timestamp: true,
+      modification_timestamp: false,
+      regional: false,
+    },
+    id: "workday",
+    label: "Workday",
+    domains: ["myworkdayjobs.com"],
+    regions: ["global"],
+    apiHost: (_, id = "") => workdayPart(id, "host"),
+    apiPath: (id) =>
+      `/wday/cxs/${workdayPart(id, "tenant")}/${workdayPart(id, "site")}/jobs`,
+    boardHost: (_, id = "") => workdayPart(id, "host"),
+    boardUrl: (config) =>
+      `https://${workdayPart(config.board_identifier, "host")}/${workdayPart(config.board_identifier, "site")}`,
+    extractionEndpoint: (config) => apiEndpoint(config),
+    validateResponse: (value) => {
+      const result = objectValue(value);
+      return result &&
+        Array.isArray(result.jobPostings) &&
+        typeof result.total === "number" &&
+        Number.isSafeInteger(result.total) &&
+        result.total >= 0 &&
+        result.jobPostings.every(
+          (job) =>
+            objectValue(job) &&
+            typeof job.title === "string" &&
+            typeof job.externalPath === "string",
+        )
+        ? result.total
+        : null;
+    },
+  },
+  rippling: {
+    capabilities: {
+      pagination: true,
+      multiple_locations: true,
+      workplace: true,
+      employment: false,
+      compensation: false,
+      publication_timestamp: false,
+      modification_timestamp: false,
+      regional: false,
+    },
+    id: "rippling",
+    label: "Rippling",
+    domains: ["ats.rippling.com"],
+    regions: ["global"],
+    apiHost: () => "ats.rippling.com",
+    apiPath: (id) => `/api/v2/board/${encodeURIComponent(id)}/jobs`,
+    boardHost: () => "ats.rippling.com",
+    boardUrl: (config) =>
+      `https://ats.rippling.com/${encodeURIComponent(config.board_identifier)}/jobs`,
+    extractionEndpoint: (config) =>
+      apiEndpoint(config) + "?page=0&pageSize=100",
+    validateResponse: (value) => {
+      const result = objectValue(value);
+      const count = validJobs(
+        arrayField(value, "items"),
+        (job) => typeof job.id === "string" && typeof job.name === "string",
+      );
+      return count !== null &&
+        result &&
+        typeof result.totalItems === "number" &&
+        Number.isSafeInteger(result.totalItems) &&
+        result.totalItems >= 0
+        ? result.totalItems
+        : null;
+    },
+  },
+  gem: {
+    capabilities: {
+      pagination: false,
+      multiple_locations: true,
+      workplace: true,
+      employment: true,
+      compensation: false,
+      publication_timestamp: true,
+      modification_timestamp: true,
+      regional: false,
+    },
+    id: "gem",
+    label: "Gem",
+    domains: ["jobs.gem.com"],
+    regions: ["global"],
+    apiHost: () => "api.gem.com",
+    apiPath: (id) => `/job_board/v0/${encodeURIComponent(id)}/job_posts/`,
+    boardHost: () => "jobs.gem.com",
+    extractionEndpoint: (config) => apiEndpoint(config),
+    validateResponse: (value) =>
+      validJobs(
+        Array.isArray(value) ? value : null,
+        (job) => typeof job.id === "string" && typeof job.title === "string",
+      ),
+  },
 };
 const reservedSubdomains = new Set([
   "www",
@@ -507,6 +645,7 @@ function isValidBoardIdentifier(
   if (provider === "oracle") return id === "hexaware";
   if (provider === "capgemini") return /^[a-z]{2}-[a-z]{2}$/i.test(id);
   if (provider === "successfactors") return Object.hasOwn(sapBoards, id);
+  if (provider === "workday") return workdayParts(id) !== null;
   if (adapter.subdomainHosted) {
     return (
       /^[a-z0-9][a-z0-9-]{0,62}$/i.test(id) &&
@@ -547,9 +686,11 @@ export function boardConfig(raw: unknown): BoardConfig {
       "INVALID_IDENTIFIER",
       adapter.subdomainHosted
         ? "Use a valid company subdomain identifier (1–63 letters, numbers or hyphens)."
-        : provider === "ashby"
-          ? "Use an Ashby board identifier with 1–128 letters, numbers, hyphens, underscores, single dots or spaces. Paths and URLs are not identifiers."
-          : "Use a board identifier with 1–128 letters, numbers, hyphens or underscores. Paths and URLs are not identifiers.",
+        : provider === "workday"
+          ? "Use a Workday board as {host}.{wdN}/{tenant}/{site}, for example redhat.wd5/redhat/jobs."
+          : provider === "ashby"
+            ? "Use an Ashby board identifier with 1–128 letters, numbers, hyphens, underscores, single dots or spaces. Paths and URLs are not identifiers."
+            : "Use a board identifier with 1–128 letters, numbers, hyphens or underscores. Paths and URLs are not identifiers.",
     );
   if (!adapter.regions.includes(region as ApiRegion))
     throw new AtsError(
@@ -689,14 +830,15 @@ export function detectBoard(raw: string): Detection {
   // A Greenhouse embed URL names its board in ?for=; treat it as the hosted board URL.
   const embedBoard = url.searchParams.get("for");
   if (
-    (url.hostname === "boards.greenhouse.io" ||
-      url.hostname === "job-boards.greenhouse.io") &&
+    /^(?:job-)?boards(\.eu)?\.greenhouse\.io$/.test(url.hostname) &&
     /^\/embed\/job_board(?:\/js)?\/?$/.test(url.pathname) &&
     embedBoard
   )
     url = new URL(
       "/" + encodeURIComponent(embedBoard),
-      "https://job-boards.greenhouse.io",
+      url.hostname.includes(".eu.")
+        ? "https://job-boards.eu.greenhouse.io"
+        : "https://job-boards.greenhouse.io",
     );
   const trimmedPath = url.pathname.replace(/\/+$/, "").slice(1),
     segments = trimmedPath ? trimmedPath.split("/") : [];
@@ -757,6 +899,43 @@ export function detectBoard(raw: string): Detection {
       api_url: apiEndpoint(config),
       board_url: officialBoardUrl(config),
     };
+  }
+  const workdayHost =
+    /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.(wd\d{1,3})\.myworkdayjobs\.com$/i.exec(
+      url.hostname,
+    );
+  if (workdayHost) {
+    // /{site}, /{locale}/{site}, or either followed by /job/... or /details/...
+    const rest = /^[a-z]{2}-[A-Z]{2}$/.test(segments[0] ?? "")
+      ? segments.slice(1)
+      : segments;
+    const site = rest[0];
+    if (
+      !site ||
+      !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(site) ||
+      ["wday", "job", "details"].includes(site.toLowerCase()) ||
+      (rest.length > 1 && !["job", "details"].includes(rest[1]))
+    )
+      return {
+        status: "invalid",
+        message:
+          "Enter the Workday career site URL, for example https://company.wd5.myworkdayjobs.com/External.",
+      };
+    const host = workdayHost[1].toLowerCase();
+    try {
+      const config = boardConfig({
+        provider: "workday",
+        board_identifier: `${host}.${workdayHost[2].toLowerCase()}/${host.replaceAll("-", "_")}/${site}`,
+      });
+      return {
+        status: "supported",
+        config,
+        api_url: apiEndpoint(config),
+        board_url: officialBoardUrl(config),
+      };
+    } catch (error) {
+      return { status: "invalid", message: (error as Error).message };
+    }
   }
   const sap = Object.entries(sapBoards).find(
     ([, profile]) => profile.host === url.hostname,
@@ -820,13 +999,21 @@ export function detectBoard(raw: string): Detection {
         : adapter.id === "smartrecruiters"
           ? segments.length === 1 ||
             (segments.length === 2 && /^\d+(?:-|$)/.test(segments[1]))
-          : segments.length === 1 ||
-            ((segments.length === 2 || segments.length === 3) &&
-              jobId.test(segments[1]) &&
-              (segments.length === 2 ||
-                (adapter.id === "lever"
-                  ? segments[2] === "apply"
-                  : segments[2] === "application")));
+          : adapter.id === "rippling"
+            ? (segments.length === 1 || segments[1] === "jobs") &&
+              (segments.length <= 2 ||
+                (segments.length === 3 && jobId.test(segments[2])))
+            : adapter.id === "gem"
+              ? segments.length === 1 ||
+                (segments.length === 2 &&
+                  /^[A-Za-z0-9_-]{8,128}$/.test(segments[1]))
+              : segments.length === 1 ||
+                ((segments.length === 2 || segments.length === 3) &&
+                  jobId.test(segments[1]) &&
+                  (segments.length === 2 ||
+                    (adapter.id === "lever"
+                      ? segments[2] === "apply"
+                      : segments[2] === "application")));
   if (
     !validPath ||
     [
@@ -849,7 +1036,11 @@ export function detectBoard(raw: string): Detection {
     const config = boardConfig({
       provider: adapter.id,
       board_identifier: id,
-      api_region: url.hostname === "jobs.eu.lever.co" ? "eu" : "global",
+      api_region:
+        url.hostname === "jobs.eu.lever.co" ||
+        url.hostname.endsWith(".eu.greenhouse.io")
+          ? "eu"
+          : "global",
     });
     return {
       status: "supported",
