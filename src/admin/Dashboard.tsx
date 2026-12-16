@@ -135,6 +135,7 @@ const friendlyAction = (action: string) =>
     "settings.update": "Platform settings updated",
     "user.suspend": "User suspended",
     "user.restore": "User restored",
+    "user.self_deactivate": "Account closed by the customer",
   })[action] ??
   action
     .replaceAll("_", " ")

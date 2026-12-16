@@ -625,6 +625,58 @@ try {
   assert.equal(patched.profile.current_city, "San Francisco");
   assert.equal(patched.profile.current_country_code, "US");
 
+  // Delete account (Dec 16): closes the account, ends sessions, keeps data.
+  await adminPool.query(
+    `insert into directapply_auth.session(id,"expiresAt",token,"createdAt","updatedAt","userId")
+     values($1, now() + interval '1 day', $2, now(), now(), $3)`,
+    [randomUUID(), randomBytes(16).toString("hex"), bobId],
+  );
+  activeUser = {
+    id: bobId,
+    email: "bob@example.test",
+    name: "Bob Engineer",
+    role: "user",
+    emailVerified: true,
+  };
+  const closeRes = await service(
+    new Request("http://127.0.0.1:5174/api/customer/account/deactivate", {
+      method: "POST",
+    }),
+    "/api/customer/account/deactivate",
+  );
+  assert.equal(closeRes.status, 200);
+  assert.deepEqual(await closeRes.json(), { closed: true });
+  const closed = (
+    await adminPool.query(
+      `select u.banned, u."banReason",
+              (select count(*)::int from directapply_auth.session s where s."userId"=u.id) sessions,
+              (select count(*)::int from public.profiles p where p.id=u.id) profiles,
+              (select count(*)::int from directapply_auth.security_audit_log a
+                where a.event='user.self_deactivate' and a.target_id=u.id) audits
+         from directapply_auth."user" u where u.id=$1`,
+      [bobId],
+    )
+  ).rows[0];
+  assert.equal(closed.banned, true);
+  assert.match(closed.banReason, /Closed by the customer/);
+  assert.equal(closed.sessions, 0);
+  assert.equal(closed.profiles, 1, "profile data is kept");
+  assert.equal(closed.audits, 1);
+  activeUser = {
+    id: adminId,
+    email: "admin@example.test",
+    name: "Admin User",
+    role: "admin",
+    emailVerified: true,
+  };
+  const adminClose = await service(
+    new Request("http://127.0.0.1:5174/api/customer/account/deactivate", {
+      method: "POST",
+    }),
+    "/api/customer/account/deactivate",
+  );
+  assert.equal(adminClose.status, 403);
+
   // Unknown customer route returns 404
   const notFound = await service(
     new Request("http://127.0.0.1:5174/api/customer/unknown"),
@@ -643,6 +695,7 @@ try {
         "public_projection_excludes_hidden_and_internal_fields",
         "taxonomy_search",
         "http_customer_service_endpoints",
+        "delete_account_deactivates_and_keeps_data",
       ],
     }),
   );

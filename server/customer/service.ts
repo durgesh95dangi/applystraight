@@ -12,6 +12,10 @@ import { createCustomerRepository } from "./repository.ts";
 import { getPersonalizedRecommendations } from "./matching.ts";
 import { removeRelevanceFlag, saveRelevanceFlag } from "../roles/flags.ts";
 import { recordCustomerSearchEvent } from "./search.ts";
+import { adminAudit } from "../imports/repository.ts";
+
+/** Ban reason stored when a customer closes their own account. */
+export const ACCOUNT_CLOSED_REASON = "Closed by the customer (Delete account)";
 
 export function createCustomerService(
   pool: Pool,
@@ -314,10 +318,65 @@ export function createCustomerService(
         const full = await repository.getFullState(user);
         return Response.json({
           profile: full.profile,
-          account_deletion_supported: false,
+          account_deletion_supported: true,
           account_deletion_reason:
-            "To delete your account, contact support from your account email. We will delete it and confirm by email.",
+            "Deleting closes your account and signs you out everywhere. Nothing is erased: contact support from your account email to reopen it.",
         });
+      }
+
+      // Self-service "Delete account" (Dec 16): Durga chose deactivate only.
+      // The account is closed with the same flag an admin suspension uses
+      // (banned + reason), every session ends, and all data stays. An admin
+      // can reopen it from Admin > Users (Restore).
+      if (
+        path === "/api/customer/account/deactivate" &&
+        request.method === "POST"
+      ) {
+        if (user.role === "admin") {
+          throw new CustomerError(
+            403,
+            "ADMIN_ACCOUNT_PROTECTED",
+            "Administrator accounts can't be closed here.",
+          );
+        }
+        const client = await pool.connect();
+        try {
+          await client.query("begin");
+          const old = (
+            await client.query(
+              'select banned from directapply_auth."user" where id=$1 for update',
+              [user.id],
+            )
+          ).rows[0] as { banned: boolean } | undefined;
+          await client.query(
+            'update directapply_auth."user" set banned=true,"banReason"=$2,"banExpires"=null,"updatedAt"=clock_timestamp() where id=$1',
+            [user.id, ACCOUNT_CLOSED_REASON],
+          );
+          await client.query(
+            'delete from directapply_auth.session where "userId"=$1',
+            [user.id],
+          );
+          await adminAudit(
+            client,
+            user.id,
+            "user.self_deactivate",
+            user.id,
+            { banned: true },
+            ACCOUNT_CLOSED_REASON,
+            undefined,
+            { banned: old?.banned ?? false },
+          );
+          await client.query("commit");
+        } catch (error) {
+          await client.query("rollback");
+          throw error;
+        } finally {
+          client.release();
+        }
+        return Response.json(
+          { closed: true },
+          { headers: { "Cache-Control": "no-store" } },
+        );
       }
 
       return Response.json(

@@ -461,6 +461,9 @@ export function ProfilePage() {
   }
 
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   // null until known; false for code/Google accounts with no password yet.
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
@@ -496,6 +499,22 @@ export function ProfilePage() {
     }
   }
 
+  async function handleDeleteAccount() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await customerRequest<{ closed: boolean }>(
+        "/api/customer/account/deactivate",
+        { method: "POST" },
+      );
+      // Every session was ended on the server; reload on the home page.
+      window.location.assign("/");
+    } catch (err) {
+      setDeleteError((err as Error).message);
+      setDeleting(false);
+    }
+  }
+
   const iconBox =
     "flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground";
 
@@ -513,7 +532,7 @@ export function ProfilePage() {
           </Link>
         </Button>
         <Avatar name={profileName} src={data.profile.avatar_url} size="lg" />
-        <h1 className="page-title min-w-0 break-words">{profileName}</h1>
+        <h1 className="min-w-0 page-title break-words">{profileName}</h1>
       </header>
 
       {error && (
@@ -888,8 +907,9 @@ export function ProfilePage() {
         </CardContent>
       </Card>
 
-      {/* Dec 14 review: deletion goes through support until self-service
-          deletion is built. */}
+      {/* Dec 16: self-service Delete account, deactivate only (Durga's
+          no-delete rule). The account is closed and signed out; data stays
+          and support can reopen it. */}
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -897,24 +917,45 @@ export function ProfilePage() {
               Delete account
             </p>
             <p className="text-caption">
-              Permanently removes your profile, preferences and sign-in. Email
-              support from your account email and we will confirm.
+              Closes your account and signs you out on every device. To reopen
+              it later,{" "}
+              <a
+                className="underline underline-offset-2"
+                href={`mailto:${BUSINESS.contactEmail}?subject=${encodeURIComponent("Reopen my ApplyStraight account")}`}
+              >
+                contact support
+              </a>
+              .
             </p>
           </div>
           <Button
-            asChild
+            type="button"
             variant="outline"
+            onClick={() => setConfirmDelete(true)}
             className="min-h-11 gap-2 text-destructive hover:text-destructive"
           >
-            <a
-              href={`mailto:${BUSINESS.contactEmail}?subject=${encodeURIComponent("Delete my ApplyStraight account")}`}
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-              Delete account
-            </a>
+            <Trash2 className="size-4" aria-hidden="true" />
+            Delete account
           </Button>
         </CardContent>
       </Card>
+
+      <ConfirmationDialog
+        open={confirmDelete}
+        onOpenChange={(open) => {
+          setConfirmDelete(open);
+          if (!open) setDeleteError(null);
+        }}
+        title="Delete your account?"
+        description={
+          deleteError ??
+          "You'll be signed out on every device and won't be able to sign in with this email. Contact support if you want it reopened."
+        }
+        confirmLabel="Delete account"
+        destructive
+        busy={deleting}
+        onConfirm={() => void handleDeleteAccount()}
+      />
 
       <ConfirmationDialog
         open={confirmSignOut}

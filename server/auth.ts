@@ -191,6 +191,12 @@ export function createApi(
         defaultRole: "user",
         adminRoles: ["admin"],
         roles: { admin: userAc, user: userAc },
+        // Shown when a closed (Delete account) or suspended account tries to
+        // sign in. Data is kept, so support can reopen it.
+        bannedUserMessage: (user) =>
+          String(user.banReason ?? "").startsWith("Closed by the customer")
+            ? "This account was deleted. Contact support to reopen it."
+            : "This account is suspended. Contact support for help.",
       }),
       // Customers sign up and sign in with a 6-digit email code. The same
       // flow serves new and returning people; a new email becomes a verified

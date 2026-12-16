@@ -1,5 +1,11 @@
 # Evidence-based changelog
 
+## 16 December 2026: Self-service Delete account (deactivate only)
+
+- Profile > Delete account now closes the account after a confirm step (Durga chose deactivate only; no data is erased). `POST /api/customer/account/deactivate` sets the same `banned` flag an admin suspension uses, with `banReason` "Closed by the customer (Delete account)", ends every session, and logs `user.self_deactivate` in the security audit log. Admin accounts get 403. Profile, preferences and history stay in the database.
+- Signing in again shows "This account was deleted. Contact support to reopen it." (admin suspensions say "suspended"); Better Auth's admin plugin blocks the session. Support reopens it from Admin > Users > Restore.
+- Verified: `scripts/verify-customer.mjs` check `delete_account_deactivates_and_keeps_data`. Local only, not deployed.
+
 ## 15 December 2026: Add companies by method
 
 - Fetch Methods > Add companies: pick a method, upload its Excel template or add one company; every row is checked and tested live before anything is saved. Per-method templates and verified sample files. See EXTRACTION-METHODS.md. Local only, not deployed.
