@@ -16,6 +16,7 @@ import CompanyFormPage from "./companies/CompanyForm";
 import CompanyDetails from "./companies/CompanyDetails";
 import BoardWorkspace from "./ats/BoardWorkspace";
 import MethodsPage from "./ats/MethodsPage";
+import AddCompaniesPage from "./ats/AddCompaniesPage";
 import NormalizationPage from "./normalization/NormalizationPage";
 import IntelligencePage from "./intelligence/IntelligencePage";
 import InsightsPage from "./insights/InsightsPage";
@@ -160,6 +161,11 @@ export default function AdminApp() {
           caseSensitive
           path="/admin/integrations"
           element={<BoardWorkspace />}
+        />
+        <Route
+          caseSensitive
+          path="/admin/integrations/add"
+          element={<AddCompaniesPage />}
         />
         <Route
           caseSensitive

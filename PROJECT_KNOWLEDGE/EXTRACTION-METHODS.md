@@ -3,7 +3,7 @@
 An extraction method is the reusable recipe for one ATS. It records how a company's board is identified, which endpoints are read, what the data looks like, which field is the posting date, and how a scheduled run avoids re-extracting jobs it already holds. Adding a company then needs only the method plus its career page URL, board URL or board token.
 
 - Code: [src/shared/extraction-methods.ts](../src/shared/extraction-methods.ts) `extractionMethods`, one entry per provider in `src/shared/ats.ts`.
-- Admin page: `/admin/methods` (Extraction Methods, under Data & Integrations), [src/admin/ats/MethodsPage.tsx](../src/admin/ats/MethodsPage.tsx).
+- Admin page: `/admin/methods` (the "How each method works" tab of Fetch Methods, under Data & Integrations), [src/admin/ats/MethodsPage.tsx](../src/admin/ats/MethodsPage.tsx).
 - Status: Greenhouse, Ashby, Workable and SmartRecruiters are `documented` (the last three since 12 December 2026); Workday, Rippling and Gem are new and `documented` since 14 December 2026, and Greenhouse gained an EU region the same day. Every other provider is `adapter_only`: its adapter works, but its method sheet is not written yet. "Adapter only" never means the provider is broken.
 
 ## Greenhouse
@@ -12,7 +12,7 @@ Public Job Board API with no key. One response returns every open job on a board
 
 ### Adding a company
 
-In ATS Integrations, choose Greenhouse and paste any of:
+In Fetch Methods, choose Greenhouse and paste any of:
 
 - a career page that embeds a Greenhouse board (the page is inspected for the board link),
 - `https://job-boards.greenhouse.io/{token}` or `https://boards.greenhouse.io/{token}`, or a job URL on those hosts,
@@ -88,3 +88,17 @@ Workday tenant: the API path uses the tenant name, which is usually the host wit
 Verification on 14 December 2026: tsc (with unused checks) passed; `.local-checks/remote100/verify-new-methods.ts` (mocked responses shaped like the live ones) checks detection, endpoints, the Workday POST paging and detail budget, and a run per method; the migration was applied on PostgreSQL 16 over the earlier provider-constraint migrations and accepted/rejected sample rows as expected. Live list calls were made from a browser for all 7 Workday sites, Rippling joinroot and Gem promptql; boards-api.eu.greenhouse.io could not be opened from that browser, so the EU boards were checked on job-boards.eu.greenhouse.io (Binance 237, Invisible 18). The first real runs happen after deploy.
 
 Not built yet (companies from the same plan left out): iCIMS HTML lists (Yelp, PowerSchool, Cactus), Phenom (Circle), Manatal (Welocalize), a general Oracle Recruiting method (Akamai; today's Oracle adapter only serves Hexaware), page-data/HTML career sites (Revolut, Remote.com, Toptal, Surge AI, Automattic). See `outputs/remote-100/remote-100-skipped.csv`.
+
+## Adding companies by method (15 December 2026)
+
+Fetch Methods has an **Add companies** tab (`/admin/integrations/add`, [AddCompaniesPage.tsx](../src/admin/ats/AddCompaniesPage.tsx)). The admin picks a method, then uploads that method's Excel file or adds one company in a form.
+
+- Methods with templates: Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday, Rippling, Gem, BambooHR ([src/shared/method-templates.ts](../src/shared/method-templates.ts)). Teamtailor and Recruitee have no verified sample rows yet; Oracle, SuccessFactors and Capgemini are employer-specific and stay under Boards.
+- Template columns: Company name, Company website, the method's board link or ID (one column, either form), Region (only for methods with more than one region), then optional careers page, industry, headquarters country and notes. Sheet "{Method} companies" plus a "How to fill" sheet. Uploading another method's template is refused with a clear message. A UTF-8 .csv with the same headers also works. Limits: 500 rows, 2 MB.
+- Sample files hold rows from the 100 remote companies plan whose boards answered live on 14 December 2026.
+- Reading and writing .xlsx is done by [server/imports/xlsx.ts](../server/imports/xlsx.ts) (zip + XML, no new dependency).
+- API ([server/ats/service.ts](../server/ats/service.ts), [server/imports/method-upload.ts](../server/imports/method-upload.ts)): `GET /api/admin/ats/methods/{provider}/template.xlsx|sample.xlsx`, `POST .../upload` (returns rows), `POST .../check` (10 rows: data rules, saved companies and boards, live `testConnection`; saves nothing), `POST .../add` (10 rows: creates the company if its domain is new, then the board with the test result).
+- Results per row: Ready to add, Already set up, Needs a fix (stage: Data, Live test, Saved companies, or In this file for a repeated board). Failed rows can be downloaded as CSV with the reason; live-test failures can be re-checked.
+- Check issues a signed receipt (5 minutes); add uses it or tests again. Provider slots are shared with the sync workers and do not wait, so a busy provider is retried for up to 60 seconds per row.
+
+Verification on 15 December 2026: tsc with unused checks, eslint, prettier, design-token and admin-UI checks passed; vite build passed; templates round-tripped through openpyxl and LibreOffice; a `scripts/dev.mjs --test` run (mocked ATS replies) uploaded a mixed Greenhouse file, added 3 companies with connected boards, re-upload showed them as Already set up, and the one-company form worked. No live ATS calls were made from the test.

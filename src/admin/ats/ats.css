@@ -278,3 +278,68 @@
     grid-template-columns: 1fr;
   }
 }
+/* Add companies by method (Fetch Methods > Add companies) */
+.ats-method-grid > div {
+  @apply grid-cols-2 lg:grid-cols-3 xl:grid-cols-5;
+}
+.ats-upload {
+  display: grid;
+  gap: var(--dimension-38);
+  padding-top: var(--dimension-38);
+}
+.ats-upload-steps {
+  display: grid;
+  gap: var(--dimension-42);
+  padding-left: var(--dimension-20);
+  list-style: decimal;
+  color: var(--adm-text);
+}
+.ats-upload-steps strong {
+  font-weight: var(--weight-650);
+}
+.ats-result-summary {
+  margin-bottom: var(--dimension-38);
+  color: var(--adm-muted);
+}
+.ats-result-summary strong {
+  color: var(--adm-text);
+  font-weight: var(--weight-650);
+}
+.ats-result-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--dimension-33), 1fr));
+  gap: var(--dimension-24);
+  margin-bottom: var(--dimension-38);
+}
+.ats-result-count {
+  display: grid;
+  gap: var(--dimension-25);
+  padding: var(--dimension-24) var(--dimension-38);
+  border: var(--dimension-3) solid var(--adm-border);
+  border-radius: var(--ds-radius-xl);
+  background: var(--adm-surface);
+}
+.ats-result-count span {
+  color: var(--adm-muted);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+}
+.ats-result-count strong {
+  font-size: var(--font-size-h3);
+  line-height: var(--line-height-h3);
+  font-weight: var(--weight-650);
+  color: var(--adm-text);
+}
+.ats-results-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.ats-results-table th:nth-child(3) {
+  width: var(--dimension-80);
+}
+.ats-results-table th:nth-child(4) {
+  width: var(--dimension-86);
+}
+.ats-results-table th:last-child {
+  width: 36%;
+}

@@ -22,6 +22,7 @@ export type AuditEvent =
   | "account.role_edit_blocked"
   | "request.origin_denied"
   | "ats.connection_preview"
+  | "ats.companies_added"
   | "ats.extraction_started"
   | "ats.extraction_success"
   | "ats.extraction_partial"

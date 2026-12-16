@@ -14,6 +14,13 @@ import { testConnection, type AtsFetch } from "./tester.ts";
 import { connectionReceipts } from "./receipt.ts";
 import { createExtractionService } from "./extraction/service.ts";
 import { temporaryExtractions } from "../normalization/temporary.ts";
+import {
+  createMethodUpload,
+  parseMethodFile,
+  requireTemplate,
+  templateWorkbook,
+} from "../imports/method-upload.ts";
+import { methodUploadLimits } from "../../src/shared/method-templates.ts";
 export function createBoardServices(
   pool: Pool,
   authorize: (request: Request) => Promise<{ id: string }>,
@@ -28,7 +35,42 @@ export function createBoardServices(
       temporaryExtractions(secret),
     ),
     receipts = connectionReceipts(secret),
+    methodUpload = createMethodUpload(pool, secret, fetcher),
     audit = createAudit(pool);
+  async function fileBytes(request: Request) {
+    const maximum = methodUploadLimits.maxBytes;
+    if (Number(request.headers.get("content-length")) > maximum)
+      throw new AtsError(
+        413,
+        "FILE_TOO_LARGE",
+        "The file is larger than 2 MB. Split it into smaller files.",
+      );
+    const reader = request.body?.getReader();
+    if (!reader) throw new AtsError(400, "EMPTY_FILE", "Choose a file.");
+    const chunks: Uint8Array[] = [];
+    let length = 0;
+    while (true) {
+      const value = await reader.read();
+      if (value.done) break;
+      length += value.value.byteLength;
+      if (length > maximum) {
+        await reader.cancel();
+        throw new AtsError(
+          413,
+          "FILE_TOO_LARGE",
+          "The file is larger than 2 MB. Split it into smaller files.",
+        );
+      }
+      chunks.push(value.value);
+    }
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return bytes;
+  }
   async function input(request: Request) {
     const raw = await readJson(request);
     if (!raw || typeof raw !== "object" || Array.isArray(raw))
@@ -96,6 +138,69 @@ export function createBoardServices(
       );
       await authorize(request);
       return Response.json(result);
+    }
+    // Add companies by method: template downloads, file reading, checks and adding.
+    const method =
+      /^\/api\/admin\/ats\/methods\/([a-z]+)\/(template\.xlsx|sample\.xlsx|upload|check|add)$/.exec(
+        path,
+      );
+    if (method) {
+      const template = requireTemplate(method[1]),
+        action = method[2];
+      if (action.endsWith(".xlsx")) {
+        if (request.method !== "GET")
+          return Response.json(
+            { error: "Method not allowed" },
+            { status: 405, headers: { Allow: "GET" } },
+          );
+        const sample = action === "sample.xlsx";
+        return new Response(templateWorkbook(template, sample), {
+          headers: {
+            "Content-Type":
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "Content-Disposition": `attachment; filename="${template.provider}-${sample ? "sample" : "template"}.xlsx"`,
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+      if (request.method !== "POST")
+        return Response.json(
+          { error: "Method not allowed" },
+          { status: 405, headers: { Allow: "POST" } },
+        );
+      if (action === "upload") {
+        let filename = "";
+        try {
+          filename = decodeURIComponent(
+            request.headers.get("x-filename") ?? "",
+          );
+        } catch {
+          throw new AtsError(400, "INVALID_FILE", "Choose an Excel file.");
+        }
+        return Response.json(
+          parseMethodFile(template, await fileBytes(request), filename),
+        );
+      }
+      if (action === "check")
+        return Response.json({
+          rows: await methodUpload.check(
+            actor.id,
+            template.provider,
+            await input(request),
+          ),
+        });
+      const rows = await methodUpload.add(
+        actor.id,
+        template.provider,
+        await input(request),
+      );
+      await authorize(request);
+      await audit(
+        "ats.companies_added",
+        rows.some((row) => row.status === "failed") ? "failure" : "success",
+        actor.id,
+      );
+      return Response.json({ rows });
     }
     if (path === "/api/admin/ats/test" && request.method === "POST") {
       const raw = await input(request);

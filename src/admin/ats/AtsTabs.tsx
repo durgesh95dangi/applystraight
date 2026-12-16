@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
 import "../jobs/jobs.css";
 
-/** ATS Integrations and its "How each ATS is read" tab share one menu item. */
-export function AtsTabs({ active }: { active: "boards" | "methods" }) {
+/** Fetch Methods, "Add companies" and "How each method works" share one menu item. */
+export function AtsTabs({ active }: { active: "boards" | "add" | "methods" }) {
   return (
-    <nav className="job-views" aria-label="ATS integrations views">
+    <nav className="job-views" aria-label="Fetch methods views">
       <Link
         to="/admin/integrations"
         aria-current={active === "boards" ? "page" : undefined}
@@ -12,10 +12,16 @@ export function AtsTabs({ active }: { active: "boards" | "methods" }) {
         Boards
       </Link>
       <Link
+        to="/admin/integrations/add"
+        aria-current={active === "add" ? "page" : undefined}
+      >
+        Add companies
+      </Link>
+      <Link
         to="/admin/methods"
         aria-current={active === "methods" ? "page" : undefined}
       >
-        How each ATS is read
+        How each method works
       </Link>
     </nav>
   );

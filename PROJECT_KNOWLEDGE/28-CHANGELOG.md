@@ -1,5 +1,20 @@
 # Evidence-based changelog
 
+## 15 December 2026: Add companies by method
+
+- Fetch Methods > Add companies: pick a method, upload its Excel template or add one company; every row is checked and tested live before anything is saved. Per-method templates and verified sample files. See EXTRACTION-METHODS.md. Local only, not deployed.
+
+## 15 December 2026 · Posting score, grades and two scan workers
+
+Durga approved the design on 15 Dec. Full description: `PROJECT_KNOWLEDGE/SCAN-SCHEDULE.md`. Committed locally 16 Dec, not deployed. Needs `npm run db:migrate`.
+
+- **Posting score:** 3 × new jobs in the last 7 days + 2 × days 8–14 + 1 × days 15–30 (non-baseline `job_listings`). Grades A ≥ 30, B ≥ 12, C ≥ 4, else D; a grade only drops below 80% of its cutoff. A burst (3+ new jobs in 24h after 30 quiet days) lifts a company to at least B for 3 days. Recomputed hourly by `refresh_company_grades()`, replacing the 6-hourly tier refresh.
+- **Two workers:** `directapply-sync` (daily lane) scans every active company once every 24h and skips companies already scanned this cycle; new `directapply-sync-priority` (`sync-worker.mjs --priority`, queue `board-sync-priority`) scans only active A/B/C companies every 4/8/12h. Moving up a grade rescans within 30 minutes. Inactive companies are in neither lane. Dormant (every 3 days) is gone: everyone gets a daily scan.
+- **Admin:** Synchronization → Overview → "Scan schedule" edits cutoffs, cycle hours, burst rule and priority concurrency, with company counts per grade. Companies list has a "Grade · score" column, grade filter and score sort. Company → Synchronization shows score, grade, next daily and priority scans, and can pin a grade (old tier pins mapped busy → B, normal → C, quiet/dormant → D).
+- **Deploy:** `release.sh` creates the priority unit from the `directapply-sync` unit on first run and restarts both workers; `rollback.sh` keeps it stopped on releases without the priority lane.
+- Migration `20261215020000_posting_score_two_workers.sql`. Files: `server/sync/{repository,worker,service,company-schedules}.ts`, `scripts/sync-worker.mjs`, `scripts/migrate.mjs`, `scripts/deploy/{release,rollback}.sh`, `server/companies/repository.ts`, `src/shared/{sync,companies}.ts`, `src/admin/ScanScheduleSettings.tsx`, `src/admin/SynchronizationPage.tsx`, `src/admin/companies/{CompanyList,CompanyFilters,CompanySyncSettings,components}.tsx`, `package.json` (`sync:priority`, `test:scan-lanes`).
+- Verified in a Linux container on a copy: TypeScript clean; new `scripts/verify-scan-lanes.mjs` 10/10 checks; `verify-sync.mjs` all 39 checks (new: daily lane skips a company scanned this cycle). `verify-admin-completion` and `verify-intelligence` fail the same way before and after this change (admin account protection; role classification fixtures). TypeScript also clean on the device. The admin pages were not opened in a browser.
+
 ## 15 December 2026 · ATS Integrations menu renamed to Fetch Methods
 
 - At Durga's request, the admin "ATS Integrations" menu and its page headers, links and descriptions now say "Fetch Methods". This section will list every legal way to fetch job data: ATS APIs, career-page scraping and others.

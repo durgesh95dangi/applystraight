@@ -79,14 +79,14 @@ export const adminNavigation: {
     items: [
       {
         path: "/admin/integrations",
-        title: "ATS Integrations",
+        title: "Fetch Methods",
         description:
-          "Connect company career boards to your discovery pipeline.",
+          "Every legal way we fetch job data: ATS APIs, career-page scraping and more. Connect company boards here.",
         icon: Plug,
         planned: [
-          "Greenhouse, Lever and Ashby",
-          "Board configuration",
-          "Connection testing",
+          "ATS APIs (Greenhouse, Lever, Ashby and more)",
+          "Career-page scraping and other methods",
+          "Board configuration and connection testing",
         ],
       },
 
@@ -208,12 +208,14 @@ export function getAdminPage(pathname: string) {
         };
     }
   }
-  // Extraction Methods is a tab of ATS Integrations, not its own menu item.
+  // How each method works is a tab of Fetch Methods, not its own menu item.
   const integrations = adminPages.find(
     (page) => page.path === "/admin/integrations",
   );
   if (integrations && path === "/admin/methods")
-    return { ...integrations, title: "How each ATS is read" };
+    return { ...integrations, title: "How each method works" };
+  if (integrations && path === "/admin/integrations/add")
+    return { ...integrations, title: "Add companies" };
   const jobs = adminPages.find((page) => page.path === "/admin/jobs");
   if (jobs && path.startsWith("/admin/jobs/"))
     return {
