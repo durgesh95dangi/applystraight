@@ -153,6 +153,13 @@ export async function applyOnboardingDraft(): Promise<CustomerOnboardingData | n
     return null;
   }
   for (const input of stepInputs(draft)) {
+    // An email-code account sets its password before the last step; the
+    // draft is kept and the password screen finishes it.
+    if (
+      input.step === "preferences" &&
+      state.profile.onboarding_next === "password"
+    )
+      return state;
     state = await customerRequest<CustomerOnboardingData>(
       "/api/customer/onboarding/step",
       {

@@ -79,12 +79,16 @@ export type OnboardingStatus = "not_started" | "in_progress" | "completed";
  * The one onboarding screen a signed-in person belongs on. Worked out on the
  * server from customer_profiles.onboarding_current_step (1 name, 2 role,
  * 3 preferences, 6 done) and the account name, so the browser never guesses.
+ * "password": an email-code account must set a password before it can
+ * finish (Google accounts and accounts with a password skip it).
  */
-export type OnboardingNext = "name" | "role" | "preferences" | "done";
+export type OnboardingNext =
+  "name" | "role" | "password" | "preferences" | "done";
 
 export const onboardingPaths: Record<OnboardingNext, string> = {
   name: "/onboarding/name",
   role: "/onboarding/role",
+  password: "/onboarding/password",
   preferences: "/onboarding/preferences",
   done: "/explore",
 };
@@ -95,9 +99,12 @@ export function onboardingNextStep(profile: {
   onboarding_current_step: number;
   name: string | null;
   display_name: string | null;
+  /** No password and no Google sign-in yet. */
+  needs_password?: boolean;
 }): OnboardingNext {
   if (profile.onboarding_status === "completed") return "done";
-  if (profile.onboarding_current_step >= 3) return "preferences";
+  if (profile.onboarding_current_step >= 3)
+    return profile.needs_password ? "password" : "preferences";
   if (profile.onboarding_current_step >= 2) return "role";
   // Google sign-ups and older accounts already have a name: skip that screen.
   return (profile.display_name ?? profile.name ?? "").trim() ? "role" : "name";

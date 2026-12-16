@@ -23,6 +23,7 @@ import {
   NameStep,
   OnboardingResume,
   PreferencesStep,
+  PasswordStep,
   RoleStep,
 } from "./OnboardingFlow";
 import { JobDetailsOverlay } from "./JobDetailsOverlay";
@@ -37,7 +38,13 @@ import {
   type OnboardingNext,
 } from "../shared/customer";
 
-const STEP_ORDER: OnboardingNext[] = ["name", "role", "preferences", "done"];
+const STEP_ORDER: OnboardingNext[] = [
+  "name",
+  "role",
+  "password",
+  "preferences",
+  "done",
+];
 /** Pages a signed-in person may open before finishing onboarding. */
 const ALWAYS_OPEN = ["/privacy", "/terms", "/pricing", "/refund-policy"];
 
@@ -94,6 +101,9 @@ function guestOnboardingRedirect(
   if (pathname === "/onboarding") return null;
   const next = draftNextStep(readOnboardingDraft());
   const page = STEP_ORDER.find((s) => onboardingPaths[s] === pathname);
+  // The password is set after the email code, so it needs an account.
+  if (page === "password")
+    return next === "done" ? "/signup" : onboardingPaths[next];
   if (
     next !== "done" &&
     (!page || STEP_ORDER.indexOf(page) > STEP_ORDER.indexOf(next))
@@ -215,6 +225,7 @@ export default function CustomerApp() {
               ["/onboarding", <OnboardingResume />],
               [onboardingPaths.name, <NameStep />],
               [onboardingPaths.role, <RoleStep />],
+              [onboardingPaths.password, <PasswordStep />],
               [onboardingPaths.preferences, <PreferencesStep />],
             ] as const
           ).map(([path, page]) => (

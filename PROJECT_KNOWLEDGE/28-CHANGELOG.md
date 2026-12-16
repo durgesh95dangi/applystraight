@@ -1,5 +1,14 @@
 # Evidence-based changelog
 
+## 16 December 2026 · Password is a required step of first onboarding
+
+- Durga's rule: the password is asked only during first onboarding, and it is required. The skippable `/set-password` prompt after every code sign-in is gone.
+- New onboarding step `password` (`/onboarding/password`, `PasswordStep` in `src/customer/OnboardingFlow.tsx`), step 4 of 4. `onboarding_next` is `password` when the account is past the role step, has not finished, and has no login of its own: no credential password and no Google account (`needs_password` in `server/customer/repository.ts` loadProfile). Admins and Google sign-ups never see it; finished accounts are never asked.
+- The finishing preferences step returns 409 `PASSWORD_FIRST` until the password is set. A signed-out visitor's draft stops before preferences and is kept; saving the password applies the rest and opens results. Signed-out visitors opening the step go to `/signup`.
+- `/set-password` stays only for Settings (older code accounts with no password); its button is now "Not now".
+- Tests: new "first onboarding requires a password, which then signs in"; helper `setOnboardingPassword` in `tests/code-auth.ts`, used by `completeOnboarding` and the guest sign-up tests. Cloud copy: 8 of 9 onboarding specs pass. The 360px spec fails at the role screen's Continue button (the collapsible role search panel added in another change closes on blur and the tap misses); customer.spec fails on blocked fonts and on sign-out now landing on `/explore` (another change), not on this work.
+- Backups in `.claude-backup/2026-12-16-password-onboarding/`.
+
 ## 16 December 2026: Self-service Delete account (deactivate only)
 
 - Profile > Delete account now closes the account after a confirm step (Durga chose deactivate only; no data is erased). `POST /api/customer/account/deactivate` sets the same `banned` flag an admin suspension uses, with `banReason` "Closed by the customer (Delete account)", ends every session, and logs `user.self_deactivate` in the security audit log. Admin accounts get 403. Profile, preferences and history stay in the database.

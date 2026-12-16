@@ -71,7 +71,12 @@ export function createCustomerRepository(pool: Pool) {
   ): Promise<CustomerProfile> {
     await ensureRecords(client, user.id);
     const { rows } = await client.query(
-      `select p.*, u.name as auth_name, u.email as auth_email, u."emailVerified" as auth_verified, u.role as auth_role
+      `select p.*, u.name as auth_name, u.email as auth_email, u."emailVerified" as auth_verified, u.role as auth_role,
+              not exists (
+                select 1 from directapply_auth.account a
+                where a."userId" = u.id
+                  and (a."providerId" <> 'credential' or a.password is not null)
+              ) as needs_password
        from public.customer_profiles p
        join directapply_auth."user" u on u.id = p.user_id
        where p.user_id = $1`,
@@ -108,6 +113,9 @@ export function createCustomerRepository(pool: Pool) {
         onboarding_current_step: row.onboarding_current_step,
         name: row.auth_name,
         display_name: row.display_name,
+        // Admins sign in with a password already; never asked here.
+        needs_password:
+          row.auth_role !== "admin" && Boolean(row.needs_password),
       }),
       created_at: (row.created_at as Date).toISOString(),
       updated_at: (row.updated_at as Date).toISOString(),
@@ -688,6 +696,13 @@ export function createCustomerRepository(pool: Pool) {
         const prefs = await loadPreferences(client, user.id);
         if (!prefs.open_to_any_role && prefs.roles.length === 0)
           throw new CustomerError(409, "ROLE_FIRST", "Pick a role first.");
+        // First onboarding needs a password (email-code accounts only).
+        if ((await loadProfile(client, user)).onboarding_next === "password")
+          throw new CustomerError(
+            409,
+            "PASSWORD_FIRST",
+            "Set a password first.",
+          );
         if (!input.skip) {
           await writePreferencesInTx(client, user.id, {
             locations: input.locations ?? [],

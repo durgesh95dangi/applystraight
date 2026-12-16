@@ -8,9 +8,9 @@ import { AuthCard } from "./AuthCard";
 import { PasswordInput } from "./PasswordInput";
 
 /**
- * Offered right after an email-code sign-in when the account has no
- * password yet (and from Settings). Optional: "Skip for now" goes straight
- * on to `next`. With a password, the person can also sign in at
+ * From Settings, for accounts with no password yet (older email-code
+ * accounts; new ones set it during onboarding, PasswordStep). "Not now"
+ * goes back to `next`. With a password, the person can also sign in at
  * /login/password instead of waiting for a code.
  */
 
@@ -115,7 +115,7 @@ export function SetPassword() {
             disabled={busy}
             onClick={() => window.location.replace(next)}
           >
-            Skip for now
+            Not now
           </Button>
         </div>
       }

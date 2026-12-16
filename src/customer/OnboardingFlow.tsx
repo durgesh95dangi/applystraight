@@ -1,5 +1,11 @@
 import { Check, Plus, Search } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -10,6 +16,7 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/auth/PasswordInput";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -52,7 +59,7 @@ import {
  * onboardingNextStep) and CustomerApp's guard keeps people on it.
  */
 
-const TOTAL_STEPS = 3;
+const TOTAL_STEPS = 4;
 /** Most roles one person can pick (the preferences API allows 10). */
 const MAX_ROLES = 10;
 
@@ -315,6 +322,127 @@ export function NameStep() {
           onChange={(event) => setName(event.target.value)}
           disabled={busy}
           placeholder="e.g. Priya"
+        />
+      </form>
+    </StepShell>
+  );
+}
+
+const MIN_PASSWORD = 12;
+
+/**
+ * First onboarding only, after the email code: an email-code account sets
+ * a password before it finishes (required; Google accounts never see this).
+ * Answers given before sign-in are then saved and the results open.
+ */
+export function PasswordStep() {
+  useCustomerDocumentMeta({
+    title: "Your password",
+    description: "Set up your ApplyStraight job search.",
+    noindex: true,
+  });
+  const { next, withNext } = useNextParam();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get("password") ?? "");
+    setError("");
+    if (password.length < MIN_PASSWORD) {
+      setError(`Use at least ${MIN_PASSWORD} characters.`);
+      return;
+    }
+    if (password !== form.get("confirm")) {
+      setError("The passwords do not match.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch("/api/customer/password", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const body = (await response.json().catch(() => null)) as {
+        error?: string;
+        code?: string;
+      } | null;
+      if (!response.ok && body?.code !== "PASSWORD_ALREADY_SET")
+        throw new Error(
+          body?.error ?? "We could not save your password. Please try again.",
+        );
+      // Answers given before sign-in finish onboarding now.
+      const saved = readOnboardingDraft() ? await applyOnboardingDraft() : null;
+      // Full load so the session and Explore pick up the new state.
+      window.location.replace(
+        saved
+          ? pathAfterDraft(saved, next)
+          : withNext(onboardingPaths.preferences),
+      );
+    } catch (err) {
+      setError(
+        err instanceof TypeError
+          ? "We could not connect. Check your connection and try again."
+          : (err as Error).message,
+      );
+      setBusy(false);
+    }
+  }
+
+  return (
+    <StepShell
+      step={4}
+      stepTitle="Your password"
+      title="Set a password"
+      hint="You’ll use it with your email to sign in next time. You can still sign in with a code whenever you like."
+      error={error}
+      footer={
+        <Button
+          type="submit"
+          form="onboarding-password"
+          loading={busy}
+          className="min-h-11 w-full sm:ml-auto sm:w-auto sm:px-8"
+        >
+          Save password
+        </Button>
+      }
+    >
+      <form
+        id="onboarding-password"
+        onSubmit={(event) => void save(event)}
+        className="space-y-4"
+        noValidate
+      >
+        <div className="space-y-1.5">
+          <PasswordInput
+            label="New password"
+            name="password"
+            autoComplete="new-password"
+            autoFocus
+            required
+            minLength={MIN_PASSWORD}
+            maxLength={128}
+            disabled={busy}
+            aria-describedby="onboarding-password-hint"
+          />
+          <p
+            className="text-xs text-muted-foreground"
+            id="onboarding-password-hint"
+          >
+            Use at least {MIN_PASSWORD} characters. A long, unique passphrase
+            works well.
+          </p>
+        </div>
+        <PasswordInput
+          label="Confirm password"
+          name="confirm"
+          autoComplete="new-password"
+          required
+          maxLength={128}
+          disabled={busy}
         />
       </form>
     </StepShell>

@@ -9,7 +9,6 @@ import {
   signUpWithCode,
   skipResendWait,
   testDb,
-  skipPasswordPrompt,
   waitForCode,
 } from "./code-auth";
 
@@ -35,7 +34,7 @@ async function signInWithCode(page: Page, email: string) {
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page).toHaveURL(/\/verify/);
   await enterCode(page, await waitForCode(page.request, email, before + 1));
-  await skipPasswordPrompt(page);
+  await expect(page).not.toHaveURL(/\/verify/, { timeout: 20000 });
 }
 
 function collectErrors(page: Page) {

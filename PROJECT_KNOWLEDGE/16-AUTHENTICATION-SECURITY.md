@@ -8,9 +8,9 @@ The Better Auth `emailOTP` plugin handles customer sign-in. Codes are 6 digits, 
 
 The per-IP limit uses the connection address: the local runtimes overwrite any client-sent `cf-connecting-ip` header with the socket address (scripts/dev.mjs, server/web-runtime.mjs), so a client cannot dodge it by sending its own header (checked in tests/onboarding.spec.ts). The verification-link and password-reset screens (`/auth/callback`, `/reset-password`, `/auth/reset-password`, change password) now return to `/auth/sign-in`, because `/login` is the customer code screen and has no password field. Funnel events (`POST /api/events`, `public.onboarding_events`) store no email or code; see [public.onboarding_events](DATABASE-REFERENCE/public.onboarding_events.md).
 
-### Optional customer password (14 Dec 2026)
+### Customer password (required in first onboarding, 16 Dec 2026)
 
-After a code sign-in, an account with no password is offered one at `/set-password` (skippable, offered again at each code sign-in until set). `POST /api/customer/password` calls Better Auth `setPassword` (server-only endpoint) and refuses if a credential password already exists; `GET` returns `{ has_password }`. Customers then sign in at `/login/password` (linked from `/login`). Password sign-in still needs a verified email, which a code sign-in already gives. Audited as `auth.password_set`.
+An email-code account sets a password as step 4 of first onboarding (`/onboarding/password`); the finishing step is refused (409 `PASSWORD_FIRST`) until it does. Google and admin accounts are not asked, and finished accounts are never asked again. `POST /api/customer/password` calls Better Auth `setPassword` (server-only) and refuses if a credential password already exists; `GET` returns `{ has_password }`. Older code accounts can still add one from Settings (`/set-password`). Customers sign in with it at `/login/password` (linked from `/login`). Audited as `auth.password_set`.
 
 ## Session and mutation policy
 

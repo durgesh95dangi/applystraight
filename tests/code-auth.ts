@@ -76,13 +76,21 @@ export async function enterCode(page: Page, code: string) {
 }
 
 /**
- * After a code sign-in, an account with no password is offered one first.
- * Skips it, which goes on to where the sign-in was heading.
+ * First onboarding of an email-code account: the required password step.
+ * Sets one and returns it.
  */
-export async function skipPasswordPrompt(page: Page) {
-  await expect(page).toHaveURL(/\/set-password/, { timeout: 20000 });
-  await page.getByRole("button", { name: "Skip for now" }).click();
-  await expect(page).not.toHaveURL(/\/set-password/);
+export async function setOnboardingPassword(
+  page: Page,
+  password = `pw-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+) {
+  await expect(page).toHaveURL(/\/onboarding\/password/, { timeout: 20000 });
+  await page.getByLabel("New password").fill(password);
+  await page.getByRole("textbox", { name: "Confirm password" }).fill(password);
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page).not.toHaveURL(/\/onboarding\/password/, {
+    timeout: 20000,
+  });
+  return password;
 }
 
 /**
@@ -105,7 +113,7 @@ export async function signUpWithCode(
   ).toBeVisible();
   const code = await waitForCode(page.request, email);
   await enterCode(page, code);
-  await skipPasswordPrompt(page);
+  await expect(page).not.toHaveURL(/\/verify/, { timeout: 20000 });
   return code;
 }
 
@@ -135,6 +143,8 @@ export async function completeOnboarding(
     await group.getByRole("button").first().click();
   }
   await page.getByRole("button", { name: "Continue" }).click();
+  // Signed in with a code: the password comes before the last step.
+  if (!options.signedOut) await setOnboardingPassword(page);
 
   await expect(page).toHaveURL(/\/onboarding\/preferences/);
   if (options.skipPreferences) {

@@ -38,13 +38,13 @@ import {
   readOnboardingDraft,
 } from "@/lib/customer/onboarding-draft";
 import { AuthCard } from "./AuthCard";
-import { needsPassword } from "./SetPassword";
 
 /**
  * Email-code sign-up and sign-in. One flow serves new and returning people:
  * enter an email, get a 6-digit code, enter it. A new email becomes an
- * account once its code is entered. After a code sign-in, people without a
- * password are offered one (SetPassword); /login/password signs in with it.
+ * account once its code is entered. During first onboarding an email-code
+ * account must also set a password (PasswordStep); /login/password signs in
+ * with it.
  * Sign-up comes last: /signup first sends a visitor through the onboarding
  * questions, and their answers are saved to the account once signed in.
  */
@@ -378,13 +378,9 @@ export function VerifyCode() {
           Math.round((Date.now() - sentAt) / 1000),
         ),
       });
-      const destination = await destinationAfterSignIn(next);
-      // No password yet: offer one (skippable) before going on.
-      window.location.replace(
-        !destination.startsWith("/admin") && (await needsPassword())
-          ? `/set-password?next=${encodeURIComponent(destination)}`
-          : destination,
-      );
+      // A new email-code account is sent to the password step of
+      // onboarding (onboarding_next "password") before its results.
+      window.location.replace(await destinationAfterSignIn(next));
     } catch (err) {
       const code = (err as { code?: string }).code;
       const status = (err as { status?: number }).status;
