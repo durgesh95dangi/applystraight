@@ -17,6 +17,7 @@ import {
 } from "@/lib/auth-client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -252,18 +253,13 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
       {error && <Notice error>{error}</Notice>}
       {options?.google && (
         <>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 w-full"
+          <GoogleButton
             loading={busy === "google"}
             disabled={busy !== null}
             onClick={() => void continueWithGoogle()}
-          >
-            Continue with Google
-          </Button>
+          />
           <div
-            className="flex items-center gap-3 text-xs text-muted-foreground"
+            className="flex items-center gap-3 py-2 text-xs text-muted-foreground"
             aria-hidden="true"
           >
             <span className="h-px flex-1 bg-border" />
