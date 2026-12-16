@@ -816,10 +816,10 @@ export function AdministrationSettings() {
           onRetry={resource.reload}
         />
       )}
-      <SectionCard title="ATS integrations and synchronization">
+      <SectionCard title="Fetch methods and synchronization">
         <div className="cmp-actions">
           <Button variant="outline" asChild>
-            <Link to="/admin/integrations">Manage ATS integrations</Link>
+            <Link to="/admin/integrations">Manage fetch methods</Link>
           </Button>
           <Button variant="outline" asChild>
             <Link to="/admin/sync?tab=Settings">Synchronization settings</Link>

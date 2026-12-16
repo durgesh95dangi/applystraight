@@ -25,7 +25,7 @@ Routes below come from explicit React Router JSX. Parameterized patterns stand f
 | /admin/jobs/:id/edit | Verified live administrator; AdminLayout | [src/admin/AdminApp.tsx](../src/admin/AdminApp.tsx) · {<JobForm />} | Shared administrator API and role-gated view |
 | /admin/jobs/:id | Verified live administrator; AdminLayout | [src/admin/AdminApp.tsx](../src/admin/AdminApp.tsx) · {<JobDetails />} | Shared administrator API and role-gated view |
 | /admin/normalization | Verified live administrator; AdminLayout | [src/admin/AdminApp.tsx](../src/admin/AdminApp.tsx) · {<NormalizationPage />} | Shared administrator API and role-gated view |
-| /admin/integrations | Verified live administrator; AdminLayout | [src/admin/AdminApp.tsx](../src/admin/AdminApp.tsx) · {<BoardWorkspace />} | Shared administrator API and role-gated view |
+| /admin/integrations (Fetch Methods menu) | Verified live administrator; AdminLayout | [src/admin/AdminApp.tsx](../src/admin/AdminApp.tsx) · {<BoardWorkspace />} | Shared administrator API and role-gated view |
 | /admin/companies | Verified live administrator; AdminLayout | [src/admin/AdminApp.tsx](../src/admin/AdminApp.tsx) · {<CompanyList />} | Shared administrator API and role-gated view |
 | /admin/companies/new | Verified live administrator; AdminLayout | [src/admin/AdminApp.tsx](../src/admin/AdminApp.tsx) · {<CompanyFormPage />} | Shared administrator API and role-gated view |
 | /admin/companies/:id | Verified live administrator; AdminLayout | [src/admin/AdminApp.tsx](../src/admin/AdminApp.tsx) · {<CompanyDetails />} | Shared administrator API and role-gated view |

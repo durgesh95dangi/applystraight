@@ -749,7 +749,7 @@ export default function NormalizationPage() {
                     <p>
                       No current normalized extraction.{" "}
                       <Link className="adm-text-link" to="/admin/integrations">
-                        Open ATS Integrations
+                        Open Fetch Methods
                       </Link>
                       , fetch a verified Greenhouse board and choose Normalize
                       Jobs.

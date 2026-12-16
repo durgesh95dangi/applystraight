@@ -104,7 +104,7 @@ test("all workspaces share navigation, active states, real account details and w
       ![
         "Dashboard",
         "Companies",
-        "ATS Integrations",
+        "Fetch Methods",
         "Normalization",
         "Jobs",
         "Synchronization",
@@ -168,7 +168,7 @@ test("all workspaces share navigation, active states, real account details and w
   const shortcuts = [
     ["Manage companies", "Companies"],
     ["Manage jobs", "Jobs"],
-    ["Configure integrations", "ATS Integrations"],
+    ["Open fetch methods", "Fetch Methods"],
     ["View synchronization", "Synchronization"],
   ];
   for (const [label, title] of shortcuts) {

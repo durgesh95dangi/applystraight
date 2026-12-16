@@ -6,7 +6,7 @@ The administrator application is selected by App.tsx and implemented in AdminApp
 | --- | --- | --- | --- |
 | Dashboard | /admin/dashboard; Dashboard.tsx | companies/dashboard, jobs statistics, sync/monitoring aggregates | Database counts and safe aggregate customer engagement |
 | Companies | /admin/companies and details/new/edit | companies.ts/repository; companies and schedules | Curate ownership and status; inactive companies excluded publicly |
-| Integrations/extraction | /admin/integrations; BoardWorkspace | ats/service, tester, extraction | Test provider, verify config, fetch and preview; no direct customer publication |
+| Fetch Methods (integrations/extraction) | /admin/integrations; BoardWorkspace | ats/service, tester, extraction | Test provider, verify config, fetch and preview; no direct customer publication |
 | Normalization | /admin/normalization | normalization/service, engine and version tables | Preview interpretation and reprocess; preserve overrides |
 | Jobs/manual/details | /admin/jobs, /new, /:id/edit, /:id | management-service, management, effective | Manual input, publication, hiding and correction affect public projection |
 | Duplicates/quality | /admin/jobs/duplicates and /review | duplicate-management, review issues | Suppress duplicate visibility; retain source identities |

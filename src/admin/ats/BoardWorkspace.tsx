@@ -391,8 +391,8 @@ export default function BoardWorkspace({
       ) : (
         <>
           <AdminPageHeader
-            title="ATS Integrations"
-            description="Configure public ATS boards and verify connections. Connection tests do not import jobs."
+            title="Fetch Methods"
+            description="Connect company boards for each fetch method and verify connections. Connection tests do not import jobs."
           />
           <AtsTabs active="boards" />
         </>

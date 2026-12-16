@@ -149,7 +149,7 @@ function MethodDetails({ method }: { method: ExtractionMethod }) {
       </SectionCard>
       <SectionCard
         title="What to paste when adding a company"
-        description="In ATS Integrations, choose this method and paste any of these. The board is detected, tested and saved."
+        description="In Fetch Methods, choose this method and paste any of these. The board is detected, tested and saved."
       >
         <ul className="cmp-facts list-disc pl-10">
           {method.setup.accepts.map((item) => (
@@ -234,8 +234,8 @@ export default function MethodsPage() {
   return (
     <div className="ats-workspace">
       <AdminPageHeader
-        title="ATS Integrations"
-        description="How each ATS is read: endpoints, data, posting dates and the 24-hour run. Pick a method, then add a company's board under Boards."
+        title="Fetch Methods"
+        description="How each method reads job data: endpoints, data, posting dates and the 24-hour run. Pick a method, then add a company's board under Boards."
       />
       <AtsTabs active="methods" />
       <SectionCard title="Methods">

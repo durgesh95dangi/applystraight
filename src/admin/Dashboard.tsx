@@ -430,8 +430,7 @@ export default function Dashboard() {
           description="Configured boards are saved ATS sources. Verified boards have passed their connection test. Connected means the saved configuration is working; it does not mean jobs have already been imported."
           action={
             <Link className="adm-text-link" to="/admin/integrations">
-              Configure integrations{" "}
-              <ArrowUpRight size={14} aria-hidden="true" />
+              Open fetch methods <ArrowUpRight size={14} aria-hidden="true" />
             </Link>
           }
         >

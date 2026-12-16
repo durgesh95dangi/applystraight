@@ -912,7 +912,7 @@ test("FQA-LIVE — complete real-company administrator journey", async ({
           ["dashboard", "Dashboard"],
           ["companies", "Companies"],
           ["jobs", "Jobs"],
-          ["integrations", "ATS Integrations"],
+          ["integrations", "Fetch Methods"],
           ["sync", "Synchronization"],
           ["normalization", "Normalization"],
           ["monitoring", "Monitoring"],
