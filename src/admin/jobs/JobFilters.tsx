@@ -70,7 +70,7 @@ const textFields = [
   ["city", "City"],
 ];
 const dates = [
-  ["source_published", "Source publication"],
+  ["source_published", "Posted on career page"],
   ["discovered", "First discovered"],
   ["last_seen", "Last seen"],
   ["source_updated", "Source updated"],

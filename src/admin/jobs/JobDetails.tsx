@@ -541,7 +541,7 @@ export default function JobDetails() {
           <SectionCard title="Dates and administration">
             <Facts
               values={{
-                source_publication: date(job.source_published_at),
+                posted_on_career_page: date(job.source_published_at),
                 source_modification: date(job.source_updated_at),
                 first_discovered: date(job.first_seen_at),
                 last_seen: date(job.last_seen_at),

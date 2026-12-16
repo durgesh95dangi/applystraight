@@ -325,7 +325,7 @@ function Form({
                 />
               </Label>
               <Label>
-                Verified source publication date
+                Posted on career page
                 <Input
                   type="datetime-local"
                   value={

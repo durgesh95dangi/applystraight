@@ -249,7 +249,7 @@ export async function getPersonalizedRecommendations(
       salaryMin: null,
       salaryCurrency: null,
       salaryPeriod: null,
-      sort: "published",
+      sort: "discovered",
       hasExplicitSort: false,
       limit: Math.min(limit, 8),
       cursor: null,
@@ -409,7 +409,7 @@ export async function getPersonalizedRecommendations(
          join public.companies c on c.id = j.company_id
          join public.job_effective_values e on e.job_id = j.id
          where ${conditions.join(" and ")}
-         order by coalesce(j.source_published_at, j.first_seen_at) desc, j.id desc
+         order by j.first_seen_at desc, j.id desc
          limit 800
        )
        select
@@ -451,7 +451,7 @@ export async function getPersonalizedRecommendations(
        join public.job_effective_values e on e.job_id = j.id
        join public.job_categories cat on cat.id = e.job_category_id
        left join public.job_roles r on r.id = e.normalized_role_id
-       order by coalesce(j.source_published_at, j.first_seen_at) desc, j.id desc`,
+       order by j.first_seen_at desc, j.id desc`,
         sqlValues,
       )
     ).rows;
@@ -729,12 +729,10 @@ export async function getPersonalizedRecommendations(
     a: CustomerJobCardItem,
     b: CustomerJobCardItem,
   ) => {
-    // Freshest first, by the same date the job card shows (posted date,
-    // else the date we found it). Match score only breaks ties.
-    const shownMs = (item: CustomerJobCardItem) => {
-      const ms = Date.parse(item.source_published_at ?? item.discovered_at);
-      return Number.isFinite(ms) ? ms : Date.parse(item.discovered_at) || 0;
-    };
+    // Latest found first, by the same date the job card shows (the date we
+    // found the job). Match score only breaks ties.
+    const shownMs = (item: CustomerJobCardItem) =>
+      Date.parse(item.discovered_at) || 0;
     const shownDiff = shownMs(b) - shownMs(a);
     if (shownDiff !== 0) return shownDiff;
     const scoreDiff = (b.match_score ?? 0) - (a.match_score ?? 0);

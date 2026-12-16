@@ -596,7 +596,7 @@ export function createCustomerRepository(pool: Pool) {
        where j.is_customer_eligible
          and c.status = 'active'
          and e.data->>'apply_url' is not null
-       order by coalesce(j.source_published_at, j.first_seen_at) desc, j.id desc
+       order by j.first_seen_at desc, j.id desc
        limit $1`,
       [bounded],
     );

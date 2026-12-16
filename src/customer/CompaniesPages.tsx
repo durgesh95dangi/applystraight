@@ -982,8 +982,7 @@ export function CompanyProfilePage() {
                     )
                   }
                 >
-                  <SelectOption value="discovered">Recent</SelectOption>
-                  <SelectOption value="published">Employer date</SelectOption>
+                  <SelectOption value="discovered">Latest</SelectOption>
                   <SelectOption value="salary_desc">
                     Highest salary
                   </SelectOption>

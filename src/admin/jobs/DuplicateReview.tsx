@@ -79,7 +79,7 @@ function Comparison({
       ["Application URL", a.effective.apply_url, b.effective.apply_url],
       ["Requisition ID", a.job.requisition_id, b.job.requisition_id],
       [
-        "Source publication",
+        "Posted on career page",
         date(a.job.source_published_at),
         date(b.job.source_published_at),
       ],

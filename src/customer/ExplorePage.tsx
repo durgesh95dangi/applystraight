@@ -70,7 +70,7 @@ function createEmptyFilters(): CustomerSearchFilters {
     salaryMin: null,
     salaryCurrency: null,
     salaryPeriod: null,
-    sort: "published",
+    sort: "discovered",
     hasExplicitSort: false,
     limit: 20,
     cursor: null,
@@ -272,8 +272,7 @@ function SortField({
       {(filters.q || filters.sort === "relevance") && (
         <SelectOption value="relevance">Best match</SelectOption>
       )}
-      <SelectOption value="published">Newest first</SelectOption>
-      <SelectOption value="discovered">Recently found</SelectOption>
+      <SelectOption value="discovered">Latest</SelectOption>
       <SelectOption value="salary_desc">Highest salary</SelectOption>
       {filters.sort === "company" && (
         <SelectOption value="company">Company (A–Z)</SelectOption>

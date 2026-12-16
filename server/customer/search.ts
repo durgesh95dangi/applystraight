@@ -710,11 +710,6 @@ export async function searchPublicJobs(
       cursorConditions.push(
         `(j.first_seen_at, j.id) < (${pTs}::timestamptz, ${pId}::uuid)`,
       );
-    } else if (filters.sort === "published") {
-      const pPub = push(cursor.p ?? cursor.t);
-      cursorConditions.push(
-        `(coalesce(j.source_published_at, j.first_seen_at), j.first_seen_at, j.id) < (${pPub}::timestamptz, ${pTs}::timestamptz, ${pId}::uuid)`,
-      );
     } else if (filters.sort === "company") {
       const pStr = push(cursor.str ?? "");
       cursorConditions.push(
@@ -736,24 +731,20 @@ export async function searchPublicJobs(
   const innerOrderBy =
     filters.sort === "discovered"
       ? "order by j.first_seen_at desc, j.id desc"
-      : filters.sort === "published"
-        ? "order by coalesce(j.source_published_at, j.first_seen_at) desc, j.first_seen_at desc, j.id desc"
-        : filters.sort === "company"
-          ? "order by lower(c.name) asc, j.first_seen_at desc, j.id desc"
-          : filters.sort === "salary_asc"
-            ? `order by ${sortNumExpr} asc, j.first_seen_at desc, j.id desc`
-            : `order by ${sortNumExpr} desc, j.first_seen_at desc, j.id desc`;
+      : filters.sort === "company"
+        ? "order by lower(c.name) asc, j.first_seen_at desc, j.id desc"
+        : filters.sort === "salary_asc"
+          ? `order by ${sortNumExpr} asc, j.first_seen_at desc, j.id desc`
+          : `order by ${sortNumExpr} desc, j.first_seen_at desc, j.id desc`;
 
   const outerOrderBy =
     filters.sort === "discovered"
       ? "order by s.discovered_at desc, s.job_id desc"
-      : filters.sort === "published"
-        ? "order by s.sort_published desc, s.discovered_at desc, s.job_id desc"
-        : filters.sort === "company"
-          ? "order by s.sort_company asc, s.discovered_at desc, s.job_id desc"
-          : filters.sort === "salary_asc"
-            ? "order by s.sort_num asc, s.discovered_at desc, s.job_id desc"
-            : "order by s.sort_num desc, s.discovered_at desc, s.job_id desc";
+      : filters.sort === "company"
+        ? "order by s.sort_company asc, s.discovered_at desc, s.job_id desc"
+        : filters.sort === "salary_asc"
+          ? "order by s.sort_num asc, s.discovered_at desc, s.job_id desc"
+          : "order by s.sort_num desc, s.discovered_at desc, s.job_id desc";
 
   const pLimit = push(filters.limit + 1);
   const combinedWhere = cursorConditions.length

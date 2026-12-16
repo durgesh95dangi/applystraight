@@ -8,6 +8,14 @@
 - Live search (Durga approved 16 Dec): shared rules in `src/lib/live-search.ts` (300 ms pause, 2+ characters, Enter searches at once, stale requests cancelled, previous rows kept while loading). Admin lists (companies, jobs, boards, sync, administration, role jobs/builder) use `LiveSearchForm`/`useLiveSearch`; customer companies use `useUrlSyncedQuery`. Roles: `/api/customer/taxonomy/roles?all=1` loads every role once and the browser filters it per keystroke (`src/lib/customer/role-catalog.ts`, onboarding + profile). Places (onboarding + profile) and the header search wait for the pause and abort stale requests.
 - Verified (cloud copy with local test server): tsc clean, eslint/prettier clean, 16 onboarding specs pass; customer.spec failures are blocked fonts and sign-out landing on `/explore` (not this work). Local only, not deployed. Backups `.claude-backup/2026-12-16-mobile/` and `2026-12-16-live-search/`.
 
+## 16 December 2026 · Customers sort and see only the date we found a job
+
+- Durga's rule: the company posted date is admin-only, because Rippling and Capgemini never give one, Workday's is approximate and Ashby's can be a re-post date. Customers get one date-based sort, "Latest" (`discovered`, by `first_seen_at`), now the default on Explore, company pages, home matches and `/api/jobs/recent`.
+- Removed the `published` sort from `sortOptionValues` (`src/shared/jobs-discovery.ts`) and its branches in `server/customer/search.ts`; an old `sort=published` URL falls back to the default instead of failing. Home matching (`server/customer/matching.ts`) and recent jobs (`server/customer/repository.ts`) order by `first_seen_at`.
+- Job cards and the job page show "Found <time>" only. JobPosting JSON-LD for search engines still uses the posted date when there is one (not shown on the page).
+- Admin: the date is labelled "Posted on career page" (job details, job form, job filters, duplicate review). Stored data unchanged.
+- Verified: `tsc --noEmit --noUnusedLocals --noUnusedParameters` clean, prettier/eslint clean on changed files, parser check (default/`published` -> `discovered`). DB-backed search scripts not run. Local only, not deployed. Backups in `.claude-backup/2026-12-16-remove-posted-sort/`.
+
 ## 16 December 2026 · Password is a required step of first onboarding
 
 - Durga's rule: the password is asked only during first onboarding, and it is required. The skippable `/set-password` prompt after every code sign-in is gone.

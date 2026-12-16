@@ -553,14 +553,9 @@ export function JobDetailContent({
     .map((s) => formatSalaryRange(s, true))
     .filter((s): s is string => Boolean(s));
 
-  const postedText = job.source_published_at
-    ? `Posted ${formatRelativeTime(job.source_published_at)}`
-    : null;
-  const updatedText =
-    job.source_updated_at && job.source_updated_at !== job.source_published_at
-      ? `Updated ${formatRelativeTime(job.source_updated_at)}`
-      : null;
-  const discoveredText = `Discovered ${formatRelativeTime(job.discovered_at)}`;
+  // Customers see only the date we found the job; the company's own posted
+  // date is admin-only (removed for customers 16 Dec 2026).
+  const discoveredText = `Found ${formatRelativeTime(job.discovered_at)}`;
   const checkedText = formatLastCheckedLabel(job.last_checked_at);
 
   const companyHq = [
@@ -715,17 +710,8 @@ export function JobDetailContent({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
-                  {postedText && (
-                    <span className="inline-flex items-center gap-1">
-                      <Clock3 className="size-3.5" aria-hidden="true" />
-                      {postedText}
-                    </span>
-                  )}
-                  {updatedText && <span>{updatedText}</span>}
                   <span className="inline-flex items-center gap-1">
-                    {!postedText && (
-                      <Clock3 className="size-3.5" aria-hidden="true" />
-                    )}
+                    <Clock3 className="size-3.5" aria-hidden="true" />
                     {discoveredText}
                   </span>
                   {checkedText && <span>{checkedText}</span>}

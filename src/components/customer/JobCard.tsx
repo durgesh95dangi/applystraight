@@ -54,7 +54,7 @@ export function JobCard({
   const slug = card.slug || buildJobSlug(job.title, job.company_name, job.id);
   const jobPath = "/jobs/" + slug;
   const location = formatJobCardCountry(job.locations);
-  const date = job.source_published_at ?? job.discovered_at;
+  const date = job.discovered_at;
   const employment = formatEnumLabel(job.employment_type);
   const workplace = formatEnumLabel(job.workplace_type);
 
@@ -110,7 +110,6 @@ export function JobCard({
             workplace={workplace}
             employment={employment}
             date={date}
-            posted={Boolean(job.source_published_at)}
           />
           {session?.status === "authenticated" && (
             <NotRelevantButton
@@ -213,13 +212,11 @@ function JobMeta({
   workplace,
   employment,
   date,
-  posted,
 }: {
   location: string | null;
   workplace: string | null;
   employment: string | null;
   date: string | null;
-  posted: boolean;
 }) {
   const parts = [
     location && location.toLowerCase() !== workplace?.toLowerCase()
@@ -241,7 +238,7 @@ function JobMeta({
       {date && (
         <span className="inline-flex shrink-0 items-center gap-1 text-xs">
           <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="sr-only">{posted ? "Posted" : "Found"} </span>
+          <span className="sr-only">Found </span>
           {formatRelativeTime(date)}
         </span>
       )}
@@ -264,7 +261,7 @@ function GuestJobCard({
   signupHref: string;
 }) {
   const location = formatJobCardCountry(job.locations);
-  const date = job.source_published_at ?? job.discovered_at;
+  const date = job.discovered_at;
   const employment = formatEnumLabel(job.employment_type);
   const workplace = formatEnumLabel(job.workplace_type);
 
@@ -319,7 +316,6 @@ function GuestJobCard({
             workplace={workplace}
             employment={employment}
             date={date}
-            posted={Boolean(job.source_published_at)}
           />
         </div>
         <Button

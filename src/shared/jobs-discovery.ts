@@ -139,7 +139,6 @@ export function getFixedDailyWindow(
 export const sortOptionValues = [
   "relevance",
   "discovered",
-  "published",
   "company",
   "salary_desc",
   "salary_asc",
@@ -490,11 +489,13 @@ export function parseCustomerSearchParams(
   }
 
   const rawSort = params.get("sort")?.trim();
-  const hasExplicitSort = Boolean(rawSort);
-  // Freshest jobs first by default, including searches; relevance and the
-  // other orders stay available when chosen explicitly.
-  let sort: CustomerSortOption = defaults?.sort ?? "published";
-  if (rawSort) {
+  const hasExplicitSort = Boolean(rawSort) && rawSort !== "published";
+  // Latest found jobs first by default, including searches; relevance and the
+  // other orders stay available when chosen explicitly. The old "published"
+  // (company posted date) sort was removed for customers on 16 Dec 2026, so old
+  // links that still carry it fall back to the default.
+  let sort: CustomerSortOption = defaults?.sort ?? "discovered";
+  if (rawSort && rawSort !== "published") {
     if (!sortOptionValues.includes(rawSort as CustomerSortOption)) {
       throw new CustomerError(400, "INVALID_SORT", "Invalid sort option.");
     }
