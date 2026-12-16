@@ -1,5 +1,5 @@
 import { Compass, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -358,6 +358,18 @@ export function ExplorePage() {
     [showMatches, preferredRoleIds, urlFilters],
   );
   const roleFromPreferences = filters !== urlFilters;
+  // Only typed-in roles that match no role we know: no job carries such a
+  // role, so say so instead of listing every job.
+  const savedRoles = data?.preferences?.roles ?? [];
+  const typedRolesOnly =
+    showMatches &&
+    !urlFilters.roles.length &&
+    savedRoles.length > 0 &&
+    preferredRoleIds.length === 0;
+  const typedRoleNames = savedRoles
+    .map((role) => role.role_name ?? role.custom_role_text)
+    .filter(Boolean)
+    .join(" or ");
   const queryKey = useMemo(() => toUrlParams(filters).toString(), [filters]);
 
   const [facets, setFacets] = useState<CustomerFilterFacets | null>(null);
@@ -417,6 +429,13 @@ export function ExplorePage() {
       setError(paramError);
       return;
     }
+    if (typedRolesOnly) {
+      setFeed(null);
+      setItems([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
 
     const controller = new AbortController();
     setLoading(true);
@@ -450,7 +469,7 @@ export function ExplorePage() {
       });
 
     return () => controller.abort();
-  }, [queryKey, paramError, reloadNonce]);
+  }, [queryKey, paramError, reloadNonce, typedRolesOnly]);
 
   // Preserve scroll position when returning to Explore from a job detail page
   useEffect(() => {
@@ -692,6 +711,17 @@ export function ExplorePage() {
           />
         ) : loading && items.length === 0 ? (
           <LoadingSkeleton rows={4} />
+        ) : typedRolesOnly ? (
+          <EmptyState
+            icon={Compass}
+            title={`No ${typedRoleNames} jobs right now.`}
+            description="New ones show up here as companies post them."
+            action={
+              <Button asChild variant="outline" className="min-h-11">
+                <Link to="/profile/preferences">Change your role</Link>
+              </Button>
+            }
+          />
         ) : items.length === 0 ? (
           <EmptyState
             icon={Compass}
