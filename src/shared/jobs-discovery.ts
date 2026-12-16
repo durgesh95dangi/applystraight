@@ -179,6 +179,7 @@ export type CustomerMatchingWeights = {
   location_weight: number;
   workplace_weight: number;
   employment_weight: number;
+  /** Not used: customer matching ignores experience level. */
   experience_weight: number;
   freshness_weight: number;
   freshness_24h: number;
@@ -419,21 +420,9 @@ export function parseCustomerSearchParams(
     return lower;
   });
 
-  const senioritiesList = splitMultiParam(params, "seniority").map((s) => {
-    const lower = s.toLowerCase();
-    if (
-      !discoverySeniorityFilterValues.includes(
-        lower as (typeof discoverySeniorityFilterValues)[number],
-      )
-    ) {
-      throw new CustomerError(
-        400,
-        "INVALID_SENIORITY",
-        "Invalid experience level filter.",
-      );
-    }
-    return lower;
-  });
+  // Experience level (seniority) stays in the database but customers can no
+  // longer filter by it. Old links with ?seniority= are accepted and ignored.
+  const senioritiesList: string[] = [];
 
   const companies = splitMultiParam(params, "company").map((comp) => {
     if (!UUID_RE.test(comp) && !ID_SLUG_RE.test(comp)) {
@@ -578,8 +567,6 @@ export function buildSearchQueryString(
     params.set("workplace", filters.workplaces.join(","));
   if (filters.employments?.length)
     params.set("employment", filters.employments.join(","));
-  if (filters.seniorities?.length)
-    params.set("seniority", filters.seniorities.join(","));
   if (filters.companies?.length)
     params.set("company", filters.companies.join(","));
   if (filters.discovered && filters.discovered !== "any")

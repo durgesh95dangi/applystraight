@@ -1,11 +1,4 @@
-import {
-  ChevronDown,
-  LogOut,
-  MoveUpRight,
-  Settings,
-  SlidersHorizontal,
-  User,
-} from "lucide-react";
+import { ChevronDown, LogOut, MoveUpRight, User } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -352,18 +345,6 @@ export function CustomerHeader({
                   <Link to="/profile">
                     <User className="size-4" aria-hidden="true" />
                     Profile
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/profile/preferences">
-                    <SlidersHorizontal className="size-4" aria-hidden="true" />
-                    Job preferences
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/profile/settings">
-                    <Settings className="size-4" aria-hidden="true" />
-                    Account settings
                   </Link>
                 </DropdownMenuItem>
                 {onSignOut && (

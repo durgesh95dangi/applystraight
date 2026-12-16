@@ -132,18 +132,15 @@ test.describe("Customer Step 13 Foundation", () => {
       name: "Alex Designer",
       roleSearch: "Product Designer",
       workMode: "Remote",
-      level: "Mid",
     });
     await expect(
       page.getByRole("heading", { name: "Your jobs", level: 1 }),
     ).toBeVisible();
     await expect(
-      page
-        .getByText(/^Newest jobs for Product Designer\./)
-        .or(page.getByText(/^No Product Designer jobs/)),
+      page.getByRole("region", { name: "Job search results" }),
     ).toBeVisible();
 
-    // Account menu holds Profile, Preferences and Settings; no nav bar.
+    // Account menu holds Profile; no nav bar.
     await expect(
       page.getByRole("navigation", { name: "Customer mobile navigation" }),
     ).toHaveCount(0);
@@ -153,42 +150,42 @@ test.describe("Customer Step 13 Foundation", () => {
     const accountMenu = page.getByRole("button", { name: "Account menu" });
     await expect(accountMenu).toBeVisible();
     await accountMenu.click();
-    for (const item of ["Profile", "Preferences", "Settings"])
+    for (const item of ["Profile"])
       await expect(page.getByRole("menuitem", { name: item })).toBeVisible();
     await page.keyboard.press("Escape");
     expect(await noHorizontalOverflow(page)).toBe(true);
 
-    // Profile shows the onboarding answers; edits persist.
+    // One profile page: the name saves from the page bar.
     await page.goto("/profile");
     await expect(
       page.getByRole("heading", { name: /Alex Designer/i }),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: "Companies" })).toBeVisible();
-
-    await page.goto("/profile/edit");
     await page.getByLabel("Display name").fill("Alex Morgan");
-    await page.getByLabel(/Current job title/i).fill("Lead Product Designer");
-    await page.getByRole("combobox", { name: /Current country/i }).click();
-    await page
-      .getByRole("option", { name: "United States of America" })
-      .click();
-    await page.getByLabel(/Current city/i).fill("New York");
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText(/Profile updated/i)).toBeVisible();
+    await expect(page.getByText("Changes saved")).toBeVisible();
 
+    // Preferences show only the chosen options; each Edit opens a side panel.
+    await expect(page.getByLabel("Search target job roles")).toHaveCount(0);
+    await page.getByRole("button", { name: "Edit workplace" }).click();
+    const panel = page.getByRole("dialog", { name: "Workplace" });
+    await expect(panel.getByRole("checkbox", { name: /Hybrid/ })).toBeVisible();
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Edit roles" }).click();
+    const rolesPanel = page.getByRole("dialog", { name: "Target roles" });
+    await rolesPanel.getByLabel("Open to any role").click();
+    await rolesPanel.getByRole("button", { name: "Save" }).click();
+    await expect(rolesPanel).toHaveCount(0);
+    await expect(page.getByText("Open to any role")).toBeVisible();
+
+    // Old section links still land on the profile page.
     await page.goto("/profile/preferences");
-    await page.getByRole("combobox", { name: /Experience level/i }).click();
-    await page.getByRole("option", { name: "Senior", exact: true }).click();
-    await page.getByRole("button", { name: "Save preferences" }).click();
-    await expect(page.getByText(/Preferences updated/i)).toBeVisible();
-
-    await page.goto("/profile");
+    await expect(page).toHaveURL(/\/profile#preferences$/);
     await page.reload();
     await expect(
       page.getByRole("heading", { name: /Alex Morgan/i }),
     ).toBeVisible();
-    await expect(page.getByText("Lead Product Designer")).toBeVisible();
-    await expect(page.getByText("Senior", { exact: true })).toBeVisible();
+    // Experience level is no longer asked anywhere in the user app.
+    await expect(page.getByText(/Experience level/i)).toHaveCount(0);
 
     // Customer cannot access admin endpoints or dashboard
     const adminApi = await page.request.get("/api/admin/session");
@@ -290,14 +287,10 @@ test.describe("Customer Step 13 Foundation", () => {
       (await accountMenu.boundingBox())?.height ?? 0,
     ).toBeGreaterThanOrEqual(44);
 
-    // Navigate via Account menu -> Profile -> Companies
+    // Navigate via Account menu -> Profile
     await accountMenu.click();
     await page.getByRole("menuitem", { name: "Profile" }).click();
     await expect(page).toHaveURL(/\/profile$/);
-    const profileCompanies = page.getByRole("link", { name: "Companies" });
-    await expect(profileCompanies).toBeVisible();
-    await profileCompanies.click();
-    await expect(page).toHaveURL(/\/companies$/);
     expect(errors).toEqual([]);
   });
 });

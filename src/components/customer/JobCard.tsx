@@ -57,7 +57,6 @@ export function JobCard({
   const date = job.source_published_at ?? job.discovered_at;
   const employment = formatEnumLabel(job.employment_type);
   const workplace = formatEnumLabel(job.workplace_type);
-  const seniority = formatEnumLabel(job.seniority_level);
 
   function showDetails(event: MouseEvent<HTMLAnchorElement>) {
     if (
@@ -110,7 +109,6 @@ export function JobCard({
             location={location}
             workplace={workplace}
             employment={employment}
-            seniority={seniority}
             date={date}
             posted={Boolean(job.source_published_at)}
           />
@@ -205,19 +203,17 @@ function NotRelevantButton({
   );
 }
 
-/** One quiet line of facts: place · work type · job type · level · age. */
+/** One quiet line of facts: place · work type · job type · age. */
 function JobMeta({
   location,
   workplace,
   employment,
-  seniority,
   date,
   posted,
 }: {
   location: string | null;
   workplace: string | null;
   employment: string | null;
-  seniority: string | null;
   date: string | null;
   posted: boolean;
 }) {
@@ -227,7 +223,6 @@ function JobMeta({
       : null,
     workplace,
     employment,
-    seniority,
   ].filter((part): part is string => Boolean(part));
   if (!parts.length && !date) return null;
   return (
@@ -268,7 +263,6 @@ function GuestJobCard({
   const date = job.source_published_at ?? job.discovered_at;
   const employment = formatEnumLabel(job.employment_type);
   const workplace = formatEnumLabel(job.workplace_type);
-  const seniority = formatEnumLabel(job.seniority_level);
 
   return (
     <Card
@@ -320,7 +314,6 @@ function GuestJobCard({
             location={location}
             workplace={workplace}
             employment={employment}
-            seniority={seniority}
             date={date}
             posted={Boolean(job.source_published_at)}
           />

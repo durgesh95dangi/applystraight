@@ -545,7 +545,6 @@ export function JobDetailContent({
   const companyCareers = safeExternalUrl(job.company_careers_url);
   const locationHeadline = formatJobLocationHeadline(job);
   const employmentLabel = formatEnumLabel(job.employment_type);
-  const seniorityLabel = formatEnumLabel(job.seniority_level);
   const contractLabel = formatEnumLabel(job.contract_type);
   const hoursLabel = formatEnumLabel(job.working_hours_type);
   const workplaceLabel =
@@ -699,9 +698,6 @@ export function JobDetailContent({
                   )}
                   {employmentLabel && (
                     <Badge variant="secondary">{employmentLabel}</Badge>
-                  )}
-                  {seniorityLabel && (
-                    <Badge variant="outline">{seniorityLabel}</Badge>
                   )}
                   {job.normalized_role_name && (
                     <Badge variant="outline">{job.normalized_role_name}</Badge>
@@ -900,14 +896,6 @@ export function JobDetailContent({
                     <dd className="text-foreground">{hoursLabel}</dd>
                   </div>
                 )}
-                {seniorityLabel && (
-                  <div>
-                    <dt className="text-xs font-medium text-muted-foreground">
-                      Experience level
-                    </dt>
-                    <dd className="text-foreground">{seniorityLabel}</dd>
-                  </div>
-                )}
                 <div>
                   <dt className="text-xs font-medium text-muted-foreground">
                     Compensation
@@ -1047,7 +1035,7 @@ export function JobDetailContent({
         >
           <SectionHeader
             title="Related jobs"
-            description="Similar roles matched by role category, workplace compatibility, experience level, and location."
+            description="Similar roles matched by role category, workplace compatibility, and location."
           />
           <div className="space-y-4">
             {detail.related_jobs.map((rel) => (

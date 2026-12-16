@@ -116,7 +116,6 @@ export async function completeOnboarding(
     name: string;
     roleSearch?: string;
     workMode?: "Remote" | "Hybrid" | "Office";
-    level?: "Intern" | "Junior" | "Mid" | "Senior" | "Lead";
     skipPreferences?: boolean;
     /** Signed-out visitor: the questions end on the email screen. */
     signedOut?: boolean;
@@ -145,11 +144,6 @@ export async function completeOnboarding(
       await page
         .getByRole("group", { name: "Remote or office" })
         .getByRole("button", { name: options.workMode })
-        .click();
-    if (options.level)
-      await page
-        .getByRole("group", { name: "Experience level" })
-        .getByRole("button", { name: options.level })
         .click();
     await page.getByRole("button", { name: "Show my jobs" }).click();
   }

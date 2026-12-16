@@ -25,7 +25,6 @@ import { CustomerPageContainer } from "@/components/customer/PageHeader";
 import {
   fetchJobFilterFacets,
   fetchPublicJobs,
-  fetchRecommendedJobs,
 } from "@/lib/customer/discovery";
 import { useCustomerSession } from "@/lib/customer/session";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
@@ -92,7 +91,6 @@ function countActiveFilters(filters: CustomerSearchFilters): number {
   count += filters.cities.length;
   count += filters.workplaces.length;
   count += filters.employments.length;
-  count += filters.seniorities.length;
   count += filters.companies.length;
   if (filters.discovered !== DEFAULT_WINDOW) count += 1;
   if (filters.salaryMin !== null) count += 1;
@@ -287,28 +285,6 @@ function SortField({
   );
 }
 
-function ListHeading({
-  title,
-  description,
-  action,
-}: {
-  title: string;
-  description?: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-2 border-b border-border pb-2">
-      <div className="min-w-0">
-        <h2 className="text-base font-semibold text-foreground">{title}</h2>
-        {description && (
-          <p className="text-sm text-muted-foreground">{description}</p>
-        )}
-      </div>
-      {action}
-    </div>
-  );
-}
-
 export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -340,16 +316,9 @@ export function ExplorePage() {
   }, [searchParams]);
 
   const { status, data } = useCustomerSession();
-  const [matches, setMatches] = useState<CustomerJobCardItem[]>([]);
-  const [broaderMatches, setBroaderMatches] = useState<CustomerJobCardItem[]>(
-    [],
-  );
-  const [elsewhereMatches, setElsewhereMatches] = useState<
-    CustomerJobCardItem[]
-  >([]);
-  const [matchesLoaded, setMatchesLoaded] = useState(false);
-  // "Jobs for you" stays while only the bar filters are used; a search or a
-  // filter from a link (role, category, company…) shows plain results instead.
+  // With no search and only the bar filters used, the list shows the jobs
+  // for the roles saved on the profile; a search or a filter from a link
+  // (role, category, company…) shows plain results instead.
   const barOnlyKeys = new Set([
     "workplace",
     "country",
@@ -371,37 +340,6 @@ export function ExplorePage() {
     [...searchParams.keys()].every(
       (key) => barOnlyKeys.has(key) || key === "welcome",
     );
-  useEffect(() => {
-    setMatches([]);
-    setBroaderMatches([]);
-    setElsewhereMatches([]);
-    setMatchesLoaded(false);
-    if (!showMatches) return;
-    const controller = new AbortController();
-    // Hand-picked similar roles are always fetched; the page shows them only
-    // when the chosen role has few jobs (no switch).
-    fetchRecommendedJobs({ limit: 30, adjacent: true }, controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) {
-          setMatches(result.exact_matches);
-          setBroaderMatches(result.broader_matches);
-          setElsewhereMatches(result.elsewhere_matches ?? []);
-          setMatchesLoaded(true);
-          if (firstVisit.current) {
-            firstVisit.current = false;
-            track("first_results_viewed", {
-              result_count:
-                result.exact_matches.length +
-                result.broader_matches.length +
-                (result.elsewhere_matches?.length ?? 0),
-              used_fallback: result.exact_matches.length === 0,
-            });
-          }
-        }
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [showMatches, data]);
   const { filters: urlFilters, paramError } = parsedState;
   // Signed in with a chosen role and no search: "All jobs" also lists only
   // that role (by each job's stored role tag), so no unrelated titles appear.
@@ -471,6 +409,8 @@ export function ExplorePage() {
   // review, mobile with ?q=).
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
+  const signedInRef = useRef(false);
+  signedInRef.current = status === "authenticated";
   useEffect(() => {
     if (paramError) {
       setLoading(false);
@@ -482,10 +422,20 @@ export function ExplorePage() {
     setLoading(true);
     setError(null);
 
+    // Only a list loaded with the account's saved roles counts as the first
+    // results after onboarding.
+    const signedInRequest = signedInRef.current;
     fetchPublicJobs(filtersRef.current, controller.signal)
       .then((res) => {
         setFeed(res);
         setItems(res.items);
+        if (firstVisit.current && signedInRequest) {
+          firstVisit.current = false;
+          track("first_results_viewed", {
+            result_count: res.total,
+            used_fallback: false,
+          });
+        }
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
@@ -620,18 +570,6 @@ export function ExplorePage() {
         }),
     });
   }
-  for (const sen of filters.seniorities) {
-    activeChips.push({
-      key: `sen:${sen}`,
-      label: `Level: ${sen}`,
-      remove: () =>
-        commitFilters({
-          ...filters,
-          seniorities: filters.seniorities.filter((x) => x !== sen),
-          cursor: null,
-        }),
-    });
-  }
   for (const comp of filters.companies) {
     activeChips.push({
       key: `comp:${comp}`,
@@ -660,73 +598,6 @@ export function ExplorePage() {
   }
 
   const signedIn = status === "authenticated";
-  // The bar filters apply to "Jobs for you" too (remote only, country, job
-  // type, date), so the two lists never disagree.
-  const windowMs: Record<DiscoveredWindow, number | null> = {
-    any: null,
-    "24h": 24 * 3_600_000,
-    "3d": 3 * 24 * 3_600_000,
-    "7d": 7 * 24 * 3_600_000,
-    "14d": 14 * 24 * 3_600_000,
-    "30d": 30 * 24 * 3_600_000,
-  };
-  const maxAge = windowMs[filters.discovered];
-  const barFilter = (list: CustomerJobCardItem[]) =>
-    list
-      .filter(
-        (job) =>
-          !filters.workplaces.length ||
-          filters.workplaces.includes(
-            job.workplace_type as DiscoveryWorkplaceFilter,
-          ),
-      )
-      .filter(
-        (job) =>
-          !filters.countries.length ||
-          job.locations.some((loc) =>
-            filters.countries.includes(loc.country_code ?? ""),
-          ),
-      )
-      .filter(
-        (job) =>
-          !filters.employments.length ||
-          filters.employments.includes(job.employment_type),
-      )
-      .filter(
-        (job) =>
-          maxAge === null ||
-          Date.now() - Date.parse(job.discovered_at) <= maxAge,
-      );
-  // Jobs for the chosen role in the chosen places come first. When there are
-  // few, the same role in other places, then hand-picked similar roles; never
-  // unrelated jobs.
-  const forYou = showMatches ? barFilter(matches).slice(0, 10) : [];
-  const fewMatches = forYou.length < 3;
-  const otherPlaces =
-    showMatches && fewMatches ? barFilter(elsewhereMatches).slice(0, 6) : [];
-  const similarRoles =
-    showMatches && fewMatches ? barFilter(broaderMatches).slice(0, 4) : [];
-  const personal = [...forYou, ...otherPlaces, ...similarRoles];
-  const hasMatches = personal.length > 0;
-  // "Jobs for Product Designer in Bengaluru", from the saved preferences.
-  const prefs = data?.preferences;
-  // Every chosen role, e.g. "Product Designer or UX Designer".
-  const roleNames = (prefs?.roles ?? [])
-    .map((r) => r.role_name ?? r.custom_role_text)
-    .filter((n): n is string => Boolean(n));
-  const roleName = roleNames.length
-    ? roleNames.length <= 3
-      ? roleNames.length === 1
-        ? roleNames[0]
-        : `${roleNames.slice(0, -1).join(", ")} or ${roleNames[roleNames.length - 1]}`
-      : `${roleNames.slice(0, 3).join(", ")} or ${roleNames.length - 3} more`
-    : null;
-  const placeNames = (prefs?.locations ?? [])
-    .map((l) => l.city ?? l.state_or_region ?? l.country_name)
-    .filter(Boolean);
-  const matchSummary = roleName
-    ? `Newest jobs for ${roleName}${placeNames.length ? ` in ${placeNames.join(", ")}` : ""}.`
-    : null;
 
   return (
     <CustomerPageContainer className="max-w-feed space-y-6">
@@ -736,8 +607,8 @@ export function ExplorePage() {
             {signedIn ? "Your jobs" : "Find a job"}
           </h1>
           <p className="text-sm text-muted-foreground sm:text-base">
-            Newest first, straight from each company’s own careers page. You
-            apply on their site.
+            Straight from each company’s own careers page. You apply on their
+            site.
           </p>
         </div>
         <div className="rounded-xl border border-border bg-card p-3">
@@ -750,87 +621,7 @@ export function ExplorePage() {
         </div>
       </section>
 
-      {signedIn &&
-        showMatches &&
-        matchesLoaded &&
-        roleName &&
-        forYou.length === 0 && (
-          <div
-            role="status"
-            className="rounded-xl border border-border bg-card p-4 text-sm"
-          >
-            <p className="font-medium text-foreground">
-              No {roleName} jobs
-              {placeNames.length ? ` in ${placeNames.join(", ")}` : ""} right
-              now.
-            </p>
-            <p className="mt-1 text-muted-foreground">
-              New ones show up here as companies post them.
-              {otherPlaces.length > 0
-                ? " Meanwhile, here are the same jobs in other places."
-                : ""}{" "}
-              <Link className="text-link" to="/profile/preferences">
-                Change your role or places
-              </Link>
-            </p>
-          </div>
-        )}
-      {(
-        [
-          ["Jobs for you", forYou, 0],
-          [
-            roleName ? `${roleName} jobs in other places` : "In other places",
-            otherPlaces,
-            forYou.length,
-          ],
-          ["Similar roles", similarRoles, forYou.length + otherPlaces.length],
-        ] as [string, CustomerJobCardItem[], number][]
-      ).map(([title, list, offset]) =>
-        list.length ? (
-          <section key={title} aria-label={title} className="space-y-3">
-            <ListHeading
-              title={title}
-              // What the list is for, and how to change it, on the title's
-              // own row so the jobs start higher.
-              action={
-                offset === 0 && matchSummary ? (
-                  <p className="text-sm text-muted-foreground">
-                    {matchSummary}{" "}
-                    <Link className="text-link" to="/profile/preferences">
-                      Change preferences
-                    </Link>
-                  </p>
-                ) : undefined
-              }
-            />
-            <div className="space-y-3">
-              {list.map((job, index) => (
-                <JobCard
-                  key={job.id}
-                  job={job}
-                  sourceContext="for_you"
-                  onApply={() =>
-                    track("job_apply_clicked", {
-                      job_id: job.id,
-                      position_in_list: offset + index + 1,
-                    })
-                  }
-                />
-              ))}
-            </div>
-          </section>
-        ) : null,
-      )}
       <section aria-label="Job search results" className="min-w-0 space-y-4">
-        {hasMatches && (
-          <ListHeading
-            title={
-              roleFromPreferences && roleName
-                ? `All ${roleName} jobs`
-                : "All jobs"
-            }
-          />
-        )}
         {/* Result count, sort, and chips for filters not in the bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
           <p role="status">
@@ -936,12 +727,7 @@ export function ExplorePage() {
               )}
               aria-busy={loading || undefined}
             >
-              {(hasMatches
-                ? items.filter(
-                    (job) => !personal.some((match) => match.id === job.id),
-                  )
-                : items
-              ).map((job, index) => (
+              {items.map((job, index) => (
                 <JobCard
                   key={job.id}
                   job={job}
@@ -952,7 +738,7 @@ export function ExplorePage() {
                       ? () =>
                           track("job_apply_clicked", {
                             job_id: job.id,
-                            position_in_list: personal.length + index + 1,
+                            position_in_list: index + 1,
                           })
                       : undefined
                   }

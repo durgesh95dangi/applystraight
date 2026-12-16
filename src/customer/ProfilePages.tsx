@@ -1,25 +1,35 @@
 import {
-  Building2,
+  ArrowLeft,
   CheckCircle2,
-  Edit3,
   KeyRound,
   LogOut,
-  MapPin,
-  SlidersHorizontal,
-  User,
+  Mail,
+  Trash2,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import english from "i18n-iso-countries/langs/en.json";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoicePanel } from "@/components/ui/choice-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { ConfirmationDialog } from "@/components/customer/ConfirmationDialog";
 import { Avatar, StatusIndicator } from "@/components/customer/Feedback";
 import {
@@ -28,10 +38,7 @@ import {
   SearchableCombobox,
   type ComboboxOption,
 } from "@/components/customer/OnboardingControls";
-import {
-  CustomerPageContainer,
-  PageHeader,
-} from "@/components/customer/PageHeader";
+import { CustomerPageContainer } from "@/components/customer/PageHeader";
 import { customerRequest } from "@/lib/customer/api";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
@@ -39,12 +46,9 @@ import { BUSINESS } from "./LegalPages";
 import {
   customerEmploymentLabels,
   customerEmploymentTypes,
-  customerExperienceLabels,
-  customerExperienceLevels,
   customerWorkplaceDetails,
   customerWorkplaceTypes,
   type CustomerEmploymentType,
-  type CustomerExperienceLevel,
   type CustomerLocationOption,
   type CustomerPreferences,
   type CustomerProfile,
@@ -53,464 +57,176 @@ import {
   type PreferredLocationInput,
   type PreferredRoleInput,
 } from "../shared/customer";
-import { useEffect } from "react";
 
-const countryChoices: { code: string; name: string }[] = Object.entries(
-  english.countries,
-)
-  .filter(([code]) => code !== "XK")
-  .map(([code, names]) => ({
-    code,
-    name: Array.isArray(names) ? names[0] : names,
-  }))
-  .sort((a, b) => a.name.localeCompare(b.name));
+const MAX_ROLES = 10;
 
-export function ProfileOverviewPage() {
-  useCustomerDocumentMeta({
-    title: "Profile",
-    description:
-      "Manage your ApplyStraight profile and job discovery preferences.",
-    noindex: true,
-  });
-
-  const { data, signOut } = useCustomerSession();
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-
-  if (!data) return null;
-  const { profile, preferences } = data;
-  const displayName = profile.display_name || profile.name;
-  const locationText = [
-    profile.current_city,
-    countryChoices.find((c) => c.code === profile.current_country_code)?.name ??
-      profile.current_country_code,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    try {
-      await signOut();
-      // signOut() moves to the home page itself.
-    } finally {
-      setSigningOut(false);
-    }
-  }
-
+function preferredLocationLabel(l: {
+  city?: string | null;
+  state_or_region?: string | null;
+  country_name: string;
+}): string {
   return (
-    <CustomerPageContainer className="space-y-6">
-      <PageHeader
-        title={displayName}
-        description={profile.email}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" className="min-h-11 gap-2">
-              <Link to="/profile/edit">
-                <Edit3 className="size-4" aria-hidden="true" />
-                Edit profile
-              </Link>
-            </Button>
-            <Button asChild className="min-h-11 gap-2">
-              <Link to="/profile/preferences">
-                <SlidersHorizontal className="size-4" aria-hidden="true" />
-                Edit preferences
-              </Link>
-            </Button>
-          </div>
-        }
-      />
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader divided className="flex flex-row items-center gap-3">
-            <Avatar name={displayName} src={profile.avatar_url} size="lg" />
-            <div className="min-w-0 space-y-1">
-              <CardTitle className="text-base">{displayName}</CardTitle>
-              <div className="flex flex-wrap gap-1.5">
-                <StatusIndicator
-                  tone={profile.email_verified ? "success" : "warning"}
-                  label={
-                    profile.email_verified ? "Email verified" : "Unverified"
-                  }
-                />
-                <Badge variant="outline">
-                  {customerExperienceLabels[profile.experience_level]}
-                </Badge>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3 pt-4 text-sm">
-            <div>
-              <p className="text-label">Current job title</p>
-              <p className="mt-0.5 text-foreground">
-                {profile.current_job_title || "Not specified"}
-              </p>
-            </div>
-            <div>
-              <p className="text-label">Current location</p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-foreground">
-                <MapPin
-                  className="size-3.5 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span>{locationText || "Not specified"}</span>
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2 pt-2">
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="min-h-10 gap-1.5"
-              >
-                <Link to="/companies">
-                  <Building2 className="size-4" aria-hidden="true" />
-                  Companies
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="min-h-10">
-                <Link to="/profile/settings">Account settings</Link>
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="min-h-10 gap-1.5 text-destructive"
-                onClick={() => setConfirmSignOut(true)}
-              >
-                <LogOut className="size-4" aria-hidden="true" />
-                Sign out
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader divided>
-            <CardTitle className="text-base">
-              Job discovery preferences
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 pt-4 text-sm">
-            <div>
-              <p className="text-label">Preferred job roles</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {preferences.open_to_any_role ? (
-                  <Badge variant="secondary">Open to any role</Badge>
-                ) : preferences.roles.length ? (
-                  preferences.roles.map((r) => (
-                    <Badge key={r.id} variant="secondary">
-                      {r.role_name ?? r.custom_role_text}
-                    </Badge>
-                  ))
-                ) : (
-                  <span className="text-muted-foreground">None selected</span>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <p className="text-label">Preferred locations</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {preferences.open_to_any_location ? (
-                  <Badge variant="secondary">No geographic preference</Badge>
-                ) : preferences.locations.length ? (
-                  preferences.locations.map((l) => (
-                    <Badge key={l.id} variant="outline">
-                      {[l.city, l.state_or_region, l.country_name]
-                        .filter(Boolean)
-                        .join(", ") || l.country_name}
-                    </Badge>
-                  ))
-                ) : (
-                  <span className="text-muted-foreground">None selected</span>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <p className="text-label">Workplace preferences</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {preferences.workplace_types.length ? (
-                  preferences.workplace_types.map((w) => (
-                    <Badge key={w} variant="outline">
-                      {customerWorkplaceDetails[w].label}
-                    </Badge>
-                  ))
-                ) : (
-                  <span className="text-muted-foreground">Flexible</span>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <p className="text-label">Employment preferences</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {preferences.employment_types.length ? (
-                  preferences.employment_types.map((e) => (
-                    <Badge key={e} variant="outline">
-                      {customerEmploymentLabels[e]}
-                    </Badge>
-                  ))
-                ) : (
-                  <span className="text-muted-foreground">No preference</span>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <ConfirmationDialog
-        open={confirmSignOut}
-        onOpenChange={setConfirmSignOut}
-        title="Sign out of ApplyStraight?"
-        description="You can sign back in anytime to view your saved preferences."
-        confirmLabel="Sign out"
-        destructive
-        busy={signingOut}
-        onConfirm={() => void handleSignOut()}
-      />
-    </CustomerPageContainer>
+    [l.city, l.state_or_region, l.country_name].filter(Boolean).join(", ") ||
+    l.country_name
   );
 }
 
-export function ProfileEditPage() {
-  useCustomerDocumentMeta({
-    title: "Edit Profile",
-    description: "Update your ApplyStraight customer profile.",
-    noindex: true,
+function monthYear(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    year: "numeric",
   });
+}
 
-  const navigate = useNavigate();
-  const { data, setData } = useCustomerSession();
-  const [displayName, setDisplayName] = useState(
-    data?.profile.display_name || data?.profile.name || "",
-  );
-  const [jobTitle, setJobTitle] = useState(
-    data?.profile.current_job_title || "",
-  );
-  const [countryCode, setCountryCode] = useState(
-    data?.profile.current_country_code || "",
-  );
-  const [city, setCity] = useState(data?.profile.current_city || "");
-  const [experience, setExperience] = useState<CustomerExperienceLevel>(
-    data?.profile.experience_level ?? "open",
-  );
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    setSaved(false);
-    try {
-      const res = await customerRequest<{ profile: CustomerProfile }>(
-        "/api/customer/profile",
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            display_name: displayName.trim() || null,
-            current_job_title: jobTitle.trim() || null,
-            current_country_code: countryCode || null,
-            current_city: city.trim() || null,
-            experience_level: experience,
-          }),
-        },
-      );
-      if (data) {
-        setData({
-          profile: res.profile,
-          preferences: {
-            ...data.preferences,
-            experience_level: res.profile.experience_level,
-          },
-        });
-      }
-      setSaved(true);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
+function SectionCardHeader({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}) {
   return (
-    <CustomerPageContainer className="max-w-2xl space-y-6">
-      <PageHeader
-        eyebrow="Profile"
-        title="Edit profile"
-        description="Optional details to personalize your workspace."
-        actions={
-          <Button asChild variant="outline" className="min-h-11">
-            <Link to="/profile">Back to profile</Link>
-          </Button>
-        }
-      />
+    <CardHeader
+      divided
+      className="flex flex-row items-start justify-between gap-3"
+    >
+      <div className="min-w-0 space-y-1">
+        <CardTitle className="text-base">{title}</CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
+      </div>
+      {action}
+    </CardHeader>
+  );
+}
 
-      {saved && (
-        <Alert variant="success" role="status">
-          <CheckCircle2 aria-hidden="true" />
-          <AlertTitle>Profile updated</AlertTitle>
-          <AlertDescription>Your changes have been saved.</AlertDescription>
-        </Alert>
-      )}
-      {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+type PrefPanel = "roles" | "locations" | "workplace" | "employment";
 
-      <Card>
-        <CardContent className="pt-6">
-          <form onSubmit={(e) => void submit(e)} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="display_name">Display name</Label>
-              <Input
-                id="display_name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                maxLength={100}
-              />
-            </div>
+const PANEL_TEXT: Record<PrefPanel, { title: string; description: string }> = {
+  roles: {
+    title: "Target roles",
+    description: "We show jobs with these titles.",
+  },
+  locations: {
+    title: "Preferred locations",
+    description: "Countries, regions or cities where you want to work.",
+  },
+  workplace: {
+    title: "Workplace",
+    description: "Where you want to work from. Pick one or more.",
+  },
+  employment: {
+    title: "Job type",
+    description: "Pick every type you would take.",
+  },
+};
 
-            <div className="space-y-1.5">
-              <Label htmlFor="current_job_title">
-                Current job title (optional)
-              </Label>
-              <Input
-                id="current_job_title"
-                value={jobTitle}
-                onChange={(e) => setJobTitle(e.target.value)}
-                placeholder="e.g. Senior Product Designer"
-                maxLength={160}
-                className="h-11"
-              />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="current_country_code">
-                  Current country (optional)
-                </Label>
-                <SelectField
-                  id="current_country_code"
-                  aria-label="Current country"
-                  value={countryCode}
-                  onValueChange={setCountryCode}
-                  className="h-11"
-                >
-                  <SelectOption value="">Not specified</SelectOption>
-                  {countryChoices.map((c) => (
-                    <SelectOption key={c.code} value={c.code}>
-                      {c.name}
-                    </SelectOption>
-                  ))}
-                </SelectField>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="current_city">Current city (optional)</Label>
-                <Input
-                  id="current_city"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  maxLength={120}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="experience_level">Experience level</Label>
-              <SelectField
-                id="experience_level"
-                aria-label="Experience level"
-                value={experience}
-                onValueChange={(v) =>
-                  setExperience(v as CustomerExperienceLevel)
-                }
-              >
-                {customerExperienceLevels.map((lvl) => (
-                  <SelectOption key={lvl} value={lvl}>
-                    {customerExperienceLabels[lvl]}
-                  </SelectOption>
-                ))}
-              </SelectField>
-            </div>
-
-            <div className="flex flex-wrap justify-end gap-2.5 border-t border-border pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => navigate("/profile")}
-                className="min-h-11"
-              >
-                Cancel
-              </Button>
-              <Button type="submit" loading={busy} className="min-h-11">
-                Save changes
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-    </CustomerPageContainer>
+/** One preference with only its chosen options and its own Edit button. */
+function SummaryRow({
+  title,
+  labels,
+  onEdit,
+}: {
+  title: string;
+  labels: string[];
+  onEdit: () => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-4">
+      <div className="min-w-0 space-y-1.5">
+        <p className="text-label">{title}</p>
+        {labels.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {labels.map((label) => (
+              <Badge key={label} variant="secondary">
+                {label}
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Not set</p>
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={onEdit}
+        aria-label={`Edit ${title.toLowerCase()}`}
+      >
+        Edit
+      </Button>
+    </div>
   );
 }
 
 type RoleItem = PreferredRoleInput & { key: string; label: string };
 type LocationItem = PreferredLocationInput & { key: string; label: string };
 
-export function PreferencesEditPage() {
+function toRoleItems(prefs: CustomerPreferences | undefined): RoleItem[] {
+  return (prefs?.roles ?? []).map((r) => ({
+    key: r.normalized_role_id
+      ? `norm:${r.normalized_role_id}`
+      : `custom:${(r.custom_role_text ?? "").toLowerCase()}`,
+    label: r.role_name ?? r.custom_role_text ?? "",
+    normalized_role_id: r.normalized_role_id,
+    custom_role_text: r.custom_role_text,
+  }));
+}
+
+function toLocationItems(
+  prefs: CustomerPreferences | undefined,
+): LocationItem[] {
+  return (prefs?.locations ?? []).map((l) => ({
+    key: [
+      l.location_type,
+      l.country_code,
+      l.state_or_region ?? "",
+      l.city ?? "",
+    ].join("|"),
+    label: preferredLocationLabel(l),
+    country_code: l.country_code,
+    country_name: l.country_name,
+    state_or_region: l.state_or_region,
+    city: l.city,
+    location_type: l.location_type,
+    normalized_location_id: l.normalized_location_id,
+  }));
+}
+
+/**
+ * The whole profile on one page, one card per section. The old section
+ * addresses still work and scroll to their card.
+ */
+export function ProfilePage() {
   useCustomerDocumentMeta({
-    title: "Job Preferences",
-    description: "Update your ApplyStraight job discovery preferences.",
+    title: "Profile",
+    description:
+      "Manage your ApplyStraight profile, job preferences and account.",
     noindex: true,
   });
 
-  const navigate = useNavigate();
-  const { data, setData } = useCustomerSession();
+  const { data, setData, signOut } = useCustomerSession();
+  const { hash } = useLocation();
 
+  const [displayName, setDisplayName] = useState(
+    data?.profile.display_name || data?.profile.name || "",
+  );
   const [openToAnyRole, setOpenToAnyRole] = useState(
     data?.preferences.open_to_any_role ?? false,
   );
   const [roles, setRoles] = useState<RoleItem[]>(() =>
-    (data?.preferences.roles ?? []).map((r) => ({
-      key: r.normalized_role_id
-        ? `norm:${r.normalized_role_id}`
-        : `custom:${(r.custom_role_text ?? "").toLowerCase()}`,
-      label: r.role_name ?? r.custom_role_text ?? "",
-      normalized_role_id: r.normalized_role_id,
-      custom_role_text: r.custom_role_text,
-    })),
+    toRoleItems(data?.preferences),
   );
   const [openToAnyLocation, setOpenToAnyLocation] = useState(
     data?.preferences.open_to_any_location ?? false,
   );
   const [locations, setLocations] = useState<LocationItem[]>(() =>
-    (data?.preferences.locations ?? []).map((l) => ({
-      key: [
-        l.location_type,
-        l.country_code,
-        l.state_or_region ?? "",
-        l.city ?? "",
-      ].join("|"),
-      label:
-        [l.city, l.state_or_region, l.country_name]
-          .filter(Boolean)
-          .join(", ") || l.country_name,
-      country_code: l.country_code,
-      country_name: l.country_name,
-      state_or_region: l.state_or_region,
-      city: l.city,
-      location_type: l.location_type,
-      normalized_location_id: l.normalized_location_id,
-    })),
+    toLocationItems(data?.preferences),
   );
   const [workplaces, setWorkplaces] = useState<CustomerWorkplaceType[]>(
     data?.preferences.workplace_types ?? [],
@@ -518,9 +234,9 @@ export function PreferencesEditPage() {
   const [employments, setEmployments] = useState<CustomerEmploymentType[]>(
     data?.preferences.employment_types ?? [],
   );
-  const [experience, setExperience] = useState<CustomerExperienceLevel>(
-    data?.preferences.experience_level ?? "open",
-  );
+  // Job preferences show only the chosen options; each Edit opens that one
+  // preference in a side panel.
+  const [panel, setPanel] = useState<PrefPanel | null>(null);
 
   const [roleQuery, setRoleQuery] = useState("");
   const [roleCatalog, setRoleCatalog] = useState<CustomerRoleOption[]>([]);
@@ -572,8 +288,8 @@ export function PreferencesEditPage() {
       setRoles((curr) => curr.filter((r) => r.key !== opt.key));
       return;
     }
-    if (roles.length >= 10) {
-      setError("You can select up to 10 target roles.");
+    if (roles.length >= MAX_ROLES) {
+      setError(`You can select up to ${MAX_ROLES} target roles.`);
       return;
     }
     setOpenToAnyRole(false);
@@ -593,8 +309,8 @@ export function PreferencesEditPage() {
     setError("");
     const key = `custom:${customText.toLowerCase()}`;
     if (roles.some((r) => r.key === key)) return;
-    if (roles.length >= 10) {
-      setError("You can select up to 10 target roles.");
+    if (roles.length >= MAX_ROLES) {
+      setError(`You can select up to ${MAX_ROLES} target roles.`);
       return;
     }
     setOpenToAnyRole(false);
@@ -638,15 +354,76 @@ export function PreferencesEditPage() {
     ]);
   }
 
-  async function save(e: FormEvent) {
+  const currentSnapshot = JSON.stringify({
+    openToAnyRole,
+    roles: roles.map((r) => r.key),
+    openToAnyLocation,
+    locations: locations.map((l) => l.key),
+    workplaces: [...workplaces].sort(),
+    employments: [...employments].sort(),
+  });
+  const [savedSnapshot, setSavedSnapshot] = useState(currentSnapshot);
+  const prefsDirty = currentSnapshot !== savedSnapshot;
+
+  const aboutSnapshot = JSON.stringify([displayName.trim()]);
+  const [savedAbout, setSavedAbout] = useState(aboutSnapshot);
+  const aboutDirty = aboutSnapshot !== savedAbout;
+  const dirty = prefsDirty || aboutDirty;
+
+  // Discard edits: go back to what is saved on the account.
+  // Close the side panel and drop its unsaved edits.
+  function closePanel() {
+    discardPrefs();
+    setPanel(null);
+  }
+
+  function discardPrefs() {
+    const prefs = data?.preferences;
+    setOpenToAnyRole(prefs?.open_to_any_role ?? false);
+    setRoles(toRoleItems(prefs));
+    setOpenToAnyLocation(prefs?.open_to_any_location ?? false);
+    setLocations(toLocationItems(prefs));
+    setWorkplaces(prefs?.workplace_types ?? []);
+    setEmployments(prefs?.employment_types ?? []);
+  }
+
+  function discardChanges() {
+    discardPrefs();
+    setDisplayName(data?.profile.display_name || data?.profile.name || "");
+    setPanel(null);
+    setError("");
+  }
+
+  function save(e: FormEvent) {
     e.preventDefault();
+    void persist();
+  }
+
+  async function persist(): Promise<boolean> {
+    if (!data) return false;
     setError("");
     setSaved(false);
     setBusy(true);
     try {
-      const res = await customerRequest<{ preferences: CustomerPreferences }>(
-        "/api/customer/preferences",
-        {
+      let profile = data.profile;
+      let preferences = data.preferences;
+      if (aboutDirty) {
+        const res = await customerRequest<{ profile: CustomerProfile }>(
+          "/api/customer/profile",
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              display_name: displayName.trim() || null,
+            }),
+          },
+        );
+        profile = res.profile;
+      }
+      if (prefsDirty) {
+        const res = await customerRequest<{
+          preferences: CustomerPreferences;
+        }>("/api/customer/preferences", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -666,240 +443,23 @@ export function PreferencesEditPage() {
             })),
             workplace_types: workplaces,
             employment_types: employments,
-            experience_level: experience,
           }),
-        },
-      );
-      if (data) {
-        setData({
-          profile: {
-            ...data.profile,
-            experience_level: res.preferences.experience_level,
-          },
-          preferences: res.preferences,
         });
+        preferences = res.preferences;
       }
+      setData({ profile, preferences });
+      setSavedSnapshot(currentSnapshot);
+      setSavedAbout(aboutSnapshot);
       setSaved(true);
+      return true;
     } catch (err) {
       setError((err as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <CustomerPageContainer className="max-w-3xl space-y-6">
-      <PageHeader
-        eyebrow="Profile"
-        title="Job preferences"
-        description="Update your target roles, locations, workplace styles, employment types, and experience level."
-        actions={
-          <Button asChild variant="outline" className="min-h-11">
-            <Link to="/profile">Back to profile</Link>
-          </Button>
-        }
-      />
-
-      {saved && (
-        <Alert variant="success" role="status">
-          <CheckCircle2 aria-hidden="true" />
-          <AlertTitle>Preferences updated</AlertTitle>
-          <AlertDescription>Your preferences are saved.</AlertDescription>
-        </Alert>
-      )}
-      {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      <form onSubmit={(e) => void save(e)} className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Target roles</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <ChoicePanel>
-              <Checkbox
-                id="pref-any-role"
-                checked={openToAnyRole}
-                onCheckedChange={(checked) =>
-                  setOpenToAnyRole(checked === true)
-                }
-              />
-              <Label htmlFor="pref-any-role" className="cursor-pointer">
-                Open to any role
-              </Label>
-            </ChoicePanel>
-            <SearchableCombobox
-              label="Search target job roles"
-              query={roleQuery}
-              onQueryChange={setRoleQuery}
-              placeholder="Search standardized roles…"
-              options={roleCatalog.map((r) => ({
-                key: `norm:${r.id}`,
-                label: r.name,
-              }))}
-              selectedKeys={new Set(roles.map((r) => r.key))}
-              onSelect={toggleRole}
-              allowCustomLabel="Add custom role"
-              onAddCustom={addCustomRole}
-            />
-            <MultiSelect
-              maxItems={10}
-              selectedItems={roles}
-              onRemove={(key) =>
-                setRoles((curr) => curr.filter((r) => r.key !== key))
-              }
-              emptyMessage="No roles selected."
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Preferred locations</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <ChoicePanel>
-              <Checkbox
-                id="pref-any-location"
-                checked={openToAnyLocation}
-                onCheckedChange={(checked) =>
-                  setOpenToAnyLocation(checked === true)
-                }
-              />
-              <Label htmlFor="pref-any-location" className="cursor-pointer">
-                No geographic preference
-              </Label>
-            </ChoicePanel>
-            <SearchableCombobox
-              label="Search locations"
-              query={locationQuery}
-              onQueryChange={setLocationQuery}
-              placeholder="Search countries, regions, or cities…"
-              options={locationCatalog.map((l) => ({
-                key: l.key,
-                label: l.label,
-                meta: l.location_type,
-              }))}
-              selectedKeys={new Set(locations.map((l) => l.key))}
-              onSelect={toggleLocation}
-            />
-            <MultiSelect
-              maxItems={10}
-              selectedItems={locations}
-              onRemove={(key) =>
-                setLocations((curr) => curr.filter((l) => l.key !== key))
-              }
-              emptyMessage="No preferred locations selected."
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Workplace preferences</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <PreferenceSelector
-              legend="Workplace preferences"
-              multiple
-              selected={workplaces}
-              onToggle={(val) =>
-                setWorkplaces((curr) =>
-                  val === "flexible"
-                    ? curr.includes("flexible")
-                      ? []
-                      : ["flexible"]
-                    : curr.includes(val)
-                      ? curr.filter((x) => x !== val)
-                      : [...curr.filter((x) => x !== "flexible"), val],
-                )
-              }
-              options={customerWorkplaceTypes.map((value) => ({
-                value,
-                label: customerWorkplaceDetails[value].label,
-                description: customerWorkplaceDetails[value].description,
-              }))}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Employment &amp; experience
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <PreferenceSelector
-              legend="Employment preferences"
-              multiple
-              selected={employments}
-              onToggle={(val) =>
-                setEmployments((curr) =>
-                  val === "no_preference"
-                    ? curr.includes("no_preference")
-                      ? []
-                      : ["no_preference"]
-                    : curr.includes(val)
-                      ? curr.filter((x) => x !== val)
-                      : [...curr.filter((x) => x !== "no_preference"), val],
-                )
-              }
-              options={customerEmploymentTypes.map((value) => ({
-                value,
-                label: customerEmploymentLabels[value],
-              }))}
-            />
-            <div className="space-y-1.5">
-              <Label htmlFor="pref-experience">Experience level</Label>
-              <SelectField
-                id="pref-experience"
-                aria-label="Experience level"
-                value={experience}
-                onValueChange={(val) =>
-                  setExperience(val as CustomerExperienceLevel)
-                }
-              >
-                {customerExperienceLevels.map((lvl) => (
-                  <SelectOption key={lvl} value={lvl}>
-                    {customerExperienceLabels[lvl]}
-                  </SelectOption>
-                ))}
-              </SelectField>
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="flex flex-wrap justify-end gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => navigate("/profile")}
-            className="min-h-11"
-          >
-            Cancel
-          </Button>
-          <Button type="submit" loading={busy} className="min-h-11">
-            Save preferences
-          </Button>
-        </div>
-      </form>
-    </CustomerPageContainer>
-  );
-}
-
-export function AccountSettingsPage() {
-  useCustomerDocumentMeta({
-    title: "Account Settings",
-    description: "Manage security, password, and account settings.",
-    noindex: true,
-  });
-
-  const { data, signOut } = useCustomerSession();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   // null until known; false for code/Google accounts with no password yet.
@@ -917,7 +477,14 @@ export function AccountSettingsPage() {
     };
   }, []);
 
+  // Old links (/profile/preferences, /profile/settings…) land on a section.
+  useEffect(() => {
+    if (!hash) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
+  }, [hash]);
+
   if (!data) return null;
+  const profileName = data.profile.display_name || data.profile.name;
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -929,59 +496,370 @@ export function AccountSettingsPage() {
     }
   }
 
-  return (
-    <CustomerPageContainer className="max-w-2xl space-y-6">
-      <PageHeader
-        eyebrow="Profile"
-        title="Account settings"
-        description="Manage authentication, verification status, and session access."
-        actions={
-          <Button asChild variant="outline" className="min-h-11">
-            <Link to="/profile">Back to profile</Link>
-          </Button>
-        }
-      />
+  const iconBox =
+    "flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground";
 
-      <Card>
-        <CardHeader divided>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <User className="size-4" aria-hidden="true" />
-            Account information
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 pt-4 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-label">Email address</p>
-              <p className="mt-0.5 font-medium text-foreground">
-                {data.profile.email}
-              </p>
+  return (
+    <CustomerPageContainer className="max-w-3xl space-y-6">
+      <header className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <Button
+          asChild
+          variant="outline"
+          size="icon"
+          className="size-11 shrink-0 rounded-full"
+        >
+          <Link to="/explore" aria-label="Back to jobs">
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </Link>
+        </Button>
+        <Avatar name={profileName} src={data.profile.avatar_url} size="lg" />
+        <h1 className="page-title min-w-0 break-words">{profileName}</h1>
+      </header>
+
+      {error && (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      <form onSubmit={(e) => void save(e)} className="space-y-6">
+        <Card id="about" className="scroll-mt-24">
+          <SectionCardHeader
+            title="About you"
+            description="The name shown on your profile. Only you see it."
+          />
+          <CardContent className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="display_name">Display name</Label>
+              <Input
+                id="display_name"
+                value={displayName}
+                onChange={(e) => {
+                  setDisplayName(e.target.value);
+                  setSaved(false);
+                }}
+                maxLength={100}
+                className="h-11"
+              />
             </div>
-            <StatusIndicator
-              tone={data.profile.email_verified ? "success" : "warning"}
-              label={
-                data.profile.email_verified ? "Email verified" : "Unverified"
-              }
+          </CardContent>
+        </Card>
+
+        <Card id="preferences" className="scroll-mt-24">
+          <SectionCardHeader
+            title="Job preferences"
+            description="The jobs we show you."
+          />
+          <CardContent className="divide-y divide-border py-0">
+            <SummaryRow
+              title="Roles"
+              labels={[
+                ...(openToAnyRole ? ["Open to any role"] : []),
+                ...roles.map((r) => r.label),
+              ]}
+              onEdit={() => setPanel("roles")}
             />
+            <SummaryRow
+              title="Locations"
+              labels={[
+                ...(openToAnyLocation ? ["No location preference"] : []),
+                ...locations.map((l) => l.label),
+              ]}
+              onEdit={() => setPanel("locations")}
+            />
+            <SummaryRow
+              title="Workplace"
+              labels={workplaces.map(
+                (w) => customerWorkplaceDetails[w]?.label ?? w,
+              )}
+              onEdit={() => setPanel("workplace")}
+            />
+            <SummaryRow
+              title="Job type"
+              labels={employments.map((e) => customerEmploymentLabels[e] ?? e)}
+              onEdit={() => setPanel("employment")}
+            />
+          </CardContent>
+        </Card>
+
+        {(aboutDirty || saved) && (
+          <div className="sticky bottom-0 z-content -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background px-4 py-3 sm:-mx-6 sm:px-6">
+            <p
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+              aria-live="polite"
+            >
+              {dirty ? (
+                <>
+                  <span
+                    className="size-2 rounded-full bg-warning"
+                    aria-hidden="true"
+                  />
+                  You have unsaved changes
+                </>
+              ) : saved ? (
+                <>
+                  <CheckCircle2
+                    className="size-4 text-success"
+                    aria-hidden="true"
+                  />
+                  Changes saved
+                </>
+              ) : null}
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || !dirty}
+                onClick={discardChanges}
+                className="min-h-11"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                loading={busy}
+                disabled={!dirty}
+                className="min-h-11"
+              >
+                Save changes
+              </Button>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-            <div>
-              <p className="font-medium text-foreground">Password</p>
-              <p className="text-caption">
-                {hasPassword === false
-                  ? "Set a password to sign in without waiting for a code."
-                  : "Update your account password securely."}
-              </p>
+        )}
+      </form>
+
+      <Sheet
+        open={panel !== null}
+        onOpenChange={(open) => {
+          if (!open) closePanel();
+        }}
+      >
+        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
+          <SheetHeader className="border-b border-border px-5 py-4">
+            <SheetTitle>{panel ? PANEL_TEXT[panel].title : ""}</SheetTitle>
+            <SheetDescription>
+              {panel ? PANEL_TEXT[panel].description : ""}
+              {panel === "roles" && ` ${roles.length} of ${MAX_ROLES} chosen.`}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+            {panel === "roles" && (
+              <>
+                <div className="space-y-2">
+                  <p className="text-label">Selected</p>
+                  <MultiSelect
+                    selectedItems={roles}
+                    onRemove={(key) =>
+                      setRoles((curr) => curr.filter((r) => r.key !== key))
+                    }
+                    emptyMessage="No roles selected."
+                  />
+                </div>
+                <SearchableCombobox
+                  label="Search target job roles"
+                  query={roleQuery}
+                  onQueryChange={setRoleQuery}
+                  placeholder="Search roles"
+                  options={roleCatalog.map((r) => ({
+                    key: `norm:${r.id}`,
+                    label: r.name,
+                  }))}
+                  selectedKeys={new Set(roles.map((r) => r.key))}
+                  onSelect={toggleRole}
+                  allowCustomLabel="Add custom role"
+                  onAddCustom={addCustomRole}
+                  aside={
+                    <ChoicePanel className="py-2.5">
+                      <Checkbox
+                        id="pref-any-role"
+                        checked={openToAnyRole}
+                        onCheckedChange={(checked) =>
+                          setOpenToAnyRole(checked === true)
+                        }
+                      />
+                      <Label htmlFor="pref-any-role" className="cursor-pointer">
+                        Open to any role
+                      </Label>
+                    </ChoicePanel>
+                  }
+                />
+              </>
+            )}
+            {panel === "locations" && (
+              <>
+                <div className="space-y-2">
+                  <p className="text-label">Selected</p>
+                  <MultiSelect
+                    selectedItems={locations}
+                    onRemove={(key) =>
+                      setLocations((curr) => curr.filter((l) => l.key !== key))
+                    }
+                    emptyMessage="No preferred locations selected."
+                  />
+                </div>
+                <SearchableCombobox
+                  label="Search locations"
+                  query={locationQuery}
+                  onQueryChange={setLocationQuery}
+                  placeholder="Search places"
+                  options={locationCatalog.map((l) => ({
+                    key: l.key,
+                    label: l.label,
+                    meta: l.location_type,
+                  }))}
+                  selectedKeys={new Set(locations.map((l) => l.key))}
+                  onSelect={toggleLocation}
+                  aside={
+                    <ChoicePanel className="py-2.5">
+                      <Checkbox
+                        id="pref-any-location"
+                        checked={openToAnyLocation}
+                        onCheckedChange={(checked) =>
+                          setOpenToAnyLocation(checked === true)
+                        }
+                      />
+                      <Label
+                        htmlFor="pref-any-location"
+                        className="cursor-pointer"
+                      >
+                        No location preference
+                      </Label>
+                    </ChoicePanel>
+                  }
+                />
+              </>
+            )}
+            {panel === "workplace" && (
+              <>
+                <PreferenceSelector
+                  legend="Workplace preferences"
+                  multiple
+                  selected={workplaces}
+                  onToggle={(val) =>
+                    setWorkplaces((curr) =>
+                      val === "flexible"
+                        ? curr.includes("flexible")
+                          ? []
+                          : ["flexible"]
+                        : curr.includes(val)
+                          ? curr.filter((x) => x !== val)
+                          : [...curr.filter((x) => x !== "flexible"), val],
+                    )
+                  }
+                  options={customerWorkplaceTypes.map((value) => ({
+                    value,
+                    label: customerWorkplaceDetails[value].label,
+                    description: customerWorkplaceDetails[value].description,
+                  }))}
+                />
+              </>
+            )}
+            {panel === "employment" && (
+              <>
+                <PreferenceSelector
+                  legend="Employment preferences"
+                  multiple
+                  selected={employments}
+                  onToggle={(val) =>
+                    setEmployments((curr) =>
+                      val === "no_preference"
+                        ? curr.includes("no_preference")
+                          ? []
+                          : ["no_preference"]
+                        : curr.includes(val)
+                          ? curr.filter((x) => x !== val)
+                          : [...curr.filter((x) => x !== "no_preference"), val],
+                    )
+                  }
+                  options={customerEmploymentTypes.map((value) => ({
+                    value,
+                    label: customerEmploymentLabels[value],
+                  }))}
+                />
+              </>
+            )}
+          </div>
+          <SheetFooter className="flex-row gap-3 border-t border-border px-5 py-3">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 flex-1"
+              disabled={busy}
+              onClick={closePanel}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              className="min-h-11 flex-1"
+              loading={busy}
+              disabled={!prefsDirty}
+              onClick={() => {
+                void persist().then((ok) => {
+                  if (ok) setPanel(null);
+                });
+              }}
+            >
+              Save
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      <Card id="account" className="scroll-mt-24">
+        <SectionCardHeader
+          title="Sign-in"
+          description={`How you get into ApplyStraight. Member since ${monthYear(data.profile.created_at)}.`}
+        />
+        <CardContent className="divide-y divide-border">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className={iconBox}>
+                <Mail className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-caption">Email</p>
+                <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
+                  <span className="break-all">{data.profile.email}</span>
+                  <StatusIndicator
+                    tone={data.profile.email_verified ? "success" : "warning"}
+                    label={
+                      data.profile.email_verified ? "Verified" : "Unverified"
+                    }
+                  />
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className={iconBox}>
+                <KeyRound className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-caption">Sign-in method</p>
+                <p className="text-sm font-medium text-foreground">
+                  {hasPassword === null
+                    ? "Checking…"
+                    : hasPassword
+                      ? "Email and password"
+                      : "Email code"}
+                </p>
+                {hasPassword === false && (
+                  <p className="text-caption">
+                    Set a password to sign in without waiting for a code.
+                  </p>
+                )}
+              </div>
             </div>
             <Button asChild variant="outline" className="min-h-11 gap-2">
               {hasPassword === false ? (
                 <Link to="/set-password?next=%2Fprofile%2Fsettings">
-                  <KeyRound className="size-4" aria-hidden="true" />
                   Set password
                 </Link>
               ) : (
                 <Link to="/account/change-password?next=%2Fprofile%2Fsettings">
-                  <KeyRound className="size-4" aria-hidden="true" />
                   Change password
                 </Link>
               )}
@@ -991,44 +869,50 @@ export function AccountSettingsPage() {
       </Card>
 
       <Card>
-        <CardHeader divided>
-          <CardTitle className="text-base">
-            Sessions &amp; account lifecycle
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 pt-4 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-medium text-foreground">Sign out</p>
-              <p className="text-caption">
-                End your current browser session securely.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setConfirmSignOut(true)}
-              className="min-h-11 gap-2 text-destructive"
-            >
-              <LogOut className="size-4" aria-hidden="true" />
-              Sign out
-            </Button>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-base font-semibold text-foreground">Sign out</p>
+            <p className="text-caption">
+              Sign out of ApplyStraight on this device.
+            </p>
           </div>
-          {/* Dec 14 review: plain wording and a working support link until
-              self-service deletion is built. */}
-          <Alert variant="info">
-            <AlertTitle>Delete your account</AlertTitle>
-            <AlertDescription>
-              To delete your account, your preferences and your sign-in,{" "}
-              <a
-                className="text-link"
-                href={`mailto:${BUSINESS.contactEmail}?subject=${encodeURIComponent("Delete my ApplyStraight account")}`}
-              >
-                Contact support
-              </a>{" "}
-              from {data.profile.email}. We will delete it and confirm by email.
-            </AlertDescription>
-          </Alert>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setConfirmSignOut(true)}
+            className="min-h-11 gap-2"
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+            Sign out
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Dec 14 review: deletion goes through support until self-service
+          deletion is built. */}
+      <Card>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-semibold text-destructive">
+              Delete account
+            </p>
+            <p className="text-caption">
+              Permanently removes your profile, preferences and sign-in. Email
+              support from your account email and we will confirm.
+            </p>
+          </div>
+          <Button
+            asChild
+            variant="outline"
+            className="min-h-11 gap-2 text-destructive hover:text-destructive"
+          >
+            <a
+              href={`mailto:${BUSINESS.contactEmail}?subject=${encodeURIComponent("Delete my ApplyStraight account")}`}
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              Delete account
+            </a>
+          </Button>
         </CardContent>
       </Card>
 
@@ -1044,4 +928,19 @@ export function AccountSettingsPage() {
       />
     </CustomerPageContainer>
   );
+}
+
+export const ProfileOverviewPage = ProfilePage;
+
+/** Old section addresses: open the one profile page at that section. */
+export function ProfileEditPage() {
+  return <Navigate to="/profile#about" replace />;
+}
+
+export function PreferencesEditPage() {
+  return <Navigate to="/profile#preferences" replace />;
+}
+
+export function AccountSettingsPage() {
+  return <Navigate to="/profile#account" replace />;
 }

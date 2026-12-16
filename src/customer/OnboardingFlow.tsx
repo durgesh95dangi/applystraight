@@ -12,7 +12,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { OnboardingProgress } from "@/components/customer/OnboardingControls";
+import {
+  OnboardingProgress,
+  useSearchPanel,
+} from "@/components/customer/OnboardingControls";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
 import { customerRequest } from "@/lib/customer/api";
 import { fetchJobFilterFacets } from "@/lib/customer/discovery";
@@ -30,7 +33,6 @@ import { cn } from "@/lib/utils";
 import {
   onboardingPaths,
   sanitizeCustomerRedirect,
-  type CustomerExperienceLevel,
   type CustomerLocationOption,
   type CustomerOnboardingData,
   type CustomerRoleOption,
@@ -494,6 +496,8 @@ export function RoleStep() {
   // skipped it have nothing to go back to.
   const canGoBack = guest || Boolean(data?.profile.display_name);
   const shown = term ? results : (popular ?? []);
+  // The search box is focused on arrival, so suggestions start open.
+  const rolePanel = useSearchPanel(true);
 
   return (
     <StepShell
@@ -523,56 +527,44 @@ export function RoleStep() {
         </div>
       }
     >
-      <div className="space-y-1.5">
-        <Label htmlFor="role-search">Search roles</Label>
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            id="role-search"
-            type="search"
-            autoComplete="off"
-            autoFocus
-            placeholder="e.g. Product Designer"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            disabled={busy}
-            className="pl-9"
-          />
+      <div
+        ref={rolePanel.ref}
+        onFocus={() => rolePanel.setOpen(true)}
+        onBlur={rolePanel.onBlur}
+        className="space-y-4"
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="role-search">Search roles</Label>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="role-search"
+              type="search"
+              autoComplete="off"
+              autoFocus
+              placeholder="e.g. Product Designer"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                rolePanel.setOpen(true);
+              }}
+              disabled={busy}
+              className="pl-9"
+            />
+          </div>
         </div>
-      </div>
 
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-foreground">
-          {term ? "Matching roles" : "Popular roles"}
-        </p>
-        {!term && popular === null ? (
-          <ChipSkeletons />
-        ) : (
-          <ChipGroup label={term ? "Matching roles" : "Popular roles"}>
-            {shown.map((role) => (
-              <Chip
-                key={role.key}
-                pressed={isSelected(role.key)}
-                disabled={busy}
-                onClick={() => toggle(role)}
-              >
-                {role.label}
-                {roleCounts && role.normalized_role_id && (
-                  <span className="ml-1.5 font-normal tabular-nums opacity-70">
-                    {(
-                      roleCounts.get(role.normalized_role_id) ?? 0
-                    ).toLocaleString()}
-                  </span>
-                )}
-              </Chip>
-            ))}
-            {!term &&
-              selected
-                .filter((r) => !shown.some((s) => s.key === r.key))
-                .map((r) => (
+        {!rolePanel.open && !term ? (
+          selected.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-foreground">
+                Selected roles
+              </p>
+              <ChipGroup label="Selected roles">
+                {selected.map((r) => (
                   <Chip
                     key={r.key}
                     pressed
@@ -582,57 +574,105 @@ export function RoleStep() {
                     {r.label}
                   </Chip>
                 ))}
-          </ChipGroup>
-        )}
-        {roleCounts && (
-          <p className="text-xs text-muted-foreground">
-            Numbers show open jobs for each role right now.
-          </p>
-        )}
-        {roleCounts &&
-          selected
-            .filter(
-              (r) =>
-                r.normalized_role_id && !roleCounts.get(r.normalized_role_id),
-            )
-            .map((r) => (
-              <p
-                key={r.key}
-                className="text-sm text-muted-foreground"
-                role="status"
-              >
-                No open {r.label} jobs right now. You can still pick it: new
-                ones show up as soon as companies post them.
+              </ChipGroup>
+            </div>
+          )
+        ) : (
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-foreground">
+              {term ? "Matching roles" : "Popular roles"}
+            </p>
+            {!term && popular === null ? (
+              <ChipSkeletons />
+            ) : (
+              <ChipGroup label={term ? "Matching roles" : "Popular roles"}>
+                {shown.map((role) => (
+                  <Chip
+                    key={role.key}
+                    pressed={isSelected(role.key)}
+                    disabled={busy}
+                    onClick={() => toggle(role)}
+                  >
+                    {role.label}
+                    {roleCounts && role.normalized_role_id && (
+                      <span className="ml-1.5 font-normal tabular-nums opacity-70">
+                        {(
+                          roleCounts.get(role.normalized_role_id) ?? 0
+                        ).toLocaleString()}
+                      </span>
+                    )}
+                  </Chip>
+                ))}
+                {!term &&
+                  selected
+                    .filter((r) => !shown.some((s) => s.key === r.key))
+                    .map((r) => (
+                      <Chip
+                        key={r.key}
+                        pressed
+                        disabled={busy}
+                        onClick={() => toggle(r)}
+                      >
+                        {r.label}
+                      </Chip>
+                    ))}
+              </ChipGroup>
+            )}
+            {roleCounts && (
+              <p className="text-xs text-muted-foreground">
+                Numbers show open jobs for each role right now.
               </p>
-            ))}
-        {term && !searching && results.length === 0 && (
-          <p className="text-sm text-muted-foreground" role="status">
-            No roles match “{term}”.
-          </p>
-        )}
-        {term.length >= 2 && !exactMatch && !searching && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy || term.length > 60}
-            onClick={() => {
-              const key = `custom:${term.toLowerCase()}`;
-              if (!isSelected(key))
-                toggle({
-                  key,
-                  label: term,
-                  normalized_role_id: null,
-                  custom_role_text: term,
-                  via: "free_text",
-                });
-              setQuery("");
-            }}
-            className="min-h-10 gap-2"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            Use “{term}”
-          </Button>
+            )}
+            {roleCounts &&
+              selected
+                .filter(
+                  (r) =>
+                    r.normalized_role_id &&
+                    !roleCounts.get(r.normalized_role_id),
+                )
+                .map((r) => (
+                  <p
+                    key={r.key}
+                    className="text-sm text-muted-foreground"
+                    role="status"
+                  >
+                    No open {r.label} jobs right now. You can still pick it: new
+                    ones show up as soon as companies post them.
+                  </p>
+                ))}
+            {term && !searching && results.length === 0 && (
+              <p className="text-sm text-muted-foreground" role="status">
+                No roles match “{term}”.
+              </p>
+            )}
+            {term.length >= 2 &&
+              !exactMatch &&
+              !searching &&
+              results.length === 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || term.length > 60}
+                  onClick={() => {
+                    const key = `custom:${term.toLowerCase()}`;
+                    if (!isSelected(key))
+                      toggle({
+                        key,
+                        label: term,
+                        normalized_role_id: null,
+                        custom_role_text: term,
+                        via: "free_text",
+                      });
+                    setQuery("");
+                  }}
+                  className="min-h-10 gap-2"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  Use “{term}”
+                </Button>
+              )}
+          </div>
         )}
       </div>
     </StepShell>
@@ -656,14 +696,6 @@ const WORK_MODES: { value: CustomerWorkplaceType; label: string }[] = [
   { value: "remote", label: "Remote" },
   { value: "hybrid", label: "Hybrid" },
   { value: "onsite", label: "Office" },
-];
-
-const LEVELS: { value: CustomerExperienceLevel; label: string }[] = [
-  { value: "internship", label: "Intern" },
-  { value: "junior", label: "Junior" },
-  { value: "mid", label: "Mid" },
-  { value: "senior", label: "Senior" },
-  { value: "lead", label: "Lead" },
 ];
 
 export function PreferencesStep() {
@@ -702,11 +734,6 @@ export function PreferencesStep() {
   const [placeSearching, setPlaceSearching] = useState(false);
   const [modes, setModes] = useState<CustomerWorkplaceType[]>(
     () => prefs?.workplace_types.filter((w) => w !== "flexible") ?? [],
-  );
-  const [level, setLevel] = useState<CustomerExperienceLevel | null>(() =>
-    LEVELS.some((l) => l.value === prefs?.experience_level)
-      ? (prefs?.experience_level ?? null)
-      : null,
   );
   const [busy, setBusy] = useState<"save" | "skip" | null>(null);
   const [error, setError] = useState("");
@@ -821,7 +848,8 @@ export function PreferencesStep() {
                 skip: false,
                 locations,
                 workplace_types: modes,
-                experience_level: level ?? "open",
+                // Experience level is no longer asked; "open" is the stored default.
+                experience_level: "open",
               },
         });
       else
@@ -834,7 +862,7 @@ export function PreferencesStep() {
                   skip: false,
                   locations,
                   workplace_types: modes,
-                  experience_level: level ?? "open",
+                  experience_level: "open",
                 },
           ),
         );
@@ -843,7 +871,6 @@ export function PreferencesStep() {
         track("preferences_completed", {
           locations_count: chosenCities.length,
           work_modes: modes,
-          level: level ?? "open",
         });
       // Visitors give their email last; the answers are saved after sign-in.
       if (guest) {
@@ -870,6 +897,7 @@ export function PreferencesStep() {
     );
   // Chosen places that aren't among the popular chips, shown so they can be
   // removed.
+  const placePanel = useSearchPanel();
   const extraChosen = chosen.filter(
     (c) => !(cities ?? []).some((city) => city.key === c.key),
   );
@@ -909,84 +937,114 @@ export function PreferencesStep() {
         <h2 id="pref-location" className="text-sm font-medium text-foreground">
           Location
         </h2>
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            id="place-search"
-            type="search"
-            autoComplete="off"
-            aria-label="Search a city or country"
-            placeholder="Search a city or country"
-            value={placeQuery}
-            onChange={(event) => setPlaceQuery(event.target.value)}
-            disabled={busy !== null}
-            className="pl-9"
-          />
-        </div>
-        {placeTerm.length >= 2 ? (
-          <>
-            <ChipGroup label="Matching places">
-              {placeResults.map((place) => (
+        <div
+          ref={placePanel.ref}
+          onFocus={() => placePanel.setOpen(true)}
+          onBlur={placePanel.onBlur}
+          className="space-y-2"
+        >
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="place-search"
+              type="search"
+              autoComplete="off"
+              aria-label="Search a city or country"
+              placeholder="Search a city or country"
+              value={placeQuery}
+              onChange={(event) => {
+                setPlaceQuery(event.target.value);
+                placePanel.setOpen(true);
+              }}
+              disabled={busy !== null}
+              className="pl-9"
+            />
+          </div>
+          {placeTerm.length >= 2 ? (
+            <>
+              <ChipGroup label="Matching places">
+                {placeResults.map((place) => (
+                  <Chip
+                    key={place.key}
+                    pressed={isChosen(place.key)}
+                    disabled={busy !== null}
+                    onClick={() => {
+                      togglePlace(place);
+                      setPlaceQuery("");
+                    }}
+                  >
+                    {place.label}
+                    {place.location_type === "country" && (
+                      <span className="ml-1.5 font-normal opacity-70">
+                        country
+                      </span>
+                    )}
+                  </Chip>
+                ))}
+              </ChipGroup>
+              {!placeSearching && placeResults.length === 0 && (
+                <p className="text-sm text-muted-foreground" role="status">
+                  No places match “{placeTerm}”.
+                </p>
+              )}
+            </>
+          ) : !placePanel.open ? (
+            <ChipGroup label="Location">
+              <Chip
+                pressed={anywhere}
+                disabled={busy !== null}
+                onClick={() => setChosen([])}
+              >
+                Anywhere
+              </Chip>
+              {chosen.map((place) => (
                 <Chip
                   key={place.key}
-                  pressed={isChosen(place.key)}
+                  pressed
                   disabled={busy !== null}
-                  onClick={() => {
-                    togglePlace(place);
-                    setPlaceQuery("");
-                  }}
+                  onClick={() => togglePlace(place)}
                 >
                   {place.label}
-                  {place.location_type === "country" && (
-                    <span className="ml-1.5 font-normal opacity-70">
-                      country
-                    </span>
-                  )}
                 </Chip>
               ))}
             </ChipGroup>
-            {!placeSearching && placeResults.length === 0 && (
-              <p className="text-sm text-muted-foreground" role="status">
-                No places match “{placeTerm}”.
-              </p>
-            )}
-          </>
-        ) : cities === null ? (
-          <ChipSkeletons />
-        ) : (
-          <ChipGroup label="Location">
-            <Chip
-              pressed={anywhere}
-              disabled={busy !== null}
-              onClick={() => setChosen([])}
-            >
-              Anywhere
-            </Chip>
-            {extraChosen.map((place) => (
+          ) : cities === null ? (
+            <ChipSkeletons />
+          ) : (
+            <ChipGroup label="Location">
               <Chip
-                key={place.key}
-                pressed
+                pressed={anywhere}
                 disabled={busy !== null}
-                onClick={() => togglePlace(place)}
+                onClick={() => setChosen([])}
               >
-                {place.label}
+                Anywhere
               </Chip>
-            ))}
-            {cities.map((city) => (
-              <Chip
-                key={city.key}
-                pressed={isChosen(city.key)}
-                disabled={busy !== null}
-                onClick={() => togglePlace(city)}
-              >
-                {city.label}
-              </Chip>
-            ))}
-          </ChipGroup>
-        )}
+              {extraChosen.map((place) => (
+                <Chip
+                  key={place.key}
+                  pressed
+                  disabled={busy !== null}
+                  onClick={() => togglePlace(place)}
+                >
+                  {place.label}
+                </Chip>
+              ))}
+              {cities.map((city) => (
+                <Chip
+                  key={city.key}
+                  pressed={isChosen(city.key)}
+                  disabled={busy !== null}
+                  onClick={() => togglePlace(city)}
+                >
+                  {city.label}
+                </Chip>
+              ))}
+            </ChipGroup>
+          )}
+        </div>
         <p className="text-xs text-muted-foreground">
           Up to 5 places. Choose a place and Remote below to see both.
         </p>
@@ -1016,26 +1074,6 @@ export function PreferencesStep() {
               </Chip>
             );
           })}
-        </ChipGroup>
-      </section>
-
-      <section className="space-y-2" aria-labelledby="pref-level">
-        <h2 id="pref-level" className="text-sm font-medium text-foreground">
-          Experience level
-        </h2>
-        <ChipGroup label="Experience level">
-          {LEVELS.map((item) => (
-            <Chip
-              key={item.value}
-              pressed={level === item.value}
-              disabled={busy !== null}
-              onClick={() =>
-                setLevel((curr) => (curr === item.value ? null : item.value))
-              }
-            >
-              {item.label}
-            </Chip>
-          ))}
         </ChipGroup>
       </section>
     </StepShell>

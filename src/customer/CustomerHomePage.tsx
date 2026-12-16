@@ -32,7 +32,6 @@ import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
 import {
   customerEmploymentLabels,
-  customerExperienceLabels,
   customerWorkplaceDetails,
 } from "../shared/customer";
 import type {
@@ -272,7 +271,7 @@ export function CustomerHomePage() {
             <section aria-label="Recommended for you" className="space-y-4">
               <SectionHeader
                 title="For you"
-                description="Ranked deterministically from your saved roles, locations, workplace, and experience preferences."
+                description="Ranked deterministically from your saved roles, locations, and workplace preferences."
                 action={
                   <Button
                     asChild
@@ -518,9 +517,6 @@ export function CustomerHomePage() {
                         {customerEmploymentLabels[e] ?? e}
                       </Badge>
                     ))}
-                    <Badge variant="outline">
-                      {customerExperienceLabels[data.profile.experience_level]}
-                    </Badge>
                   </div>
                 </div>
 

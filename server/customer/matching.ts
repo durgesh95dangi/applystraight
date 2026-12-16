@@ -18,20 +18,6 @@ import { loadRoleRules } from "../roles/repository.ts";
 import { resolveRoleScope, storedRoleCondition } from "../roles/scope.ts";
 import { tagTitle } from "../roles/title-tagging.ts";
 
-const SENIORITY_RANK: Record<string, number> = {
-  internship: 0,
-  entry: 1,
-  junior: 2,
-  mid: 3,
-  senior: 4,
-  lead: 5,
-  staff: 5,
-  manager: 5,
-  principal: 6,
-  director: 6,
-  executive: 7,
-};
-
 const REGION_COUNTRY_SETS: Record<string, Set<string>> = {
   europe: new Set([
     "AT",
@@ -238,14 +224,12 @@ export async function getPersonalizedRecommendations(
     preferences.open_to_any_location || preferences.locations.length > 0;
   const hasWorkplacePref = preferences.workplace_types.length > 0;
   const hasEmploymentPref = preferences.employment_types.length > 0;
-  const hasExperiencePref = preferences.experience_level !== "open";
 
   const hasMeaningfulPreferences =
     preferences.roles.length > 0 ||
     preferences.locations.length > 0 ||
     preferences.workplace_types.length > 0 ||
     preferences.employment_types.length > 0 ||
-    preferences.experience_level !== "open" ||
     preferences.open_to_any_role ||
     preferences.open_to_any_location;
 
@@ -678,31 +662,10 @@ export async function getPersonalizedRecommendations(
         }
       }
 
-      // 5. Experience Compatibility Evaluation
-      if (hasExperiencePref) {
-        totalApplicable += weights.experience_weight;
-        const jobSen = String(row.seniority_level ?? "unknown");
-        if (jobSen === preferences.experience_level) {
-          totalEarned += weights.experience_weight;
-          reasons.push("Matches your experience level");
-        } else if (jobSen === "unknown") {
-          totalEarned += weights.experience_weight * 0.5;
-        } else {
-          const custRank = SENIORITY_RANK[preferences.experience_level] ?? 3;
-          const jobRank = SENIORITY_RANK[jobSen] ?? 3;
-          const diff = Math.abs(custRank - jobRank);
-          if (diff <= 1) {
-            totalEarned += weights.experience_weight * 0.65;
-          } else if (diff >= 3) {
-            totalEarned += weights.experience_weight * 0.1;
-            moveToBroader = true;
-          } else {
-            totalEarned += weights.experience_weight * 0.35;
-          }
-        }
-      }
+      // Experience level (seniority) is kept in the database but is not
+      // used for customer matching.
 
-      // 6. Freshness Secondary Score
+      // 5. Freshness Secondary Score
       totalApplicable += weights.freshness_weight;
       const discMs =
         row.discovered_at instanceof Date

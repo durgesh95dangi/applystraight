@@ -178,7 +178,6 @@ test("questions first, then email code sign-up, then first results, with every f
     name: "Riya Tester",
     roleSearch: "Product Designer",
     workMode: "Remote",
-    level: "Senior",
     signedOut: true,
   });
   // Nothing is saved to the server before sign-up.
@@ -211,10 +210,11 @@ test("questions first, then email code sign-up, then first results, with every f
   // The answers are saved to the new account and results open straight away.
   // ?welcome=1 is dropped once read.
   await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });
-  await expect(
-    page.getByText(/^Newest jobs for Product Designer\./),
-  ).toBeVisible();
-  const forYou = page.getByRole("region", { name: "Jobs for you" });
+  // One list on home: the jobs for the saved role, no separate "for you".
+  await expect(page.getByRole("region", { name: "Jobs for you" })).toHaveCount(
+    0,
+  );
+  const forYou = page.getByRole("region", { name: "Job search results" });
   await expect(forYou.getByText(jobTitle)).toBeVisible({ timeout: 20000 });
 
   // A finished user can't reopen onboarding.
@@ -281,7 +281,6 @@ test("questions first, then email code sign-up, then first results, with every f
   expect(props("preferences_completed")).toEqual({
     locations_count: 0,
     work_modes: ["remote"],
-    level: "senior",
   });
   expect(props("first_results_viewed")).toMatchObject({
     used_fallback: false,
@@ -301,7 +300,6 @@ test("questions first, then email code sign-up, then first results, with every f
   expect(saved.profile.display_name).toBe("Riya Tester");
   expect(saved.preferences.roles[0].role_name).toBe("Product Designer");
   expect(saved.preferences.workplace_types).toEqual(["remote"]);
-  expect(saved.preferences.experience_level).toBe("senior");
   expect(saved.profile.onboarding_next).toBe("done");
   for (const event of events) {
     const signedIn =
@@ -675,7 +673,7 @@ test("returning user signs in with a new code and goes straight to jobs", async 
   }
 });
 
-test("no jobs for the role in the chosen place: honest message and the same role elsewhere, never unrelated jobs", async ({
+test("home lists every job for the saved role, wherever it is, and never unrelated jobs", async ({
   page,
   browser,
 }, testInfo) => {
@@ -710,22 +708,16 @@ test("no jobs for the role in the chosen place: honest message and the same role
   );
   await page.reload();
 
-  await expect(
-    page.getByText("No Management Consultant jobs in Bengaluru right now."),
-  ).toBeVisible({ timeout: 20000 });
+  // One list, no "for you" or "other places" sections: the Berlin job shows
+  // even though the saved place is Bengaluru.
   await expect(page.getByRole("region", { name: "Jobs for you" })).toHaveCount(
     0,
   );
-  const elsewhere = page.getByRole("region", {
-    name: "Management Consultant jobs in other places",
-  });
-  await expect(elsewhere.getByText(berlinJob)).toBeVisible();
-  // Nothing in the personal lists is another role.
-  const titles = await elsewhere.getByRole("heading").allTextContents();
-  for (const title of titles.filter(
-    (t) => t !== "Management Consultant jobs in other places",
-  ))
-    expect(title).toContain("Management Consultant");
+  const results = page.getByRole("region", { name: "Job search results" });
+  await expect(results.getByText(berlinJob)).toBeVisible({ timeout: 20000 });
+  // Nothing in the list is another role.
+  const titles = await results.getByRole("heading").allTextContents();
+  for (const title of titles) expect(title).toContain("Management Consultant");
 
   const api = await (
     await page.request.get("/api/customer/jobs/recommended?limit=30")
@@ -768,7 +760,9 @@ test("several roles can be picked, and the feed covers each of them", async ({
   await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
   const saved = await (await page.request.get("/api/customer/profile")).json();
   expect(saved.preferences.roles).toHaveLength(2);
-  await expect(page.getByText(/^Newest jobs for .+ or .+\./)).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Job search results" }),
+  ).toBeVisible();
 });
 
 test("after a code sign-in a password can be set, then used to sign in", async ({

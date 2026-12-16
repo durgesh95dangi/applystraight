@@ -271,12 +271,11 @@ export async function getPublicJobDetail(
             + (case when e.job_category_id = $4 then 18 else 0 end)
             + (case when e.workplace_type = $5 then 10 else 0 end)
             + (case when e.employment_type = $6 then 6 else 0 end)
-            + (case when e.seniority_level = $7 then 6 else 0 end)
-            + (case when cardinality($8::text[]) > 0 and (
+            + (case when cardinality($7::text[]) > 0 and (
                 coalesce(e.remote_eligibility, j.remote_eligibility) = 'worldwide'
                 or exists (
                   select 1 from public.job_effective_locations l
-                  where l.job_id = j.id and l.country_code = any($8::text[])
+                  where l.job_id = j.id and l.country_code = any($7::text[])
                 )
               ) then 14 else 0 end)
             + (case when j.first_seen_at >= now() - interval '7 days' then 4 else 0 end)
@@ -287,7 +286,7 @@ export async function getPublicJobDetail(
         join public.job_categories cat on cat.id = e.job_category_id
         left join public.job_roles r on r.id = e.normalized_role_id
         where j.id <> $1
-          and j.company_id <> $9
+          and j.company_id <> $8
           and ${CUSTOMER_ELIGIBLE_SQL}
           and (
             ($2::text is not null and e.normalized_role_id = $2::text)
@@ -308,7 +307,6 @@ export async function getPublicJobDetail(
         String(row.job_category_id),
         String(row.workplace_type),
         String(row.employment_type),
-        String(row.seniority_level),
         jobCountryCodes,
         baseCard.company_id,
       ],

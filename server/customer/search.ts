@@ -476,11 +476,6 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
     whereClauses.push(`e.employment_type = any(${pEmp}::text[])`);
   }
 
-  if (filters.seniorities.length) {
-    const pSen = push(filters.seniorities);
-    whereClauses.push(`e.seniority_level = any(${pSen}::text[])`);
-  }
-
   if (filters.companies.length) {
     const lowerComps = filters.companies.map((c) => c.toLowerCase());
     const pComps = push(lowerComps);
@@ -1101,16 +1096,6 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
       employmentsList.push({
         value: String(row.employment_type),
         label: formatLabel(String(row.employment_type)),
-        count,
-      });
-    } else if (
-      grp === 61 &&
-      row.seniority_level &&
-      row.seniority_level !== "unknown"
-    ) {
-      senioritiesList.push({
-        value: String(row.seniority_level),
-        label: formatLabel(String(row.seniority_level)),
         count,
       });
     } else if (grp === 62 && row.company_id) {
