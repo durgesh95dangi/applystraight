@@ -17,10 +17,29 @@ type Schedule = {
   next_run_at: string | null;
   last_queued_at?: string | null;
   frequency?: ScheduleFrequency;
-  tier?: string;
-  new_jobs_14d?: number;
+  posting_score?: number;
+  score_grade?: string;
+  grade?: string;
+  grade_override?: string | null;
+  boost_until?: string | null;
+  new_jobs_7d?: number;
+  new_jobs_30d?: number;
+  priority_next_run_at?: string | null;
+  priority_last_queued_at?: string | null;
+  cycles?: Record<"A" | "B" | "C" | "D", number>;
   company: { name: string; status: string };
 };
+const when = (value: string | null | undefined, zone: string) =>
+  value
+    ? new Date(value).toLocaleString("en-IN", {
+        timeZone: zone,
+        dateStyle: "medium",
+        timeStyle: "short",
+      }) +
+      " (" +
+      zone +
+      ")"
+    : "Not scheduled";
 function ScheduleForm({ data, saved }: { data: Schedule; saved: () => void }) {
   const [schedule, setSchedule] = useState<CompanyScheduleInput>({
       enabled: data.enabled,
@@ -31,6 +50,12 @@ function ScheduleForm({ data, saved }: { data: Schedule; saved: () => void }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const { enabled, daily_times: times, timezone: zone, frequency } = schedule;
+  const cycles = data.cycles ?? { A: 4, B: 8, C: 12, D: 24 },
+    effective = data.grade_override ?? data.grade ?? "D",
+    boosted =
+      !data.grade_override &&
+      !!data.boost_until &&
+      new Date(data.boost_until) > new Date();
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -65,15 +90,13 @@ function ScheduleForm({ data, saved }: { data: Schedule; saved: () => void }) {
         disabled={busy}
       />
       <p className="cmp-help">
-        Automatic checks busy companies every 8 hours, normal every 12, quiet
-        once a day and dormant every 3 days, based on new jobs in the last 14
-        days
-        {data.tier
-          ? ` (now ${data.tier}, ${data.new_jobs_14d ?? 0} new jobs in 14 days)`
-          : ""}
-        . Fixed daily times run at the local times you set. Applies to all
-        enabled, connected ATS boards for this company, including boards added
-        later.
+        Every active company is scanned once every {cycles.D} hours. Companies
+        that post often also get priority scans: grade A every {cycles.A} hours,
+        B every {cycles.B} and C every {cycles.C}. The grade comes from the
+        posting score (3 points per new job in the last 7 days, 2 for days 8 to
+        14, 1 for days 15 to 30) unless you pin one. Fixed daily times set when
+        the daily scan runs. Applies to all enabled, connected ATS boards for
+        this company, including boards added later.
       </p>
       {data.company.status !== "active" && (
         <FeedbackNotice>
@@ -82,18 +105,34 @@ function ScheduleForm({ data, saved }: { data: Schedule; saved: () => void }) {
       )}
       <dl className="cmp-facts">
         <div>
-          <dt>Next scheduled run</dt>
+          <dt>Grade</dt>
           <dd>
-            {enabled && data.next_run_at
-              ? new Date(data.next_run_at).toLocaleString("en-IN", {
-                  timeZone: zone,
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }) +
-                " (" +
-                zone +
-                ")"
-              : "Not scheduled"}
+            {effective}
+            {data.grade_override
+              ? " (pinned)"
+              : boosted
+                ? ` (raised from ${data.score_grade} for a burst of new jobs until ${when(data.boost_until, zone)})`
+                : ""}
+          </dd>
+        </div>
+        <div>
+          <dt>Posting score</dt>
+          <dd>
+            {data.posting_score ?? 0} ({data.new_jobs_7d ?? 0} new jobs in 7
+            days, {data.new_jobs_30d ?? 0} in 30 days)
+          </dd>
+        </div>
+        <div>
+          <dt>Next daily scan</dt>
+          <dd>{enabled ? when(data.next_run_at, zone) : "Not scheduled"}</dd>
+        </div>
+        <div>
+          <dt>Next priority scan</dt>
+          <dd>
+            {enabled && effective !== "D"
+              ? when(data.priority_next_run_at, zone) +
+                ` · every ${cycles[effective as "A" | "B" | "C"]} hours`
+              : "None (grade D gets the daily scan only)"}
           </dd>
         </div>
       </dl>

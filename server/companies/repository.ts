@@ -157,6 +157,7 @@ export function createCompanyRepository(
       "country",
       "careers",
       "provider",
+      "grade",
       "sort",
       "page",
       "page_size",
@@ -175,6 +176,7 @@ export function createCompanyRepository(
       status = params.get("status") ?? "",
       careers = params.get("careers") ?? "",
       provider = params.get("provider") ?? "",
+      grade = params.get("grade") ?? "",
       sort = params.get("sort") || "jobs_total_desc";
     const industry = (params.get("industry") ?? "").trim(),
       country = (params.get("country") ?? "").trim();
@@ -187,6 +189,7 @@ export function createCompanyRepository(
       /\u0000/.test(q + industry + country) ||
       !["", "active", "inactive"].includes(status) ||
       !["", "yes", "no"].includes(careers) ||
+      !["", "A", "B", "C", "D"].includes(grade) ||
       (provider !== "" &&
         !(atsProviderIds as readonly string[]).includes(provider)) ||
       ![
@@ -198,6 +201,7 @@ export function createCompanyRepository(
         "jobs_24h_asc",
         "jobs_total_desc",
         "jobs_total_asc",
+        "score_desc",
       ].includes(sort) ||
       !Number.isSafeInteger(page) ||
       page < 1 ||
@@ -231,6 +235,10 @@ export function createCompanyRepository(
       where.push(
         `exists(select 1 from public.company_boards cb where cb.company_id=public.companies.id and cb.provider=${bind(provider)})`,
       );
+    if (grade)
+      where.push(
+        `coalesce((select coalesce(s.grade_override,s.grade) from public.company_sync_schedules s where s.company_id=public.companies.id),'D')=${bind(grade)}`,
+      );
     const clause = where.length ? `where ${where.join(" and ")}` : "";
     const order = {
       name: "lower(name) asc,id asc",
@@ -241,6 +249,7 @@ export function createCompanyRepository(
       jobs_24h_asc: "jobs_in_current_window asc,lower(name),id",
       jobs_total_desc: "total_tracked_jobs desc,lower(name),id",
       jobs_total_asc: "total_tracked_jobs asc,lower(name),id",
+      score_desc: "coalesce(sched.posting_score,0) desc,lower(name),id",
     }[sort]!;
     const client = await pool.connect();
     try {
@@ -263,8 +272,10 @@ export function createCompanyRepository(
                count(*)::int total_tracked_jobs
              from public.jobs where source_provider<>'manual' group by company_id
            )
-           select ${columns},coalesce(job_counts.jobs_in_current_window,0)::int jobs_in_current_window,coalesce(job_counts.total_tracked_jobs,0)::int total_tracked_jobs
+           select ${columns},coalesce(job_counts.jobs_in_current_window,0)::int jobs_in_current_window,coalesce(job_counts.total_tracked_jobs,0)::int total_tracked_jobs,
+             coalesce(sched.posting_score,0)::int posting_score,coalesce(sched.effective_grade,'D') grade,sched.grade_override,sched.boost_until
            from public.companies left join company_job_counts job_counts on job_counts.company_id=public.companies.id
+           left join lateral (select s.posting_score,coalesce(s.grade_override,s.grade) effective_grade,s.grade_override,s.boost_until from public.company_sync_schedules s where s.company_id=public.companies.id) sched on true
            ${clause} order by ${order} limit $${values.length + 1} offset $${values.length + 2}`,
           [...values, size, (effectivePage - 1) * size],
         )
@@ -286,6 +297,11 @@ export function createCompanyRepository(
           ...dto(row),
           jobs_in_current_window: Number(row.jobs_in_current_window),
           total_tracked_jobs: Number(row.total_tracked_jobs),
+          posting_score: Number(row.posting_score),
+          grade: row.grade,
+          grade_pinned: row.grade_override !== null,
+          boosted:
+            row.boost_until !== null && new Date(row.boost_until) > new Date(),
         })),
         summary,
         total,

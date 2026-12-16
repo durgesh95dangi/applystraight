@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { PgBoss, type JobWithMetadata } from "pg-boss";
-import { createSyncRepository, event } from "./repository.ts";
+import { createSyncRepository, event, type SyncLane } from "./repository.ts";
 import { createBoardRepository } from "../ats/repository.ts";
 import { importLookup } from "../ats/extraction/import-lookup.ts";
 import { extractJobs } from "../ats/extraction/engine.ts";
@@ -26,6 +26,10 @@ import { connectGuarded } from "../pg-client.ts";
 import { createListingIndex } from "../jobs/listings.ts";
 import { publicationRequirementSql } from "../jobs/publication-rules.ts";
 export const queueName = "board-sync";
+/** Second native queue: companies graded A/B/C, run by the priority worker. */
+export const priorityQueueName = "board-sync-priority";
+export const queueFor = (lane: string) =>
+  lane === "priority" ? priorityQueueName : queueName;
 type Task = JobWithMetadata<{ run_id: string }>;
 export async function fence(client: PoolClient, id: string, token: string) {
   await client.query(
@@ -40,7 +44,12 @@ export function createSyncWorker(
   checkpoints: {
     checkpoint?: (name: string, id: string) => Promise<void>;
   } = {},
+  options: { lane?: SyncLane } = {},
 ) {
+  // Each worker process serves one lane: "daily" (main worker, also runs
+  // admin tasks and maintenance) or "priority" (graded A/B/C companies only).
+  const lane: SyncLane = options.lane ?? "daily",
+    laneQueue = queueFor(lane);
   const repository = createSyncRepository(pool),
     workerId = randomUUID();
   const boss = new PgBoss({
@@ -69,6 +78,10 @@ export function createSyncWorker(
   let lastMonitoring = 0,
     lastTierRefresh = 0;
   let stopping = false;
+  const laneConcurrency = (config: SyncSettings) =>
+    lane === "priority"
+      ? Number(config.priority_concurrency ?? 2)
+      : config.concurrency;
   async function start(kind = "worker") {
     await boss.start();
     await pool.query("insert into public.sync_workers(id,kind) values($1,$2)", [
@@ -91,10 +104,10 @@ export function createSyncWorker(
         )
       ).rowCount;
       if (!lease) {
-        await boss.fail(queueName, task, { code: "LEASE_LOST" });
+        await boss.fail(laneQueue, task, { code: "LEASE_LOST" });
         continue;
       }
-      const touched = await boss.touch(queueName, task);
+      const touched = await boss.touch(laneQueue, task);
       if (!touched.affected) continue;
       await pool.query(
         "update public.sync_runs set lease_expires_at=clock_timestamp()+interval '60 seconds' where id=$1 and lease_token=$2 and status='running' and not cancel_requested and lease_expires_at>clock_timestamp()",
@@ -125,7 +138,7 @@ export function createSyncWorker(
           continue;
         }
         await boss.send(
-          queueName,
+          queueFor(row.lane),
           { run_id: row.id },
           {
             id: row.id,
@@ -155,15 +168,15 @@ export function createSyncWorker(
     }
     // Native pg-boss state is authoritative for queue recovery/settlement.
     await pool.query(
-      "update public.sync_runs r set status=case when j.state='failed' then 'failed' when j.state='cancelled' then 'cancelled' else 'retry' end,completed_at=case when j.state in ('failed','cancelled') then clock_timestamp() else null end,error_code=case when j.state='failed' then coalesce(r.error_code,'WORKER_LOST') else r.error_code end from directapply_queue.job j where r.id=j.id and j.name='board-sync' and r.status in ('running','retry','pending') and j.state in ('retry','failed','cancelled') and (r.lease_expires_at is null or r.lease_expires_at<clock_timestamp())",
+      "update public.sync_runs r set status=case when j.state='failed' then 'failed' when j.state='cancelled' then 'cancelled' else 'retry' end,completed_at=case when j.state in ('failed','cancelled') then clock_timestamp() else null end,error_code=case when j.state='failed' then coalesce(r.error_code,'WORKER_LOST') else r.error_code end from directapply_queue.job j where r.id=j.id and j.name in ('board-sync','board-sync-priority') and r.status in ('running','retry','pending') and j.state in ('retry','failed','cancelled') and (r.lease_expires_at is null or r.lease_expires_at<clock_timestamp())",
     );
     const cancelled = (
       await pool.query(
-        "select r.id from public.sync_runs r where r.cancel_requested and r.status in ('pending','retry') and r.enqueued_at is not null",
+        "select r.id,r.lane from public.sync_runs r where r.cancel_requested and r.status in ('pending','retry') and r.enqueued_at is not null",
       )
     ).rows;
     for (const row of cancelled) {
-      await boss.cancel(queueName, row.id);
+      await boss.cancel(queueFor(row.lane), row.id);
       await pool.query(
         "update public.sync_runs set status='cancelled',completed_at=clock_timestamp() where id=$1 and status in ('pending','retry')",
         [row.id],
@@ -195,8 +208,9 @@ export function createSyncWorker(
       await tagStaleJobs(pool, 500);
       if (aiClassifierConfig().enabled)
         await classifyUnclearJobs(pool, { limit: 20 });
-      if (Date.now() - lastTierRefresh > 6 * 3_600_000) {
-        await pool.query("select directapply_auth.refresh_company_tiers()");
+      // Posting score and grade: hourly, so a burst of new jobs is caught fast.
+      if (Date.now() - lastTierRefresh > 3_600_000) {
+        await pool.query("select directapply_auth.refresh_company_grades()");
         lastTierRefresh = Date.now();
       }
     } catch (error) {
@@ -234,15 +248,17 @@ export function createSyncWorker(
         stopping ||
         (
           await client.query(
-            "select ((select count(*) from public.sync_runs where status='running' and lease_expires_at>clock_timestamp())+(select count(*) from public.admin_tasks where status='running' and lease_expires_at>clock_timestamp()))::int n",
+            // Each lane has its own limit; admin tasks share the daily one.
+            "select ((select count(*) from public.sync_runs where status='running' and lease_expires_at>clock_timestamp() and lane=$1)+(case when $1='daily' then (select count(*) from public.admin_tasks where status='running' and lease_expires_at>clock_timestamp()) else 0 end))::int n",
+            [lane],
           )
-        ).rows[0].n >= config.concurrency
+        ).rows[0].n >= laneConcurrency(config)
       ) {
         await client.query("commit");
         open = false;
         return null;
       }
-      const tasks = await boss.fetch<{ run_id: string }>(queueName, {
+      const tasks = await boss.fetch<{ run_id: string }>(laneQueue, {
         batchSize: 1,
         includeMetadata: true,
         groupConcurrency: config.provider_concurrency,
@@ -293,7 +309,7 @@ export function createSyncWorker(
         "update public.job_ingestion_runs set status=$2,completed_at=clock_timestamp(),duration_ms=greatest(0,extract(epoch from clock_timestamp()-started_at)*1000)::int where id=$1",
         [row.ingestion_run_id, status],
       );
-      const done = await boss.complete(queueName, task, null, {
+      const done = await boss.complete(laneQueue, task, null, {
         db: { executeSql: (sql, values) => client.query(sql, values) },
       });
       if (!done.affected) throw new Error("LEASE_LOST");
@@ -525,7 +541,7 @@ export function createSyncWorker(
           "update public.sync_runs set status='skipped',error_code='SOURCE_INELIGIBLE',completed_at=clock_timestamp() where id=$1 and lease_token=$2",
           [id, token],
         );
-        await boss.complete(queueName, task);
+        await boss.complete(laneQueue, task);
         return;
       }
       await pool.query(
@@ -755,14 +771,14 @@ export function createSyncWorker(
       ).rows[0];
       if (current?.lease_token === token) {
         if (current.cancel_requested) {
-          await boss.cancel(queueName, task);
+          await boss.cancel(laneQueue, task);
           await pool.query(
             "update public.sync_runs set status='cancelled',completed_at=clock_timestamp() where id=$1 and lease_token=$2",
             [id, token],
           );
         } else {
           const retry = task.retryCount < task.retryLimit;
-          await boss.fail(queueName, task, { code });
+          await boss.fail(laneQueue, task, { code });
           const delay = Math.max(
             (error as { retryAfterMs?: number }).retryAfterMs ?? 0,
             [
@@ -775,7 +791,7 @@ export function createSyncWorker(
           if (retry)
             await pool.query(
               "update directapply_queue.job set start_after=greatest(start_after,clock_timestamp()+$2*interval '1 millisecond') where name=$3 and id=$1 and state='retry'",
-              [id, delay, queueName],
+              [id, delay, laneQueue],
             );
           await pool.query(
             "update public.sync_runs set status=$3,error_code=$4,snapshot_complete=case when reconciled_at is null then false else snapshot_complete end,completed_at=case when $3='failed' then clock_timestamp() else null end,lease_expires_at=clock_timestamp() where id=$1 and lease_token=$2",
@@ -808,14 +824,16 @@ export function createSyncWorker(
     await dispatch();
     const config = (await repository.settings()).configuration;
     const tasks: Promise<void>[] = [];
-    for (let i = 0; i < config.concurrency; i++) {
+    for (let i = 0; i < laneConcurrency(config); i++) {
       const item = await claim(config);
       if (!item) break;
       tasks.push(processTask(item, config));
     }
     await Promise.all(tasks);
-    await operations.tick();
-    await classification.tick();
+    if (lane === "daily") {
+      await operations.tick();
+      await classification.tick();
+    }
     return tasks.length;
   }
   async function stop() {
@@ -829,6 +847,7 @@ export function createSyncWorker(
   }
   return {
     workerId,
+    lane,
     boss,
     start,
     heartbeat,

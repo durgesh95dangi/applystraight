@@ -1,9 +1,26 @@
 import type { Pool, PoolClient } from "pg";
 import { CompanyError } from "../../src/shared/companies.ts";
-import { scheduleFrequencies } from "../../src/shared/sync.ts";
+import { frequencyGrade, scheduleFrequencies } from "../../src/shared/sync.ts";
 import { adminAudit } from "../imports/repository.ts";
 const validId = (id: string) =>
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
+const frequencyOf = (row?: Record<string, any>) =>
+  row?.frequency_mode === "fixed"
+    ? "fixed"
+    : row?.grade_override
+      ? "grade_" + String(row.grade_override).toLowerCase()
+      : "auto";
+async function cycleHours(db: Pick<Pool, "query">) {
+  const c = (
+    await db.query("select configuration from public.sync_settings where id")
+  ).rows[0].configuration;
+  return {
+    A: Number(c.grade_a_hours ?? 4),
+    B: Number(c.grade_b_hours ?? 8),
+    C: Number(c.grade_c_hours ?? 12),
+    D: Number(c.daily_hours ?? 24),
+  };
+}
 export function createCompanyScheduleRepository(pool: Pool) {
   async function get(id: string, db: Pick<Pool, "query"> | PoolClient = pool) {
     if (!validId(id))
@@ -34,12 +51,20 @@ export function createCompanyScheduleRepository(pool: Pool) {
         tier: "normal",
         tier_override: null,
         new_jobs_14d: 0,
+        posting_score: 0,
+        score_grade: "D",
+        grade: "D",
+        grade_override: null,
+        boost_until: null,
+        new_jobs_7d: 0,
+        new_jobs_30d: 0,
+        priority_next_run_at: null,
+        priority_last_queued_at: null,
       }),
-      frequency:
-        row?.frequency_mode === "fixed"
-          ? "fixed"
-          : (row?.tier_override ?? "auto"),
+      frequency: frequencyOf(row),
       company,
+      // Cycle hours for each grade, so the admin page can explain the schedule.
+      cycles: await cycleHours(db),
     };
   }
   async function save(
@@ -154,21 +179,26 @@ export function createCompanyScheduleRepository(pool: Pool) {
       const frequency =
         (data.frequency as string | undefined) ??
         (previous
-          ? previous.frequency_mode === "fixed"
-            ? "fixed"
-            : (previous.tier_override ?? "auto")
+          ? frequencyOf(previous)
           : times.join(",") === "09:00,21:00"
             ? "auto"
             : "fixed");
       const mode = frequency === "fixed" ? "fixed" : "adaptive",
-        override = ["busy", "normal", "quiet", "dormant"].includes(frequency)
-          ? frequency
-          : null;
+        override = frequencyGrade(frequency);
       // Fixed: next wall-clock slot. Adaptive: keep an existing due time, or
       // start within 30 minutes so a newly enabled company is scraped soon.
       await client.query(
-        `insert into public.company_sync_schedules(company_id,enabled,timezone,daily_times,next_run_at,updated_by,frequency_mode,tier_override) values($1,$2,$3,$4::time[],case when not $2 then null when $6='fixed' then directapply_auth.next_company_sync($3,$4::time[],clock_timestamp()) else clock_timestamp()+random()*interval '30 minutes' end,$5,$6,$7) on conflict(company_id) do update set enabled=excluded.enabled,timezone=excluded.timezone,daily_times=excluded.daily_times,next_run_at=case when not excluded.enabled then null when excluded.frequency_mode='fixed' then excluded.next_run_at when company_sync_schedules.enabled and company_sync_schedules.frequency_mode='adaptive' and company_sync_schedules.next_run_at is not null and company_sync_schedules.tier_override is not distinct from excluded.tier_override then company_sync_schedules.next_run_at else excluded.next_run_at end,frequency_mode=excluded.frequency_mode,tier_override=excluded.tier_override,updated_by=excluded.updated_by,version=company_sync_schedules.version+1,updated_at=clock_timestamp()`,
+        `insert into public.company_sync_schedules(company_id,enabled,timezone,daily_times,next_run_at,updated_by,frequency_mode,grade_override) values($1,$2,$3,$4::time[],case when not $2 then null when $6='fixed' then directapply_auth.next_company_sync($3,$4::time[],clock_timestamp()) else clock_timestamp()+random()*interval '30 minutes' end,$5,$6,$7) on conflict(company_id) do update set enabled=excluded.enabled,timezone=excluded.timezone,daily_times=excluded.daily_times,next_run_at=case when not excluded.enabled then null when excluded.frequency_mode='fixed' then excluded.next_run_at when company_sync_schedules.enabled and company_sync_schedules.frequency_mode='adaptive' and company_sync_schedules.next_run_at is not null then company_sync_schedules.next_run_at else excluded.next_run_at end,frequency_mode=excluded.frequency_mode,grade_override=excluded.grade_override,updated_by=excluded.updated_by,version=company_sync_schedules.version+1,updated_at=clock_timestamp()`,
         [id, data.enabled, data.timezone, times, actor, mode, override],
+      );
+      // Priority lane follows the effective grade; a new pin is scanned soon.
+      await client.query(
+        `update public.company_sync_schedules set priority_next_run_at=case
+           when not enabled or directapply_auth.grade_rank(coalesce(grade_override,grade))=0 then null
+           when priority_next_run_at is null or $2::boolean then clock_timestamp()+random()*interval '30 minutes'
+           else priority_next_run_at end
+         where company_id=$1`,
+        [id, (previous?.grade_override ?? null) !== override],
       );
       await adminAudit(client, actor, "company.sync_schedule_updated", id, {
         enabled: data.enabled,

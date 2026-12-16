@@ -15,7 +15,12 @@
 #    (directapply-sync) so it runs the same code. A worker left on old code
 #    saves jobs without what newer code adds (14 Dec: new jobs got
 #    no role tag, so role feeds went empty). On start the worker re-runs
-#    refresh_company_tiers(), which takes a few minutes before syncing resumes.
+#    refresh_company_grades(), which takes a few minutes before syncing resumes.
+#
+# 6. Also restarts the priority worker (directapply-sync-priority, 15 Dec):
+#    it scans only grade A/B/C companies every 4/8/12 hours. If that systemd
+#    unit doesn't exist yet it is created from the directapply-sync unit with
+#    --priority added to the command.
 #
 # Roll back by hand: sudo bash rollback.sh (previous release), or
 # sudo bash rollback.sh <release-id>. Migrations are not undone by a code
@@ -71,18 +76,51 @@ healthy() {
   done
   return 1
 }
-# Stop the worker, end any tier refresh it left running (its row locks would
-# block the next one), then start it on the current release.
+# Second worker for grade A/B/C companies. Created once, from the main
+# worker's unit, so it gets the same user, env file and restart policy.
+PRIORITY_UNIT=/etc/systemd/system/directapply-sync-priority.service
+install_priority_unit() {
+  [[ -f "$PRIORITY_UNIT" ]] && return 0
+  local base
+  base="$(systemctl show -p FragmentPath --value directapply-sync)"
+  if [[ ! -f "$base" ]]; then
+    echo "WARNING: directapply-sync unit not found; priority worker not installed" >&2
+    return 0
+  fi
+  sed -e '/^ExecStart=/ s#sync-worker\.mjs#sync-worker.mjs --priority#' \
+      -e '/^ExecStart=/ s#sync:worker#sync:priority#' \
+      -e 's#^Description=.*#Description=ApplyStraight priority sync worker (grade A/B/C companies)#' \
+      "$base" > "$PRIORITY_UNIT"
+  if ! grep -q -- '--priority\|sync:priority' "$PRIORITY_UNIT"; then
+    rm -f "$PRIORITY_UNIT"
+    echo "WARNING: could not derive the priority worker unit from $base" >&2
+    return 0
+  fi
+  systemctl daemon-reload
+  systemctl enable directapply-sync-priority
+  echo "Installed $PRIORITY_UNIT"
+}
+# Stop the workers, end any grade/tier refresh left running (its row locks
+# would block the next one), then start them on the current release.
 restart_sync() {
-  echo "== Restarting sync worker"
+  echo "== Restarting sync workers"
+  install_priority_unit
+  systemctl stop directapply-sync-priority 2> /dev/null || true
   systemctl stop directapply-sync
   sudo -u postgres psql -X -q -d directapply -c \
     "select pg_terminate_backend(pid) from pg_stat_activity
-      where usename = 'directapply_sync' and query ilike '%refresh_company_tiers%'" > /dev/null || true
+      where usename = 'directapply_sync'
+        and (query ilike '%refresh_company_tiers%' or query ilike '%refresh_company_grades%')" > /dev/null || true
   systemctl start directapply-sync
   systemctl is-active --quiet directapply-sync \
     && echo "Sync worker running on $(readlink -f "$BASE/current")" \
     || echo "WARNING: directapply-sync did not start; check: journalctl -u directapply-sync -n 50" >&2
+  if [[ -f "$PRIORITY_UNIT" ]]; then
+    systemctl start directapply-sync-priority
+    systemctl is-active --quiet directapply-sync-priority \
+      && echo "Priority worker running" \
+      || echo "WARNING: directapply-sync-priority did not start; check: journalctl -u directapply-sync-priority -n 50" >&2
+  fi
 }
 switch_to "$RELEASE"
 if healthy "$HEALTH_URL"; then

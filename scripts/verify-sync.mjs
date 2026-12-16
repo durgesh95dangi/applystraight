@@ -479,6 +479,27 @@ try {
       "update public.company_sync_schedules set next_run_at=clock_timestamp()-interval '1 minute' where company_id=(select company_id from public.company_boards where id=$1)",
       [b.id],
     );
+    // Daily lane: a company scanned inside the daily window is skipped (no
+    // second scan in the same cycle) and its next daily scan moves out.
+    const skipped = await repo.schedule(),
+      pushed = (
+        await owner.query(
+          "select next_run_at>clock_timestamp()+interval '20 hours' later from public.company_sync_schedules where company_id=(select company_id from public.company_boards where id=$1)",
+          [b.id],
+        )
+      ).rows[0].later;
+    check("daily lane skips a company scanned this cycle", () => {
+      assert.equal(skipped, 0);
+      assert.equal(pushed, true);
+    });
+    await owner.query(
+      "update public.sync_runs set completed_at=completed_at-interval '2 days' where company_id=(select company_id from public.company_boards where id=$1) and status='completed'",
+      [b.id],
+    );
+    await owner.query(
+      "update public.company_sync_schedules set next_run_at=clock_timestamp()-interval '1 minute' where company_id=(select company_id from public.company_boards where id=$1)",
+      [b.id],
+    );
     const nums = await Promise.all([repo.schedule(), repo.schedule()]);
     check("two schedulers enqueue once", () =>
       assert.equal(nums[0] + nums[1], 1),

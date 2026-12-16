@@ -1,10 +1,17 @@
 import type { Pool, PoolClient } from "pg";
 import { CompanyError } from "../../src/shared/companies.ts";
 import type { Provider } from "../../src/shared/ats.ts";
-import { syncInput, type SyncSettings } from "../../src/shared/sync.ts";
+import {
+  scanSettingsProblem,
+  syncDefaults,
+  syncInput,
+  type SyncSettings,
+} from "../../src/shared/sync.ts";
 const uuid = (v: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 export const active = "('pending','running','retry')";
+/** Daily lane = every company once a day; priority lane = graded A/B/C. */
+export type SyncLane = "daily" | "priority";
 export function publicSyncRun(row: Record<string, any>) {
   const copy = { ...row };
   delete copy.lease_token;
@@ -39,12 +46,13 @@ export function createSyncRepository(pool: Pool) {
     actor: string | null,
     trigger = "manual_sync",
     client: Pick<PoolClient, "query"> = pool,
+    lane: SyncLane = "daily",
   ): Promise<Record<string, any>> {
     if (client === pool) {
       const transaction = await pool.connect();
       try {
         await transaction.query("begin");
-        const row = await enqueue(board, actor, trigger, transaction);
+        const row = await enqueue(board, actor, trigger, transaction, lane);
         await transaction.query("commit");
         return row;
       } catch (error) {
@@ -77,7 +85,8 @@ export function createSyncRepository(pool: Pool) {
       );
     const row = (
       await client.query(
-        `insert into public.sync_runs(board_id,company_id,provider,trigger_type,requested_by,priority) values($1,$2,$3,$4,$5,$6) on conflict(board_id) where status in ${active} do update set priority=greatest(sync_runs.priority,excluded.priority) returning *`,
+        // A run not yet handed to a queue moves to the priority lane if asked.
+        `insert into public.sync_runs(board_id,company_id,provider,trigger_type,requested_by,priority,lane) values($1,$2,$3,$4,$5,$6,$7) on conflict(board_id) where status in ${active} do update set priority=greatest(sync_runs.priority,excluded.priority),lane=case when sync_runs.enqueued_at is null and excluded.lane='priority' then 'priority' else sync_runs.lane end returning *`,
         [
           board,
           b.company_id,
@@ -85,6 +94,7 @@ export function createSyncRepository(pool: Pool) {
           trigger,
           actor,
           actor ? 100 : b.priority,
+          lane,
         ],
       )
     ).rows[0];
@@ -139,34 +149,73 @@ export function createSyncRepository(pool: Pool) {
       client.release();
     }
   }
-  async function schedule() {
+  /**
+   * Queue due scans. The daily lane (main worker) gives every active company a
+   * scan once per daily_hours, skipping companies already scanned inside that
+   * window. The priority lane (priority worker) scans companies graded A/B/C
+   * on their grade's cycle. Each worker schedules only its own lane, so if
+   * the priority worker is down its companies still get the daily scan.
+   */
+  async function schedule(lanes: SyncLane[] = ["daily"]) {
     const client = await pool.connect();
     try {
       await client.query("begin");
       await client.query("select pg_advisory_xact_lock(681430130)");
       let count = 0;
-      const companyDue = (
-        await client.query(
-          "select cs.* from public.company_sync_schedules cs join public.companies c on c.id=cs.company_id where cs.enabled and c.status='active' and cs.next_run_at<=clock_timestamp() order by cs.next_run_at,cs.company_id limit 1000 for update of cs skip locked",
-        )
-      ).rows;
-      for (const company of companyDue) {
-        const boards = (
+      const boardsOf = async (company: string) =>
+        (
           await client.query(
             "select b.id from public.company_boards b join public.sync_board_settings s on s.board_id=b.id where b.company_id=$1 and b.is_enabled and b.connection_status='connected' order by b.id",
-            [company.company_id],
+            [company],
+          )
+        ).rows as { id: string }[];
+      if (lanes.includes("priority")) {
+        const due = (
+          await client.query(
+            "select cs.* from public.company_sync_schedules cs join public.companies c on c.id=cs.company_id where cs.enabled and c.status='active' and cs.priority_next_run_at<=clock_timestamp() and directapply_auth.grade_rank(coalesce(cs.grade_override,cs.grade))>0 order by directapply_auth.grade_rank(coalesce(cs.grade_override,cs.grade)) desc,cs.priority_next_run_at,cs.company_id limit 500 for update of cs skip locked",
           )
         ).rows;
-        for (const board of boards) {
-          await enqueue(board.id, null, "scheduled", client);
-          count++;
+        for (const company of due) {
+          const boards = await boardsOf(company.company_id);
+          for (const board of boards) {
+            await enqueue(board.id, null, "scheduled", client, "priority");
+            count++;
+          }
+          // A priority scan also counts as today's scan: push the daily one
+          // back so the company isn't scanned twice in the same cycle.
+          await client.query(
+            "update public.company_sync_schedules set priority_last_queued_at=case when $2::boolean then clock_timestamp() else priority_last_queued_at end,last_queued_at=case when $2::boolean then clock_timestamp() else last_queued_at end,priority_next_run_at=directapply_auth.next_priority_run(coalesce(grade_override,grade),clock_timestamp()),next_run_at=case when $2::boolean and frequency_mode='adaptive' then greatest(next_run_at,directapply_auth.next_daily_run(frequency_mode,timezone,daily_times,clock_timestamp())) else next_run_at end where company_id=$1",
+            [company.company_id, boards.length > 0],
+          );
         }
-        await client.query(
-          "update public.company_sync_schedules set last_queued_at=case when $2::boolean then clock_timestamp() else last_queued_at end,next_run_at=directapply_auth.next_company_run(frequency_mode,coalesce(tier_override,tier),timezone,daily_times,clock_timestamp()) where company_id=$1",
-          [company.company_id, boards.length > 0],
-        );
       }
-
+      if (lanes.includes("daily")) {
+        const due = (
+          await client.query(
+            // recent = last completed scan from either lane inside the daily window.
+            "select cs.*,(select max(r.completed_at) from public.sync_runs r where r.company_id=cs.company_id and r.status='completed' and r.completed_at>clock_timestamp()-make_interval(secs=>directapply_auth.scan_setting('daily_hours',24)*3600*0.9)) recent from public.company_sync_schedules cs join public.companies c on c.id=cs.company_id where cs.enabled and c.status='active' and cs.next_run_at<=clock_timestamp() order by cs.next_run_at,cs.company_id limit 1000 for update of cs skip locked",
+          )
+        ).rows;
+        for (const company of due) {
+          if (company.recent && company.frequency_mode === "adaptive") {
+            // Already scanned this cycle (priority lane or Sync Now).
+            await client.query(
+              "update public.company_sync_schedules set next_run_at=directapply_auth.next_daily_run(frequency_mode,timezone,daily_times,$2) where company_id=$1",
+              [company.company_id, company.recent],
+            );
+            continue;
+          }
+          const boards = await boardsOf(company.company_id);
+          for (const board of boards) {
+            await enqueue(board.id, null, "scheduled", client, "daily");
+            count++;
+          }
+          await client.query(
+            "update public.company_sync_schedules set last_queued_at=case when $2::boolean then clock_timestamp() else last_queued_at end,next_run_at=directapply_auth.next_daily_run(frequency_mode,timezone,daily_times,clock_timestamp()) where company_id=$1",
+            [company.company_id, boards.length > 0],
+          );
+        }
+      }
       await client.query("commit");
       return count;
     } catch (e) {
@@ -206,6 +255,9 @@ export function createSyncRepository(pool: Pool) {
           "INVALID_CONFIGURATION",
           "Retry delays must be nondecreasing.",
         );
+      const scanProblem = scanSettingsProblem({ ...syncDefaults, ...merged });
+      if (scanProblem)
+        throw new CompanyError(400, "INVALID_CONFIGURATION", scanProblem);
       await client.query(
         "update public.sync_settings set configuration=configuration||$1::jsonb,version=version+1,updated_by=$2,updated_at=clock_timestamp() where id",
         [JSON.stringify(changes), actor],

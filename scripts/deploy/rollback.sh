@@ -35,12 +35,19 @@ for _ in $(seq 1 30); do
     || curl -fsS --max-time 5 http://127.0.0.1:3000/ > /dev/null; then
     echo "$CURRENT" > "$BASE/previous-release"
     echo "Live: $TARGET (was $CURRENT)"
-    # Put the sync worker on the same code (see release.sh restart_sync).
+    # Put the sync workers on the same code (see release.sh restart_sync).
+    systemctl stop directapply-sync-priority 2> /dev/null || true
     systemctl stop directapply-sync
     sudo -u postgres psql -X -q -d directapply -c \
       "select pg_terminate_backend(pid) from pg_stat_activity
-        where usename = 'directapply_sync' and query ilike '%refresh_company_tiers%'" > /dev/null || true
+        where usename = 'directapply_sync'
+          and (query ilike '%refresh_company_tiers%' or query ilike '%refresh_company_grades%')" > /dev/null || true
     systemctl start directapply-sync
+    # Releases before 15 Dec have no priority lane: there --priority would be
+    # ignored and it would run as a second full worker, so leave it stopped.
+    if grep -q -- '--priority' "$TARGET/scripts/sync-worker.mjs" 2> /dev/null; then
+      systemctl start directapply-sync-priority 2> /dev/null || true
+    fi
     exit 0
   fi
   sleep 2

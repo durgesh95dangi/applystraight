@@ -13,6 +13,7 @@ const labels: Record<string, string> = {
   country: "Country",
   careers: "Career page",
   provider: "ATS provider",
+  grade: "Scan grade",
 };
 export default function CompanyFilters({
   data,
@@ -99,6 +100,9 @@ export default function CompanyFilters({
               </SelectOption>
               <SelectOption value="jobs_24h_asc">
                 Fewest new jobs (24h)
+              </SelectOption>
+              <SelectOption value="score_desc">
+                Highest posting score
               </SelectOption>
               <SelectOption value="updated">Recently updated</SelectOption>
               <SelectOption value="added">Recently added</SelectOption>
@@ -210,6 +214,23 @@ export default function CompanyFilters({
                           {v}
                         </SelectOption>
                       ))}
+                    </SelectField>
+                  </Label>
+                </fieldset>
+                <fieldset className="adm-filter-section">
+                  <legend>Scanning</legend>
+                  <Label>
+                    Scan grade
+                    <SelectField
+                      aria-label="Scan grade"
+                      name="grade"
+                      defaultValue={values.get("grade") ?? ""}
+                    >
+                      <SelectOption value="">Any grade</SelectOption>
+                      <SelectOption value="A">A: busiest</SelectOption>
+                      <SelectOption value="B">B</SelectOption>
+                      <SelectOption value="C">C</SelectOption>
+                      <SelectOption value="D">D: daily scan only</SelectOption>
                     </SelectField>
                   </Label>
                 </fieldset>

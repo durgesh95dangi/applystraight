@@ -10,7 +10,8 @@ process.env.SYNC_STRUCTURED_LOGS = "1";
 const pool = new Pool({
   connectionString: url,
   options: "-c role=directapply_worker",
-  max: 24,
+  // The priority worker runs a few scans at a time; keep its pool small.
+  max: process.argv.includes("--priority") ? 8 : 24,
   connectionTimeoutMillis: 10000,
   idleTimeoutMillis: 30000,
 });
@@ -22,21 +23,33 @@ pool.on("error", () =>
     }),
   ),
 );
-const worker = createSyncWorker(pool);
+// --priority runs the second worker (directapply-sync-priority): it schedules
+// and scans only companies graded A/B/C. The default worker runs the daily
+// lane for every company, admin tasks and maintenance.
+const priority = process.argv.includes("--priority");
+const worker = createSyncWorker(
+  pool,
+  fetch,
+  {},
+  {
+    lane: priority ? "priority" : "daily",
+  },
+);
 let stop = false,
   beating = false;
 const schedulerOnly = process.argv.includes("--scheduler");
+const kind = priority ? "priority" : schedulerOnly ? "scheduler" : "worker";
 for (const signal of ["SIGINT", "SIGTERM"])
   process.on(signal, () => {
     stop = true;
   });
 try {
-  await worker.start(schedulerOnly ? "scheduler" : "worker");
+  await worker.start(kind);
   console.log(
     JSON.stringify({
       event: "worker.started",
       worker_id: worker.workerId,
-      kind: schedulerOnly ? "scheduler" : "worker",
+      kind,
     }),
   );
   const timer = setInterval(async () => {
@@ -62,19 +75,21 @@ try {
         const config = (await worker.repository.settings()).configuration;
         if (Date.now() >= nextSchedule) {
           const schedulerStarted = performance.now();
-          const count = await worker.repository.schedule();
+          const count = await worker.repository.schedule([
+            priority ? "priority" : "daily",
+          ]);
           await worker.dispatch();
-          await worker.operations.dispatch();
+          if (!priority) await worker.operations.dispatch();
           await pool.query(
             "update public.sync_workers set scheduler_last_at=clock_timestamp(),scheduler_duration_ms=$2,scheduler_next_at=clock_timestamp()+make_interval(secs=>$3),configured_concurrency=$4 where id=$1",
             [
               worker.workerId,
               Math.round(performance.now() - schedulerStarted),
               config.poll_seconds,
-              config.concurrency,
+              priority ? config.priority_concurrency : config.concurrency,
             ],
           );
-          await worker.retain();
+          if (!priority) await worker.retain();
           console.log(
             JSON.stringify({
               event: "scheduler.tick",

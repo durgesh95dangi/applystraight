@@ -78,6 +78,11 @@ export type CompanyList = {
 export type CompanyListItem = Company & {
   jobs_in_current_window: number;
   total_tracked_jobs: number;
+  /** Posting score and effective scan grade (A/B/C/D), see sync.ts. */
+  posting_score?: number;
+  grade?: "A" | "B" | "C" | "D";
+  grade_pinned?: boolean;
+  boosted?: boolean;
 };
 export type CompanyDashboard = {
   operations: {

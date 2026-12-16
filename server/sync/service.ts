@@ -5,7 +5,7 @@ import { CompanyError } from "../../src/shared/companies.ts";
 import { atsProviderIds, type Provider } from "../../src/shared/ats.ts";
 import { createSyncRepository, publicSyncRun } from "./repository.ts";
 import { heldDraftCountsSql } from "../jobs/publication-rules.ts";
-import { syncDefaults } from "../../src/shared/sync.ts";
+import { scanSettingKeys, syncDefaults } from "../../src/shared/sync.ts";
 export function createSyncService(
   pool: Pool,
   authorize: (request: Request) => Promise<{ id: string }>,
@@ -119,6 +119,47 @@ export function createSyncService(
         }
       }
       return Response.json({ error: "Method not allowed" }, { status: 405 });
+    }
+    if (path === "/api/admin/sync/scan-schedule") {
+      // Posting-score grades and scan cycles for the daily + priority workers.
+      if (method === "PATCH") {
+        const raw = (await readJson(request)) as Record<string, unknown>;
+        if (
+          !raw ||
+          typeof raw !== "object" ||
+          Object.keys(raw).some(
+            (k) =>
+              k !== "version" &&
+              !(scanSettingKeys as readonly string[]).includes(k),
+          )
+        )
+          throw new CompanyError(
+            400,
+            "INVALID_INPUT",
+            "Submit scan schedule settings.",
+          );
+        await repo.saveSettings(actor.id, raw);
+        // New cutoffs apply now, not at the next hourly refresh.
+        await pool.query("select directapply_auth.refresh_company_grades()");
+      } else if (method !== "GET")
+        return Response.json({ error: "Method not allowed" }, { status: 405 });
+      const current = await repo.settings();
+      const settings = Object.fromEntries(
+        scanSettingKeys.map((k) => [
+          k,
+          Number(current.configuration[k] ?? syncDefaults[k]),
+        ]),
+      );
+      const grades = (
+        await pool.query(
+          `select coalesce(coalesce(s.grade_override,s.grade),'D') grade,count(*)::int companies,
+             count(*) filter(where s.grade_override is not null)::int pinned,
+             count(*) filter(where s.grade_override is null and s.boost_until>clock_timestamp() and s.score_grade<>s.grade)::int boosted
+           from public.companies c left join public.company_sync_schedules s on s.company_id=c.id
+           where c.status='active' and coalesce(s.enabled,false) group by 1 order by 1`,
+        )
+      ).rows;
+      return Response.json({ version: current.version, settings, grades });
     }
     if (path === "/api/admin/sync/publication") {
       // Auto-publish switch and the extra fields a job needs before posting.

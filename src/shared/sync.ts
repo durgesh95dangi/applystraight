@@ -1,26 +1,74 @@
 import { CompanyError } from "./companies.ts";
 /**
- * How often a company is scraped. "auto" picks busy/normal/quiet/dormant from
- * how many new jobs the company listed in the last 14 days; a tier pins it;
- * "fixed" runs at the wall-clock daily_times.
+ * How a company is scanned (15 Dec 2026). Every company gets a daily scan.
+ * "auto" also adds priority scans when its posting score earns grade A, B or
+ * C; grade_a..grade_d pin the grade; "fixed" runs the daily scan at the
+ * wall-clock daily_times (the grade still applies).
  */
 export const scheduleFrequencies = [
   "auto",
-  "busy",
-  "normal",
-  "quiet",
-  "dormant",
+  "grade_a",
+  "grade_b",
+  "grade_c",
+  "grade_d",
   "fixed",
 ] as const;
 export type ScheduleFrequency = (typeof scheduleFrequencies)[number];
 export const scheduleFrequencyLabels: Record<ScheduleFrequency, string> = {
-  auto: "Automatic (based on how often it posts)",
-  busy: "Busy: every 8 hours",
-  normal: "Normal: every 12 hours",
-  quiet: "Quiet: once a day",
-  dormant: "Dormant: every 3 days",
+  auto: "Automatic (grade from posting score)",
+  grade_a: "Always grade A",
+  grade_b: "Always grade B",
+  grade_c: "Always grade C",
+  grade_d: "Always grade D (daily scan only)",
   fixed: "Fixed daily times",
 };
+export const grades = ["A", "B", "C", "D"] as const;
+export type Grade = (typeof grades)[number];
+/** Pinned grade for a frequency choice, or null for auto/fixed. */
+export function frequencyGrade(frequency: string): Grade | null {
+  const match = /^grade_([abcd])$/.exec(frequency);
+  return match ? (match[1].toUpperCase() as Grade) : null;
+}
+/** Settings that drive the posting score, grades and both scan lanes. */
+export const scanSettingKeys = [
+  "daily_hours",
+  "grade_a_hours",
+  "grade_b_hours",
+  "grade_c_hours",
+  "grade_a_score",
+  "grade_b_score",
+  "grade_c_score",
+  "priority_concurrency",
+  "burst_jobs",
+  "burst_days",
+] as const;
+export type ScanSettingKey = (typeof scanSettingKeys)[number];
+export const scanSettingRanges: Record<ScanSettingKey, [number, number]> = {
+  daily_hours: [12, 72],
+  grade_a_hours: [1, 24],
+  grade_b_hours: [1, 24],
+  grade_c_hours: [1, 24],
+  grade_a_score: [1, 1000],
+  grade_b_score: [1, 1000],
+  grade_c_score: [1, 1000],
+  priority_concurrency: [1, 10],
+  burst_jobs: [1, 100],
+  burst_days: [1, 14],
+};
+/** Checks the order rules the per-field ranges can't express. */
+export function scanSettingsProblem(
+  s: Pick<SyncSettings, ScanSettingKey>,
+): string | null {
+  if (!(s.grade_a_score > s.grade_b_score && s.grade_b_score > s.grade_c_score))
+    return "Grade A needs a higher score than B, and B higher than C.";
+  if (!(
+    s.grade_a_hours <= s.grade_b_hours &&
+    s.grade_b_hours <= s.grade_c_hours &&
+    s.grade_c_hours < s.daily_hours
+  ))
+    return "Cycles must get longer from A to B to C, and C must be shorter than the daily scan.";
+  return null;
+}
 export type CompanyScheduleInput = {
   enabled: boolean;
   timezone: string;
@@ -58,6 +106,21 @@ export const syncDefaults = {
   retry_third_minutes: 60,
   log_retention_days: 90,
   empty_snapshot_protection: true,
+  /** Daily lane: every active company once per this many hours. */
+  daily_hours: 24,
+  /** Priority lane cycles per grade (D = daily lane only). */
+  grade_a_hours: 4,
+  grade_b_hours: 8,
+  grade_c_hours: 12,
+  /** Lowest posting score for each grade. */
+  grade_a_score: 30,
+  grade_b_score: 12,
+  grade_c_score: 4,
+  /** Scans the priority worker runs at once. */
+  priority_concurrency: 2,
+  /** burst_jobs new jobs in 24h after 30 quiet days = grade B for burst_days. */
+  burst_jobs: 3,
+  burst_days: 3,
 };
 export type SyncSettings = typeof syncDefaults;
 export type PublicationRequirements = SyncSettings["publication_requirements"];
@@ -118,6 +181,7 @@ export function syncInput(
     retry_second_minutes: [1, 1440],
     retry_third_minutes: [1, 1440],
     log_retention_days: [7, 365],
+    ...scanSettingRanges,
   };
   for (const [key, val] of Object.entries(data)) {
     if (

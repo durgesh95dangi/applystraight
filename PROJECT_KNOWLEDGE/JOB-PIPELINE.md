@@ -32,6 +32,8 @@ Admin: Job Intelligence → Unmatched Titles (`/admin/intelligence/unmatched`). 
 
 ## Adaptive per-company schedules
 
+> Superseded 15 Dec 2026 by the posting score, grades and two scan workers: see `SCAN-SCHEDULE.md`. Tiers no longer decide when a company is scanned.
+
 `company_sync_schedules` gained `frequency_mode` (`adaptive` | `fixed`), `tier` (`busy` 8 h, `normal` 12 h, `quiet` 24 h, `dormant` 72 h), `tier_override`, `new_jobs_14d`, `tier_updated_at`.
 
 - `directapply_auth.next_company_run(mode, tier, zone, slots, after)`: fixed uses the old wall-clock `daily_times`; adaptive uses the tier interval with ±10% jitter. Used by the scheduler in `server/sync/repository.ts`.

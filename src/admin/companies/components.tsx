@@ -45,6 +45,35 @@ export function CompanyStatusBadge({ status }: { status: Company["status"] }) {
     </StatusBadge>
   );
 }
+/** Scan grade from the posting score (A/B/C get priority scans, D daily only). */
+export function CompanyGradeBadge({
+  grade = "D",
+  score = 0,
+  pinned = false,
+  boosted = false,
+}: {
+  grade?: string;
+  score?: number;
+  pinned?: boolean;
+  boosted?: boolean;
+}) {
+  const note = pinned
+    ? " (pinned by an admin)"
+    : boosted
+      ? " (raised for a burst of new jobs)"
+      : "";
+  return (
+    <span
+      title={`Grade ${grade}, posting score ${score}${note}. A, B and C get extra scans every 4, 8 or 12 hours by default; D is scanned once a day.`}
+    >
+      <StatusBadge tone={grade === "D" ? "neutral" : "success"}>
+        {grade}
+        {pinned ? " · pinned" : boosted ? " · burst" : ""}
+      </StatusBadge>{" "}
+      <span className="cmp-company-count">{score}</span>
+    </span>
+  );
+}
 export function ExternalCompanyLink({
   url,
   children,

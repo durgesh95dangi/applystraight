@@ -24,6 +24,7 @@ import {
 import { atsProviderIds } from "../shared/ats";
 import { companyRequest, useCompanyResource } from "./companies/api";
 import { AutoPublishSettings } from "./AutoPublishSettings";
+import { ScanScheduleSettings } from "./ScanScheduleSettings";
 import "./synchronization.css";
 type Row = Record<string, any>;
 const stamp = (v: unknown) => (v ? new Date(String(v)).toLocaleString() : "—");
@@ -165,6 +166,7 @@ export default function SynchronizationPage() {
               <Link to="/admin/companies">Manage company schedules</Link>
             </SectionCard>
           )}
+          {tab === "Overview" && !detail && <ScanScheduleSettings />}
           {tab === "Overview" && !detail && <AutoPublishSettings />}
           {params.get("board") && (
             <BoardSyncSettings id={params.get("board")!} />

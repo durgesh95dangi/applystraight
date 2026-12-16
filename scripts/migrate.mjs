@@ -134,6 +134,10 @@ export async function migrate(pool) {
       "search_weights_dedupe_key_v1",
       "20261215010000_search_weights_dedupe_key.sql",
     ]);
+    migrations.push([
+      "posting_score_two_workers_v1",
+      "20261215020000_posting_score_two_workers.sql",
+    ]);
     for (const [version, file] of migrations) {
       if (result.rows[0].history || version !== "better_auth_v1") {
         const applied = await client.query(

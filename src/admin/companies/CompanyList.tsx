@@ -31,6 +31,7 @@ import { companyRequest, useCompanyResource } from "./api";
 import { CompanyBulkActions } from "./CompanyBulkActions";
 import { Sparkline, useSparklines } from "../insights/charts";
 import {
+  CompanyGradeBadge,
   CompanyLoading,
   CompanyLogo,
   CompanyRowActions,
@@ -90,6 +91,12 @@ function CompanyTable({
             >
               Last 8 weeks
             </TableHead>
+            <TableHead
+              scope="col"
+              title="Scan grade and posting score: 3 points per new job this week, 2 for last week, 1 for the two weeks before"
+            >
+              Grade · score
+            </TableHead>
             <TableHead scope="col">Status</TableHead>
             <TableHead scope="col">Actions</TableHead>
           </TableRow>
@@ -130,7 +137,14 @@ function CompanyTable({
               <TableCell>
                 <Sparkline values={sparklines?.[company.id]} />
               </TableCell>
-
+              <TableCell>
+                <CompanyGradeBadge
+                  grade={company.grade}
+                  score={company.posting_score}
+                  pinned={company.grade_pinned}
+                  boosted={company.boosted}
+                />
+              </TableCell>
               <TableCell>
                 <CompanyStatusBadge status={company.status} />
               </TableCell>
