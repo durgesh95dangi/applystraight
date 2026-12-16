@@ -56,7 +56,11 @@ export function createCustomerService(
         const params = new URL(request.url).searchParams;
         const q = (params.get("q") ?? "").slice(0, 120);
         const categoryId = params.get("category_id")?.slice(0, 80) || undefined;
-        return Response.json(await repository.searchRoles(q, categoryId));
+        // all=1: the whole list, which the browser searches as people type.
+        const all = params.get("all") === "1";
+        return Response.json(
+          await repository.searchRoles(q, categoryId, { all }),
+        );
       }
       // Place search is public for the same reason: countries plus cities and
       // regions that have jobs, no account data.

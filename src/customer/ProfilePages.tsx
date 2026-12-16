@@ -6,7 +6,13 @@ import {
   Mail,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +46,12 @@ import {
 } from "@/components/customer/OnboardingControls";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
 import { customerRequest } from "@/lib/customer/api";
+import { filterRoles, loadRoleCatalog } from "@/lib/customer/role-catalog";
+import {
+  isSearchReady,
+  LIVE_SEARCH_DELAY_MS,
+  normalizeSearchText,
+} from "@/lib/live-search";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
 import { BUSINESS } from "./LegalPages";
@@ -105,6 +117,15 @@ function SectionCardHeader({
 }
 
 type PrefPanel = "roles" | "locations" | "workplace" | "employment";
+
+/** Durga (16 Dec): a preference can be switched but never emptied. */
+const KEEP_ONE: Record<PrefPanel, string> = {
+  roles: "Keep at least one role. Add another role to switch.",
+  locations:
+    "Keep at least one location, or tick No location preference. Add another to switch.",
+  workplace: "Keep at least one workplace. Pick another to switch.",
+  employment: "Keep at least one job type. Pick another to switch.",
+};
 
 const PANEL_TEXT: Record<PrefPanel, { title: string; description: string }> = {
   roles: {
@@ -239,7 +260,7 @@ export function ProfilePage() {
   const [panel, setPanel] = useState<PrefPanel | null>(null);
 
   const [roleQuery, setRoleQuery] = useState("");
-  const [roleCatalog, setRoleCatalog] = useState<CustomerRoleOption[]>([]);
+  const [allRoles, setAllRoles] = useState<CustomerRoleOption[] | null>(null);
   const [locationQuery, setLocationQuery] = useState("");
   const [locationCatalog, setLocationCatalog] = useState<
     CustomerLocationOption[]
@@ -249,42 +270,61 @@ export function ProfilePage() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
+  // Live search: every role is loaded once and filtered as people type.
   useEffect(() => {
+    if (panel !== "roles" || allRoles) return;
     let active = true;
-    const params = new URLSearchParams();
-    if (roleQuery.trim()) params.set("q", roleQuery.trim());
-    void customerRequest<{ roles: CustomerRoleOption[] }>(
-      `/api/customer/taxonomy/roles?${params}`,
-    )
-      .then((res) => {
-        if (active) setRoleCatalog(res.roles);
+    loadRoleCatalog()
+      .then((roles) => {
+        if (active) setAllRoles(roles);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [roleQuery]);
+  }, [panel, allRoles]);
+  const roleCatalog = useMemo(
+    () => filterRoles(allRoles ?? [], roleQuery),
+    [allRoles, roleQuery],
+  );
 
+  // Places come from the server: wait for a pause in typing and 2+
+  // characters, and cancel a request that a newer one replaces.
+  const locationTerm = normalizeSearchText(locationQuery);
   useEffect(() => {
-    let active = true;
+    if (panel !== "locations") return;
+    if (!isSearchReady(locationTerm)) return;
+    const controller = new AbortController();
     const params = new URLSearchParams();
-    if (locationQuery.trim()) params.set("q", locationQuery.trim());
-    void customerRequest<{ locations: CustomerLocationOption[] }>(
-      `/api/customer/taxonomy/locations?${params}`,
-    )
-      .then((res) => {
-        if (active) setLocationCatalog(res.locations);
-      })
-      .catch(() => {});
+    if (locationTerm) params.set("q", locationTerm);
+    const timer = window.setTimeout(
+      () => {
+        void customerRequest<{ locations: CustomerLocationOption[] }>(
+          `/api/customer/taxonomy/locations?${params}`,
+          { signal: controller.signal },
+        )
+          .then((res) => {
+            if (!controller.signal.aborted) setLocationCatalog(res.locations);
+          })
+          .catch(() => {});
+      },
+      locationTerm ? LIVE_SEARCH_DELAY_MS : 0,
+    );
     return () => {
-      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
-  }, [locationQuery]);
+  }, [panel, locationTerm]);
 
   function toggleRole(opt: ComboboxOption) {
     setSaved(false);
     setError("");
     if (roles.some((r) => r.key === opt.key)) {
+      // Switch, never empty: the last role stays until another is picked.
+      if (roles.length === 1 && !openToAnyRole) {
+        setError(KEEP_ONE.roles);
+        return;
+      }
       setRoles((curr) => curr.filter((r) => r.key !== opt.key));
       return;
     }
@@ -329,6 +369,10 @@ export function ProfilePage() {
     setSaved(false);
     setError("");
     if (locations.some((l) => l.key === opt.key)) {
+      if (locations.length === 1 && !openToAnyLocation) {
+        setError(KEEP_ONE.locations);
+        return;
+      }
       setLocations((curr) => curr.filter((l) => l.key !== opt.key));
       return;
     }
@@ -374,6 +418,7 @@ export function ProfilePage() {
   // Close the side panel and drop its unsaved edits.
   function closePanel() {
     discardPrefs();
+    setError("");
     setPanel(null);
   }
 
@@ -535,7 +580,7 @@ export function ProfilePage() {
         <h1 className="min-w-0 page-title break-words">{profileName}</h1>
       </header>
 
-      {error && (
+      {error && !panel && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
@@ -663,12 +708,19 @@ export function ProfilePage() {
             </SheetDescription>
           </SheetHeader>
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
             {panel === "roles" && (
               <>
                 <div className="space-y-2">
                   <p className="text-label">Selected</p>
                   <MultiSelect
                     selectedItems={roles}
+                    minItems={openToAnyRole ? 0 : 1}
+                    minItemsHint={KEEP_ONE.roles}
                     onRemove={(key) =>
                       setRoles((curr) => curr.filter((r) => r.key !== key))
                     }
@@ -693,9 +745,14 @@ export function ProfilePage() {
                       <Checkbox
                         id="pref-any-role"
                         checked={openToAnyRole}
-                        onCheckedChange={(checked) =>
-                          setOpenToAnyRole(checked === true)
-                        }
+                        onCheckedChange={(checked) => {
+                          setError("");
+                          if (checked !== true && roles.length === 0) {
+                            setError(KEEP_ONE.roles);
+                            return;
+                          }
+                          setOpenToAnyRole(checked === true);
+                        }}
                       />
                       <Label htmlFor="pref-any-role" className="cursor-pointer">
                         Open to any role
@@ -711,6 +768,8 @@ export function ProfilePage() {
                   <p className="text-label">Selected</p>
                   <MultiSelect
                     selectedItems={locations}
+                    minItems={openToAnyLocation ? 0 : 1}
+                    minItemsHint={KEEP_ONE.locations}
                     onRemove={(key) =>
                       setLocations((curr) => curr.filter((l) => l.key !== key))
                     }
@@ -734,9 +793,14 @@ export function ProfilePage() {
                       <Checkbox
                         id="pref-any-location"
                         checked={openToAnyLocation}
-                        onCheckedChange={(checked) =>
-                          setOpenToAnyLocation(checked === true)
-                        }
+                        onCheckedChange={(checked) => {
+                          setError("");
+                          if (checked !== true && locations.length === 0) {
+                            setError(KEEP_ONE.locations);
+                            return;
+                          }
+                          setOpenToAnyLocation(checked === true);
+                        }}
                       />
                       <Label
                         htmlFor="pref-any-location"
@@ -755,17 +819,26 @@ export function ProfilePage() {
                   legend="Workplace preferences"
                   multiple
                   selected={workplaces}
-                  onToggle={(val) =>
-                    setWorkplaces((curr) =>
+                  onToggle={(val) => {
+                    const next =
                       val === "flexible"
-                        ? curr.includes("flexible")
+                        ? workplaces.includes("flexible")
                           ? []
-                          : ["flexible"]
-                        : curr.includes(val)
-                          ? curr.filter((x) => x !== val)
-                          : [...curr.filter((x) => x !== "flexible"), val],
-                    )
-                  }
+                          : (["flexible"] as CustomerWorkplaceType[])
+                        : workplaces.includes(val)
+                          ? workplaces.filter((x) => x !== val)
+                          : [
+                              ...workplaces.filter((x) => x !== "flexible"),
+                              val,
+                            ];
+                    // Switch, never empty: the last choice stays selected.
+                    if (next.length === 0 && workplaces.length > 0) {
+                      setError(KEEP_ONE.workplace);
+                      return;
+                    }
+                    setError("");
+                    setWorkplaces(next);
+                  }}
                   options={customerWorkplaceTypes.map((value) => ({
                     value,
                     label: customerWorkplaceDetails[value].label,
@@ -780,17 +853,27 @@ export function ProfilePage() {
                   legend="Employment preferences"
                   multiple
                   selected={employments}
-                  onToggle={(val) =>
-                    setEmployments((curr) =>
+                  onToggle={(val) => {
+                    const next =
                       val === "no_preference"
-                        ? curr.includes("no_preference")
+                        ? employments.includes("no_preference")
                           ? []
-                          : ["no_preference"]
-                        : curr.includes(val)
-                          ? curr.filter((x) => x !== val)
-                          : [...curr.filter((x) => x !== "no_preference"), val],
-                    )
-                  }
+                          : (["no_preference"] as CustomerEmploymentType[])
+                        : employments.includes(val)
+                          ? employments.filter((x) => x !== val)
+                          : [
+                              ...employments.filter(
+                                (x) => x !== "no_preference",
+                              ),
+                              val,
+                            ];
+                    if (next.length === 0 && employments.length > 0) {
+                      setError(KEEP_ONE.employment);
+                      return;
+                    }
+                    setError("");
+                    setEmployments(next);
+                  }}
                   options={customerEmploymentTypes.map((value) => ({
                     value,
                     label: customerEmploymentLabels[value],
@@ -912,7 +995,7 @@ export function ProfilePage() {
           and support can reopen it. */}
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-60">
             <p className="text-base font-semibold text-destructive">
               Delete account
             </p>

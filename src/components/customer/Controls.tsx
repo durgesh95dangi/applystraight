@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { LIVE_SEARCH_DELAY_MS, useLiveSearch } from "@/lib/live-search";
 import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
@@ -36,42 +36,17 @@ export function SearchInput({
 /**
  * Coordinates a controlled search draft with URL search params so debounced
  * commits never overwrite newer typing while external navigation still syncs.
+ * Uses the shared live search rules (300 ms pause, 2+ characters).
  */
 export function useUrlSyncedQuery(
   urlQuery: string,
   onCommit: (normalizedQuery: string) => void,
-  debounceMs = 260,
+  debounceMs = LIVE_SEARCH_DELAY_MS,
 ) {
-  const [draftQ, setDraftQ] = useState(urlQuery);
-  const expectedUrlQRef = useRef(urlQuery);
-  const commitRef = useRef(onCommit);
-
-  useEffect(() => {
-    commitRef.current = onCommit;
-  }, [onCommit]);
-
-  useEffect(() => {
-    if (expectedUrlQRef.current !== urlQuery) {
-      expectedUrlQRef.current = urlQuery;
-      setDraftQ(urlQuery);
-    }
-  }, [urlQuery]);
-
-  useEffect(() => {
-    const normalized = draftQ.replace(/\s+/g, " ").trim();
-    if (normalized === urlQuery) return;
-    const handle = window.setTimeout(() => {
-      expectedUrlQRef.current = normalized;
-      commitRef.current(normalized);
-    }, debounceMs);
-    return () => window.clearTimeout(handle);
-  }, [draftQ, urlQuery, debounceMs]);
-
-  const markCommitted = useCallback((nextQuery: string) => {
-    expectedUrlQRef.current = nextQuery;
-  }, []);
-
-  return { draftQ, setDraftQ, markCommitted };
+  const { draft, setDraft, markCommitted } = useLiveSearch(urlQuery, onCommit, {
+    delayMs: debounceMs,
+  });
+  return { draftQ: draft, setDraftQ: setDraft, markCommitted };
 }
 
 export function FilterChip({

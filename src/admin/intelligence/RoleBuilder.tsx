@@ -1,3 +1,4 @@
+import { useDebouncedSearchTerm } from "@/lib/live-search";
 import { useMemo, useState, type DragEvent, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GripVertical, Plus, Search, X } from "lucide-react";
@@ -671,11 +672,14 @@ function Library({
   const [tab, setTab] = useState<"titles" | "skills">("titles");
   const [q, setQ] = useState("");
   const term = q.trim();
+  // Server title search waits for a pause in typing (skills filter locally).
+  const titleTerm = useDebouncedSearchTerm(tab === "titles" ? q : "");
   const unmatched = useCompanyResource<{
     rows: { title_key: string; sample_title: string; open_jobs: number }[];
     total_titles: number;
   }>(
-    `${base}/unmatched-titles?${new URLSearchParams({ q: tab === "titles" ? term : "", days: "30" })}`,
+    `${base}/unmatched-titles?${new URLSearchParams({ q: titleTerm, days: "30" })}`,
+    { keepPreviousData: true },
   );
   const skills = (config.skills as Row[])
     .filter((s) => s.is_enabled)

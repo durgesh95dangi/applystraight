@@ -1,3 +1,4 @@
+import { LiveSearchForm } from "@/admin/components/LiveSearchForm";
 import {
   Table,
   TableBody,
@@ -8,7 +9,6 @@ import {
 } from "@/components/ui/table";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
-import { Search } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
@@ -194,6 +194,7 @@ export function UsersPage() {
     query = new URLSearchParams(params),
     resource = useCompanyResource<Row>(
       "/api/admin/users?" + (query.set("role", roleView), query),
+      { keepPreviousData: true },
     ),
     [detail, setDetail] = useState<Row | null>(null),
     [error, setError] = useState(""),
@@ -269,40 +270,19 @@ export function UsersPage() {
           }
         >
           <div className="adm-list-toolbar">
-            <form
-              className="adm-list-search"
-              role="search"
-              key={params.get("q") ?? ""}
-              onSubmit={(event) => {
-                event.preventDefault();
+            <LiveSearchForm
+              inputId="user-search"
+              label="Search name or email"
+              placeholder="Search name or email…"
+              value={params.get("q") ?? ""}
+              onSearch={(q) => {
                 const next = new URLSearchParams(params);
-                const q = String(
-                  new FormData(event.currentTarget).get("q") ?? "",
-                ).trim();
                 if (q) next.set("q", q);
                 else next.delete("q");
                 next.delete("page");
-                setParams(next);
+                setParams(next, { replace: true });
               }}
-            >
-              <div>
-                <Label className="adm-sr-only" htmlFor="user-search">
-                  Search name or email
-                </Label>
-                <Search size={17} aria-hidden="true" />
-                <Input
-                  id="user-search"
-                  name="q"
-                  type="search"
-                  maxLength={200}
-                  defaultValue={params.get("q") ?? ""}
-                  placeholder="Search name or email…"
-                />
-              </div>
-              <Button type="submit" variant="outline">
-                Search
-              </Button>
-            </form>
+            />
             <div className="adm-table-actions flex flex-wrap items-center gap-3">
               <FilterDrawer
                 title="Filter accounts"
@@ -486,7 +466,9 @@ export function UsersPage() {
 }
 export function AuditLogsPage() {
   const [params, setParams] = useSearchParams(),
-    resource = useCompanyResource<Row>("/api/admin/audit-logs?" + params),
+    resource = useCompanyResource<Row>("/api/admin/audit-logs?" + params, {
+      keepPreviousData: true,
+    }),
     [selected, setSelected] = useState<Row | null>(null);
   return (
     <>
@@ -509,40 +491,19 @@ export function AuditLogsPage() {
           }
         >
           <div className="adm-list-toolbar">
-            <form
-              className="adm-list-search"
-              role="search"
-              key={params.get("q") ?? ""}
-              onSubmit={(event) => {
-                event.preventDefault();
+            <LiveSearchForm
+              inputId="audit-search"
+              label="Search action, actor or reason"
+              placeholder="Search action, actor or reason…"
+              value={params.get("q") ?? ""}
+              onSearch={(q) => {
                 const next = new URLSearchParams(params);
-                const q = String(
-                  new FormData(event.currentTarget).get("q") ?? "",
-                ).trim();
                 if (q) next.set("q", q);
                 else next.delete("q");
                 next.delete("page");
-                setParams(next);
+                setParams(next, { replace: true });
               }}
-            >
-              <div>
-                <Label className="adm-sr-only" htmlFor="audit-search">
-                  Search action, actor or reason
-                </Label>
-                <Search size={17} aria-hidden="true" />
-                <Input
-                  id="audit-search"
-                  name="q"
-                  type="search"
-                  maxLength={200}
-                  defaultValue={params.get("q") ?? ""}
-                  placeholder="Search action, actor or reason…"
-                />
-              </div>
-              <Button type="submit" variant="outline">
-                Search
-              </Button>
-            </form>
+            />
             <div className="adm-table-actions flex flex-wrap items-center gap-3">
               <FilterDrawer
                 title="Filter audit logs"

@@ -368,8 +368,11 @@ export function createCustomerRepository(pool: Pool) {
     input: PreferencesUpdateInput,
   ): Promise<CustomerPreferences> {
     return withCustomerTx(user.id, async (client) => {
+      const before = await loadPreferences(client, user.id);
       await writePreferencesInTx(client, user.id, input);
-      return loadPreferences(client, user.id);
+      const after = await loadPreferences(client, user.id);
+      assertNoPreferenceEmptied(before, after);
+      return after;
     });
   }
 
@@ -431,6 +434,7 @@ export function createCustomerRepository(pool: Pool) {
   async function searchRoles(
     query: string,
     categoryId?: string,
+    options: { all?: boolean } = {},
   ): Promise<{
     categories: { id: string; name: string }[];
     roles: CustomerRoleOption[];
@@ -462,7 +466,7 @@ export function createCustomerRepository(pool: Pool) {
          join public.job_categories c on c.id = r.category_id
          where ${conditions.join(" and ")}
          order by c.display_order asc, r.name asc
-         limit 120`,
+         limit ${options.all ? 5000 : 120}`,
         values,
       )
     ).rows as CustomerRoleOption[];
@@ -740,4 +744,48 @@ export function createCustomerRepository(pool: Pool) {
     getEligibleJobsProjection,
     getEligibleCompaniesProjection,
   };
+}
+
+/**
+ * Durga's rule (16 Dec 2026): from the profile a customer can switch a
+ * preference but never empty one they already had. Roles and locations also
+ * count "Open to any role" / "No location preference" as a value. A list that
+ * was already empty (onboarding skipped) may stay empty.
+ */
+export function assertNoPreferenceEmptied(
+  before: CustomerPreferences,
+  after: CustomerPreferences,
+) {
+  const checks: [string, string, boolean, boolean][] = [
+    [
+      "roles",
+      "Keep at least one target role, or choose Open to any role.",
+      before.open_to_any_role || before.roles.length > 0,
+      after.open_to_any_role || after.roles.length > 0,
+    ],
+    [
+      "locations",
+      "Keep at least one location, or choose No location preference.",
+      before.open_to_any_location || before.locations.length > 0,
+      after.open_to_any_location || after.locations.length > 0,
+    ],
+    [
+      "workplace_types",
+      "Keep at least one workplace.",
+      before.workplace_types.length > 0,
+      after.workplace_types.length > 0,
+    ],
+    [
+      "employment_types",
+      "Keep at least one job type.",
+      before.employment_types.length > 0,
+      after.employment_types.length > 0,
+    ],
+  ];
+  for (const [field, message, had, has] of checks) {
+    if (had && !has)
+      throw new CustomerError(400, "PREFERENCE_REQUIRED", message, {
+        [field]: message,
+      });
+  }
 }

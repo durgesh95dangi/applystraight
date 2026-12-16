@@ -28,6 +28,8 @@ export function PasswordInput({
           aria-controls={inputId}
           aria-pressed={visible}
           disabled={props.disabled}
+          // Keep focus (and the caret) in the field when the eye is pressed.
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => setVisible((value) => !value)}
         >
           <Icon size={18} aria-hidden="true" />

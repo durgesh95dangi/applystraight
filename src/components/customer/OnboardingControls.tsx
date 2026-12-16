@@ -269,12 +269,19 @@ export function MultiSelect({
   onRemove,
   emptyMessage,
   maxItems,
+  minItems = 0,
+  minItemsHint,
 }: {
   selectedItems: { key: string; label: string }[];
   onRemove: (key: string) => void;
   emptyMessage: string;
   maxItems?: number;
+  /** At or below this count the chips can't be removed (switch, not delete). */
+  minItems?: number;
+  /** Shown under the chips while removing is locked. */
+  minItemsHint?: string;
 }) {
+  const locked = selectedItems.length > 0 && selectedItems.length <= minItems;
   return (
     <div className="space-y-2">
       {maxItems !== undefined && (
@@ -292,11 +299,15 @@ export function MultiSelect({
             <FilterChip
               key={item.key}
               label={item.label}
-              onRemove={() => onRemove(item.key)}
+              disabled={locked}
+              onRemove={() => {
+                if (!locked) onRemove(item.key);
+              }}
             />
           ))}
         </div>
       )}
+      {locked && minItemsHint && <p className="text-caption">{minItemsHint}</p>}
     </div>
   );
 }

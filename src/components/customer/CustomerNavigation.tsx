@@ -13,6 +13,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SearchField } from "@/components/ui/search-field";
 import { fetchJobSuggestions } from "@/lib/customer/discovery";
+import {
+  isSearchReady,
+  LIVE_SEARCH_DELAY_MS,
+  LIVE_SEARCH_MIN_CHARS,
+} from "@/lib/live-search";
 import { cn } from "@/lib/utils";
 import type { CustomerOnboardingData } from "../../shared/customer";
 import type { CustomerSuggestion } from "../../shared/jobs-discovery";
@@ -58,6 +63,8 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
       pendingInputRef.current = false;
       return;
     }
+    // Live search: one character is not worth a search; Enter still runs it.
+    if (!isSearchReady(normalized)) return;
 
     const timer = window.setTimeout(() => {
       const params =
@@ -75,13 +82,13 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
         },
         { replace: location.pathname === "/explore" },
       );
-    }, 280);
+    }, LIVE_SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [currentQuery, location.pathname, location.search, navigate, query]);
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (!focused || trimmed.length < 2) {
+    if (!focused || trimmed.length < LIVE_SEARCH_MIN_CHARS) {
       setSuggestions([]);
       setSuggestionsLoading(false);
       return;
@@ -106,7 +113,7 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
         .finally(() => {
           if (!controller.signal.aborted) setSuggestionsLoading(false);
         });
-    }, 150);
+    }, LIVE_SEARCH_DELAY_MS);
     return () => {
       window.clearTimeout(timer);
       controller.abort();

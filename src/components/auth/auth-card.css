@@ -160,7 +160,7 @@
 .auth-password-input [data-slot="input"] {
   padding-right: var(--dimension-36);
 }
-.auth-card .auth-password-toggle {
+.auth-password-toggle {
   @apply absolute;
   top: 0;
   right: 0;
@@ -240,8 +240,9 @@
   line-height: var(--line-height-body);
 }
 @media (max-width: 540px) {
+  /* Side gutter so the card never touches the screen edge on phones. */
   .auth-screen {
-    padding: var(--dimension-20) var(--dimension-38);
+    padding: var(--dimension-20);
   }
   .auth-card .auth-card-header {
     padding: var(--dimension-44) var(--dimension-20) var(--dimension-20);

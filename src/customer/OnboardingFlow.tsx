@@ -25,6 +25,8 @@ import {
 } from "@/components/customer/OnboardingControls";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
 import { customerRequest } from "@/lib/customer/api";
+import { filterRoles, loadRoleCatalog } from "@/lib/customer/role-catalog";
+import { LIVE_SEARCH_DELAY_MS } from "@/lib/live-search";
 import { fetchJobFilterFacets } from "@/lib/customer/discovery";
 import {
   applyOnboardingDraft,
@@ -534,51 +536,41 @@ export function RoleStep() {
   }, []);
 
   const term = query.trim();
+  // Live search: the role list is loaded once and filtered on every keystroke.
+  const [catalog, setCatalog] = useState<CustomerRoleOption[] | null>(null);
   useEffect(() => {
-    if (!term) {
-      setResults([]);
-      setSearching(false);
-      return;
-    }
+    if (!term || catalog) return;
     let active = true;
     setSearching(true);
-    const timer = window.setTimeout(() => {
-      void customerRequest<{ roles: CustomerRoleOption[] }>(
-        `/api/customer/taxonomy/roles?${new URLSearchParams({ q: term })}`,
-      )
-        .then((res) => {
-          if (!active) return;
-          const lower = term.toLowerCase();
-          setResults(
-            [...res.roles]
-              .sort(
-                (a, b) =>
-                  Number(!a.name.toLowerCase().startsWith(lower)) -
-                    Number(!b.name.toLowerCase().startsWith(lower)) ||
-                  a.name.length - b.name.length,
-              )
-              .slice(0, 8)
-              .map((r) => ({
-                key: `norm:${r.id}`,
-                label: r.name,
-                normalized_role_id: r.id,
-                custom_role_text: null,
-                via: "search" as const,
-              })),
-          );
-        })
-        .catch(() => {
-          if (active) setResults([]);
-        })
-        .finally(() => {
-          if (active) setSearching(false);
-        });
-    }, 200);
+    loadRoleCatalog()
+      .then((roles) => {
+        if (active) setCatalog(roles);
+      })
+      .catch(() => {
+        if (active) setResults([]);
+      })
+      .finally(() => {
+        if (active) setSearching(false);
+      });
     return () => {
       active = false;
-      window.clearTimeout(timer);
     };
-  }, [term]);
+  }, [term, catalog]);
+  useEffect(() => {
+    if (!term || !catalog) {
+      if (!term) setResults([]);
+      return;
+    }
+    setResults(
+      filterRoles(catalog, term, 8).map((r) => ({
+        key: `norm:${r.id}`,
+        label: r.name,
+        normalized_role_id: r.id,
+        custom_role_text: null,
+        via: "search" as const,
+      })),
+    );
+  }, [term, catalog]);
 
   const exactMatch = results.some(
     (r) => r.label.toLowerCase() === term.toLowerCase(),
@@ -914,10 +906,12 @@ export function PreferencesStep() {
       return;
     }
     let active = true;
+    const controller = new AbortController();
     setPlaceSearching(true);
     const timer = window.setTimeout(() => {
       void customerRequest<{ locations: CustomerLocationOption[] }>(
         `/api/customer/taxonomy/locations?${new URLSearchParams({ q: placeTerm })}`,
+        { signal: controller.signal },
       )
         .then((res) => {
           if (!active) return;
@@ -952,10 +946,11 @@ export function PreferencesStep() {
         .finally(() => {
           if (active) setPlaceSearching(false);
         });
-    }, 200);
+    }, LIVE_SEARCH_DELAY_MS);
     return () => {
       active = false;
       window.clearTimeout(timer);
+      controller.abort();
     };
   }, [placeTerm]);
 

@@ -1,3 +1,4 @@
+import { LiveSearchForm } from "@/admin/components/LiveSearchForm";
 import { RecordDetails } from "@/admin/components/RecordDetails";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
@@ -9,7 +10,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
@@ -60,7 +60,9 @@ export default function SynchronizationPage() {
     ].includes(params.get("tab") || "")
       ? params.get("tab")!
       : "Overview",
-    resource = useCompanyResource<Row>("/api/admin/sync?" + params),
+    resource = useCompanyResource<Row>("/api/admin/sync?" + params, {
+      keepPreviousData: true,
+    }),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [detail, setDetail] = useState<Row | null>(null);
@@ -232,44 +234,21 @@ export default function SynchronizationPage() {
               }
             >
               <div className="adm-list-toolbar">
-                <form
-                  className="adm-list-search"
-                  role="search"
-                  key={params.get("company") ?? ""}
-                  onSubmit={(e) => {
-                    e.preventDefault();
+                <LiveSearchForm
+                  inputId="sync-company-search"
+                  label="Company name"
+                  placeholder="Search by company name…"
+                  buttonLabel="Apply filters"
+                  value={params.get("company") ?? ""}
+                  onSearch={(company) => {
                     const p = new URLSearchParams(params);
                     p.set("tab", tab);
-                    const company = String(
-                      new FormData(e.currentTarget).get("company") ?? "",
-                    ).trim();
                     if (company) p.set("company", company);
                     else p.delete("company");
                     p.delete("page");
-                    setParams(p);
+                    setParams(p, { replace: true });
                   }}
-                >
-                  <div>
-                    <Label
-                      className="adm-sr-only"
-                      htmlFor="sync-company-search"
-                    >
-                      Company name
-                    </Label>
-                    <Search size={17} aria-hidden="true" />
-                    <Input
-                      id="sync-company-search"
-                      name="company"
-                      type="search"
-                      maxLength={200}
-                      defaultValue={params.get("company") ?? ""}
-                      placeholder="Search by company name…"
-                    />
-                  </div>
-                  <Button type="submit" variant="outline">
-                    Apply filters
-                  </Button>
-                </form>
+                />
                 <div className="adm-table-actions flex flex-wrap items-center gap-3">
                   <FilterDrawer
                     title="Filter synchronization tasks"

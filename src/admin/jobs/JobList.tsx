@@ -56,6 +56,7 @@ export default function JobList({
   const queryString = query.toString(),
     resource = useCompanyResource<ManagedJobsList>(
       "/api/admin/jobs?" + queryString,
+      { keepPreviousData: true },
     );
   const [selected, setSelected] = useState<Set<string>>(new Set()),
     [operation, setOperation] = useState<{

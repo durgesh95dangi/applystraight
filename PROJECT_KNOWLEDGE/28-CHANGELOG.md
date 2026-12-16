@@ -1,5 +1,13 @@
 # Evidence-based changelog
 
+## 16 December 2026 · Mobile layout, keep-one preferences, password eye, live search
+
+- Mobile: login/sign-up screens keep a 24px side gutter under 540px (`auth-card.css`). Job cards put View job full width under the text on phones (`JobCard.tsx`), "Not relevant" is 44px tall on phones, and the Delete account card wraps instead of squeezing its text (`ProfilePages.tsx`). Checked at 320, 360 and 375px: no sideways scroll on home, profile, companies, pricing, login, sign-up.
+- Durga's rule: profile preferences can be switched but never emptied. The side panels lock the last role/location chip (`MultiSelect` `minItems`), and workplace/job type refuse to clear the last choice, with a "Keep at least one…" message. "Open to any role" / "No location preference" count as a value. Server: `assertNoPreferenceEmptied` in `server/customer/repository.ts` (PUT `/api/customer/preferences` returns 400 `PREFERENCE_REQUIRED`). Lists that were already empty may stay empty; onboarding endpoints unchanged.
+- Password eye: the toggle's positioning only applied inside `.auth-card`, so on onboarding step 4 it sat under the field. Now global (`.auth-password-toggle`), and pressing it keeps focus in the field.
+- Live search (Durga approved 16 Dec): shared rules in `src/lib/live-search.ts` (300 ms pause, 2+ characters, Enter searches at once, stale requests cancelled, previous rows kept while loading). Admin lists (companies, jobs, boards, sync, administration, role jobs/builder) use `LiveSearchForm`/`useLiveSearch`; customer companies use `useUrlSyncedQuery`. Roles: `/api/customer/taxonomy/roles?all=1` loads every role once and the browser filters it per keystroke (`src/lib/customer/role-catalog.ts`, onboarding + profile). Places (onboarding + profile) and the header search wait for the pause and abort stale requests.
+- Verified (cloud copy with local test server): tsc clean, eslint/prettier clean, 16 onboarding specs pass; customer.spec failures are blocked fonts and sign-out landing on `/explore` (not this work). Local only, not deployed. Backups `.claude-backup/2026-12-16-mobile/` and `2026-12-16-live-search/`.
+
 ## 16 December 2026 · Password is a required step of first onboarding
 
 - Durga's rule: the password is asked only during first onboarding, and it is required. The skippable `/set-password` prompt after every code sign-in is gone.

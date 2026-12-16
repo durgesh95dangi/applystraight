@@ -1,9 +1,10 @@
+import { LiveSearchForm } from "@/admin/components/LiveSearchForm";
 import { Link } from "react-router-dom";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { Input } from "@/components/ui/input";
-import { useEffect, useRef, useState } from "react";
-import { Search, RotateCw } from "lucide-react";
+import { useState } from "react";
+import { RotateCw } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import {
   employmentTypes,
@@ -278,37 +279,18 @@ export default function JobFilters({
   onChange: (next: URLSearchParams) => void;
   onRefresh: () => void;
 }) {
-  const [search, setSearch] = useState(params.get("q") ?? ""),
-    timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const config = useCompanyResource<NormalizationConfiguration>(
     "/api/admin/normalization/configuration",
   );
-  const searchKey = params.get("q") ?? "";
-  useEffect(() => {
-    setSearch(searchKey);
-    if (timer.current) clearTimeout(timer.current);
-  }, [searchKey]);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
   function apply(next: URLSearchParams) {
-    if (timer.current) clearTimeout(timer.current);
     next.delete("page");
     onChange(next);
   }
-  function queryChange(value: string) {
-    setSearch(value);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      const next = new URLSearchParams(params);
-      if (value.trim()) next.set("q", value.trim());
-      else next.delete("q");
-      next.delete("page");
-      onChange(next);
-    }, 350);
+  function search(q: string) {
+    const next = new URLSearchParams(params);
+    if (q) next.set("q", q);
+    else next.delete("q");
+    apply(next);
   }
   const activeKeys = Object.keys(labels).filter(
     (key) =>
@@ -344,39 +326,14 @@ export default function JobFilters({
   return (
     <>
       <div className="adm-list-toolbar">
-        <form
+        <LiveSearchForm
           id={"job-search-form-" + (company ?? "all")}
-          className="adm-list-search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const next = new URLSearchParams(params);
-            if (search.trim()) next.set("q", search.trim());
-            else next.delete("q");
-            apply(next);
-          }}
-        >
-          <div>
-            <Label
-              className="adm-sr-only"
-              htmlFor={"job-search-" + (company ?? "all")}
-            >
-              Search title or company
-            </Label>
-            <Search size={17} aria-hidden="true" />
-            <Input
-              id={"job-search-" + (company ?? "all")}
-              type="search"
-              maxLength={200}
-              value={search}
-              onChange={(e) => queryChange(e.target.value)}
-              placeholder="Search jobs, roles, companies or locations…"
-            />
-          </div>
-          <Button type="submit" variant="outline">
-            Search
-          </Button>
-        </form>
+          inputId={"job-search-" + (company ?? "all")}
+          label="Search title or company"
+          placeholder="Search jobs, roles, companies or locations…"
+          value={params.get("q") ?? ""}
+          onSearch={search}
+        />
         <div className="adm-table-actions flex flex-wrap items-center gap-3">
           <Label className="adm-list-sort">
             Sort
@@ -392,7 +349,7 @@ export default function JobFilters({
               {Object.entries({
                 discovered: "Recently discovered",
                 oldest: "Oldest discovered",
-                source_published: "Source publication",
+                source_published: "Posted on career page",
                 source_updated: "Source update",
                 last_seen: "Last seen",
                 title: "Job title",
@@ -415,8 +372,6 @@ export default function JobFilters({
               for (const [key, value] of form)
                 if (typeof value === "string" && value.trim())
                   next.set(key, value.trim());
-              if (search.trim()) next.set("q", search.trim());
-              else next.delete("q");
               apply(next);
             }}
           >
@@ -453,14 +408,12 @@ export default function JobFilters({
         onRemove={(key) => {
           const next = new URLSearchParams(params);
           next.delete(key);
-          if (key === "q") setSearch("");
           if (key === "company_id") next.delete("board_id");
           apply(next);
         }}
         onClear={() => {
           const next = new URLSearchParams(params);
           for (const key of [...Object.keys(labels), "q"]) next.delete(key);
-          setSearch("");
           apply(next);
         }}
       />

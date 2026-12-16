@@ -77,7 +77,7 @@ export function JobCard({
     <Card variant="interactive" padding="none" className="h-full min-w-0">
       <CardContent
         className={cn(
-          "flex min-w-0 items-start gap-3 p-4",
+          "flex min-w-0 flex-wrap items-start gap-3 p-4 sm:flex-nowrap",
           density === "comfortable" && "sm:px-5",
         )}
       >
@@ -143,7 +143,11 @@ export function JobCard({
         </div>
         {/* Apply opens the job details first; the official apply link
             (with click tracking) lives inside the details view. */}
-        <Button asChild size="sm" className="min-h-11 shrink-0 sm:min-h-9">
+        <Button
+          asChild
+          size="sm"
+          className="min-h-11 w-full shrink-0 basis-full sm:min-h-9 sm:w-auto sm:basis-auto"
+        >
           <Link
             to={jobPath}
             onClick={(event) => {
@@ -192,7 +196,7 @@ function NotRelevantButton({
       type="button"
       variant="ghost"
       size="xs"
-      className="-ml-2 font-normal text-muted-foreground"
+      className="-ml-2 min-h-11 font-normal text-muted-foreground sm:min-h-0"
       disabled={state === "saving"}
       onClick={onFlag}
       aria-label={`Mark ${title} as not relevant to your role`}
@@ -280,7 +284,7 @@ function GuestJobCard({
       />
       <CardContent
         className={cn(
-          "flex min-w-0 items-start gap-3 p-4",
+          "flex min-w-0 flex-wrap items-start gap-3 p-4 sm:flex-nowrap",
           density === "comfortable" && "sm:px-5",
         )}
       >
@@ -321,7 +325,7 @@ function GuestJobCard({
         <Button
           asChild
           size="sm"
-          className="relative min-h-11 shrink-0 sm:min-h-9"
+          className="relative min-h-11 w-full shrink-0 basis-full sm:min-h-9 sm:w-auto sm:basis-auto"
         >
           <Link
             to={signupHref}

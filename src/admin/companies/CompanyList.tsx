@@ -230,6 +230,8 @@ export default function CompanyList() {
   const [params, setParams] = useSearchParams(),
     resource = useCompanyResource<CompanyListData>(
       `/api/admin/companies${params.size ? `?${params}` : ""}`,
+      // Live search: keep the current rows on screen while the next load.
+      { keepPreviousData: true },
     );
   const [selected, setSelected] = useState<Company | null>(null),
     [selectedIds, setSelectedIds] = useState<string[]>([]),

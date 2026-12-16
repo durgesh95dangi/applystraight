@@ -1,9 +1,7 @@
+import { LiveSearchForm } from "@/admin/components/LiveSearchForm";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
-import type { FormEvent, ReactNode } from "react";
-import { Search } from "lucide-react";
-import { Button } from "../../components/ui/button";
+import type { ReactNode } from "react";
 import type { CompanyList } from "../../shared/companies";
 import { providers } from "../../shared/ats";
 import { ActiveFilters, FilterDrawer } from "../components/FilterDrawer";
@@ -52,38 +50,17 @@ export default function CompanyFilters({
         ]
       : [],
   );
-  function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    update("q", String(new FormData(event.currentTarget).get("q") ?? ""));
-  }
   return (
     <>
       <div className="adm-list-toolbar">
-        <form
+        <LiveSearchForm
           id="company-search-form"
-          className="adm-list-search"
-          role="search"
-          onSubmit={search}
-          key={params.get("q") ?? ""}
-        >
-          <div>
-            <Label className="adm-sr-only" htmlFor="company-search">
-              Search companies
-            </Label>
-            <Search size={17} aria-hidden="true" />
-            <Input
-              id="company-search"
-              name="q"
-              type="search"
-              maxLength={200}
-              placeholder="Search companies, domains or industries…"
-              defaultValue={params.get("q") ?? ""}
-            />
-          </div>
-          <Button type="submit" variant="outline">
-            Search
-          </Button>
-        </form>
+          inputId="company-search"
+          label="Search companies"
+          placeholder="Search companies, domains or industries…"
+          value={params.get("q") ?? ""}
+          onSearch={(q) => update("q", q)}
+        />
         <div className="adm-table-actions flex flex-wrap items-center gap-3">
           <Label className="adm-list-sort">
             Sort by

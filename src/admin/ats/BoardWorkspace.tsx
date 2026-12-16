@@ -1,3 +1,4 @@
+import { LiveSearchForm } from "@/admin/components/LiveSearchForm";
 import { FeedbackNotice } from "../components/FeedbackNotice";
 import { AdminHeading } from "../components/Page";
 import { RowActions } from "../components/RowActions";
@@ -21,7 +22,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import {
@@ -29,11 +30,9 @@ import {
   CircleDashed,
   Plug,
   Plus,
-  Search,
   TriangleAlert,
 } from "lucide-react";
 
-import { Input } from "../../components/ui/input";
 import {
   providers,
   type BoardList,
@@ -89,10 +88,8 @@ function BoardFilters({
   params: URLSearchParams;
   onChange: (next: URLSearchParams) => void;
 }) {
-  function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function search(q: string) {
     const next = new URLSearchParams(params);
-    const q = String(new FormData(event.currentTarget).get("q") ?? "").trim();
     if (q) next.set("q", q);
     else next.delete("q");
     next.delete("page");
@@ -122,31 +119,14 @@ function BoardFilters({
   return (
     <>
       <div className="adm-list-toolbar">
-        <form
+        <LiveSearchForm
           id="board-search-form"
-          className="adm-list-search"
-          role="search"
-          onSubmit={search}
-          key={params.get("q") ?? ""}
-        >
-          <div>
-            <Label className="adm-sr-only" htmlFor="board-search">
-              Search boards
-            </Label>
-            <Search size={17} aria-hidden="true" />
-            <Input
-              id="board-search"
-              name="q"
-              type="search"
-              maxLength={200}
-              defaultValue={params.get("q") ?? ""}
-              placeholder="Search companies or board identifiers…"
-            />
-          </div>
-          <Button type="submit" variant="outline">
-            Search
-          </Button>
-        </form>
+          inputId="board-search"
+          label="Search boards"
+          placeholder="Search companies or board identifiers…"
+          value={params.get("q") ?? ""}
+          onSearch={search}
+        />
         <div className="adm-table-actions flex flex-wrap items-center gap-3">
           <FilterDrawer
             title="Filter ATS boards"
@@ -300,6 +280,7 @@ export default function BoardWorkspace({
   if (company) query.set("company_id", company.id);
   const resource = useCompanyResource<BoardList>(
       `/api/admin/boards${query.size ? `?${query}` : ""}`,
+      { keepPreviousData: true },
     ),
     [form, setForm] = useState<CompanyBoard | "new" | null>(null),
     [view, setView] = useState<CompanyBoard | null>(null),

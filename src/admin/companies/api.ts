@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Company, FieldErrors } from "../../shared/companies";
 
 export class ApiError extends Error {
@@ -56,9 +56,12 @@ export async function companyRequest<T>(
 }
 export function useCompanyResource<T>(
   path: string,
-  options: { refreshMs?: number } = {},
+  options: { refreshMs?: number; keepPreviousData?: boolean } = {},
 ) {
-  const { refreshMs } = options;
+  const { refreshMs, keepPreviousData } = options;
+  // Live search lists: keep the last results on screen while the next ones
+  // load, instead of flashing a loading state on every pause in typing.
+  const lastData = useRef<T | undefined>(undefined);
   const [revision, setRevision] = useState(0);
   // Optional quiet refresh: re-fetch in the background and swap the data in
   // without showing the loading state, only while the tab is visible.
@@ -106,10 +109,22 @@ export function useCompanyResource<T>(
       });
     return () => controller.abort();
   }, [path, revision]);
-  return {
-    ...(state.path === path
+  const current =
+    state.path === path
       ? state
-      : { loading: true, data: undefined, error: undefined }),
+      : { loading: true, data: undefined, error: undefined };
+  if (current.data !== undefined) lastData.current = current.data;
+  if (keepPreviousData && current.loading && lastData.current !== undefined)
+    return {
+      loading: false,
+      refreshing: true,
+      data: lastData.current,
+      error: undefined,
+      reload: () => setRevision((value) => value + 1),
+    };
+  return {
+    ...current,
+    refreshing: false,
     reload: () => setRevision((value) => value + 1),
   };
 }

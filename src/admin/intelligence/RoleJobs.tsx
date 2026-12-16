@@ -1,3 +1,4 @@
+import { useLiveSearch } from "@/lib/live-search";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -124,8 +125,6 @@ export function RoleJobs({ config }: { config: IntelligenceConfig }) {
     sort = (params.get("sort") as Sort) || "jobs_24h",
     dir = params.get("dir") === "asc" ? "asc" : "desc",
     page = Math.max(1, Number(params.get("page")) || 1);
-  const [text, setText] = useState(q);
-  useEffect(() => setText(q), [q]);
 
   const query = new URLSearchParams({
     q,
@@ -156,6 +155,13 @@ export function RoleJobs({ config }: { config: IntelligenceConfig }) {
     if (!("page" in next)) merged.delete("page");
     setParams(merged, { replace: true });
   }
+  // Live search: the table follows the box after a short pause in typing.
+  const {
+    draft: text,
+    setDraft: setText,
+    commitNow,
+  } = useLiveSearch(q, (value) => update({ q: value }));
+
   function sortBy(key: Sort) {
     const nextDir =
       key === sort
@@ -222,7 +228,7 @@ export function RoleJobs({ config }: { config: IntelligenceConfig }) {
           className="ji-toolbar rj-filters"
           onSubmit={(event) => {
             event.preventDefault();
-            update({ q: text.trim() });
+            commitNow(text);
           }}
         >
           <Label className="rj-field">
