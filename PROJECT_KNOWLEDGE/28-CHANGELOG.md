@@ -7,6 +7,7 @@
 - The finishing preferences step returns 409 `PASSWORD_FIRST` until the password is set. A signed-out visitor's draft stops before preferences and is kept; saving the password applies the rest and opens results. Signed-out visitors opening the step go to `/signup`.
 - `/set-password` stays only for Settings (older code accounts with no password); its button is now "Not now".
 - Tests: new "first onboarding requires a password, which then signs in"; helper `setOnboardingPassword` in `tests/code-auth.ts`, used by `completeOnboarding` and the guest sign-up tests. Cloud copy: 8 of 9 onboarding specs pass. The 360px spec fails at the role screen's Continue button (the collapsible role search panel added in another change closes on blur and the tap misses); customer.spec fails on blocked fonts and on sign-out now landing on `/explore` (another change), not on this work.
+- Fix: tapping Continue (or any button below) while the role or place search panel was open did nothing on phones. The panel closed on pointerdown/blur, the card shrank, and the button moved before the tap ended. `useSearchPanel` (`src/components/customer/OnboardingControls.tsx`) now closes on the click, and ignores a blur caused by a press in progress. The 360px spec now gets past the role screen; it still fails later because Explore no longer shows the "No <role> jobs right now" message (another change).
 - Backups in `.claude-backup/2026-12-16-password-onboarding/`.
 
 ## 16 December 2026: Self-service Delete account (deactivate only)

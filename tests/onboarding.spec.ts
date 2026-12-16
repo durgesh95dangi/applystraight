@@ -817,8 +817,14 @@ test("first onboarding requires a password, which then signs in", async ({
   await page.goto("/login");
   await page.getByRole("link", { name: "Sign in with password" }).click();
   await expect(page).toHaveURL(/\/login\/password/);
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
+  // The form can re-render once the session check ends; fill until it sticks.
+  await expect(async () => {
+    await page.getByLabel("Email address").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await expect(page.getByLabel("Email address")).toHaveValue(email, {
+      timeout: 500,
+    });
+  }).toPass({ timeout: 10000 });
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
 

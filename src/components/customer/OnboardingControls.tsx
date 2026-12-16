@@ -63,26 +63,48 @@ export function useSearchPanel<T extends HTMLElement = HTMLDivElement>(
 ) {
   const ref = useRef<T>(null);
   const [open, setOpen] = useState(initialOpen);
+  // True while a mouse button or finger is down, so a blur caused by that
+  // press waits for the click instead of closing the picker mid-tap.
+  const pressing = useRef(false);
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
+    // Close on the click, not on pointerdown: closing shrinks the picker,
+    // and if that happens between press and release the button that was
+    // pressed (e.g. Continue below it) moves and the tap is lost.
+    const onClick = (event: MouseEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node))
         setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
-    document.addEventListener("pointerdown", onPointerDown);
+    const onPointerDown = () => {
+      pressing.current = true;
+    };
+    const onPointerEnd = () => {
+      // After this event's click has run.
+      window.setTimeout(() => {
+        pressing.current = false;
+      });
+    };
+    document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("pointerup", onPointerEnd, true);
+    document.addEventListener("pointercancel", onPointerEnd, true);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("click", onClick);
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("pointerup", onPointerEnd, true);
+      document.removeEventListener("pointercancel", onPointerEnd, true);
     };
   }, [open]);
   // Keyboard focus moving out of the picker closes it. A click elsewhere
-  // has no relatedTarget and is handled by the pointer listener above.
+  // has no relatedTarget and is handled by the click listener above.
   const onBlur = useCallback((event: FocusEvent<T>) => {
     const next = event.relatedTarget as Node | null;
+    if (pressing.current) return;
     if (next && ref.current && !ref.current.contains(next)) setOpen(false);
   }, []);
   return { ref, open, setOpen, onBlur };
