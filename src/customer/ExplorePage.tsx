@@ -37,7 +37,6 @@ import {
   type CustomerFilterFacets,
   type CustomerJobCardItem,
   type CustomerSearchFilters,
-  type CustomerSortOption,
   type DiscoveredWindow,
   type DiscoveryWorkplaceFilter,
   EXPLORE_DEFAULT_WINDOW,
@@ -247,43 +246,6 @@ function ExploreFilterBar({
     </div>
   );
 }
-function SortField({
-  filters,
-  onChange,
-}: {
-  filters: CustomerSearchFilters;
-  onChange: (next: CustomerSearchFilters) => void;
-}) {
-  return (
-    <SelectField
-      aria-label="Sort jobs by"
-      size="sm"
-      value={filters.sort}
-      onValueChange={(value) =>
-        onChange({
-          ...filters,
-          sort: value as CustomerSortOption,
-          hasExplicitSort: true,
-          cursor: null,
-        })
-      }
-      className="w-44 border-border shadow-none"
-    >
-      {(filters.q || filters.sort === "relevance") && (
-        <SelectOption value="relevance">Best match</SelectOption>
-      )}
-      <SelectOption value="discovered">Latest</SelectOption>
-      <SelectOption value="salary_desc">Highest salary</SelectOption>
-      {filters.sort === "company" && (
-        <SelectOption value="company">Company (A–Z)</SelectOption>
-      )}
-      {filters.sort === "salary_asc" && (
-        <SelectOption value="salary_asc">Lowest salary</SelectOption>
-      )}
-    </SelectField>
-  );
-}
-
 export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -299,6 +261,10 @@ export function ExplorePage() {
       const parsed = parseCustomerSearchParams(searchParams);
       // New jobs are the point of the page: default to this week.
       if (!searchParams.has("discovered")) parsed.discovered = DEFAULT_WINDOW;
+      // No sort control: newest found jobs always come first, even for old
+      // links that still carry ?sort=.
+      parsed.sort = "discovered";
+      parsed.hasExplicitSort = false;
       return {
         filters: parsed,
         paramError: null as string | null,
@@ -640,7 +606,7 @@ export function ExplorePage() {
       </section>
 
       <section aria-label="Job search results" className="min-w-0 space-y-4">
-        {/* Result count, sort, and chips for filters not in the bar */}
+        {/* Result count, and chips for filters not in the bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
           <p role="status">
             {loading ? (
@@ -661,7 +627,6 @@ export function ExplorePage() {
               "0 jobs"
             )}
           </p>
-          <SortField filters={filters} onChange={commitFilters} />
         </div>
         {activeFilterCount > 0 && (
           <div className="flex flex-wrap items-center gap-2">
