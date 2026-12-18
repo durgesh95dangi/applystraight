@@ -587,64 +587,133 @@ export function ProfilePage() {
       )}
 
       <form onSubmit={(e) => void save(e)} className="space-y-6">
-        <Card id="about" className="scroll-mt-24">
+        <Card id="account" className="scroll-mt-24">
           <SectionCardHeader
-            title="About you"
-            description="The name shown on your profile. Only you see it."
+            title="Account"
+            description={`Your name and how you sign in. Member since ${monthYear(data.profile.created_at)}.`}
           />
-          <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="display_name">Display name</Label>
-              <Input
-                id="display_name"
-                value={displayName}
-                onChange={(e) => {
-                  setDisplayName(e.target.value);
-                  setSaved(false);
-                }}
-                maxLength={100}
-                className="h-11"
-              />
+          <CardContent className="divide-y divide-border">
+            <div id="about" className="scroll-mt-24 pb-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="display_name">Display name</Label>
+                <Input
+                  id="display_name"
+                  value={displayName}
+                  onChange={(e) => {
+                    setDisplayName(e.target.value);
+                    setSaved(false);
+                  }}
+                  maxLength={100}
+                  className="h-11"
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className={iconBox}>
+                  <Mail className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-caption">Email</p>
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
+                    <span className="break-all">{data.profile.email}</span>
+                    <StatusIndicator
+                      tone={data.profile.email_verified ? "success" : "warning"}
+                      label={
+                        data.profile.email_verified ? "Verified" : "Unverified"
+                      }
+                    />
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className={iconBox}>
+                  <KeyRound className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-caption">Sign-in method</p>
+                  <p className="text-sm font-medium text-foreground">
+                    {hasPassword === null
+                      ? "Checking…"
+                      : hasPassword
+                        ? "Email and password"
+                        : "Email code"}
+                  </p>
+                  {hasPassword === false && (
+                    <p className="text-caption">
+                      Set a password to sign in without waiting for a code.
+                    </p>
+                  )}
+                </div>
+              </div>
+              <Button asChild variant="outline" className="min-h-11 gap-2">
+                {hasPassword === false ? (
+                  <Link to="/set-password?next=%2Fprofile%2Fsettings">
+                    Set password
+                  </Link>
+                ) : (
+                  <Link to="/account/change-password?next=%2Fprofile%2Fsettings">
+                    Change password
+                  </Link>
+                )}
+              </Button>
             </div>
           </CardContent>
         </Card>
 
-        <Card id="preferences" className="scroll-mt-24">
-          <SectionCardHeader
-            title="Job preferences"
-            description="The jobs we show you."
-          />
-          <CardContent className="divide-y divide-border py-0">
-            <SummaryRow
-              title="Roles"
-              labels={[
-                ...(openToAnyRole ? ["Open to any role"] : []),
-                ...roles.map((r) => r.label),
-              ]}
-              onEdit={() => setPanel("roles")}
-            />
-            <SummaryRow
-              title="Locations"
-              labels={[
-                ...(openToAnyLocation ? ["No location preference"] : []),
-                ...locations.map((l) => l.label),
-              ]}
-              onEdit={() => setPanel("locations")}
-            />
-            <SummaryRow
-              title="Workplace"
-              labels={workplaces.map(
-                (w) => customerWorkplaceDetails[w]?.label ?? w,
-              )}
-              onEdit={() => setPanel("workplace")}
-            />
-            <SummaryRow
-              title="Job type"
-              labels={employments.map((e) => customerEmploymentLabels[e] ?? e)}
-              onEdit={() => setPanel("employment")}
-            />
-          </CardContent>
-        </Card>
+        <section
+          id="preferences"
+          aria-labelledby="preferences-title"
+          className="scroll-mt-24 space-y-3"
+        >
+          <div className="space-y-1">
+            <h2
+              id="preferences-title"
+              className="text-h4 font-semibold text-foreground"
+            >
+              Job preferences
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              The jobs we show you.
+            </p>
+          </div>
+          <Card>
+            <CardContent className="divide-y divide-border py-0">
+              <SummaryRow
+                title="Roles"
+                labels={[
+                  ...(openToAnyRole ? ["Open to any role"] : []),
+                  ...roles.map((r) => r.label),
+                ]}
+                onEdit={() => setPanel("roles")}
+              />
+              <SummaryRow
+                title="Locations"
+                labels={[
+                  ...(openToAnyLocation ? ["No location preference"] : []),
+                  ...locations.map((l) => l.label),
+                ]}
+                onEdit={() => setPanel("locations")}
+              />
+              <SummaryRow
+                title="Workplace"
+                labels={workplaces.map(
+                  (w) => customerWorkplaceDetails[w]?.label ?? w,
+                )}
+                onEdit={() => setPanel("workplace")}
+              />
+              <SummaryRow
+                title="Job type"
+                labels={employments.map(
+                  (e) => customerEmploymentLabels[e] ?? e,
+                )}
+                onEdit={() => setPanel("employment")}
+              />
+            </CardContent>
+          </Card>
+        </section>
 
         {(aboutDirty || saved) && (
           <div className="sticky bottom-0 z-content -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background px-4 py-3 sm:-mx-6 sm:px-6">
@@ -908,67 +977,6 @@ export function ProfilePage() {
           </SheetFooter>
         </SheetContent>
       </Sheet>
-
-      <Card id="account" className="scroll-mt-24">
-        <SectionCardHeader
-          title="Sign-in"
-          description={`How you get into ApplyStraight. Member since ${monthYear(data.profile.created_at)}.`}
-        />
-        <CardContent className="divide-y divide-border">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className={iconBox}>
-                <Mail className="size-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-caption">Email</p>
-                <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
-                  <span className="break-all">{data.profile.email}</span>
-                  <StatusIndicator
-                    tone={data.profile.email_verified ? "success" : "warning"}
-                    label={
-                      data.profile.email_verified ? "Verified" : "Unverified"
-                    }
-                  />
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className={iconBox}>
-                <KeyRound className="size-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-caption">Sign-in method</p>
-                <p className="text-sm font-medium text-foreground">
-                  {hasPassword === null
-                    ? "Checking…"
-                    : hasPassword
-                      ? "Email and password"
-                      : "Email code"}
-                </p>
-                {hasPassword === false && (
-                  <p className="text-caption">
-                    Set a password to sign in without waiting for a code.
-                  </p>
-                )}
-              </div>
-            </div>
-            <Button asChild variant="outline" className="min-h-11 gap-2">
-              {hasPassword === false ? (
-                <Link to="/set-password?next=%2Fprofile%2Fsettings">
-                  Set password
-                </Link>
-              ) : (
-                <Link to="/account/change-password?next=%2Fprofile%2Fsettings">
-                  Change password
-                </Link>
-              )}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
 
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-3">
