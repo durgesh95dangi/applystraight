@@ -432,7 +432,7 @@ export function PrivacyPage() {
           PostHog may also record how you move through our pages, like a screen
           recording, so we can fix confusing screens. Everything you type into
           forms, plus your name and email, is hidden from these recordings. The
-          data is stored in the EU.
+          data is stored in the United States.
         </p>
       </Section>
 

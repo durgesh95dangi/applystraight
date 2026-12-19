@@ -1,7 +1,7 @@
 import posthog from "posthog-js";
 
 /**
- * Product analytics through PostHog (EU cloud by default).
+ * Product analytics through PostHog (US cloud: the project lives there).
  *
  * Off unless VITE_POSTHOG_KEY is set at build time; tests and the QA server
  * blank it (scripts/dev.mjs). Admin pages are never tracked, and an admin who
@@ -15,7 +15,7 @@ import posthog from "posthog-js";
 const KEY = (import.meta.env.VITE_POSTHOG_KEY as string | undefined)?.trim();
 const HOST =
   (import.meta.env.VITE_POSTHOG_HOST as string | undefined)?.trim() ||
-  "https://eu.i.posthog.com";
+  "https://us.i.posthog.com";
 
 let started = false;
 

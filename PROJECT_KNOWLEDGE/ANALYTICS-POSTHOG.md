@@ -7,7 +7,7 @@ Added 19 December 2026. Code: [src/lib/analytics.ts](../src/lib/analytics.ts), s
 | Name | Where | Notes |
 | --- | --- | --- |
 | `VITE_POSTHOG_KEY` | `.env` (local); `/etc/directapply/build.env` (live) | PostHog **project** key (`phc_…`). Public by design: it ends up in the browser bundle. Never a personal API key. |
-| `VITE_POSTHOG_HOST` | same | `https://eu.i.posthog.com` (project is in PostHog EU). |
+| `VITE_POSTHOG_HOST` | same | `https://us.i.posthog.com` (project 829188 is in PostHog US Cloud). |
 
 - These are **build-time** values (Vite). On the live server, [scripts/deploy/release.sh](../scripts/deploy/release.sh) reads only these two names from `/etc/directapply/build.env` and passes them to `npm run build`. Without the file, the live build has no key and analytics stays off.
 - Tests and QA (`scripts/dev.mjs --test` / `--qa-live`) blank the key, so they never send events.
@@ -20,7 +20,7 @@ Added 19 December 2026. Code: [src/lib/analytics.ts](../src/lib/analytics.ts), s
 - People: `person_profiles: "identified_only"`. Signed-in customers are identified by `profile.user_id` only (traits: `role`, `onboarding_next`, `roles_saved`); never email or name. Sign-out calls `posthog.reset()`.
 - Session replay: all inputs masked; any element with `data-private` is masked (profile name and email, account menu, verify screen email, home greeting).
 - Storage: `localStorage+cookie` (PostHog's first-party cookie). No consent banner yet; add one before targeting EU/UK visitors.
-- `public/_headers` (Cloudflare path) CSP allows `eu.i.posthog.com` and `eu-assets.i.posthog.com`. The Node runtime sends no CSP.
+- `public/_headers` (Cloudflare path) CSP allows `us.i.posthog.com` and `us-assets.i.posthog.com`. The Node runtime sends no CSP.
 
 ## Events
 

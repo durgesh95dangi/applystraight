@@ -1,11 +1,11 @@
 # Evidence-based changelog
 
-## 19 December 2026 · Product analytics with PostHog (EU)
+## 19 December 2026 · Product analytics with PostHog (US Cloud)
 
 - `posthog-js` added; [src/lib/analytics.ts](../src/lib/analytics.ts) starts it when `VITE_POSTHOG_KEY` is set (off in tests/QA and on admin pages). Page views, autocapture, session replay (inputs and `data-private` masked), identify by account id only, reset on sign-out. Events: onboarding funnel (mirrored), `signed_in`, `signed_out`, `app_visit` (once per tab session of a signed-in customer), `job_viewed` and `apply_clicked` (with job title and company), `job_marked_not_relevant`, `job_searched`, `premium_checkout_started`, `premium_started`, `billing_portal_opened`. See [Analytics](ANALYTICS-POSTHOG.md).
-- Live builds read the key from `/etc/directapply/build.env` (`scripts/deploy/release.sh`); `public/_headers` CSP allows PostHog EU.
-- Privacy policy: new "How we learn what to improve" section (PostHog, replays with typed text, name and email hidden, EU storage); account details now mention the hashed password.
-- Verified locally: events reach `eu.i.posthog.com`, the signed-in user is identified by id with no email stored, `/admin` sends nothing; lint passes.
+- Live builds read the key from `/etc/directapply/build.env` (`scripts/deploy/release.sh`); `public/_headers` CSP allows PostHog US. Fix: the project is in US Cloud, so the host is `https://us.i.posthog.com` (events sent to the EU host were dropped).
+- Privacy policy: new "How we learn what to improve" section (PostHog, replays with typed text, name and email hidden, US storage); account details now mention the hashed password.
+- Verified locally: events reach the PostHog host, the signed-in user is identified by id with no email stored, `/admin` sends nothing; lint passes.
 
 ## 19 December 2026 · Standard email + password sign-in
 
