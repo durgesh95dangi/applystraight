@@ -1,5 +1,9 @@
 # Evidence-based changelog
 
+## 19 December 2026 · Privacy page: payments through Paddle
+
+- Payments are moving from Dodo Payments to Paddle (Paddle reviews `/privacy`). The privacy page's "Payments" paragraph now names Paddle.com as online reseller and Merchant of Record; its "Last updated" is 19 December 2026 (`LastUpdated` takes an optional `date`; Terms, Refund policy and Pricing keep 13 December 2026). Nothing else on the site changed; the Dodo integration code is untouched.
+
 ## 19 December 2026 · Product analytics with PostHog (US Cloud)
 
 - `posthog-js` added; [src/lib/analytics.ts](../src/lib/analytics.ts) starts it when `VITE_POSTHOG_KEY` is set (off in tests/QA and on admin pages). Page views, autocapture, session replay (inputs and `data-private` masked), identify by account id only, reset on sign-out. Events: onboarding funnel (mirrored), `signed_in`, `signed_out`, `app_visit` (once per tab session of a signed-in customer), `job_viewed` and `apply_clicked` (with job title and company), `job_marked_not_relevant`, `job_searched`, `premium_checkout_started`, `premium_started`, `billing_portal_opened`. See [Analytics](ANALYTICS-POSTHOG.md).

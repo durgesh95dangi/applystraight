@@ -85,12 +85,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function LastUpdated() {
+/** `date` overrides the shared date for a page revised on its own. */
+function LastUpdated({ date = BUSINESS.lastUpdated }: { date?: string }) {
   return (
     <p className="text-xs text-muted-foreground">
-      Last updated {BUSINESS.lastUpdated}. ApplyStraight is operated by{" "}
-      {BUSINESS.legalName}, {BUSINESS.address}. Contact: {BUSINESS.contactEmail}
-      .
+      Last updated {date}. ApplyStraight is operated by {BUSINESS.legalName},{" "}
+      {BUSINESS.address}. Contact: {BUSINESS.contactEmail}.
     </p>
   );
 }
@@ -438,8 +438,10 @@ export function PrivacyPage() {
 
       <Section title="Payments">
         <p>
-          If you subscribe to Premium, payment is handled by our payment
-          partner, Dodo Payments, on its secure hosted checkout. We do not see
+          If you subscribe to Premium, your order is processed by Paddle.com,
+          our online reseller and Merchant of Record. Paddle handles payment,
+          billing, taxes and invoices on its secure hosted checkout, and its own
+          privacy policy covers the payment details you give it. We do not see
           or store your full card details. We keep only what we need to know
           your subscription status, such as plan, renewal date and payment
           status.
@@ -470,7 +472,7 @@ export function PrivacyPage() {
         </p>
       </Section>
 
-      <LastUpdated />
+      <LastUpdated date="19 December 2026" />
     </CustomerPageContainer>
   );
 }
