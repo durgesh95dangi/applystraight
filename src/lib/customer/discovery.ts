@@ -14,6 +14,7 @@ import type {
   CustomerJobDetailResponse,
   JobReportReason,
 } from "../../shared/customer-completion";
+import { capture } from "../analytics";
 import { CustomerApiError, customerRequest } from "./api";
 
 export function fetchPublicJobs(
@@ -129,7 +130,13 @@ export async function fetchPublicJobDetail(
 export async function trackJobApplyClick(
   jobId: string,
   sourceContext: ApplicationSourceContext,
+  details: { job_title?: string; company_name?: string } = {},
 ): Promise<void> {
+  capture("apply_clicked", {
+    job_id: jobId,
+    source: sourceContext,
+    ...details,
+  });
   try {
     await fetch(`/api/jobs/${encodeURIComponent(jobId)}/apply-click`, {
       method: "POST",
@@ -212,6 +219,7 @@ export function markJobNotRelevant(
   jobId: string,
   roleId: string | null,
 ): Promise<{ flagged: boolean }> {
+  capture("job_marked_not_relevant", { job_id: jobId, role_id: roleId });
   return customerRequest<{ flagged: boolean }>(
     `/api/customer/jobs/${encodeURIComponent(jobId)}/not-relevant`,
     {

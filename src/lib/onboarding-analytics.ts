@@ -1,4 +1,5 @@
 import type { OnboardingEventName } from "@/shared/onboarding-events";
+import { capture } from "./analytics";
 
 /**
  * Sign-up and onboarding funnel events, stored in our own database. The
@@ -31,6 +32,9 @@ export function track(
   name: OnboardingEventName,
   properties: Record<string, string | number | boolean | string[]> = {},
 ): void {
+  // The same funnel step in PostHog (apply clicks are sent from
+  // trackJobApplyClick instead, with where the click happened).
+  if (name !== "job_apply_clicked") capture(name, properties);
   try {
     void fetch("/api/events", {
       method: "POST",

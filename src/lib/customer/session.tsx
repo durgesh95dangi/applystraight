@@ -8,6 +8,7 @@ import {
 } from "react";
 import { authClient, friendlyError } from "../auth-client";
 import type { CustomerOnboardingData } from "../../shared/customer";
+import { capture, identifyUser, resetAnalytics } from "../analytics";
 import { CustomerApiError, customerRequest } from "./api";
 
 export type CustomerSessionStatus =
@@ -47,6 +48,23 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
         preferences: payload.preferences,
       });
       setStatus("authenticated");
+      identifyUser(payload.profile.user_id, {
+        role: payload.profile.role,
+        onboarding_next: payload.profile.onboarding_next,
+        roles_saved: payload.preferences?.roles?.length ?? 0,
+      });
+      // One "visit" per browser tab session of a signed-in customer: how
+      // often and when people come back (password, Google or kept session).
+      try {
+        if (!sessionStorage.getItem("applystraight.visit")) {
+          sessionStorage.setItem("applystraight.visit", "1");
+          capture("app_visit", {
+            onboarding_next: payload.profile.onboarding_next,
+          });
+        }
+      } catch {
+        // No storage: skip the visit event.
+      }
     } catch (err) {
       if (err instanceof CustomerApiError) {
         if (err.status === 401) {
@@ -74,6 +92,8 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await authClient.signOut();
+    capture("signed_out");
+    resetAnalytics();
     // Dec 14 review: after signing out, go to the home page, not the sign-in
     // page. A full load, so "/" reaches the homepage gate.
     window.location.assign("/");

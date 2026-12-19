@@ -163,6 +163,11 @@ function PasswordFields({
   );
 }
 
+function LoginPasswordRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/login${search}`} replace />;
+}
+
 function AuthForm({
   mode,
   customerFlow = false,
@@ -531,9 +536,11 @@ function PasswordUpdate({
         return;
       }
       finished = true;
-      // /login is the customer email-code screen and has no password field,
-      // so a new password is always used at the password sign-in page.
-      window.location.replace("/auth/sign-in?updated=1");
+      // Customers sign in at /login (email + password); operators and
+      // admins use the older password page.
+      window.location.replace(
+        customerFlow ? "/login?updated=1" : "/auth/sign-in?updated=1",
+      );
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -830,7 +837,8 @@ export default function App() {
           }
         />
         <Route path="/" element={<RootEntry />} />
-        {/* Customers sign up and sign in with an emailed code (or Google). */}
+        {/* Customers sign up with an emailed code and sign in with their
+            password (or Google). */}
         <Route
           path="/login"
           element={<EmailCodeSignUp key="customer-sign-in" mode="sign-in" />}
@@ -842,12 +850,8 @@ export default function App() {
         <Route path="/verify" element={<VerifyCode />} />
         {/* Optional password, offered after a code sign-in. */}
         <Route path="/set-password" element={<SetPassword />} />
-        <Route
-          path="/login/password"
-          element={
-            <AuthForm key="customer-password" mode="sign-in" customerFlow />
-          }
-        />
+        {/* /login itself is the password sign-in now; old links land there. */}
+        <Route path="/login/password" element={<LoginPasswordRedirect />} />
         <Route
           path="/forgot-password"
           element={

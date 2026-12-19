@@ -12,7 +12,12 @@ import { renderAuthEmail } from "./auth-email.ts";
 import { isAdminPath, requestPath, secureResponse } from "./security.ts";
 import { isPublicSeoPath } from "./customer/seo.ts";
 import { HOME_DOCUMENT_PATH, exploreRedirect, homeGate } from "./home-gate.ts";
-import { webConfiguration, operationalLog } from "./runtime-config.mjs";
+import {
+  environmentValue,
+  webConfiguration,
+  operationalLog,
+} from "./runtime-config.mjs";
+import { billingConfiguration } from "./billing/dodo.ts";
 
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
@@ -102,6 +107,9 @@ export async function startWebRuntime({
         "Cache-Control": "no-store",
       },
     });
+  const billingConfig = billingConfiguration((name) =>
+    environmentValue(env, name),
+  );
   const api = createApi(
     pool,
     config.origin,
@@ -117,8 +125,12 @@ export async function startWebRuntime({
               clientSecret: env.GOOGLE_CLIENT_SECRET,
             }
           : null,
+      // Dodo Payments; test or live is set by DODO_PAYMENTS_MODE alone.
+      billing: { config: billingConfig },
     },
   );
+  if (billingConfig)
+    operationalLog("web", "billing.enabled", { mode: billingConfig.mode });
   let trustedProxy = { expires: 0, addresses: new Set() };
   async function clientAddress(incoming) {
     const remote = (incoming.socket.remoteAddress ?? "127.0.0.1").replace(

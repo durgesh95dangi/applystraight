@@ -179,25 +179,28 @@ export function CustomerHomePage() {
 
   return (
     <CustomerPageContainer className="space-y-8">
-      <PageHeader
-        eyebrow={
-          isAuthenticated ? "Customer Workspace" : "Direct Job Discovery"
-        }
-        title={
-          isAuthenticated
-            ? `Welcome back, ${displayName}`
-            : "Discover jobs directly from company career pages"
-        }
-        description="Verified opportunities synced directly from employer career boards with transparent matching and official apply links."
-        actions={
-          <Button asChild className="min-h-11 gap-2">
-            <Link to="/explore">
-              <Search className="size-4" aria-hidden="true" />
-              Explore jobs
-            </Link>
-          </Button>
-        }
-      />
+      {/* The greeting holds the person's name: hidden from session replays. */}
+      <div data-private={isAuthenticated || undefined}>
+        <PageHeader
+          eyebrow={
+            isAuthenticated ? "Customer Workspace" : "Direct Job Discovery"
+          }
+          title={
+            isAuthenticated
+              ? `Welcome back, ${displayName}`
+              : "Discover jobs directly from company career pages"
+          }
+          description="Verified opportunities synced directly from employer career boards with transparent matching and official apply links."
+          actions={
+            <Button asChild className="min-h-11 gap-2">
+              <Link to="/explore">
+                <Search className="size-4" aria-hidden="true" />
+                Explore jobs
+              </Link>
+            </Button>
+          }
+        />
+      </div>
 
       {/* Quick search entry */}
       <form

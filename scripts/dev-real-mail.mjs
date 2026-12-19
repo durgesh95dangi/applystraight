@@ -44,6 +44,15 @@ export function googleConfig({ cwd = process.cwd() } = {}) {
     : null;
 }
 
+/**
+ * Reads one setting from the environment, else the project's .env. Used for
+ * the DODO_PAYMENTS_* settings (see server/billing/dodo.ts).
+ */
+export function envFileReader({ cwd = process.cwd() } = {}) {
+  const env = readEnvFile(join(cwd, ".env"));
+  return (name) => process.env[name] ?? env[name];
+}
+
 /** Returns the Resend send function and a line for the startup log. */
 export function resendMail({ cwd = process.cwd() } = {}) {
   const env = readEnvFile(join(cwd, ".env"));

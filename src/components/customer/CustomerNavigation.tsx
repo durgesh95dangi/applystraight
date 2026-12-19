@@ -324,12 +324,17 @@ export function CustomerHeader({
                   className="min-h-12 gap-2 px-2.5"
                   aria-label="Account menu"
                 >
-                  <Avatar
-                    name={displayName}
-                    src={session.profile.avatar_url}
-                    size="sm"
-                  />
-                  <span className="hidden max-w-36 truncate text-sm font-medium lg:inline">
+                  <span data-private>
+                    <Avatar
+                      name={displayName}
+                      src={session.profile.avatar_url}
+                      size="sm"
+                    />
+                  </span>
+                  <span
+                    className="hidden max-w-36 truncate text-sm font-medium lg:inline"
+                    data-private
+                  >
                     {displayName}
                   </span>
                   <ChevronDown
@@ -339,7 +344,7 @@ export function CustomerHeader({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel className="space-y-0.5">
+                <DropdownMenuLabel className="space-y-0.5" data-private>
                   <p className="truncate font-medium text-foreground">
                     {displayName}
                   </p>

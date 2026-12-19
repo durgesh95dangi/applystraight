@@ -12,6 +12,8 @@ The default development command creates a persistent private PostgreSQL cluster 
 | DIRECTAPPLY_FINAL_QA_ROOT | Development/QA/operator; never assume production | [scripts/dev.mjs](../scripts/dev.mjs), [scripts/qa-live-worker.mjs](../scripts/qa-live-worker.mjs) |
 | VITE_ADMIN_ENVIRONMENT | Runtime/build setting; inspect consumer defaults | [scripts/dev.mjs](../scripts/dev.mjs) |
 | VITE_LOCAL_INBOX | Development/QA/operator; never assume production | [scripts/dev.mjs](../scripts/dev.mjs), [src/App.tsx](../src/App.tsx) |
+| VITE_POSTHOG_KEY | Public build setting (PostHog project key, shipped to browsers); `.env` locally, `/etc/directapply/build.env` live; blanked in tests/QA | [src/lib/analytics.ts](../src/lib/analytics.ts), [scripts/dev.mjs](../scripts/dev.mjs), [scripts/deploy/release.sh](../scripts/deploy/release.sh); see [Analytics](ANALYTICS-POSTHOG.md) |
+| VITE_POSTHOG_HOST | Public build setting; `https://eu.i.posthog.com` | [src/lib/analytics.ts](../src/lib/analytics.ts) |
 | DIRECTAPPLY_QA_APP_PORT | Development/QA/operator; never assume production | [scripts/dev.mjs](../scripts/dev.mjs) |
 | DIRECTAPPLY_TEST_APP_PORT | Development/QA/operator; never assume production | [scripts/dev.mjs](../scripts/dev.mjs), [scripts/step16-regression.mjs](../scripts/step16-regression.mjs) |
 | DIRECTAPPLY_QA_DB_PORT | Development/QA/operator; never assume production | [scripts/dev.mjs](../scripts/dev.mjs) |

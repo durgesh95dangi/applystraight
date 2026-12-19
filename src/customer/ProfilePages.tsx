@@ -45,6 +45,7 @@ import {
   type ComboboxOption,
 } from "@/components/customer/OnboardingControls";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
+import { PlanCard } from "@/components/customer/PlanCard";
 import { customerRequest } from "@/lib/customer/api";
 import { filterRoles, loadRoleCatalog } from "@/lib/customer/role-catalog";
 import {
@@ -577,7 +578,9 @@ export function ProfilePage() {
           </Link>
         </Button>
         <Avatar name={profileName} src={data.profile.avatar_url} size="lg" />
-        <h1 className="min-w-0 page-title break-words">{profileName}</h1>
+        <h1 className="min-w-0 page-title break-words" data-private>
+          {profileName}
+        </h1>
       </header>
 
       {error && !panel && (
@@ -616,7 +619,9 @@ export function ProfilePage() {
                 <div className="min-w-0">
                   <p className="text-caption">Email</p>
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
-                    <span className="break-all">{data.profile.email}</span>
+                    <span className="break-all" data-private>
+                      {data.profile.email}
+                    </span>
                     <StatusIndicator
                       tone={data.profile.email_verified ? "success" : "warning"}
                       label={
@@ -977,6 +982,8 @@ export function ProfilePage() {
           </SheetFooter>
         </SheetContent>
       </Sheet>
+
+      <PlanCard />
 
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-3">

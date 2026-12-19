@@ -93,20 +93,54 @@ export async function setOnboardingPassword(
   return password;
 }
 
+/** Sends the sign-up code from the page, as the /signup screen would. */
+export async function sendSignUpCode(page: Page, email: string) {
+  const status = await page.evaluate(async (address) => {
+    // The same visitor id the app sends, so funnel events line up.
+    let aid = localStorage.getItem("applystraight.aid");
+    if (!aid) {
+      aid = crypto.randomUUID();
+      localStorage.setItem("applystraight.aid", aid);
+    }
+    const response = await fetch("/api/auth/email-otp/send-verification-otp", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-applystraight-aid": aid,
+      },
+      credentials: "same-origin",
+      body: JSON.stringify({ email: address, type: "sign-in" }),
+    });
+    sessionStorage.setItem(
+      "applystraight.pending-code",
+      JSON.stringify({ email: address, sentAt: Date.now(), next: null }),
+    );
+    return response.status;
+  }, email);
+  expect(status).toBe(200);
+}
+
 /**
  * From the email screen to a signed-in account; returns the code used.
- * /signup asks the onboarding questions first, so by default this uses
- * /login, which also creates an account for a new email; that account then
- * answers the questions after sign-in.
+ * /signup asks the onboarding questions first, so by default this sends
+ * the code directly and opens /verify; the new account then answers the
+ * questions after sign-in. Pass "/signup" to use that screen (after the
+ * questions were answered signed out).
  */
 export async function signUpWithCode(
   page: Page,
   email: string,
-  path = "/login",
+  path?: "/signup",
 ): Promise<string> {
-  await page.goto(path);
-  await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send code" }).click();
+  if (path) {
+    await page.goto(path);
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Send code" }).click();
+  } else {
+    await page.goto("/pricing");
+    await sendSignUpCode(page, email);
+    await page.goto("/verify");
+  }
   await expect(page).toHaveURL(/\/verify/);
   await expect(
     page.getByRole("heading", { name: "Check your email" }),
@@ -144,7 +178,9 @@ export async function completeOnboarding(
   }
   await page.getByRole("button", { name: "Continue" }).click();
   // Signed in with a code: the password comes before the last step.
-  if (!options.signedOut) await setOnboardingPassword(page);
+  const password = options.signedOut
+    ? undefined
+    : await setOnboardingPassword(page);
 
   await expect(page).toHaveURL(/\/onboarding\/preferences/);
   if (options.skipPreferences) {
@@ -159,6 +195,28 @@ export async function completeOnboarding(
   }
   if (options.signedOut) await expect(page).toHaveURL(/\/signup/);
   else await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
+  return password;
+}
+
+/** Signs in at /login (email + password), the standard customer sign-in. */
+export async function signInWithPassword(
+  page: Page,
+  email: string,
+  password: string,
+  path = "/login",
+) {
+  await page.goto(path);
+  await expect(
+    page.getByRole("heading", { name: "Welcome back" }),
+  ).toBeVisible();
+  // The form can re-render once the session check ends; fill until it sticks.
+  await expect(async () => {
+    await page.getByLabel("Email address").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await expect(page.getByLabel("Email address")).toHaveValue(email);
+  }).toPass({ timeout: 10000 });
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 20000 });
 }
 
 export async function noHorizontalOverflow(page: Page) {

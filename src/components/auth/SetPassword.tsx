@@ -10,8 +10,7 @@ import { PasswordInput } from "./PasswordInput";
 /**
  * From Settings, for accounts with no password yet (older email-code
  * accounts; new ones set it during onboarding, PasswordStep). "Not now"
- * goes back to `next`. With a password, the person can also sign in at
- * /login/password instead of waiting for a code.
+ * goes back to `next`. Customers sign in at /login with this password.
  */
 
 const MIN_LENGTH = 12;

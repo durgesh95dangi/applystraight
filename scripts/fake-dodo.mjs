@@ -1,0 +1,57 @@
+// A stand-in for the Dodo Payments test API, used only by automated tests
+// (npm run dev with DIRECTAPPLY_TEST). It answers the three calls the app
+// makes: create checkout, read subscription, open the customer portal.
+// The secret below is not a real Dodo secret; tests sign webhooks with it.
+export const FAKE_DODO_WEBHOOK_SECRET =
+  "whsec_" +
+  Buffer.from("applystraight-test-webhook-secret!").toString("base64");
+
+export function fakeDodo(origin) {
+  const subscriptions = new Map();
+  let next = 1;
+  const config = {
+    mode: "test",
+    apiKey: "dodo_test_fake",
+    webhookSecret: FAKE_DODO_WEBHOOK_SECRET,
+    productId: "pdt_test_premium",
+  };
+  async function fetchFake(input, init = {}) {
+    const url = new URL(String(input));
+    if (url.hostname !== "test.dodopayments.com")
+      return new Response("not found", { status: 404 });
+    if (init.headers?.Authorization !== "Bearer dodo_test_fake")
+      return Response.json({ message: "bad key" }, { status: 401 });
+    if (url.pathname === "/checkouts" && init.method === "POST") {
+      const body = JSON.parse(String(init.body));
+      const id = `sub_fake_${next}`;
+      const customerId = body.customer?.customer_id ?? `cus_fake_${next}`;
+      next += 1;
+      subscriptions.set(id, {
+        subscription_id: id,
+        status: "active",
+        product_id: body.product_cart?.[0]?.product_id,
+        customer: { customer_id: customerId, email: body.customer?.email },
+        metadata: body.metadata,
+        next_billing_date: new Date(Date.now() + 30 * 86400000).toISOString(),
+        cancel_at_next_billing_date: false,
+      });
+      return Response.json({
+        session_id: `cks_${id}`,
+        checkout_url: `${origin}/pricing?fake_checkout=${id}`,
+      });
+    }
+    const sub = url.pathname.match(/^\/subscriptions\/([^/]+)$/);
+    if (sub && (init.method ?? "GET") === "GET") {
+      const found = subscriptions.get(decodeURIComponent(sub[1]));
+      return found
+        ? Response.json(found)
+        : Response.json({ message: "not found" }, { status: 404 });
+    }
+    if (/^\/customers\/[^/]+\/customer-portal\/session$/.test(url.pathname))
+      return Response.json({
+        link: `${origin}/profile?fake_portal=1#plan`,
+      });
+    return new Response("not found", { status: 404 });
+  }
+  return { config, fetch: fetchFake };
+}

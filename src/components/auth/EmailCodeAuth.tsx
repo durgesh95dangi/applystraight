@@ -18,6 +18,8 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { PasswordInput } from "@/components/auth/PasswordInput";
+import { capture } from "@/lib/analytics";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -40,11 +42,11 @@ import {
 import { AuthCard } from "./AuthCard";
 
 /**
- * Email-code sign-up and sign-in. One flow serves new and returning people:
- * enter an email, get a 6-digit code, enter it. A new email becomes an
- * account once its code is entered. During first onboarding an email-code
- * account must also set a password (PasswordStep); /login/password signs in
- * with it.
+ * Customer sign-up and sign-in.
+ * Sign-up: enter an email, get a 6-digit code, enter it; the new account
+ * then must set a password during onboarding (PasswordStep).
+ * Sign-in (/login): a standard email + password form (or Google). An older
+ * account without a password sets one through "Forgot password?".
  * Sign-up comes last: /signup first sends a visitor through the onboarding
  * questions, and their answers are saved to the account once signed in.
  */
@@ -122,8 +124,13 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
   const next = params.get("next");
   const [options, setOptions] = useState<AuthOptions | null>(null);
   const [email, setEmail] = useState(() => readPending()?.email ?? "");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<"email" | "google" | null>(null);
   const [error, setError] = useState("");
+  const notice =
+    params.get("updated") === "1" || params.get("reset") === "1"
+      ? "Your password was updated. Sign in with your new password."
+      : "";
 
   useEffect(() => {
     void fetchAuthOptions().then(setOptions);
@@ -159,12 +166,36 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
     );
   }
 
+  async function signInWithPassword(clean: string) {
+    if (!password) {
+      setError("Enter your password.");
+      return;
+    }
+    setBusy("email");
+    try {
+      const { error } = await authClient.signIn.email({
+        email: clean,
+        password,
+      });
+      if (error) throw error;
+      capture("signed_in", { method: "password" });
+      window.location.replace(await destinationAfterSignIn(next));
+    } catch (err) {
+      setError(friendlyError(err));
+      setBusy(null);
+    }
+  }
+
   async function sendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const clean = email.trim().toLowerCase();
     setError("");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
       setError("Enter a valid email address, like name@example.com.");
+      return;
+    }
+    if (mode === "sign-in") {
+      await signInWithPassword(clean);
       return;
     }
     setBusy("email");
@@ -218,24 +249,11 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
       subtitle={
         mode === "sign-up"
           ? "On big job sites, a new job can take days to show up. By then, lots of people have already applied. We take jobs straight from each company’s own careers page, newest first."
-          : "Enter your email and we’ll send you a 6-digit code. No password to remember."
+          : "Sign in to see your jobs."
       }
       showSubtitle
       footer={
         <div className="auth-links">
-          {mode === "sign-in" && (
-            <p>
-              Have a password?{" "}
-              <Link
-                to={
-                  "/login/password" +
-                  (next ? `?next=${encodeURIComponent(next)}` : "")
-                }
-              >
-                Sign in with password
-              </Link>
-            </p>
-          )}
           <p>
             {mode === "sign-up"
               ? "Already have an account? "
@@ -250,6 +268,7 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
       {params.get("google") === "failed" && !error && (
         <Notice error>Google sign-in didn’t finish. Please try again.</Notice>
       )}
+      {notice && !error && <Notice>{notice}</Notice>}
       {error && <Notice error>{error}</Notice>}
       {options?.google && (
         <>
@@ -285,15 +304,44 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
             aria-invalid={Boolean(error) || undefined}
           />
         </Label>
+        {mode === "sign-in" && (
+          <>
+            <PasswordInput
+              label="Password"
+              name="password"
+              autoComplete="current-password"
+              required
+              maxLength={128}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-invalid={Boolean(error) || undefined}
+            />
+            <Link
+              className="forgot-link"
+              to={
+                "/forgot-password" +
+                (next ? `?next=${encodeURIComponent(next)}` : "")
+              }
+            >
+              Forgot password?
+            </Link>
+          </>
+        )}
         <Button type="submit" disabled={busy !== null}>
-          {busy === "email" ? "Sending code…" : "Send code"}
+          {mode === "sign-in"
+            ? busy === "email"
+              ? "Signing in…"
+              : "Sign in"
+            : busy === "email"
+              ? "Sending code…"
+              : "Send code"}
           <ArrowRight size={17} />
         </Button>
       </form>
       {mode === "sign-up" && (
         <p className="field-hint">
-          We’ll email you a 6-digit code. No password. By continuing, you agree
-          to our{" "}
+          We’ll email you a 6-digit code to confirm your address. By continuing,
+          you agree to our{" "}
           <Link className="text-link" to="/terms">
             Terms
           </Link>{" "}
@@ -495,7 +543,10 @@ export function VerifyCode() {
     >
       <p className="text-center text-sm text-muted-foreground">
         We sent a 6-digit code to{" "}
-        <strong className="font-semibold break-all text-foreground">
+        <strong
+          className="font-semibold break-all text-foreground"
+          data-private
+        >
           {email}
         </strong>
         . It works for {codeMinutes} minutes. Can’t see it? Check your spam

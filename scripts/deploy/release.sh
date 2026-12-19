@@ -55,7 +55,18 @@ install -d -o directapply -g directapply -m 755 "$RELEASE"
 tar -xzf "$TARBALL" -C "$RELEASE"
 chown -R directapply:directapply "$RELEASE"
 install -d -o directapply -g directapply -m 700 "$NPM_CACHE"
+# Public build settings (PostHog project key and host; they end up in the
+# browser bundle, so no secrets here). Only these two names are read.
+BUILD_ENV=()
+if [[ -f /etc/directapply/build.env ]]; then
+  while IFS='=' read -r name value; do
+    case "$name" in
+      VITE_POSTHOG_KEY|VITE_POSTHOG_HOST) BUILD_ENV+=("$name=$value") ;;
+    esac
+  done < /etc/directapply/build.env
+fi
 sudo -u directapply env HOME="$NPM_CACHE" npm_config_cache="$NPM_CACHE" \
+  "${BUILD_ENV[@]}" \
   bash -c "cd '$RELEASE' && npm ci --no-audit --no-fund && npm run build"
 
 echo "== 3/4 Migrations"

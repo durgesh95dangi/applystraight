@@ -82,6 +82,8 @@ Keep stable job identity and first discovery dates; preserve active administrato
 - [27 AI AGENT INSTRUCTIONS](27-AI-AGENT-INSTRUCTIONS.md)
 - [28 CHANGELOG](28-CHANGELOG.md)
 - [29 DOCUMENTATION VALIDATION](29-DOCUMENTATION-VALIDATION.md)
+- [Premium payments (Dodo)](PAYMENTS-DODO.md)
+- [Product analytics (PostHog)](ANALYTICS-POSTHOG.md)
 - [Extraction methods](EXTRACTION-METHODS.md): per-ATS recipe and 24-hour strategy
 - [Job pipeline](JOB-PIPELINE.md): no deletion, new = unseen job ID, listing index, unmatched titles, adaptive schedules
 

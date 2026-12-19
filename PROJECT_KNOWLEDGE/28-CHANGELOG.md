@@ -1,5 +1,24 @@
 # Evidence-based changelog
 
+## 19 December 2026 · Product analytics with PostHog (EU)
+
+- `posthog-js` added; [src/lib/analytics.ts](../src/lib/analytics.ts) starts it when `VITE_POSTHOG_KEY` is set (off in tests/QA and on admin pages). Page views, autocapture, session replay (inputs and `data-private` masked), identify by account id only, reset on sign-out. Events: onboarding funnel (mirrored), `signed_in`, `signed_out`, `app_visit` (once per tab session of a signed-in customer), `job_viewed` and `apply_clicked` (with job title and company), `job_marked_not_relevant`, `job_searched`, `premium_checkout_started`, `premium_started`, `billing_portal_opened`. See [Analytics](ANALYTICS-POSTHOG.md).
+- Live builds read the key from `/etc/directapply/build.env` (`scripts/deploy/release.sh`); `public/_headers` CSP allows PostHog EU.
+- Privacy policy: new "How we learn what to improve" section (PostHog, replays with typed text, name and email hidden, EU storage); account details now mention the hashed password.
+- Verified locally: events reach `eu.i.posthog.com`, the signed-in user is identified by id with no email stored, `/admin` sends nothing; lint passes.
+
+## 19 December 2026 · Standard email + password sign-in
+
+- Durga's rule: every customer sets a password during onboarding, so `/login` is now a standard sign-in: Google, email, password (with the eye), "Forgot password?", "Sign in". The email-code sign-in and the "Sign in with password" link are gone. Sign-up (`/signup`) still confirms the email with a 6-digit code ("Send code"), then the onboarding password step.
+- `/login/password` redirects to `/login` (keeps `?next`). A customer password reset now returns to `/login?updated=1`. Older accounts without a password use "Forgot password?" to set one.
+- Tests: `tests/code-auth.ts` sends the sign-up code directly (as `/signup` does) and has `signInWithPassword`; the customer sign-out test now expects the home page (Dec 14 decision). `customer.spec.ts`, `onboarding.spec.ts`, `billing.spec.ts` all pass on desktop and phone; lint passes.
+
+## 19 December 2026 · Premium payments through Dodo Payments (test mode)
+
+- Premium checkout through Dodo's hosted page: "Go Premium" on `/pricing` and a Plan card on `/profile` (Free/Premium, renewal date, Manage billing). Signed webhooks record the subscription in the new `customer_subscriptions` table (per user and mode). See [Payments](PAYMENTS-DODO.md).
+- Going live is configuration only: `DODO_PAYMENTS_MODE=live` plus the live key, webhook secret and product id. Without the settings, payments stay off and pricing says "coming soon".
+- Dodo test mode: product "ApplyStraight Premium" (`pdt_0NuN6ORSNdVKVQcPwYlxx`, $9/month, SaaS) and a webhook endpoint for `https://applystraight.com/api/billing/dodo/webhook` (all `subscription.*` events and `payment.succeeded`) were created in the dashboard. The API key and webhook secret are not in the repo; Durga adds them to `.env`.
+- Verified: `tests/billing.spec.ts` passes on desktop and phone; lint passes. Local only, not deployed.
 ## 16 December 2026 · Mobile layout, keep-one preferences, password eye, live search
 
 - Mobile: login/sign-up screens keep a 24px side gutter under 540px (`auth-card.css`). Job cards put View job full width under the text on phones (`JobCard.tsx`), "Not relevant" is 44px tall on phones, and the Delete account card wraps instead of squeezing its text (`ProfilePages.tsx`). Checked at 320, 360 and 375px: no sideways scroll on home, profile, companies, pricing, login, sign-up.

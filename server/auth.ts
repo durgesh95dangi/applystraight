@@ -33,6 +33,7 @@ import { IngestionError } from "../src/shared/jobs.ts";
 import { createJobManagementService } from "./jobs/management-service.ts";
 import { NormalizationError } from "../src/shared/normalization.ts";
 import type { AtsFetch } from "./ats/tester.ts";
+import { createBillingService, type BillingOptions } from "./billing/dodo.ts";
 import {
   AccessError,
   createAudit,
@@ -57,6 +58,8 @@ export type AuthMail = {
 /** Optional sign-in providers. Google is on only when both values are set. */
 export type ApiOptions = {
   google?: { clientId: string; clientSecret: string } | null;
+  /** Dodo Payments; off when config is null (see server/billing/dodo.ts). */
+  billing?: BillingOptions;
 };
 export type SendMail = (message: AuthMail) => Promise<void>;
 
@@ -532,6 +535,21 @@ export function createApi(
       return user;
     },
   );
+  const billing = createBillingService(
+    pool,
+    origin,
+    options.billing ?? { config: null },
+    (event, fields) =>
+      console.log(
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          level: "info",
+          service: "web",
+          event,
+          ...fields,
+        }),
+      ),
+  );
   const customerApi = createCustomerService(pool, async (request) => {
     const user = await authorization.requireAuth(request.headers);
     await checkOrigin(request);
@@ -648,6 +666,27 @@ export function createApi(
         "Administrative account operations are disabled. Use the trusted operator procedure.",
         user.id,
       );
+    }
+    if (path === "/api/billing/dodo/webhook") {
+      // Signed by Dodo, not a browser: no session or origin check.
+      if (request.method !== "POST")
+        return Response.json(
+          { error: "Method not allowed" },
+          { status: 405, headers: { Allow: "POST" } },
+        );
+      return billing.webhook(request);
+    }
+    if (path === "/api/billing/status" && request.method === "GET") {
+      // Tells the pricing page whether checkout is open, and in which mode.
+      return Response.json({ enabled: billing.enabled, mode: billing.mode });
+    }
+    if (
+      path === "/api/customer/billing" ||
+      path.startsWith("/api/customer/billing/")
+    ) {
+      const user = await authorization.requireAuth(request.headers);
+      await checkOrigin(request);
+      return billing.customerRoute(request, path, user);
     }
     if (path === "/api/auth-options" && request.method === "GET") {
       // Tells the sign-up screen which sign-in buttons to show.

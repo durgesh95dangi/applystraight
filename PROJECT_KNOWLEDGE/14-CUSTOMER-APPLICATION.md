@@ -12,7 +12,7 @@ CustomerApp.tsx composes CustomerSessionProvider, SavedJobsProvider, public/adap
 | Saved                             | /saved                                       | SavedJobsPage.tsx; lib/customer/saved.tsx | Own saved-jobs list/status/save/delete                                       |
 | Company directory/profile         | /companies and /companies/:slug              | CompaniesPages.tsx                        | Public company directory/profile and filtered jobs                           |
 | Profile/edit/preferences/settings | /profile and subroutes                       | ProfilePages.tsx                          | Own customer profile/preferences/account and auth settings                   |
-| Pricing and legal                 | /pricing, /terms, /privacy, /refund-policy   | LegalPages.tsx                            | Free + Premium $9/month (no checkout yet). Business details are placeholders in `BUSINESS`; not legally reviewed |
+| Pricing and legal                 | /pricing, /terms, /privacy, /refund-policy   | LegalPages.tsx                            | Free + Premium $9/month; checkout through Dodo Payments when configured ([Payments](PAYMENTS-DODO.md)), Plan card on /profile. Business details are placeholders in `BUSINESS`; not legally reviewed |
 
 All paths above use the actual source tree under src/customer except the shared App/auth and lib components. FoundationPages is a facade exporting current concrete screens; its filename does not mean those screens are empty placeholders.
 

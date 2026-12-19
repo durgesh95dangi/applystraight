@@ -2,19 +2,17 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   clearLimits,
   completeOnboarding,
-  enterCode,
-  inboxCodes,
   makeEmail,
   noHorizontalOverflow,
+  signInWithPassword,
   signUpWithCode,
-  skipResendWait,
   testDb,
-  waitForCode,
 } from "./code-auth";
 
-// Customers sign up and sign in with an emailed 6-digit code; there are no
-// customer passwords. See tests/onboarding.spec.ts for the code screen,
-// send limits and funnel events in detail.
+// Customers sign up with an emailed 6-digit code, set a password during
+// onboarding and sign in with email + password at /login. See
+// tests/onboarding.spec.ts for the code screen, send limits and funnel
+// events in detail.
 const db = testDb();
 
 test.beforeEach(async () => {
@@ -24,18 +22,6 @@ test.beforeEach(async () => {
 test.afterAll(async () => {
   await db.end();
 });
-
-/** Signs an existing customer back in with a fresh code. */
-async function signInWithCode(page: Page, email: string) {
-  await skipResendWait(db, email);
-  const before = (await inboxCodes(page.request, email)).length;
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send code" }).click();
-  await expect(page).toHaveURL(/\/verify/);
-  await enterCode(page, await waitForCode(page.request, email, before + 1));
-  await expect(page).not.toHaveURL(/\/verify/, { timeout: 20000 });
-}
 
 function collectErrors(page: Page) {
   const errors: string[] = [];
@@ -114,9 +100,25 @@ test.describe("Customer Step 13 Foundation", () => {
     await expect(
       page.getByRole("heading", { name: "Welcome back" }),
     ).toBeVisible();
-    // No password field anywhere in customer sign-in.
-    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    // Standard sign-in: email and password, no code option.
+    await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send code" })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole("link", { name: "Forgot password?" }),
+    ).toBeVisible();
     expect(errors).toEqual([]);
+    // A wrong password shows an error and stays on /login (the browser logs
+    // the refused request, so errors are checked before this).
+    await page.getByLabel("Email address").fill(makeEmail());
+    await page.getByLabel("Password", { exact: true }).fill("not-the-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page).toHaveURL(/\/login/);
+    // The old password page now lands on /login.
+    await page.goto("/login/password?next=%2Fcompanies");
+    await expect(page).toHaveURL(/\/login\?next=%2Fcompanies$/);
   });
 
   test("code sign-up, onboarding, profile persistence, security isolation and signing back in", async ({
@@ -127,7 +129,7 @@ test.describe("Customer Step 13 Foundation", () => {
     const userEmail = makeEmail();
 
     await signUpWithCode(page, userEmail);
-    await completeOnboarding(page, {
+    const password = await completeOnboarding(page, {
       name: "Alex Designer",
       roleSearch: "Product Designer",
       workMode: "Remote",
@@ -213,7 +215,8 @@ test.describe("Customer Step 13 Foundation", () => {
       await otherContext.close();
     }
 
-    // Sign out from Profile -> Confirm dialog -> redirect to /login
+    // Sign out from Profile -> Confirm dialog -> the home page (Dec 14
+    // review: not the sign-in page).
     await page.goto("/profile");
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page.getByRole("alertdialog")).toBeVisible();
@@ -221,13 +224,13 @@ test.describe("Customer Step 13 Foundation", () => {
       .getByRole("alertdialog")
       .getByRole("button", { name: "Sign out" })
       .click();
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).not.toHaveURL(/\/profile/);
     expect((await page.request.get("/api/customer/profile")).status()).toBe(
       401,
     );
 
-    // Signing back in with a new code goes straight to jobs, same account.
-    await signInWithCode(page, userEmail);
+    // Signing back in with the password goes straight to jobs, same account.
+    await signInWithPassword(page, userEmail, password!);
     await expect(page).toHaveURL(/\/explore$/);
     await page.goto("/profile");
     await expect(

@@ -17,7 +17,9 @@ import { isPublicSeoPath } from "../server/customer/seo.ts";
 import { isAdminPath } from "../server/security.ts";
 import { migrate } from "./migrate.mjs";
 import { openMailbox } from "./local-mail.mjs";
-import { googleConfig, resendMail } from "./dev-real-mail.mjs";
+import { envFileReader, googleConfig, resendMail } from "./dev-real-mail.mjs";
+import { fakeDodo } from "./fake-dodo.mjs";
+import { billingConfiguration } from "../server/billing/dodo.ts";
 import { liveQaFetch } from "./qa-live-fetch.mjs";
 
 const fixturePublishedAt = currentFixturePublication();
@@ -296,7 +298,14 @@ const handle = toNodeHandler(
             return Response.json(body);
           }
         : undefined,
-    { google: usesLocalInbox ? null : googleConfig() },
+    {
+      google: usesLocalInbox ? null : googleConfig(),
+      // Tests use a stand-in Dodo; normal development reads DODO_PAYMENTS_*
+      // from .env (payments stay off when they are not set).
+      billing: test
+        ? fakeDodo(origin)
+        : { config: qa ? null : billingConfiguration(envFileReader()) },
+    },
   ),
 );
 const vite = await createServer({
@@ -307,6 +316,8 @@ const vite = await createServer({
     "import.meta.env.VITE_LOCAL_INBOX": JSON.stringify(
       usesLocalInbox ? `http://127.0.0.1:${mailPort}/` : "",
     ),
+    // Tests and QA never send product analytics (src/lib/analytics.ts).
+    ...(test || qa ? { "import.meta.env.VITE_POSTHOG_KEY": '""' } : {}),
   },
   server: { host: "127.0.0.1", port, strictPort: true },
   // Concurrent isolated apps must not rewrite another process's dependency

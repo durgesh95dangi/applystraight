@@ -29,6 +29,7 @@ import {
 import { useCustomerSession } from "@/lib/customer/session";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { track } from "@/lib/onboarding-analytics";
+import { capture } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import {
   buildSearchQueryString,
@@ -306,6 +307,18 @@ export function ExplorePage() {
       (key) => barOnlyKeys.has(key) || key === "welcome",
     );
   const { filters: urlFilters, paramError } = parsedState;
+  // One event per search the person commits (the box updates the address).
+  const searchedFor = urlFilters.q.trim();
+  // Only a new search counts, not a sign-in status change.
+  const searchSignedInRef = useRef(false);
+  searchSignedInRef.current = status === "authenticated";
+  useEffect(() => {
+    if (searchedFor)
+      capture("job_searched", {
+        query: searchedFor.slice(0, 100),
+        signed_in: searchSignedInRef.current,
+      });
+  }, [searchedFor]);
   // Signed in with a chosen role and no search: "All jobs" also lists only
   // that role (by each job's stored role tag), so no unrelated titles appear.
   const preferredRoleIds = useMemo(

@@ -11,6 +11,8 @@ import {
   noHorizontalOverflow,
   signUpWithCode,
   setOnboardingPassword,
+  sendSignUpCode,
+  signInWithPassword,
   skipResendWait,
   testDb,
   waitForCode,
@@ -456,11 +458,11 @@ test("expired code, too many tries and resend on the code screen", async ({
   // The page clock lets the 60-second resend wait pass without waiting.
   await page.clock.install();
   const email = makeEmail();
-  // The sign-in screen also creates an account for a new email; that account
-  // answers the questions after sign-in.
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send code" }).click();
+  // The code is sent as the sign-up screen would; the new account answers
+  // the questions after sign-in.
+  await page.goto("/pricing");
+  await sendSignUpCode(page, email);
+  await page.goto("/verify");
   await expect(page).toHaveURL(/\/verify$/);
   const first = await waitForCode(page.request, email);
 
@@ -619,13 +621,13 @@ test("every onboarding screen works on a 360px phone, and skip lands on results"
   expect(profile.profile.onboarding_next).toBe("done");
 });
 
-test("returning user signs in with a new code and goes straight to jobs", async ({
+test("returning user signs in with their password and goes straight to jobs", async ({
   page,
   browser,
 }) => {
   const email = makeEmail();
   await signUpWithCode(page, email);
-  await completeOnboarding(page, {
+  const password = await completeOnboarding(page, {
     name: "Return Tester",
     roleSearch: "Software Engineer",
     skipPreferences: true,
@@ -645,14 +647,12 @@ test("returning user signs in with a new code and goes straight to jobs", async 
       skipPreferences: true,
       signedOut: true,
     });
-    await again.goto("/login?next=%2Fcompanies");
-    await expect(
-      again.getByRole("heading", { name: "Welcome back" }),
-    ).toBeVisible();
-    await again.getByLabel("Email address").fill(email.toUpperCase());
-    await again.getByRole("button", { name: "Send code" }).click();
-    await expect(again).toHaveURL(/\/verify\?next=%2Fcompanies$/);
-    await enterCode(again, await waitForCode(again.request, email, 2));
+    await signInWithPassword(
+      again,
+      email.toUpperCase(),
+      password!,
+      "/login?next=%2Fcompanies",
+    );
     // Onboarding is done, so they land on the page they came for.
     await expect(again).toHaveURL(/\/companies$/);
     const kept = await (
@@ -812,28 +812,8 @@ test("first onboarding requires a password, which then signs in", async ({
   expect(saved.profile.onboarding_next).toBe("done");
   expect(saved.preferences.roles).toHaveLength(1);
 
-  // Signed out, the password signs in without a code.
+  // Signed out, /login signs in with the password and goes straight to jobs.
   await page.context().clearCookies();
-  await page.goto("/login");
-  await page.getByRole("link", { name: "Sign in with password" }).click();
-  await expect(page).toHaveURL(/\/login\/password/);
-  // The form can re-render once the session check ends; fill until it sticks.
-  await expect(async () => {
-    await page.getByLabel("Email address").fill(email);
-    await page.getByLabel("Password", { exact: true }).fill(password);
-    await expect(page.getByLabel("Email address")).toHaveValue(email, {
-      timeout: 500,
-    });
-  }).toPass({ timeout: 10000 });
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
-
-  // A later code sign-in goes straight to jobs.
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email);
-  await skipResendWait(db, email);
-  await page.getByRole("button", { name: "Send code" }).click();
-  await enterCode(page, await waitForCode(page.request, email, 2));
+  await signInWithPassword(page, email, password);
   await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
 });

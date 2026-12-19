@@ -1,6 +1,12 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { Link } from "react-router-dom";
+import {
+  startPremiumCheckout,
+  type BillingSummary,
+} from "@/components/customer/PlanCard";
+import { customerRequest } from "@/lib/customer/api";
+import { useCustomerSession } from "@/lib/customer/session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -105,6 +111,122 @@ function FeatureList({ items }: { items: string[] }) {
   );
 }
 
+/**
+ * The Premium card's button: checkout when payments are on and the person
+ * is signed in, sign-up first for visitors, "coming soon" while payments
+ * are off.
+ */
+function PremiumAction() {
+  const { status } = useCustomerSession();
+  const [billing, setBilling] = useState<{
+    enabled: boolean;
+    mode: "test" | "live" | null;
+  } | null>(null);
+  const [plan, setPlan] = useState<"free" | "premium" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void customerRequest<{ enabled: boolean; mode: "test" | "live" | null }>(
+      "/api/billing/status",
+    )
+      .then((res) => {
+        if (active) setBilling(res);
+      })
+      .catch(() => {
+        if (active) setBilling({ enabled: false, mode: null });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (status !== "authenticated" || !billing?.enabled) return;
+    let active = true;
+    void customerRequest<BillingSummary>("/api/customer/billing")
+      .then((res) => {
+        if (active) setPlan(res.plan);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [status, billing?.enabled]);
+
+  const note = (text: string) => (
+    <p className="text-center text-xs text-muted-foreground">{text}</p>
+  );
+
+  let action;
+  if (!billing || status === "loading") {
+    action = (
+      <Button className="min-h-11 w-full" disabled>
+        Go Premium
+      </Button>
+    );
+  } else if (!billing.enabled) {
+    action = (
+      <>
+        <Button asChild className="min-h-11 w-full">
+          <Link to="/signup?next=%2Fexplore">Create a free account</Link>
+        </Button>
+        {note(
+          "Premium checkout is coming soon. You’ll upgrade from your account.",
+        )}
+      </>
+    );
+  } else if (status !== "authenticated") {
+    action = (
+      <>
+        <Button asChild className="min-h-11 w-full">
+          <Link to="/signup?next=%2Fpricing">
+            Create an account to go Premium
+          </Link>
+        </Button>
+        {note("Already have an account? Sign in, then come back here.")}
+      </>
+    );
+  } else if (plan === "premium") {
+    action = (
+      <Button asChild variant="outline" className="min-h-11 w-full">
+        <Link to="/profile#plan">You have Premium · Manage</Link>
+      </Button>
+    );
+  } else {
+    action = (
+      <Button
+        className="min-h-11 w-full"
+        loading={busy}
+        onClick={() => {
+          setBusy(true);
+          setError("");
+          startPremiumCheckout("pricing").catch((err: Error) => {
+            setError(err.message);
+            setBusy(false);
+          });
+        }}
+      >
+        Go Premium
+      </Button>
+    );
+  }
+
+  return (
+    <div className="mt-auto space-y-2">
+      {action}
+      {billing?.mode === "test" &&
+        note("Test mode: no real money is taken. Use a test card.")}
+      {error && (
+        <p role="alert" className="text-center text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function PricingPage() {
   useCustomerDocumentMeta({
     title: "Pricing",
@@ -158,15 +280,7 @@ export function PricingPage() {
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-6">
             <FeatureList items={PREMIUM_FEATURES} />
-            <div className="mt-auto space-y-2">
-              <Button asChild className="min-h-11 w-full">
-                <Link to="/signup?next=%2Fexplore">Create a free account</Link>
-              </Button>
-              <p className="text-center text-xs text-muted-foreground">
-                Premium checkout is coming soon. You’ll upgrade from your
-                account.
-              </p>
-            </div>
+            <PremiumAction />
           </CardContent>
         </Card>
       </div>
@@ -289,7 +403,9 @@ export function PrivacyPage() {
       <Section title="What ApplyStraight stores">
         <p>
           Your account details: your name and email address, confirmed with a
-          one-time code (or your Google sign-in if you use it).
+          one-time code, and your password, stored only in scrambled (hashed)
+          form. If you use Google sign-in, we get your name and email from
+          Google instead.
         </p>
         <p>
           The job preferences you choose, such as role, location, remote work
@@ -302,6 +418,21 @@ export function PrivacyPage() {
         <p>
           Your preferences and profile data are kept per account and are never
           visible to other users.
+        </p>
+      </Section>
+
+      <Section title="How we learn what to improve">
+        <p>
+          We use PostHog, a product analytics service, to see how people use
+          ApplyStraight: which pages they open, what they search for, which jobs
+          they view and where they get stuck. Your account is linked by a random
+          id, never by your name or email.
+        </p>
+        <p>
+          PostHog may also record how you move through our pages, like a screen
+          recording, so we can fix confusing screens. Everything you type into
+          forms, plus your name and email, is hidden from these recordings. The
+          data is stored in the EU.
         </p>
       </Section>
 

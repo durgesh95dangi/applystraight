@@ -56,6 +56,7 @@ import {
   submitJobReport,
   trackJobApplyClick,
 } from "@/lib/customer/discovery";
+import { capture } from "@/lib/analytics";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import {
   jobReportReasonLabels,
@@ -233,6 +234,14 @@ export function JobDetailContent({
       .then((res) => {
         if (controller.signal.aborted) return;
         setDetail(res);
+        capture("job_viewed", {
+          job_id: res.availability === "available" ? res.job.id : null,
+          job_title: res.availability === "available" ? res.job.title : null,
+          company_name:
+            res.availability === "available" ? res.job.company_name : null,
+          available: res.availability === "available",
+          view: embedded ? "panel" : "page",
+        });
         if (!embedded && res.redirect_recommended && res.canonical_slug) {
           navigate(`/jobs/${res.canonical_slug}`, { replace: true });
         }
@@ -796,7 +805,10 @@ export function JobDetailContent({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() =>
-                        void trackJobApplyClick(job.id, "job_detail")
+                        void trackJobApplyClick(job.id, "job_detail", {
+                          job_title: job.title,
+                          company_name: job.company_name,
+                        })
                       }
                       aria-label={`Apply directly on ${job.company_name} official website (opens in a new tab)`}
                     >
@@ -1051,7 +1063,12 @@ export function JobDetailContent({
                 href={applyHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => void trackJobApplyClick(job.id, "job_detail")}
+                onClick={() =>
+                  void trackJobApplyClick(job.id, "job_detail", {
+                    job_title: job.title,
+                    company_name: job.company_name,
+                  })
+                }
                 aria-label={`Apply directly on ${job.company_name} official website (opens in a new tab)`}
               >
                 <span>Apply directly</span>
