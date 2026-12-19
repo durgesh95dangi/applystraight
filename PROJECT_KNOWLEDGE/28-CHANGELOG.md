@@ -1,5 +1,9 @@
 # Evidence-based changelog
 
+## 19 December 2026 · Legal pages name Dodo Payments as Merchant of Record
+
+- Paddle declined ApplyStraight, so Premium payments stay with Dodo Payments. The Privacy Policy "Payments" paragraph (which named Paddle earlier the same day), the Terms "Free and Premium plans" payment paragraph and the Refund Policy refund sentence now name Dodo Payments as Merchant of Record. These three pages show "Last updated 19 December 2026"; Pricing keeps 13 December 2026. No other site change.
+
 ## 19 December 2026 · Privacy page: payments through Paddle
 
 - Payments are moving from Dodo Payments to Paddle (Paddle reviews `/privacy`). The privacy page's "Payments" paragraph now names Paddle.com as online reseller and Merchant of Record; its "Last updated" is 19 December 2026 (`LastUpdated` takes an optional `date`; Terms, Refund policy and Pricing keep 13 December 2026). Nothing else on the site changed; the Dodo integration code is untouched.

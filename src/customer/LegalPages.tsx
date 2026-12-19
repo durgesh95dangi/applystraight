@@ -367,9 +367,9 @@ export function RefundPolicyPage() {
           you tell us.
         </p>
         <p>
-          Refunds go back to the original payment method through our payment
-          partner. Depending on your bank, they usually show within 5 to 10
-          business days.
+          Refunds are issued through Dodo Payments, our Merchant of Record, to
+          the original payment method. Depending on your bank, they usually show
+          within 5 to 10 business days.
         </p>
       </Section>
 
@@ -380,7 +380,7 @@ export function RefundPolicyPage() {
         </p>
       </Section>
 
-      <LastUpdated />
+      <LastUpdated date="19 December 2026" />
     </CustomerPageContainer>
   );
 }
@@ -438,13 +438,12 @@ export function PrivacyPage() {
 
       <Section title="Payments">
         <p>
-          If you subscribe to Premium, your order is processed by Paddle.com,
-          our online reseller and Merchant of Record. Paddle handles payment,
-          billing, taxes and invoices on its secure hosted checkout, and its own
-          privacy policy covers the payment details you give it. We do not see
-          or store your full card details. We keep only what we need to know
-          your subscription status, such as plan, renewal date and payment
-          status.
+          If you subscribe to Premium, your order is processed by Dodo Payments,
+          our Merchant of Record. Dodo Payments handles payment, billing, taxes
+          and invoices on its secure hosted checkout, and its own privacy policy
+          covers the payment details you give it. We do not see or store your
+          full card details. We keep only what we need to know your subscription
+          status, such as plan, renewal date and payment status.
         </p>
       </Section>
 
@@ -537,7 +536,9 @@ export function TermsPage() {
           matching. There is no annual plan.
         </p>
         <p>
-          Premium is paid through our payment partner’s hosted checkout, unlocks
+          Premium is sold and paid through Dodo Payments, our Merchant of
+          Record, on its secure hosted checkout. Dodo Payments processes the
+          payment and handles billing and any applicable taxes. Premium unlocks
           right away and renews automatically each month until you cancel. You
           can cancel anytime from your account. Premium stays active until the
           end of the paid month. Refunds follow our{" "}
@@ -582,7 +583,7 @@ export function TermsPage() {
         </p>
       </Section>
 
-      <LastUpdated />
+      <LastUpdated date="19 December 2026" />
     </CustomerPageContainer>
   );
 }
