@@ -1,5 +1,10 @@
 # Evidence-based changelog
 
+## 21 December 2026 · Released ee90785 to applystraight.com
+
+- Pushed `ee90785` (Explore filters, job cards, job details, header, Dodo-ready policies, plus the earlier onboarding/paywall/trial work) to `origin/main`, after `npm run lint`, `npm run build` and `tests/customer.spec.ts`, `billing.spec.ts`, `onboarding.spec.ts` (all passing; the boxed account button was raised from 40px to 44px to meet the tap-target check).
+- First deploy attempt failed: the server disk was full. 13 old release folders were deleted on Durga's approval (details in [Deployment](21-DEPLOYMENT-INFRASTRUCTURE.md)). Second attempt: backup `directapply-20261220192322-ee90785c3d4f.dump` (515 MB), build finished on the server after the SSH session dropped, `current` → `20261220192322-ee90785c3d4f`, web and sync services active, home, `/refund-policy`, `/api/auth/ok` and `/api/jobs` return 200, landing footer shows hello@applystraight.com. Tagged `release-20261220192322-ee90785c3d4f`.
+
 ## 21 December 2026 · Policies checked against Dodo Payments' website review
 
 - Durga asked whether the refund, terms and privacy pages have everything Dodo asks for. Checked against Dodo's "Preparing Your Website" list (what you sell, pricing with interval, Terms, Privacy, Refund and Cancellation Policy, contact route, links on every page, HTTPS). Gaps found and fixed in `src/customer/LegalPages.tsx`, `src/components/customer/CustomerNavigation.tsx`, `marketing-site/index.html` and `styles.css`:
