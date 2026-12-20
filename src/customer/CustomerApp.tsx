@@ -27,9 +27,11 @@ import {
   RoleStep,
 } from "./OnboardingFlow";
 import { JobDetailsOverlay } from "./JobDetailsOverlay";
+import { WelcomePage } from "./WelcomePage";
 import {
   draftNextStep,
   readOnboardingDraft,
+  WELCOME_PATH,
 } from "@/lib/customer/onboarding-draft";
 import {
   onboardingPaths,
@@ -239,6 +241,14 @@ export default function CustomerApp() {
               }
             />
           ))}
+          <Route
+            path={WELCOME_PATH}
+            element={
+              <ProtectedCustomer hideNavigation>
+                <WelcomePage />
+              </ProtectedCustomer>
+            }
+          />
           <Route path="/home" element={<JobsRedirect />} />
           <Route
             path="/profile"

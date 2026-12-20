@@ -163,8 +163,11 @@ export function MultiSelectField({
   searchable = false,
   searchPlaceholder = "Filter options…",
   closeOnSelect = false,
+  label,
   "aria-label": ariaLabel,
 }: {
+  /** Optional name shown before the value in the button, e.g. "Location Anywhere". */
+  label?: string;
   allLabel?: string;
   summaryLabel?: (count: number) => string;
   options: MultiSelectOption[];
@@ -222,6 +225,9 @@ export function MultiSelectField({
           chevronRotated={open}
           className={cn("min-w-36", className)}
         >
+          {label && (
+            <span className="shrink-0 text-muted-foreground">{label}</span>
+          )}
           <span className="truncate">{selectedLabel}</span>
         </SelectFieldButton>
       </PopoverTrigger>
@@ -247,7 +253,7 @@ export function MultiSelectField({
               />
             </div>
           )}
-          <div className="max-h-64 space-y-0.5 overflow-y-auto">
+          <div className="max-h-64 space-y-0.5 overflow-x-hidden overflow-y-auto">
             {onClear && (
               <>
                 <Label className="flex min-h-9 cursor-pointer flex-row items-center gap-2 rounded-md px-2 py-1.5 text-sm font-normal text-popover-foreground transition-colors hover:bg-accent hover:text-accent-foreground">

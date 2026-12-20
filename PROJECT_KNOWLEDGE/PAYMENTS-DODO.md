@@ -15,6 +15,23 @@ Premium ($9/month) is sold through Dodo Payments' hosted checkout. Code: `server
 - Only the mode set and the other three missing (a copied `.env.example`) = payments off. Some but not all of the three = the server refuses to start, so a half setup never reaches customers.
 - Payments off: the pricing page shows "Premium checkout is coming soon" and the profile has no Plan card.
 
+## Dodo website review (checked 21 Dec 2026)
+
+Dodo reviews every domain against its live site before it can take payments ([Account Verification → Preparing Your Website](https://docs.dodopayments.com/miscellaneous/verification-process#preparing-your-website)). A signed-out visitor must find each of these, and the brand name, product and price must match what is entered in Dodo:
+
+| Dodo asks for | Where it is |
+| --- | --- |
+| What you sell | `/terms` "The service", `/pricing`, landing page |
+| Pricing with billing interval | `/pricing`: $9 USD per month, billed monthly, 14-day free trial, no card |
+| Terms of Service | `/terms` |
+| Privacy Policy | `/privacy` (incl. cookies and data retention) |
+| Refund and Cancellation Policy | `/refund-policy`: cancel steps (Profile → Your plan → Manage billing → Dodo portal) and refunds |
+| Contact route | **hello@applystraight.com** (`BUSINESS.contactEmail` in `src/customer/LegalPages.tsx`): app footer, landing footer "Contact" column, and a "Contact us" section on each policy page |
+| Links on every page | App footer (`CustomerFooter` in `CustomerNavigation.tsx`) and landing page footer (`marketing-site/index.html`) |
+| HTTPS | Live server; not checkable locally |
+
+hello@applystraight.com must be a monitored inbox before review.
+
 ## Going live (no code change)
 
 1. In Dodo, switch to **Live mode** (after the account is approved). Create the product "ApplyStraight Premium": Subscription, $9 USD every 1 month, tax category SaaS, tax not included.
@@ -28,7 +45,9 @@ Test-mode subscriptions are stored with `mode='test'` and never count as Premium
 ## How it works
 
 - `GET /api/billing/status` (public): `{enabled, mode}` for the pricing page.
-- `GET /api/customer/billing`: plan (`free`/`premium`), status, renewal date, `can_manage`.
+- `GET /api/customer/billing`: plan (`free`/`premium`), status, renewal date, `can_manage`, plus `trial_days` (14) and `trial_ends_at` (sign-up time + 14 days while it is in the future and the account is not Premium; otherwise null; only while payments are on).
+- **What Premium unlocks on the server:** company and apply link in every job API response (`server/customer/premium-access.ts`; see [Customer application](14-CUSTOMER-APPLICATION.md)).
+- **Free trial (Durga, 19 Dec 2026):** every new account gets Premium access for 14 days from sign-up (`directapply_auth."user"."createdAt"`), with no card and nothing charged at the end. It is not a Dodo trial; Dodo is only used when the person chooses Premium. `FREE_TRIAL_DAYS` in `server/billing/dodo.ts` and `src/customer/LegalPages.tsx`. Accounts created more than 14 days before payments are switched on get no trial.
 - `POST /api/customer/billing/checkout`: creates a Dodo checkout session (`POST /checkouts`) with `metadata.user_id` and `metadata.mode`; returns `checkout_url`. Return URL `/profile?billing=done#plan` (the Plan card re-checks for ~30 s while the webhook arrives). 409 if already Premium.
 - `POST /api/customer/billing/portal`: Dodo customer portal link (cancel, change card, invoices).
 - `POST /api/billing/dodo/webhook`: Standard Webhooks signature (HMAC-SHA256 over `id.timestamp.body`, 5-minute tolerance), each `webhook-id` handled once (`billing_webhook_events`). For subscription events and `payment.succeeded` it reads the subscription from Dodo (`GET /subscriptions/{id}`) and stores it in `customer_subscriptions` (one row per user and mode; an older event never overwrites a newer one). If Dodo can't be read, it answers 502 and Dodo retries.

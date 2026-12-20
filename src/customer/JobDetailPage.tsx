@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Flag,
   Globe,
+  Lock,
   MapPin,
   Share2,
 } from "lucide-react";
@@ -46,6 +47,9 @@ import {
   safeExternalUrl,
 } from "@/components/customer/Formatting";
 import { JobCard } from "@/components/customer/JobCard";
+import { UnlockApplyButton } from "@/components/customer/PremiumUnlock";
+import { usePremiumLock } from "@/lib/customer/plan";
+import { useOptionalCustomerSession } from "@/lib/customer/session";
 import {
   CustomerPageContainer,
   SectionHeader,
@@ -204,6 +208,10 @@ export function JobDetailContent({
 }) {
   const embedded = !!onBack;
   const navigate = useNavigate();
+  // Free customers while Premium checkout is on: "Unlock to apply" instead
+  // of the company's apply link (lib/customer/plan.ts).
+  const lock = usePremiumLock();
+  const guest = useOptionalCustomerSession()?.status !== "authenticated";
 
   const [detail, setDetail] = useState<CustomerJobDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -269,6 +277,14 @@ export function JobDetailContent({
 
   const activeJob = detail?.availability === "available" ? detail.job : null;
   const closedJob = detail?.availability === "closed" ? detail.job : null;
+  // The server leaves out the company and apply link for guests and Free
+  // accounts after the trial (company_name is empty then).
+  const applyLocked =
+    lock !== "open" || (activeJob !== null && !activeJob.company_name);
+  // Guests sign up (14 days free) instead of going to checkout.
+  const unlockHref = guest
+    ? `/signup?next=${encodeURIComponent(`/jobs/${slug}`)}`
+    : "/pricing";
   const origin =
     typeof window !== "undefined"
       ? window.location.origin
@@ -277,7 +293,9 @@ export function JobDetailContent({
   useCustomerDocumentMeta({
     enabled: !embedded,
     title: activeJob
-      ? `${activeJob.title} at ${activeJob.company_name}`
+      ? applyLocked
+        ? activeJob.title
+        : `${activeJob.title} at ${activeJob.company_name}`
       : closedJob
         ? "Job no longer available"
         : notFound
@@ -454,28 +472,30 @@ export function JobDetailContent({
               )}
             </div>
 
-            <Link
-              to={`/companies/${closed.company_slug}`}
-              className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50"
-            >
-              <Avatar
-                name={closed.company_name}
-                src={closed.company_logo_url}
-                size="default"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-foreground">
-                  {closed.company_name}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  View company profile
-                </p>
-              </div>
-              <ChevronRight
-                className="size-4 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </Link>
+            {closed.company_name && (
+              <Link
+                to={`/companies/${closed.company_slug}`}
+                className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50"
+              >
+                <Avatar
+                  name={closed.company_name}
+                  src={closed.company_logo_url}
+                  size="default"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-foreground">
+                    {closed.company_name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    View company profile
+                  </p>
+                </div>
+                <ChevronRight
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </Link>
+            )}
 
             <div className="space-y-2">
               <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
@@ -505,14 +525,21 @@ export function JobDetailContent({
               <AlertTitle>This position is closed</AlertTitle>
               <AlertDescription>
                 This role is no longer accepting applications through
-                ApplyStraight. Explore other verified openings at{" "}
-                <Link
-                  to={`/companies/${closed.company_slug}`}
-                  className="font-medium text-primary underline"
-                >
-                  {closed.company_name}
-                </Link>{" "}
-                or browse open opportunities below.
+                ApplyStraight.{" "}
+                {closed.company_name ? (
+                  <>
+                    Explore other verified openings at{" "}
+                    <Link
+                      to={`/companies/${closed.company_slug}`}
+                      className="font-medium text-primary underline"
+                    >
+                      {closed.company_name}
+                    </Link>{" "}
+                    or browse open opportunities below.
+                  </>
+                ) : (
+                  "Browse open opportunities below."
+                )}
               </AlertDescription>
             </Alert>
 
@@ -520,11 +547,13 @@ export function JobDetailContent({
               <Button type="button" disabled className="min-h-11">
                 Applications closed
               </Button>
-              <Button asChild variant="outline" className="min-h-11">
-                <Link to={`/companies/${closed.company_slug}`}>
-                  View company jobs
-                </Link>
-              </Button>
+              {closed.company_name && (
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link to={`/companies/${closed.company_slug}`}>
+                    View company jobs
+                  </Link>
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -550,8 +579,13 @@ export function JobDetailContent({
 
   const job = detail.job;
   const applyHref = safeExternalUrl(job.apply_url);
-  const companyWebsite = safeExternalUrl(job.company_website_url);
-  const companyCareers = safeExternalUrl(job.company_careers_url);
+  // Locked: no links to the company's site either (they lead to the job).
+  const companyWebsite = applyLocked
+    ? null
+    : safeExternalUrl(job.company_website_url);
+  const companyCareers = applyLocked
+    ? null
+    : safeExternalUrl(job.company_careers_url);
   const locationHeadline = formatJobLocationHeadline(job);
   const employmentLabel = formatEnumLabel(job.employment_type);
   const contractLabel = formatEnumLabel(job.contract_type);
@@ -574,11 +608,30 @@ export function JobDetailContent({
     .filter(Boolean)
     .join(", ");
 
+  // Secondary action that sits next to Apply (sidebar and phone bar).
+  const shareButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="lg"
+      className="h-12 min-h-12 shrink-0 gap-2"
+      onClick={() => void handleShare(job.slug, job.title, job.company_name)}
+      aria-label={`Share ${job.title}`}
+    >
+      {shareMessage ? (
+        <Check className="size-4 text-primary" aria-hidden="true" />
+      ) : (
+        <Share2 className="size-4" aria-hidden="true" />
+      )}
+      <span>{shareMessage ? "Link copied" : "Share job"}</span>
+    </Button>
+  );
+
   return (
     <CustomerPageContainer className="space-y-6">
-      {/* Top action bar: Back + Share */}
-      <div className="flex items-center gap-2">
-        {!embedded && (
+      {/* Top action bar: Back (Share sits next to Apply) */}
+      {!embedded && (
+        <div className="flex items-center gap-2">
           <Button
             type="button"
             variant="ghost"
@@ -588,27 +641,8 @@ export function JobDetailContent({
             <ArrowLeft className="size-4" aria-hidden="true" />
             <span>Back</span>
           </Button>
-        )}
-
-        <Button
-          type="button"
-          variant="outline"
-          className="ml-auto h-12 min-h-12 gap-2"
-          onClick={() =>
-            void handleShare(job.slug, job.title, job.company_name)
-          }
-          aria-label={`Share ${job.title}`}
-        >
-          {shareMessage ? (
-            <Check className="size-4 text-primary" aria-hidden="true" />
-          ) : (
-            <Share2 className="size-4" aria-hidden="true" />
-          )}
-          <span className="hidden sm:inline">
-            {shareMessage ? "Link copied" : "Share job"}
-          </span>
-        </Button>
-      </div>
+        </div>
+      )}
 
       {shareMessage && (
         <Alert role="status" className="py-2.5">
@@ -648,28 +682,54 @@ export function JobDetailContent({
           {/* Job Header Card */}
           <Card>
             <CardContent className="space-y-5 p-5 sm:p-6">
-              <Link
-                to={`/companies/${job.company_slug}`}
-                className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-              >
-                <Avatar
-                  name={job.company_name}
-                  src={job.company_logo_url}
-                  size="default"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-foreground">
-                    {job.company_name}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    View company profile
-                  </p>
-                </div>
-                <ChevronRight
-                  className="size-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </Link>
+              {applyLocked ? (
+                <Link
+                  to={unlockHref}
+                  className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted">
+                    <Lock
+                      className="size-4 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-foreground">
+                      Company hidden
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Premium shows the company and the apply link.
+                    </p>
+                  </div>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </Link>
+              ) : (
+                <Link
+                  to={`/companies/${job.company_slug}`}
+                  className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  <Avatar
+                    name={job.company_name}
+                    src={job.company_logo_url}
+                    size="default"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-foreground">
+                      {job.company_name}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      View company profile
+                    </p>
+                  </div>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </Link>
+              )}
 
               <div className="space-y-3">
                 <h1 className="text-2xl leading-tight font-semibold tracking-tight text-foreground sm:text-3xl">
@@ -793,50 +853,50 @@ export function JobDetailContent({
         >
           <Card className={cn("hidden", !embedded && "lg:block")}>
             <CardContent className="space-y-4 p-5">
-              {applyHref ? (
+              {applyLocked ? (
+                <div className="flex items-center gap-2">
+                  {shareButton}
+                  <div className="min-w-0 flex-1">
+                    <UnlockApplyButton
+                      signupHref={guest ? unlockHref : undefined}
+                    />
+                  </div>
+                </div>
+              ) : applyHref ? (
                 <div className="space-y-2 text-center">
-                  <Button
-                    asChild
-                    size="lg"
-                    className="h-12 min-h-12 w-full gap-2 text-base"
-                  >
-                    <a
-                      href={applyHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() =>
-                        void trackJobApplyClick(job.id, "job_detail", {
-                          job_title: job.title,
-                          company_name: job.company_name,
-                        })
-                      }
-                      aria-label={`Apply directly on ${job.company_name} official website (opens in a new tab)`}
+                  <div className="flex items-center gap-2">
+                    {shareButton}
+                    <Button
+                      asChild
+                      size="lg"
+                      className="h-12 min-h-12 min-w-0 flex-1 gap-2 text-base"
                     >
-                      <span>Apply directly</span>
-                      <ArrowUpRight className="size-4" aria-hidden="true" />
-                    </a>
-                  </Button>
-                  <p className="text-xs text-muted-foreground">
-                    Continue on {job.company_name}&apos;s official website
-                  </p>
+                      <a
+                        href={applyHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          void trackJobApplyClick(job.id, "job_detail", {
+                            job_title: job.title,
+                            company_name: job.company_name,
+                          })
+                        }
+                        aria-label={`Apply directly on ${job.company_name} official website (opens in a new tab)`}
+                      >
+                        <span>Apply directly</span>
+                        <ArrowUpRight className="size-4" aria-hidden="true" />
+                      </a>
+                    </Button>
+                  </div>
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  Official application URL is currently unavailable.
-                </p>
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Official application URL is currently unavailable.
+                  </p>
+                  {shareButton}
+                </div>
               )}
-
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  void handleShare(job.slug, job.title, job.company_name)
-                }
-                className="min-h-11 w-full gap-1.5"
-              >
-                <Share2 className="size-4" aria-hidden="true" />
-                <span>Share</span>
-              </Button>
             </CardContent>
           </Card>
 
@@ -914,90 +974,96 @@ export function JobDetailContent({
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader divided className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Building2
-                  className="size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                About {job.company_name}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 pt-4 text-sm">
-              {job.company_description && (
-                <p className="line-clamp-4 text-muted-foreground">
-                  {job.company_description}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-1.5">
-                {job.company_industry && (
-                  <Badge variant="outline">{job.company_industry}</Badge>
+          {!applyLocked && (
+            <Card>
+              <CardHeader divided className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Building2
+                    className="size-4 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  About {job.company_name}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 pt-4 text-sm">
+                {job.company_description && (
+                  <p className="line-clamp-4 text-muted-foreground">
+                    {job.company_description}
+                  </p>
                 )}
-                {job.company_size && (
-                  <Badge variant="outline">{job.company_size} employees</Badge>
-                )}
-                {companyHq && <Badge variant="outline">HQ: {companyHq}</Badge>}
-              </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {job.company_industry && (
+                    <Badge variant="outline">{job.company_industry}</Badge>
+                  )}
+                  {job.company_size && (
+                    <Badge variant="outline">
+                      {job.company_size} employees
+                    </Badge>
+                  )}
+                  {companyHq && (
+                    <Badge variant="outline">HQ: {companyHq}</Badge>
+                  )}
+                </div>
 
-              <div className="flex flex-col gap-2 pt-1">
-                <Button
-                  asChild
-                  variant="outline"
-                  className="min-h-11 w-full justify-between"
-                >
-                  <Link to={`/companies/${job.company_slug}`}>
-                    <span>View company profile</span>
-                    <ChevronRight className="size-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-                {detail.company_open_job_count > 1 && (
+                <div className="flex flex-col gap-2 pt-1">
                   <Button
                     asChild
-                    variant="ghost"
-                    className="min-h-10 w-full justify-between"
+                    variant="outline"
+                    className="min-h-11 w-full justify-between"
                   >
-                    <Link to={`/companies/${job.company_slug}#jobs`}>
-                      <span>
-                        View all {detail.company_open_job_count} open roles
-                      </span>
+                    <Link to={`/companies/${job.company_slug}`}>
+                      <span>View company profile</span>
                       <ChevronRight className="size-4" aria-hidden="true" />
                     </Link>
                   </Button>
-                )}
-                <div className="flex flex-wrap gap-3 pt-1 text-xs">
-                  {companyWebsite && (
-                    <a
-                      href={companyWebsite}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
+                  {detail.company_open_job_count > 1 && (
+                    <Button
+                      asChild
+                      variant="ghost"
+                      className="min-h-10 w-full justify-between"
                     >
-                      <Globe className="size-3.5" aria-hidden="true" />
-                      Company website
-                      <ExternalLink className="size-3" aria-hidden="true" />
-                    </a>
+                      <Link to={`/companies/${job.company_slug}#jobs`}>
+                        <span>
+                          View all {detail.company_open_job_count} open roles
+                        </span>
+                        <ChevronRight className="size-4" aria-hidden="true" />
+                      </Link>
+                    </Button>
                   )}
-                  {companyCareers && (
-                    <a
-                      href={companyCareers}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
-                    >
-                      Official career page
-                      <ExternalLink className="size-3" aria-hidden="true" />
-                    </a>
-                  )}
+                  <div className="flex flex-wrap gap-3 pt-1 text-xs">
+                    {companyWebsite && (
+                      <a
+                        href={companyWebsite}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                      >
+                        <Globe className="size-3.5" aria-hidden="true" />
+                        Company website
+                        <ExternalLink className="size-3" aria-hidden="true" />
+                      </a>
+                    )}
+                    {companyCareers && (
+                      <a
+                        href={companyCareers}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                      >
+                        Official career page
+                        <ExternalLink className="size-3" aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          )}
         </aside>
       </div>
 
       {/* More jobs from the same company */}
-      {detail.more_company_jobs.length > 0 && (
+      {!applyLocked && detail.more_company_jobs.length > 0 && (
         <section
           aria-label={`More jobs from ${job.company_name}`}
           className="space-y-4 border-t border-border pt-6"
@@ -1043,44 +1109,57 @@ export function JobDetailContent({
         </section>
       )}
 
-      {/* Sticky Mobile Apply Action Bar */}
-      {applyHref && (
-        <div
-          className={cn(
-            "bottom-0 border-t border-border bg-card px-4 py-3",
-            embedded ? "sticky" : "fixed inset-x-0 z-dropdown lg:hidden",
-          )}
-          role="region"
-          aria-label="Apply action bar"
-        >
-          <div className="mx-auto max-w-lg space-y-1 text-center">
-            <Button
-              asChild
-              size="lg"
-              className="h-12 min-h-12 w-full gap-2 rounded-xl text-base"
-            >
-              <a
-                href={applyHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  void trackJobApplyClick(job.id, "job_detail", {
-                    job_title: job.title,
-                    company_name: job.company_name,
-                  })
-                }
-                aria-label={`Apply directly on ${job.company_name} official website (opens in a new tab)`}
-              >
-                <span>Apply directly</span>
-                <ArrowUpRight className="size-4" aria-hidden="true" />
-              </a>
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              Continue on the company&apos;s website
-            </p>
+      {/* Sticky Mobile Apply Action Bar: Apply + Share (locked: no apply link is sent) */}
+      <div
+        className={cn(
+          "bottom-0 border-t border-border bg-card px-4 py-3",
+          embedded ? "sticky" : "fixed inset-x-0 z-dropdown lg:hidden",
+        )}
+        role="region"
+        aria-label="Apply action bar"
+      >
+        {/* Share on the left edge, Apply on the right edge, space between. */}
+        {applyLocked ? (
+          <div className="flex items-center justify-between gap-4">
+            {shareButton}
+            <div className="min-w-0">
+              <UnlockApplyButton
+                className="rounded-xl"
+                signupHref={guest ? unlockHref : undefined}
+              />
+            </div>
           </div>
-        </div>
-      )}
+        ) : !applyHref ? (
+          <div className="flex">{shareButton}</div>
+        ) : (
+          <div className="flex items-start justify-between gap-4">
+            {shareButton}
+            <div className="flex min-w-0 flex-col items-center gap-1">
+              <Button
+                asChild
+                size="lg"
+                className="h-12 min-h-12 gap-2 rounded-xl px-6 text-base"
+              >
+                <a
+                  href={applyHref ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    void trackJobApplyClick(job.id, "job_detail", {
+                      job_title: job.title,
+                      company_name: job.company_name,
+                    })
+                  }
+                  aria-label={`Apply directly on ${job.company_name} official website (opens in a new tab)`}
+                >
+                  <span>Apply directly</span>
+                  <ArrowUpRight className="size-4" aria-hidden="true" />
+                </a>
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Report Incorrect / Expired Job Dialog */}
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>

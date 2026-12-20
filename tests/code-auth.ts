@@ -151,22 +151,24 @@ export async function signUpWithCode(
   return code;
 }
 
-/** Name, role (first popular chip or a search) and preferences. */
+/**
+ * Role (first popular chip or a search), then work style, then location for
+ * Office and Hybrid (first popular place). Signed-in people end on /welcome
+ * and continue to /explore with "Not now". The name screen is no longer part
+ * of onboarding; `name` is kept so older callers still compile.
+ */
 export async function completeOnboarding(
   page: Page,
   options: {
-    name: string;
+    name?: string;
     roleSearch?: string;
     workMode?: "Remote" | "Hybrid" | "Office";
+    /** No skip any more: picks Remote, which asks nothing further. */
     skipPreferences?: boolean;
     /** Signed-out visitor: the questions end on the email screen. */
     signedOut?: boolean;
   },
 ) {
-  await expect(page).toHaveURL(/\/onboarding\/name/);
-  await page.getByLabel("Name").fill(options.name);
-  await page.getByRole("button", { name: "Continue" }).click();
-
   await expect(page).toHaveURL(/\/onboarding\/role/);
   if (options.roleSearch) {
     await page.getByLabel("Search roles").fill(options.roleSearch);
@@ -183,19 +185,43 @@ export async function completeOnboarding(
     : await setOnboardingPassword(page);
 
   await expect(page).toHaveURL(/\/onboarding\/preferences/);
-  if (options.skipPreferences) {
-    await page.getByRole("button", { name: "Skip for now" }).click();
-  } else {
-    if (options.workMode)
-      await page
-        .getByRole("group", { name: "Remote or office" })
-        .getByRole("button", { name: options.workMode })
-        .click();
-    await page.getByRole("button", { name: "Show my jobs" }).click();
+  await chooseWorkStyle(
+    page,
+    options.skipPreferences ? "Remote" : (options.workMode ?? "Remote"),
+  );
+  if (options.signedOut) {
+    await expect(page).toHaveURL(/\/signup/);
+    return password;
   }
-  if (options.signedOut) await expect(page).toHaveURL(/\/signup/);
-  else await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
+  await expect(page).toHaveURL(/\/welcome/, { timeout: 20000 });
+  await leaveWelcome(page);
   return password;
+}
+
+/** Office, Hybrid or Remote; Office and Hybrid then pick the first popular place. */
+export async function chooseWorkStyle(
+  page: Page,
+  mode: "Remote" | "Hybrid" | "Office",
+) {
+  await page.getByRole("radio", { name: new RegExp(`^${mode}`) }).click();
+  if (mode === "Remote") return;
+  await expect(
+    page.getByRole("heading", { name: "Where do you want to work?" }),
+  ).toBeVisible();
+  await page
+    .getByRole("group", { name: "Location" })
+    .getByRole("button")
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Show my jobs" }).click();
+}
+
+/** From /welcome (jobs this week and Premium) to the job list. */
+export async function leaveWelcome(page: Page) {
+  await page
+    .getByRole("link", { name: /Not now, show me my jobs|See all my jobs/ })
+    .click();
+  await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
 }
 
 /** Signs in at /login (email + password), the standard customer sign-in. */

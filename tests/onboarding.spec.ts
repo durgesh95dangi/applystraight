@@ -2,11 +2,13 @@ import { testMailOrigin, testOrigin } from "./qa-env";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import {
+  chooseWorkStyle,
   clearLimits,
   codeBox,
   completeOnboarding,
   enterCode,
   inboxCodes,
+  leaveWelcome,
   makeEmail,
   noHorizontalOverflow,
   signUpWithCode,
@@ -168,16 +170,15 @@ test("questions first, then email code sign-up, then first results, with every f
 
   // Create account starts with the questions, not the email.
   await page.goto("/signup");
-  await expect(page).toHaveURL(/\/onboarding\/name$/);
+  // The role is the first question (no name screen).
+  await expect(page).toHaveURL(/\/onboarding\/role$/);
   await expect(page.getByText("Step 1 of 4")).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   // The guard keeps a visitor on the first unanswered question.
   await page.goto("/onboarding/preferences");
-  await expect(page).toHaveURL(/\/onboarding\/name/);
-  await page.goto("/onboarding/name");
+  await expect(page).toHaveURL(/\/onboarding\/role/);
 
   await completeOnboarding(page, {
-    name: "Riya Tester",
     roleSearch: "Product Designer",
     workMode: "Remote",
     signedOut: true,
@@ -191,9 +192,13 @@ test("questions first, then email code sign-up, then first results, with every f
 
   // Email last: one wrong code first, then the right one.
   await expect(page).toHaveURL(/\/signup$/);
+  // This week's count for the answers, then "where should we send them".
   await expect(
-    page.getByRole("heading", { name: /^Find new jobs while they/ }),
-  ).toBeVisible();
+    page.getByRole("heading", {
+      name: /^We found [\d,]+ new remote Product Designer jobs? this week$/,
+    }),
+  ).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText(/^Where should we send them\?/)).toBeVisible();
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page).toHaveURL(/\/verify$/);
@@ -209,8 +214,23 @@ test("questions first, then email code sign-up, then first results, with every f
   await enterCode(page, code);
   // A password is required before the results.
   await setOnboardingPassword(page);
-  // The answers are saved to the new account and results open straight away.
-  // ?welcome=1 is dropped once read.
+  // The answers are saved to the new account; /welcome shows this week's
+  // count, the newest jobs and Premium.
+  await expect(page).toHaveURL(/\/welcome$/, { timeout: 20000 });
+  await expect(
+    page.getByRole("heading", {
+      name: /^We found [\d,]+ new remote Product Designer jobs? this week$/,
+    }),
+  ).toBeVisible({ timeout: 20000 });
+  await expect(
+    page.getByRole("region", { name: "Newest for you" }).getByText(jobTitle),
+  ).toBeVisible();
+  // New accounts start the 14-day free trial (no card): everything open.
+  await expect(
+    page.getByText("Your 14-day free trial has started"),
+  ).toBeVisible();
+  // "Not now" opens the free job list; ?welcome=1 is dropped once read.
+  await leaveWelcome(page);
   await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });
   // One list on home: the jobs for the saved role, no separate "for you".
   await expect(page.getByRole("region", { name: "Jobs for you" })).toHaveCount(
@@ -222,6 +242,7 @@ test("questions first, then email code sign-up, then first results, with every f
   // A finished user can't reopen onboarding.
   await page.goto("/onboarding/role");
   await expect(page).toHaveURL(/\/explore$/);
+  // In the free trial the job is open (checkout is on in tests).
   await forYou
     .getByRole("link", { name: new RegExp(`View job: ${jobTitle}`) })
     .click();
@@ -231,7 +252,6 @@ test("questions first, then email code sign-up, then first results, with every f
   const aid = await anonymousIdOf(page);
   expect(aid).toMatch(/^[A-Za-z0-9-]{8,64}$/);
   const expected = [
-    "name_completed",
     "role_viewed",
     "role_selected",
     "preferences_viewed",
@@ -246,7 +266,13 @@ test("questions first, then email code sign-up, then first results, with every f
   ];
   let events: EventRow[] = [];
   await expect(async () => {
-    events = await eventsFor(aid!);
+    // The role screen opens twice above (once more after the guard sends the
+    // visitor back to it), so role_viewed is counted once here.
+    events = (await eventsFor(aid!)).filter(
+      (e, i, all) =>
+        e.event_name !== "role_viewed" ||
+        all.findIndex((o) => o.event_name === "role_viewed") === i,
+    );
     expect(events.map((e) => e.event_name).sort()).toEqual(
       [...expected].sort(),
     );
@@ -255,7 +281,6 @@ test("questions first, then email code sign-up, then first results, with every f
   // signup_method_chosen and code_sent are sent at the same moment, so only
   // the steps a person takes one after another are checked for order.
   for (const [before, after] of [
-    ["name_completed", "role_viewed"],
     ["role_viewed", "role_selected"],
     ["role_selected", "preferences_viewed"],
     ["preferences_viewed", "preferences_completed"],
@@ -299,7 +324,6 @@ test("questions first, then email code sign-up, then first results, with every f
   const userId = rows[0].id;
   // The answers given before sign-up are on the account.
   const saved = await (await page.request.get("/api/customer/profile")).json();
-  expect(saved.profile.display_name).toBe("Riya Tester");
   expect(saved.preferences.roles[0].role_name).toBe("Product Designer");
   expect(saved.preferences.workplace_types).toEqual(["remote"]);
   expect(saved.profile.onboarding_next).toBe("done");
@@ -515,12 +539,12 @@ test("expired code, too many tries and resend on the code screen", async ({
   await page.getByRole("button", { name: "Send a new code" }).click();
   const third = await waitForCode(page.request, email, 3);
   await enterCode(page, third);
-  await expect(page).toHaveURL(/\/onboarding\/name$/);
+  await expect(page).toHaveURL(/\/onboarding\/role$/);
   // The guard keeps a signed-in, unfinished user on their step.
   await page.goto("/explore");
-  await expect(page).toHaveURL(/\/onboarding\/name\?next=%2Fexplore$/);
+  await expect(page).toHaveURL(/\/onboarding\/role\?next=%2Fexplore$/);
   await page.goto("/onboarding/preferences");
-  await expect(page).toHaveURL(/\/onboarding\/name/);
+  await expect(page).toHaveURL(/\/onboarding\/role/);
 
   const events = await eventsFor((await anonymousIdOf(page))!);
   const reasons = events
@@ -534,19 +558,13 @@ test("expired code, too many tries and resend on the code screen", async ({
   expect(sent.map((e) => e.properties.is_resend)).toEqual([false, true, true]);
 });
 
-test("every onboarding screen works on a 360px phone, and skip lands on results", async ({
+test("every onboarding screen works on a 360px phone, and Remote lands on results", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   const email = makeEmail();
 
   await page.goto("/signup");
-  await expect(page).toHaveURL(/\/onboarding\/name$/);
-  expect(await noHorizontalOverflow(page)).toBe(true);
-  await expect(page.getByLabel("Name")).toBeFocused();
-  await page.getByLabel("Name").fill("Sam");
-  await page.getByRole("button", { name: "Continue" }).click();
-
   await expect(page).toHaveURL(/\/onboarding\/role$/);
   expect(await noHorizontalOverflow(page)).toBe(true);
   await expect(page.getByLabel("Search roles")).toBeFocused();
@@ -564,18 +582,34 @@ test("every onboarding screen works on a 360px phone, and skip lands on results"
 
   await expect(page).toHaveURL(/\/onboarding\/preferences$/);
   expect(await noHorizontalOverflow(page)).toBe(true);
-  for (const name of ["Show my jobs", "Skip for now"]) {
-    const box = await page.getByRole("button", { name }).boundingBox();
-    expect(box!.x + box!.width, name).toBeLessThanOrEqual(360);
-    expect(box!.height, name).toBeGreaterThanOrEqual(44);
+  for (const name of [/^Remote/, /^Hybrid/, /^Office/]) {
+    const box = await page.getByRole("radio", { name }).boundingBox();
+    expect(box!.x + box!.width, String(name)).toBeLessThanOrEqual(360);
+    expect(box!.height, String(name)).toBeGreaterThanOrEqual(44);
   }
+  // Office asks where; Back returns to the work style.
+  await page.getByRole("radio", { name: /^Office/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Where do you want to work?" }),
+  ).toBeVisible();
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  await expect(
+    page.getByRole("button", { name: "Show my jobs" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Back" }).click();
   // A reload keeps the answers given so far.
   await page.reload();
   await expect(page).toHaveURL(/\/onboarding\/preferences$/);
-  await page.getByRole("button", { name: "Skip for now" }).click();
+  // Remote asks nothing further.
+  await chooseWorkStyle(page, "Remote");
 
-  // Email and code come last.
+  // This week's count, then email and code.
   await expect(page).toHaveURL(/\/signup$/);
+  await expect(
+    page.getByRole("heading", {
+      name: /remote Underwater basket weaver jobs? (this week|show up every week)/,
+    }),
+  ).toBeVisible({ timeout: 20000 });
   expect(await noHorizontalOverflow(page)).toBe(true);
   const sendButton = page.getByRole("button", { name: "Send code" });
   expect((await sendButton.boundingBox())!.height).toBeGreaterThanOrEqual(40);
@@ -596,6 +630,13 @@ test("every onboarding screen works on a 360px phone, and skip lands on results"
   await expect(codeBox(page)).toBeFocused();
   await enterCode(page, await waitForCode(page.request, email));
   await setOnboardingPassword(page);
+  // /welcome fits the phone too, then "Not now" opens the job list.
+  await expect(page).toHaveURL(/\/welcome$/, { timeout: 20000 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({
+    timeout: 20000,
+  });
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  await leaveWelcome(page);
   await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });
   expect(await noHorizontalOverflow(page)).toBe(true);
   await expect(
@@ -604,8 +645,8 @@ test("every onboarding screen works on a 360px phone, and skip lands on results"
 
   const events = await eventsFor((await anonymousIdOf(page))!);
   const names = events.map((e) => e.event_name);
-  expect(names).toContain("preferences_skipped");
-  expect(names).not.toContain("preferences_completed");
+  expect(names).toContain("preferences_completed");
+  expect(names).not.toContain("preferences_skipped");
   expect(
     events.find((e) => e.event_name === "role_selected")!.properties,
   ).toEqual({ via: "free_text", role: "Underwater basket weaver" });
@@ -614,7 +655,7 @@ test("every onboarding screen works on a 360px phone, and skip lands on results"
   const profile = await (
     await page.request.get("/api/customer/profile")
   ).json();
-  expect(profile.profile.display_name).toBe("Sam");
+  expect(profile.preferences.workplace_types).toEqual(["remote"]);
   expect(profile.preferences.roles[0].custom_role_text).toBe(
     "Underwater basket weaver",
   );
@@ -658,7 +699,6 @@ test("returning user signs in with their password and goes straight to jobs", as
     const kept = await (
       await again.request.get("/api/customer/profile")
     ).json();
-    expect(kept.profile.display_name).toBe("Return Tester");
     expect(kept.preferences.roles).toHaveLength(1);
     expect(kept.preferences.roles[0].role_name).toBe("Software Engineer");
     const { rows } = await db.query(
@@ -692,12 +732,23 @@ test("home lists every job for the saved role, wherever it is, and never unrelat
   });
   await signUpWithCode(page, email, "/signup");
   await setOnboardingPassword(page);
-  await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
+  await expect(page).toHaveURL(/\/welcome/, { timeout: 20000 });
+  await leaveWelcome(page);
 
-  // The person wants Bengaluru only, where there is no such job.
+  // The person wants Bengaluru only, where there is no such job, and has no
+  // work style saved (onboarding always saves one now).
   const { rows } = await db.query<{ id: string }>(
     'select id from directapply_auth."user" where email = $1',
     [email],
+  );
+  await db.query(
+    "delete from public.customer_preferred_workplace_types where user_id = $1",
+    [rows[0].id],
+  );
+  // Remote saved "any location"; this person has a place instead.
+  await db.query(
+    "update public.customer_job_preferences set open_to_any_location = false where user_id = $1",
+    [rows[0].id],
   );
   await db.query(
     `insert into public.customer_preferred_locations
@@ -735,8 +786,6 @@ test("several roles can be picked, and the feed covers each of them", async ({
 }) => {
   const email = makeEmail();
   await page.goto("/signup");
-  await page.getByLabel("Name").fill("Multi Role");
-  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/onboarding\/role/);
   const popular = page.getByRole("group", { name: "Popular roles" });
   const chips = popular.getByRole("button");
@@ -750,13 +799,14 @@ test("several roles can be picked, and the feed covers each of them", async ({
   await expect(chips.nth(1)).toHaveAttribute("aria-pressed", "false");
   await chips.nth(1).click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Skip for now" }).click();
+  await chooseWorkStyle(page, "Remote");
   await expect(page).toHaveURL(/\/signup$/);
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Send code" }).click();
   await enterCode(page, await waitForCode(page.request, email));
   await setOnboardingPassword(page);
-  await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
+  await expect(page).toHaveURL(/\/welcome/, { timeout: 20000 });
+  await leaveWelcome(page);
   const saved = await (await page.request.get("/api/customer/profile")).json();
   expect(saved.preferences.roles).toHaveLength(2);
   await expect(
@@ -806,7 +856,8 @@ test("first onboarding requires a password, which then signs in", async ({
   await expect(page.getByRole("alert")).toContainText("do not match");
   await page.getByRole("textbox", { name: "Confirm password" }).fill(password);
   await page.getByRole("button", { name: "Save password" }).click();
-  // The answers given before sign-up are saved and results open.
+  // The answers given before sign-up are saved, and the page they tried to
+  // open (/explore, kept as ?next) opens instead of /welcome.
   await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
   const saved = await (await page.request.get("/api/customer/profile")).json();
   expect(saved.profile.onboarding_next).toBe("done");

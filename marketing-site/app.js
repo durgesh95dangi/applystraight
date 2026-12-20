@@ -16,7 +16,7 @@
   var y = document.getElementById("year");
   if (y) y.textContent = new Date().getFullYear();
 
-  /* Product window cards are static HTML (founder request).
+  /* The hero has no product preview (removed Dec 20, founder request).
      Only the hero chip's open-job total is read from /api/jobs/recent. */
   var countEl = document.getElementById("liveCount");
   if (countEl) {
@@ -24,16 +24,6 @@
     fetch(appOrigin + "/api/jobs/recent?limit=1&discovered=7d", { headers: { accept: "application/json" }, credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) { if (d && typeof d.total === "number") countEl.innerHTML = "<strong>" + d.total.toLocaleString("en-US") + "</strong> open jobs this week"; })
-      .catch(function () {});
-  }
-
-  /* The board's "of N open jobs" is the live total Explore shows by default
-     (this week's jobs), never a fixed number (Dec 14 review). */
-  var boardTotal = document.getElementById("boardTotal");
-  if (boardTotal) {
-    fetch(appOrigin + "/api/jobs/recent?limit=1&discovered=7d", { headers: { accept: "application/json" }, credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { if (d && typeof d.total === "number") boardTotal.textContent = d.total.toLocaleString("en-US"); })
       .catch(function () {});
   }
 

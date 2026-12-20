@@ -29,6 +29,9 @@ export const DODO_BASE_URL: Record<BillingMode, string> = {
   live: "https://live.dodopayments.com",
 };
 
+/** Free trial length from sign-up; no card asked. */
+export const FREE_TRIAL_DAYS = 14;
+
 /** Seconds a webhook timestamp may differ from now (Standard Webhooks). */
 export const WEBHOOK_TOLERANCE_SECONDS = 300;
 
@@ -217,15 +220,36 @@ export function createBillingService(
     });
   }
 
+  /**
+   * Free trial (Durga, 19 Dec 2026): everything open for 14 days from sign-up,
+   * no card. Returns when it ends, or null once it has ended. Only while
+   * payments are on; with payments off nothing is locked anyway.
+   */
+  async function trialEndsAt(userId: string) {
+    if (!config) return null;
+    const { rows } = await pool.query<{ created_at: Date }>(
+      `select "createdAt" created_at from directapply_auth."user" where id = $1`,
+      [userId],
+    );
+    if (!rows[0]) return null;
+    const ends = new Date(
+      rows[0].created_at.getTime() + FREE_TRIAL_DAYS * 86_400_000,
+    );
+    return ends.getTime() > Date.now() ? ends : null;
+  }
+
   async function summary(user: AuthenticatedUser) {
     const row = await currentRow(user.id);
     const premium = row
       ? hasPremium(row.status, row.current_period_end)
       : false;
+    const trialEnd = premium ? null : await trialEndsAt(user.id);
     return {
       enabled: Boolean(config),
       mode: config?.mode ?? null,
       plan: premium ? "premium" : "free",
+      trial_days: FREE_TRIAL_DAYS,
+      trial_ends_at: trialEnd?.toISOString() ?? null,
       subscription: row
         ? {
             status: row.status,
@@ -453,10 +477,24 @@ export function createBillingService(
     }
   }
 
+  /**
+   * Sees the company and apply link of every job: Premium, a running free
+   * trial, admins, or everyone while payments are off. Guests and Free
+   * accounts after the trial do not (server/customer/premium-access.ts).
+   */
+  async function hasFullAccess(user: AuthenticatedUser | null) {
+    if (!config) return true;
+    if (!user) return false;
+    if (user.role === "admin") return true;
+    const current = await summary(user);
+    return current.plan === "premium" || current.trial_ends_at !== null;
+  }
+
   return {
     enabled: Boolean(config),
     mode: config?.mode ?? null,
     customerRoute,
     webhook,
+    hasFullAccess,
   };
 }

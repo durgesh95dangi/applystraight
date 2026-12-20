@@ -1,7 +1,15 @@
-import { ArrowRight, Clock3, Lock, MapPin, ThumbsDown } from "lucide-react";
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  Clock3,
+  Lock,
+  MapPin,
+  ThumbsDown,
+} from "lucide-react";
 import { useContext, useState, type MouseEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useOptionalCustomerSession } from "@/lib/customer/session";
+import { usePremiumLock } from "@/lib/customer/plan";
 import {
   markJobNotRelevant,
   undoJobNotRelevant,
@@ -17,22 +25,24 @@ import {
 import type { CustomerJobCardItem } from "../../shared/jobs-discovery";
 import { Avatar } from "./Feedback";
 import { JobDetailsContext } from "./JobDetailsContext";
-import {
-  formatEnumLabel,
-  formatJobCardCountry,
-  formatRelativeTime,
-} from "./Formatting";
+import { formatEnumLabel, formatRelativeTime } from "./Formatting";
+
+/** "Not relevant" on job cards is hidden for now (19 Dec 2026); set to true to bring it back. */
+const SHOW_NOT_RELEVANT = false;
 
 export function JobCard({
   job,
   density = "comfortable",
   onApply,
+  unlocked = false,
 }: {
   job: CustomerPublicJob | CustomerJobCardItem;
   sourceContext?: ApplicationSourceContext;
   density?: "comfortable" | "compact";
   /** Called when Apply is pressed, before the details open. */
   onApply?: () => void;
+  /** Shown in full even to a Free customer (the /welcome teaser jobs). */
+  unlocked?: boolean;
 }) {
   const [flag, setFlag] = useState<"idle" | "saving" | "flagged" | "error">(
     "idle",
@@ -43,20 +53,27 @@ export function JobCard({
   // Guests (and the brief loading state) see the role but not the company;
   // every click on the card leads to sign-up and returns them here after.
   const gated = session !== null && session.status !== "authenticated";
+  // Signed-in Free customers while Premium checkout is on: same hidden
+  // company, and clicks lead to Premium (see lib/customer/plan.ts).
+  const lock = usePremiumLock();
   if (gated) {
     const signupHref =
       "/signup?next=" +
       encodeURIComponent(routerLocation.pathname + routerLocation.search);
     return <GuestJobCard job={job} density={density} signupHref={signupHref} />;
   }
+  if (lock !== "open" && !unlocked)
+    return (
+      <GuestJobCard job={job} density={density} signupHref="/pricing" premium />
+    );
   const card = job as Partial<CustomerJobCardItem>;
   const companySlug = card.company_slug;
   const slug = card.slug || buildJobSlug(job.title, job.company_name, job.id);
   const jobPath = "/jobs/" + slug;
-  const location = formatJobCardCountry(job.locations);
   const date = job.discovered_at;
   const employment = formatEnumLabel(job.employment_type);
-  const workplace = formatEnumLabel(job.workplace_type);
+  const workplace = cardWorkplace(job);
+  const places = cardPlaces(job, workplace === "Remote");
 
   function showDetails(event: MouseEvent<HTMLAnchorElement>) {
     if (
@@ -106,12 +123,12 @@ export function JobCard({
             )}
           </p>
           <JobMeta
-            location={location}
+            places={places}
             workplace={workplace}
             employment={employment}
             date={date}
           />
-          {session?.status === "authenticated" && (
+          {SHOW_NOT_RELEVANT && session?.status === "authenticated" && (
             <NotRelevantButton
               state={flag}
               title={job.title}
@@ -206,43 +223,136 @@ function NotRelevantButton({
   );
 }
 
-/** One quiet line of facts: place · work type · job type · age. */
+// One fact chip: white (card) background, grey border, small text.
+const metaChip =
+  "inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-chip border border-border bg-card px-2.5 text-xs text-muted-foreground";
+
+/**
+ * Work type for the card. A job that can be done remotely shows only
+ * "Remote", even when it also lists offices or is marked hybrid/onsite or
+ * unknown: any of its locations being remote ("Remote", "Remote, USA") wins.
+ */
+function cardWorkplace(
+  job: Pick<CustomerPublicJob, "workplace_type" | "locations">,
+): string | null {
+  // By the location's own words: the importer also tags a location written
+  // just "Hybrid" as location_type "remote", so that field is not used here.
+  const remoteLocation = job.locations.some((loc) =>
+    /\bremote\b/i.test(loc.original_location ?? ""),
+  );
+  if (remoteLocation) return "Remote";
+  return formatEnumLabel(job.workplace_type);
+}
+
+// Location entries that only name a work type, not a place.
+const WORK_TYPE_ONLY = /^(remote|hybrid|on-?site|office|in office)$/i;
+
+/**
+ * Places for the location chip, most important first, no repeats.
+ * Remote jobs: the countries people may work from ("Portugal", "Germany").
+ * Hybrid, office and unknown: the offices themselves ("Austin, United States
+ * of America", or the job's own wording when it was not matched to a city).
+ */
+function cardPlaces(
+  job: Pick<CustomerPublicJob, "locations">,
+  remote: boolean,
+): string[] {
+  const names = job.locations.map((loc) => {
+    const country = (loc.country ?? "").trim();
+    if (remote) return country;
+    const original = (loc.original_location ?? "").trim();
+    if (WORK_TYPE_ONLY.test(original)) return "";
+    // "City, Country": the matched city, else the first part of the job's own
+    // wording ("London, England" → "London"), so one office is named once.
+    const city = (loc.city ?? original.split(",")[0] ?? "").trim();
+    if (!city) return country;
+    return country && country.toLowerCase() !== city.toLowerCase()
+      ? `${city}, ${country}`
+      : city;
+  });
+  return [...new Set(names.filter((name) => name.length > 0))];
+}
+
+// Longest first-place name shown in the location chip; longer ones end in
+// "…". The "+N" and the work type after it are always shown in full.
+const PLACE_CHAR_LIMIT = 24;
+
+// Common long names written the way people say them.
+const SHORT_PLACE_NAMES: [RegExp, string][] = [
+  [/United States of America/g, "USA"],
+  [/United Kingdom/g, "UK"],
+];
+
+function shortenPlace(fullPlace: string): string {
+  const place = SHORT_PLACE_NAMES.reduce(
+    (text, [long, short]) => text.replace(long, short),
+    fullPlace,
+  );
+  return place.length > PLACE_CHAR_LIMIT
+    ? `${place.slice(0, PLACE_CHAR_LIMIT - 1).trimEnd()}…`
+    : place;
+}
+
+/**
+ * The job's facts as chips: location (first place, "+N" more, and the work
+ * type, e.g. "Portugal +5 · Remote" or "London, UK +2 · Hybrid"), job type,
+ * age. Hovering a shortened location shows every place.
+ */
 function JobMeta({
-  location,
+  places,
   workplace,
   employment,
   date,
 }: {
-  location: string | null;
+  places: string[];
   workplace: string | null;
   employment: string | null;
   date: string | null;
 }) {
-  const parts = [
-    location && location.toLowerCase() !== workplace?.toLowerCase()
-      ? location
-      : null,
-    workplace,
-    employment,
-  ].filter((part): part is string => Boolean(part));
-  if (!parts.length && !date) return null;
+  const [first, ...rest] = places;
+  if (!first && !workplace && !employment && !date) return null;
+  const more = rest.length ? ` +${rest.length}` : "";
+  const fullLocation = [places.join("; "), workplace]
+    .filter(Boolean)
+    .join(" · ");
+  const shortLocation = [first && shortenPlace(first) + more, workplace]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    // Wraps on narrow screens instead of cutting the place off with "…".
-    <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
-      {parts.length > 0 && (
-        <span className="inline-flex min-w-0 items-start gap-1">
-          <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 break-words">{parts.join(" · ")}</span>
-        </span>
+    // Chips wrap to a new row on narrow screens.
+    <ul className="flex min-w-0 flex-wrap items-center gap-1.5 pt-2">
+      {fullLocation && (
+        <li
+          className={metaChip}
+          title={shortLocation !== fullLocation ? fullLocation : undefined}
+        >
+          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+          {shortLocation !== fullLocation ? (
+            <>
+              <span aria-hidden="true" className="truncate">
+                {shortLocation}
+              </span>
+              <span className="sr-only">{fullLocation}</span>
+            </>
+          ) : (
+            <span className="truncate">{fullLocation}</span>
+          )}
+        </li>
+      )}
+      {employment && (
+        <li className={metaChip}>
+          <BriefcaseBusiness className="size-3.5 shrink-0" aria-hidden="true" />
+          {employment}
+        </li>
       )}
       {date && (
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs">
+        <li className={metaChip}>
           <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="sr-only">Found </span>
           {formatRelativeTime(date)}
-        </span>
+        </li>
       )}
-    </p>
+    </ul>
   );
 }
 /**
@@ -255,15 +365,18 @@ function GuestJobCard({
   job,
   density,
   signupHref,
+  premium = false,
 }: {
   job: CustomerPublicJob | CustomerJobCardItem;
   density: "comfortable" | "compact";
   signupHref: string;
+  /** Signed-in Free customer: the same card, leading to Premium. */
+  premium?: boolean;
 }) {
-  const location = formatJobCardCountry(job.locations);
   const date = job.discovered_at;
   const employment = formatEnumLabel(job.employment_type);
-  const workplace = formatEnumLabel(job.workplace_type);
+  const workplace = cardWorkplace(job);
+  const places = cardPlaces(job, workplace === "Remote");
 
   return (
     <Card
@@ -308,11 +421,13 @@ function GuestJobCard({
               Hidden company
             </span>
             <span className="sr-only">
-              Company hidden. Create a free account to see it.
+              {premium
+                ? "Company hidden. Unlock Premium to see it."
+                : "Company hidden. Create a free account to see it."}
             </span>
           </p>
           <JobMeta
-            location={location}
+            places={places}
             workplace={workplace}
             employment={employment}
             date={date}
@@ -325,9 +440,13 @@ function GuestJobCard({
         >
           <Link
             to={signupHref}
-            aria-label={`Apply for ${job.title}: create a free account to see the company and apply`}
+            aria-label={
+              premium
+                ? `Unlock ${job.title}: get Premium to see the company and apply`
+                : `Apply for ${job.title}: create a free account to see the company and apply`
+            }
           >
-            Apply
+            {premium ? "Unlock" : "Apply"}
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>

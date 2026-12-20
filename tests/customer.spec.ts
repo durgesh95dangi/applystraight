@@ -75,10 +75,10 @@ test.describe("Customer Step 13 Foundation", () => {
     expect(unauthApi.status()).toBe(401);
 
     // Onboarding questions come before sign-up, so a visitor may open them,
-    // starting at the first one.
-    for (const path of ["/onboarding", "/onboarding/role"]) {
+    // starting at the first one (the role).
+    for (const path of ["/onboarding", "/onboarding/preferences"]) {
       await page.goto(path);
-      await expect(page).toHaveURL(/\/onboarding\/name$/);
+      await expect(page).toHaveURL(/\/onboarding\/role$/);
     }
 
     for (const path of [
@@ -94,7 +94,7 @@ test.describe("Customer Step 13 Foundation", () => {
     // Without a code waiting, /verify goes back to sign-up, which asks the
     // onboarding questions first.
     await page.goto("/verify");
-    await expect(page).toHaveURL(/\/onboarding\/name$/);
+    await expect(page).toHaveURL(/\/onboarding\/role$/);
 
     await page.goto("/login?next=https://evil.test/phish");
     await expect(
@@ -157,10 +157,8 @@ test.describe("Customer Step 13 Foundation", () => {
     expect(await noHorizontalOverflow(page)).toBe(true);
 
     // One profile page: the name saves from the page bar.
+    // Onboarding no longer asks for a name; it is set here.
     await page.goto("/profile");
-    await expect(
-      page.getByRole("heading", { name: /Alex Designer/i }),
-    ).toBeVisible();
     await page.getByLabel("Display name").fill("Alex Morgan");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Changes saved")).toBeVisible();
@@ -202,7 +200,7 @@ test.describe("Customer Step 13 Foundation", () => {
     try {
       const otherEmail = makeEmail();
       await signUpWithCode(otherPage, otherEmail);
-      await expect(otherPage).toHaveURL(/\/onboarding\/name$/);
+      await expect(otherPage).toHaveURL(/\/onboarding\/role$/);
       const otherProfileRes = await otherPage.request.get(
         "/api/customer/profile",
       );

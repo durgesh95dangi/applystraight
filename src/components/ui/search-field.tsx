@@ -1,5 +1,8 @@
 // Design-system justification: bracket variants hide WebKit native search decoration and cancel icons
 // so all browsers share the Design System clear button and input height/padding consistently.
+// Search boxes use a light grey fill (--background) and the standard grey border
+// (--border, same as the Filters and account boxes); `!` beats the global
+// field-surface rule in theme.css, which sets every input background with !important.
 import * as React from "react";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -77,7 +80,7 @@ export function SearchField({
         }}
         placeholder={placeholder}
         className={cn(
-          "pr-9 pl-9 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
+          "border-border! bg-background! pr-9 pl-9 shadow-none focus-visible:border-ring! [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
           inputClassName,
         )}
       />

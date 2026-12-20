@@ -15,6 +15,7 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card";
+import { ChoiceCard } from "@/components/ui/choice-card";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { Label } from "@/components/ui/label";
@@ -34,6 +35,7 @@ import {
   pathAfterDraft,
   readOnboardingDraft,
   saveOnboardingDraft,
+  WELCOME_PATH,
 } from "@/lib/customer/onboarding-draft";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
@@ -52,8 +54,10 @@ import {
 } from "../shared/customer";
 
 /**
- * New-user onboarding: Name, Role, Preferences, then email and code, then
- * matching jobs. Signed-out visitors answer first: their answers are kept in
+ * New-user onboarding (19 Dec 2026): Role, then Office, Hybrid or Remote,
+ * then Location (office and hybrid only), then "We found N jobs this week"
+ * with sign-up (Google first, or an email code), then /welcome: the latest
+ * jobs and Premium. Signed-out visitors answer first: their answers are kept in
  * this browser (lib/customer/onboarding-draft) and saved to the account right
  * after sign-in. Signed-in people who have not finished (older accounts, or
  * a new email typed on the sign-in screen) answer the same screens with each
@@ -612,39 +616,27 @@ export function RoleStep() {
     }
   }
 
-  // Visitors and email sign-ups typed their name here; Google sign-ups that
-  // skipped it have nothing to go back to.
-  const canGoBack = guest || Boolean(data?.profile.display_name);
   const shown = term ? results : (popular ?? []);
   // The search box is focused on arrival, so suggestions start open.
   const rolePanel = useSearchPanel(true);
 
   return (
     <StepShell
-      step={2}
+      step={1}
       stepTitle="Your role"
       title="What job are you looking for?"
       hint="Pick one or more roles. We’ll show jobs for them first, so you don’t have to dig through everything else. You can change them later."
       error={error}
       footer={
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {canGoBack ? (
-            <Button asChild variant="ghost" className="min-h-11">
-              <Link to={withNext(onboardingPaths.name)}>Back</Link>
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button
-            type="button"
-            loading={busy}
-            disabled={!selected.length}
-            onClick={() => void save()}
-            className="min-h-11 w-full sm:w-auto sm:px-8"
-          >
-            Continue
-          </Button>
-        </div>
+        <Button
+          type="button"
+          loading={busy}
+          disabled={!selected.length}
+          onClick={() => void save()}
+          className="min-h-11 w-full sm:ml-auto sm:w-auto sm:px-8"
+        >
+          Continue
+        </Button>
       }
     >
       <div
@@ -812,19 +804,42 @@ function placeKey(l: {
   return `${l.country_code}|${(l.city ?? l.state_or_region ?? "").toLowerCase()}`;
 }
 
-const WORK_MODES: { value: CustomerWorkplaceType; label: string }[] = [
-  { value: "remote", label: "Remote" },
-  { value: "hybrid", label: "Hybrid" },
-  { value: "onsite", label: "Office" },
+/** Work style choices, one at a time. "onsite" is shown as Office. */
+const WORK_MODES: {
+  value: Exclude<CustomerWorkplaceType, "flexible">;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "remote",
+    label: "Remote",
+    description: "Work from home or anywhere the company allows.",
+  },
+  {
+    value: "hybrid",
+    label: "Hybrid",
+    description: "Some days in the office, some days at home.",
+  },
+  {
+    value: "onsite",
+    label: "Office",
+    description: "Work in person at the company’s office.",
+  },
 ];
 
+/**
+ * Steps 2 and 3: work style, then (office or hybrid only) where. Remote
+ * saves straight away: no location question. Saving finishes onboarding:
+ * visitors then see "We found N jobs this week" and sign up; signed-in
+ * people go to /welcome.
+ */
 export function PreferencesStep() {
   useCustomerDocumentMeta({
-    title: "Your preferences",
+    title: "How you want to work",
     description: "Set up your ApplyStraight job search.",
     noindex: true,
   });
-  const { next } = useNextParam();
+  const { next, withNext } = useNextParam();
   const navigate = useNavigate();
   const { data, setData } = useCustomerSession();
   const { guest, draft } = useGuestDraft();
@@ -835,13 +850,20 @@ export function PreferencesStep() {
       ? {
           locations: drafted.locations,
           workplace_types: drafted.workplace_types,
-          experience_level: drafted.experience_level,
         }
       : undefined
     : data?.preferences;
+  const savedModes = (prefs?.workplace_types ?? []).filter(
+    (w) => w !== "flexible",
+  );
+  const [mode, setMode] = useState<CustomerWorkplaceType | null>(
+    savedModes.length === 1 ? savedModes[0] : null,
+  );
+  // "mode": office, hybrid or remote. "place": where (office and hybrid).
+  const [view, setView] = useState<"mode" | "place">("mode");
   const [cities, setCities] = useState<CityChoice[] | null>(null);
   // Places chosen so far: popular cities, or any city or country found by
-  // search. Up to 5. Empty means anywhere.
+  // search. One to five.
   const [chosen, setChosen] = useState<CityChoice[]>(() =>
     (prefs?.locations ?? []).map((l) => ({
       ...l,
@@ -852,16 +874,14 @@ export function PreferencesStep() {
   const [placeQuery, setPlaceQuery] = useState("");
   const [placeResults, setPlaceResults] = useState<CityChoice[]>([]);
   const [placeSearching, setPlaceSearching] = useState(false);
-  const [modes, setModes] = useState<CustomerWorkplaceType[]>(
-    () => prefs?.workplace_types.filter((w) => w !== "flexible") ?? [],
-  );
-  const [busy, setBusy] = useState<"save" | "skip" | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => trackView("preferences_viewed"), []);
 
   // Top cities in the jobs we have right now.
   useEffect(() => {
+    if (view !== "place" || cities) return;
     const controller = new AbortController();
     fetchJobFilterFacets(controller.signal)
       .then((facets) => {
@@ -895,7 +915,7 @@ export function PreferencesStep() {
         if (!controller.signal.aborted) setCities([]);
       });
     return () => controller.abort();
-  }, []);
+  }, [view, cities]);
 
   // Any city or country, from the public place search.
   const placeTerm = placeQuery.trim();
@@ -954,60 +974,59 @@ export function PreferencesStep() {
     };
   }, [placeTerm]);
 
-  const anywhere = chosen.length === 0;
-  const chosenCities = chosen;
   const isChosen = (key: string) => chosen.some((c) => c.key === key);
 
-  async function finish(skip: boolean) {
+  async function finish(workMode: CustomerWorkplaceType, places: CityChoice[]) {
     setError("");
-    setBusy(skip ? "skip" : "save");
-    const locations = chosenCities.map(({ key: _k, label: _l, ...loc }) => loc);
+    setBusy(true);
+    const locations =
+      workMode === "remote"
+        ? []
+        : places.map(({ key: _k, label: _l, ...loc }) => loc);
+    const workplace_types = [workMode];
     try {
       if (guest)
         saveOnboardingDraft({
-          preferences: skip
-            ? { skip: true }
-            : {
-                skip: false,
-                locations,
-                workplace_types: modes,
-                // Experience level is no longer asked; "open" is the stored default.
-                experience_level: "open",
-              },
+          preferences: {
+            skip: false,
+            locations,
+            workplace_types,
+            // Experience level is no longer asked; "open" is the stored default.
+            experience_level: "open",
+          },
         });
       else
         setData(
-          await saveStep(
-            skip
-              ? { step: "preferences", skip: true }
-              : {
-                  step: "preferences",
-                  skip: false,
-                  locations,
-                  workplace_types: modes,
-                  experience_level: "open",
-                },
-          ),
+          await saveStep({
+            step: "preferences",
+            skip: false,
+            locations,
+            workplace_types,
+            experience_level: "open",
+          }),
         );
-      if (skip) track("preferences_skipped");
-      else
-        track("preferences_completed", {
-          locations_count: chosenCities.length,
-          work_modes: modes,
-        });
-      // Visitors give their email last; the answers are saved after sign-in.
+      track("preferences_completed", {
+        locations_count: locations.length,
+        work_modes: workplace_types,
+      });
+      // Visitors see their jobs-this-week count and give their email next;
+      // the answers are saved after sign-in.
       if (guest) {
         navigate(next ? `/signup?next=${encodeURIComponent(next)}` : "/signup");
         return;
       }
-      // Full load so Explore fetches matches with the saved preferences.
-      window.location.replace(
-        sanitizeCustomerRedirect(next, "/explore?welcome=1"),
-      );
+      // Full load so the session picks up the finished onboarding.
+      window.location.replace(sanitizeCustomerRedirect(next, WELCOME_PATH));
     } catch (err) {
       setError((err as Error).message);
-      setBusy(null);
+      setBusy(false);
     }
+  }
+
+  function pickMode(value: CustomerWorkplaceType) {
+    setMode(value);
+    if (value === "remote") void finish("remote", []);
+    else setView("place");
   }
 
   const togglePlace = (place: CityChoice) =>
@@ -1025,30 +1044,63 @@ export function PreferencesStep() {
     (c) => !(cities ?? []).some((city) => city.key === c.key),
   );
 
+  if (view === "mode")
+    return (
+      <StepShell
+        step={2}
+        stepTitle="Work style"
+        title="How do you want to work?"
+        hint="Pick one. You can change it later."
+        error={error}
+        footer={
+          <Button asChild variant="ghost" className="min-h-11 sm:mr-auto">
+            <Link to={withNext(onboardingPaths.role)}>Back</Link>
+          </Button>
+        }
+      >
+        <fieldset className="space-y-3 border-0 p-0">
+          <legend className="sr-only">Work style</legend>
+          {WORK_MODES.map((option) => (
+            <ChoiceCard
+              key={option.value}
+              type="radio"
+              checked={mode === option.value}
+              disabled={busy}
+              onCheckedChange={() => pickMode(option.value)}
+              title={option.label}
+              description={option.description}
+            />
+          ))}
+        </fieldset>
+      </StepShell>
+    );
+
+  const modeLabel =
+    WORK_MODES.find((m) => m.value === mode)?.label.toLowerCase() ?? "office";
+
   return (
     <StepShell
       step={3}
-      stepTitle="Preferences"
-      title="Where and how do you want to work?"
-      hint="All optional. Each answer means fewer jobs to scroll past that don’t fit you."
+      stepTitle="Location"
+      title="Where do you want to work?"
+      hint={`Pick the cities or countries you can get to for ${modeLabel} work. Up to 5.`}
       error={error}
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Button
             type="button"
-            variant="link"
-            loading={busy === "skip"}
-            disabled={busy !== null}
-            onClick={() => void finish(true)}
+            variant="ghost"
+            disabled={busy}
+            onClick={() => setView("mode")}
             className="min-h-11"
           >
-            Skip for now
+            Back
           </Button>
           <Button
             type="button"
-            loading={busy === "save"}
-            disabled={busy !== null}
-            onClick={() => void finish(false)}
+            loading={busy}
+            disabled={chosen.length === 0}
+            onClick={() => mode && void finish(mode, chosen)}
             className="min-h-11 w-full sm:w-auto sm:px-8"
           >
             Show my jobs
@@ -1057,7 +1109,7 @@ export function PreferencesStep() {
       }
     >
       <section className="space-y-2" aria-labelledby="pref-location">
-        <h2 id="pref-location" className="text-sm font-medium text-foreground">
+        <h2 id="pref-location" className="sr-only">
           Location
         </h2>
         <div
@@ -1075,6 +1127,7 @@ export function PreferencesStep() {
               id="place-search"
               type="search"
               autoComplete="off"
+              autoFocus
               aria-label="Search a city or country"
               placeholder="Search a city or country"
               value={placeQuery}
@@ -1082,7 +1135,7 @@ export function PreferencesStep() {
                 setPlaceQuery(event.target.value);
                 placePanel.setOpen(true);
               }}
-              disabled={busy !== null}
+              disabled={busy}
               className="pl-9"
             />
           </div>
@@ -1093,7 +1146,7 @@ export function PreferencesStep() {
                   <Chip
                     key={place.key}
                     pressed={isChosen(place.key)}
-                    disabled={busy !== null}
+                    disabled={busy}
                     onClick={() => {
                       togglePlace(place);
                       setPlaceQuery("");
@@ -1114,90 +1167,40 @@ export function PreferencesStep() {
                 </p>
               )}
             </>
-          ) : !placePanel.open ? (
-            <ChipGroup label="Location">
-              <Chip
-                pressed={anywhere}
-                disabled={busy !== null}
-                onClick={() => setChosen([])}
-              >
-                Anywhere
-              </Chip>
-              {chosen.map((place) => (
-                <Chip
-                  key={place.key}
-                  pressed
-                  disabled={busy !== null}
-                  onClick={() => togglePlace(place)}
-                >
-                  {place.label}
-                </Chip>
-              ))}
-            </ChipGroup>
           ) : cities === null ? (
             <ChipSkeletons />
           ) : (
-            <ChipGroup label="Location">
-              <Chip
-                pressed={anywhere}
-                disabled={busy !== null}
-                onClick={() => setChosen([])}
-              >
-                Anywhere
-              </Chip>
-              {extraChosen.map((place) => (
-                <Chip
-                  key={place.key}
-                  pressed
-                  disabled={busy !== null}
-                  onClick={() => togglePlace(place)}
-                >
-                  {place.label}
-                </Chip>
-              ))}
-              {cities.map((city) => (
-                <Chip
-                  key={city.key}
-                  pressed={isChosen(city.key)}
-                  disabled={busy !== null}
-                  onClick={() => togglePlace(city)}
-                >
-                  {city.label}
-                </Chip>
-              ))}
-            </ChipGroup>
+            <>
+              {cities.length > 0 && (
+                <p className="text-sm font-medium text-foreground">
+                  Popular places
+                </p>
+              )}
+              <ChipGroup label="Location">
+                {extraChosen.map((place) => (
+                  <Chip
+                    key={place.key}
+                    pressed
+                    disabled={busy}
+                    onClick={() => togglePlace(place)}
+                  >
+                    {place.label}
+                  </Chip>
+                ))}
+                {cities.map((city) => (
+                  <Chip
+                    key={city.key}
+                    pressed={isChosen(city.key)}
+                    disabled={busy}
+                    onClick={() => togglePlace(city)}
+                  >
+                    {city.label}
+                  </Chip>
+                ))}
+              </ChipGroup>
+            </>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Up to 5 places. Choose a place and Remote below to see both.
-        </p>
-      </section>
-
-      <section className="space-y-2" aria-labelledby="pref-mode">
-        <h2 id="pref-mode" className="text-sm font-medium text-foreground">
-          Remote or office
-        </h2>
-        <ChipGroup label="Remote or office">
-          {WORK_MODES.map((mode) => {
-            const on = modes.includes(mode.value);
-            return (
-              <Chip
-                key={mode.value}
-                pressed={on}
-                disabled={busy !== null}
-                onClick={() =>
-                  setModes((curr) =>
-                    on
-                      ? curr.filter((m) => m !== mode.value)
-                      : [...curr, mode.value],
-                  )
-                }
-              >
-                {mode.label}
-              </Chip>
-            );
-          })}
-        </ChipGroup>
       </section>
     </StepShell>
   );

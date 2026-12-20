@@ -105,9 +105,9 @@ export function onboardingNextStep(profile: {
   if (profile.onboarding_status === "completed") return "done";
   if (profile.onboarding_current_step >= 3)
     return profile.needs_password ? "password" : "preferences";
-  if (profile.onboarding_current_step >= 2) return "role";
-  // Google sign-ups and older accounts already have a name: skip that screen.
-  return (profile.display_name ?? profile.name ?? "").trim() ? "role" : "name";
+  // Onboarding starts with the role (19 Dec 2026). The name screen is no
+  // longer part of it; /onboarding/name stays for old links only.
+  return "role";
 }
 
 export type OnboardingStepInput =

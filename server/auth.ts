@@ -23,6 +23,7 @@ import {
   cleanOnboardingEvent,
 } from "../src/shared/onboarding-events.ts";
 import { invalidatePublicDiscoveryCache } from "./customer/cache.ts";
+import { withPremiumMasking } from "./customer/premium-access.ts";
 import {
   isPublicSeoPath,
   renderDynamicSitemapResponse,
@@ -550,17 +551,30 @@ export function createApi(
         }),
       ),
   );
-  const customerApi = createCustomerService(pool, async (request) => {
-    const user = await authorization.requireAuth(request.headers);
-    await checkOrigin(request);
-    return user;
-  });
-  const publicJobsApi = createPublicJobsService(pool, {
-    resolveOptionalUser: (request) =>
+  // Company and apply link only for Premium, the free trial, admins, or
+  // while payments are off (customer/premium-access.ts).
+  const premiumMasking = {
+    resolveUser: (request: Request) =>
       authorization.requireAuth(request.headers).catch(() => null),
-    checkOrigin,
-    analyticsSalt: secret,
-  });
+    hasFullAccess: billing.hasFullAccess,
+  };
+  const customerApi = withPremiumMasking(
+    createCustomerService(pool, async (request) => {
+      const user = await authorization.requireAuth(request.headers);
+      await checkOrigin(request);
+      return user;
+    }),
+    premiumMasking,
+  );
+  const publicJobsApi = withPremiumMasking(
+    createPublicJobsService(pool, {
+      resolveOptionalUser: (request) =>
+        authorization.requireAuth(request.headers).catch(() => null),
+      checkOrigin,
+      analyticsSalt: secret,
+    }),
+    premiumMasking,
+  );
   async function route(request: Request) {
     const path = requestPath(request);
     let result: Response;

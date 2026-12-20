@@ -30,22 +30,25 @@ export const BUSINESS = {
   legalName: "Durgaprasad Dangi (sole proprietor)",
   address:
     "323, Ward 14, Gain Barai, near Dongergaon, District Agar Malwa, Madhya Pradesh 465449, India",
-  contactEmail: "patel95durgesh@gmail.com",
+  /** Public "contact us" address on every page (Durga, 21 Dec 2026). */
+  contactEmail: "hello@applystraight.com",
   jurisdiction: "India",
   lastUpdated: "13 December 2026",
 } as const;
 
 export const PREMIUM_PRICE = "$9";
+/** Free trial for new accounts, no card (Durga, 19 Dec 2026; server/billing/dodo.ts). */
+export const FREE_TRIAL_DAYS = 14;
 
 const FREE_FEATURES = [
-  "Browse every open job from company careers pages",
+  "See every new job for your role, with where and when we found it",
   "Newest jobs first, with role, location, remote and job type filters",
   "Personalized job feed from your role, location and job type",
-  "Company names and apply links to the employer’s own site",
 ];
 
-const PREMIUM_FEATURES = [
+export const PREMIUM_FEATURES = [
   "Everything in Free",
+  "The company and apply link for every job",
   "Early alerts when new jobs that match you are posted",
   "Advanced matching for a sharper personalized feed",
   "Cancel anytime from your account",
@@ -82,6 +85,25 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
         {children}
       </CardContent>
     </Card>
+  );
+}
+
+/** The monitored contact route Dodo Payments' website review asks for. */
+function ContactSection() {
+  return (
+    <Section title="Contact us">
+      <p>
+        For questions about your account, billing, cancellation, refunds or
+        privacy, email{" "}
+        <a
+          className="font-medium text-primary underline-offset-4 hover:underline"
+          href={`mailto:${BUSINESS.contactEmail}`}
+        >
+          {BUSINESS.contactEmail}
+        </a>
+        . We reply within 2 business days.
+      </p>
+    </Section>
   );
 }
 
@@ -181,11 +203,9 @@ function PremiumAction() {
     action = (
       <>
         <Button asChild className="min-h-11 w-full">
-          <Link to="/signup?next=%2Fpricing">
-            Create an account to go Premium
-          </Link>
+          <Link to="/signup">Start your {FREE_TRIAL_DAYS}-day free trial</Link>
         </Button>
-        {note("Already have an account? Sign in, then come back here.")}
+        {note("No card needed. Already have an account? Sign in.")}
       </>
     );
   } else if (plan === "premium") {
@@ -230,7 +250,7 @@ function PremiumAction() {
 export function PricingPage() {
   useCustomerDocumentMeta({
     title: "Pricing",
-    description: `Browsing jobs on ApplyStraight is free. Premium is ${PREMIUM_PRICE} a month for early alerts and advanced matching. Cancel anytime.`,
+    description: `Browsing jobs on ApplyStraight is free. New accounts get Premium free for ${FREE_TRIAL_DAYS} days, no card needed. Then Premium is ${PREMIUM_PRICE} a month for the company and apply link on every job, early alerts and advanced matching. Cancel anytime.`,
     canonicalPath: "/pricing",
   });
 
@@ -239,7 +259,7 @@ export function PricingPage() {
       <PageHeader
         eyebrow="Pricing"
         title="Free to browse. Premium when you want more."
-        description="Look through jobs, get a personalized feed and apply on the employer’s site for free. Premium adds early alerts and advanced matching."
+        description="Look through new jobs and get a personalized feed for free. Premium shows the company and apply link for every job, plus early alerts and advanced matching."
       />
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -277,6 +297,9 @@ export function PricingPage() {
                 per month, billed monthly
               </span>
             </p>
+            <p className="text-sm font-medium text-primary">
+              First {FREE_TRIAL_DAYS} days free. No card needed.
+            </p>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-6">
             <FeatureList items={PREMIUM_FEATURES} />
@@ -292,19 +315,25 @@ export function PricingPage() {
           checkout depending on where you live.
         </p>
         <p>
+          New accounts get everything in Premium free for {FREE_TRIAL_DAYS}{" "}
+          days, starting when you sign up. We don’t ask for a card, so nothing
+          is charged when the trial ends. After that, company names and apply
+          links are hidden until you choose Premium.
+        </p>
+        <p>
           Payment is taken through our payment partner’s secure hosted checkout.
           Premium unlocks as soon as the payment goes through and renews every
           month until you cancel.
         </p>
         <p>
-          You can cancel anytime from your account. Premium stays active until
-          the end of the month you have paid for, and you won’t be charged
-          again. See our{" "}
+          You can cancel anytime from Profile → Your plan → Manage billing.
+          Premium stays active until the end of the month you have paid for, and
+          you won’t be charged again. See our{" "}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
             to="/refund-policy"
           >
-            Refund Policy
+            Refund and Cancellation Policy
           </Link>{" "}
           for refunds.
         </p>
@@ -315,14 +344,14 @@ export function PricingPage() {
         </p>
       </Section>
 
-      <LastUpdated />
+      <LastUpdated date="19 December 2026" />
     </CustomerPageContainer>
   );
 }
 
 export function RefundPolicyPage() {
   useCustomerDocumentMeta({
-    title: "Refund Policy",
+    title: "Refund and Cancellation Policy",
     description:
       "Cancellation and refund policy for the ApplyStraight Premium monthly subscription.",
     canonicalPath: "/refund-policy",
@@ -331,8 +360,8 @@ export function RefundPolicyPage() {
   return (
     <CustomerPageContainer className="max-w-3xl space-y-6">
       <LegalHeader
-        title="Refund Policy"
-        description="How cancellation and refunds work for ApplyStraight Premium."
+        title="Refund and Cancellation Policy"
+        description="How to cancel ApplyStraight Premium and how refunds work."
       />
 
       <Section title="What you pay for">
@@ -340,15 +369,29 @@ export function RefundPolicyPage() {
           Browsing jobs and your personalized feed are free. The only paid
           product is ApplyStraight Premium, a monthly subscription at{" "}
           {PREMIUM_PRICE} (USD) a month that renews automatically until you
-          cancel. There is no annual plan.
+          cancel. There is no annual plan. New accounts get a{" "}
+          {`${FREE_TRIAL_DAYS}-day`} free trial without a card, so nothing is
+          charged when it ends.
         </p>
       </Section>
 
-      <Section title="Cancelling">
+      <Section title="How to cancel">
+        <p>You can cancel Premium anytime, in a few clicks:</p>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>Sign in and open your Profile.</li>
+          <li>
+            Under <strong className="text-foreground">Your plan</strong>, select{" "}
+            <strong className="text-foreground">Manage billing</strong>. This
+            opens the secure billing page of Dodo Payments, our Merchant of
+            Record.
+          </li>
+          <li>Choose cancel subscription and confirm.</li>
+        </ol>
         <p>
-          You can cancel Premium anytime from your account. Cancelling stops
-          future charges. Premium stays active until the end of the billing
-          month you have already paid for.
+          Cancelling stops all future charges. Premium stays active until the
+          end of the billing month you have already paid for, then your account
+          moves to the free plan. Nothing is deleted. If you can’t sign in,
+          email {BUSINESS.contactEmail} and we will cancel it for you.
         </p>
       </Section>
 
@@ -380,7 +423,9 @@ export function RefundPolicyPage() {
         </p>
       </Section>
 
-      <LastUpdated date="19 December 2026" />
+      <ContactSection />
+
+      <LastUpdated date="21 December 2026" />
     </CustomerPageContainer>
   );
 }
@@ -463,6 +508,23 @@ export function PrivacyPage() {
         </p>
       </Section>
 
+      <Section title="Cookies">
+        <p>
+          We use cookies and your browser’s local storage to keep you signed in,
+          save your sign-up progress and run PostHog analytics. We don’t use
+          advertising cookies.
+        </p>
+      </Section>
+
+      <Section title="How long we keep your data">
+        <p>
+          We keep your account data while your account is open. When you ask us
+          to delete your account, we delete your profile and preferences within
+          30 days. Payment records are kept by Dodo Payments for as long as tax
+          and accounting law requires.
+        </p>
+      </Section>
+
       <Section title="Your choices">
         <p>
           You can change your preferences from your profile at any time. To get
@@ -471,7 +533,9 @@ export function PrivacyPage() {
         </p>
       </Section>
 
-      <LastUpdated date="19 December 2026" />
+      <ContactSection />
+
+      <LastUpdated date="21 December 2026" />
     </CustomerPageContainer>
   );
 }
@@ -517,9 +581,9 @@ export function TermsPage() {
 
       <Section title="Your account">
         <p>
-          You need a valid email address to create an account. Keep access to
-          your email secure, because sign-in codes are sent there. You are
-          responsible for activity on your account.
+          You need a valid email address to create an account. Keep your
+          password and your email secure, because we send account codes there.
+          You are responsible for activity on your account.
         </p>
         <p>
           Don’t misuse the service, for example by scraping it in bulk,
@@ -532,21 +596,24 @@ export function TermsPage() {
         <p>
           Browsing jobs is free. ApplyStraight Premium is an optional monthly
           subscription at {PREMIUM_PRICE} (USD) a month, plus any applicable
-          taxes, for premium features such as early alerts and advanced
-          matching. There is no annual plan.
+          taxes. It shows the company and apply link for every job, and adds
+          early alerts for new jobs that match you and advanced matching. There
+          is no annual plan. New accounts get Premium free for {FREE_TRIAL_DAYS}{" "}
+          days without a card, so nothing is charged when the trial ends.
         </p>
         <p>
           Premium is sold and paid through Dodo Payments, our Merchant of
           Record, on its secure hosted checkout. Dodo Payments processes the
           payment and handles billing and any applicable taxes. Premium unlocks
           right away and renews automatically each month until you cancel. You
-          can cancel anytime from your account. Premium stays active until the
-          end of the paid month. Refunds follow our{" "}
+          can cancel anytime from Profile → Your plan → Manage billing. Premium
+          stays active until the end of the paid month. Cancellation and refunds
+          follow our{" "}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
             to="/refund-policy"
           >
-            Refund Policy
+            Refund and Cancellation Policy
           </Link>
           .
         </p>
@@ -572,7 +639,7 @@ export function TermsPage() {
           by the laws of {BUSINESS.jurisdiction}.
         </p>
         <p>
-          Questions? Email {BUSINESS.contactEmail}. See also our{" "}
+          See also our{" "}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
             to="/privacy"
@@ -583,7 +650,9 @@ export function TermsPage() {
         </p>
       </Section>
 
-      <LastUpdated date="19 December 2026" />
+      <ContactSection />
+
+      <LastUpdated date="21 December 2026" />
     </CustomerPageContainer>
   );
 }

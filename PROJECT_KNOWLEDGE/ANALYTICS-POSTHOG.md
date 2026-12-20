@@ -34,7 +34,10 @@ Added 19 December 2026. Code: [src/lib/analytics.ts](../src/lib/analytics.ts), s
 | `apply_clicked` | "Apply directly" to the company site (`trackJobApplyClick`) | `job_id`, `job_title`, `company_name`, `source` |
 | `job_marked_not_relevant` | job card flag | `job_id`, `role_id` |
 | `job_searched` | Explore when the search text changes | `query` (≤100 chars), `signed_in` |
-| `premium_checkout_started` | Go Premium (pricing or profile) | `from` |
+| `premium_checkout_started` | Go Premium (pricing, profile or the `/welcome` paywall) | `from` (`pricing`, `profile`, `onboarding`) |
+| `weekly_count_viewed` | Sign-up screen shows "We found N … jobs this week" to a visitor who answered the questions | `jobs_this_week` |
+| `paywall_viewed` | `/welcome` loaded its count and plan | `from`, `jobs_this_week`, `checkout_enabled`, `plan`, `trial_days_left` |
+| `paywall_skipped` | "Not now, show me my jobs" on `/welcome` | `from` |
 | `premium_started` | profile after checkout, once Premium shows | `mode` |
 | `billing_portal_opened` | Manage billing | |
 

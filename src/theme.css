@@ -135,6 +135,8 @@
   --radius-lg: var(--radius);
   --radius-xl: var(--ds-radius-xl);
   --radius-full: 9999px;
+  /* Small fact chips on job cards (rounded-chip). */
+  --radius-chip: 0.25rem;
   --shadow-xs: var(--ds-shadow-xs);
   --shadow-sm: var(--ds-shadow-sm);
   --shadow-md: var(--ds-shadow-md);

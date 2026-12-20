@@ -21,7 +21,10 @@ import {
 import { cn } from "@/lib/utils";
 import type { CustomerOnboardingData } from "../../shared/customer";
 import type { CustomerSuggestion } from "../../shared/jobs-discovery";
+import { trialDaysLeft, usePlan, usePremiumLock } from "@/lib/customer/plan";
 import { Avatar } from "./Feedback";
+import { PremiumUnlockBar } from "./PremiumUnlock";
+import { BUSINESS } from "@/customer/LegalPages";
 
 const suggestionTypeLabels: Record<CustomerSuggestion["type"], string> = {
   role: "Role",
@@ -232,7 +235,6 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
         }}
         placeholder="Search jobs, companies, or skills…"
         className="w-full min-w-0"
-        inputClassName="bg-background"
       />
       {focused && (suggestions.length > 0 || suggestionsLoading) && (
         <div
@@ -320,8 +322,9 @@ export function CustomerHeader({
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
-                  variant="ghost"
-                  className="min-h-12 gap-2 px-2.5"
+                  variant="outline"
+                  // Boxed like the Explore "Filters" button: card fill, grey border.
+                  className="h-11 min-h-11 gap-2 rounded-md border-border bg-card py-0 pr-2.5 pl-1.5 shadow-none"
                   aria-label="Account menu"
                 >
                   <span data-private>
@@ -337,6 +340,12 @@ export function CustomerHeader({
                   >
                     {displayName}
                   </span>
+                  {/* Divider line between name and the dropdown arrow. */}
+                  <span
+                    aria-hidden="true"
+                    // A border (not a 1px fill) so it renders exactly like the box's own edge.
+                    className="w-0 shrink-0 self-stretch border-l border-border"
+                  />
                   <ChevronDown
                     className="size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
@@ -402,6 +411,26 @@ export function CustomerLayout({
   hideNavigation?: boolean;
   children: ReactNode;
 }) {
+  const lock = usePremiumLock();
+  const plan = usePlan();
+  // Last 3 days of the free trial: a reminder in the same bar.
+  const trialDays = trialDaysLeft(plan);
+  const trialEnding =
+    lock === "open" &&
+    Boolean(plan?.enabled) &&
+    plan?.plan !== "premium" &&
+    trialDays > 0 &&
+    trialDays <= 3;
+  const { pathname } = useLocation();
+  // Job lists of a Free customer while checkout is on (not the job page,
+  // which has its own unlock button, nor pricing or the profile).
+  const showUnlockBar =
+    Boolean(session) &&
+    !hideNavigation &&
+    (lock === "locked" || trialEnding) &&
+    !/^\/(jobs|pricing|profile|privacy|terms|refund-policy)(\/|$)/.test(
+      pathname,
+    );
   return (
     // Column layout: on a short page the footer sits at the bottom of the
     // window, with no grey band under it (Dec 14 review).
@@ -412,11 +441,18 @@ export function CustomerLayout({
         showSearch={!hideNavigation}
       />
       <main
-        className={cn("min-w-0 flex-1", hideNavigation ? "pb-10" : "pb-12")}
+        className={cn(
+          "min-w-0 flex-1",
+          hideNavigation ? "pb-10" : "pb-12",
+          showUnlockBar && "pb-36 sm:pb-24",
+        )}
       >
         {children}
       </main>
       <CustomerFooter />
+      {showUnlockBar && (
+        <PremiumUnlockBar trialDaysLeft={trialEnding ? trialDays : 0} />
+      )}
     </div>
   );
 }
@@ -425,10 +461,13 @@ const footerLinks = [
   ["/pricing", "Pricing"],
   ["/terms", "Terms of Service"],
   ["/privacy", "Privacy Policy"],
-  ["/refund-policy", "Refund Policy"],
+  ["/refund-policy", "Refund and Cancellation Policy"],
 ] as const;
 
-/** Pricing and policy links on every customer page (payment provider review). */
+/**
+ * Pricing, policy and contact links on every customer page (Dodo Payments
+ * website review needs all of these, plus a contact route).
+ */
 export function CustomerFooter() {
   return (
     <footer className="border-t border-border bg-card">
@@ -444,6 +483,12 @@ export function CustomerFooter() {
               {label}
             </Link>
           ))}
+          <a
+            href={`mailto:${BUSINESS.contactEmail}`}
+            className="hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            Contact us: {BUSINESS.contactEmail}
+          </a>
         </nav>
       </div>
     </footer>

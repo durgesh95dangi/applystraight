@@ -86,8 +86,8 @@ export function clearOnboardingDraft(): void {
 
 /** The next question a signed-out visitor has not answered yet. */
 export function draftNextStep(draft: OnboardingDraft | null): OnboardingNext {
-  if (!draft?.name) return "name";
-  if (!draft.roles?.length) return "role";
+  // The role is the first question; the name is no longer asked.
+  if (!draft?.roles?.length) return "role";
   if (!draft.preferences) return "preferences";
   return "done";
 }
@@ -173,14 +173,19 @@ export async function applyOnboardingDraft(): Promise<CustomerOnboardingData | n
   return state;
 }
 
+/**
+ * After onboarding: the "jobs this week" screen with the latest jobs and
+ * Premium (see WelcomePage), unless they were on their way somewhere.
+ */
+export const WELCOME_PATH = "/welcome";
+
 /** Where to go once the draft is saved: results, or the step still missing. */
 export function pathAfterDraft(
   state: CustomerOnboardingData,
   next: string | null,
 ): string {
   const step = state.profile.onboarding_next;
-  if (step === "done")
-    return sanitizeCustomerRedirect(next, "/explore?welcome=1");
+  if (step === "done") return sanitizeCustomerRedirect(next, WELCOME_PATH);
   const path = onboardingPaths[step];
   return next ? `${path}?next=${encodeURIComponent(next)}` : path;
 }

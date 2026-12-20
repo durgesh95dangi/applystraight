@@ -307,10 +307,10 @@ details[open] .pm::after{transform:translate(-50%,-50%) scaleY(0)}
 
 /* footer */
 .footer{border-top:1px solid var(--line);background:#fff;padding:64px 0 28px}
-.foot-grid{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:40px;padding-bottom:40px;border-bottom:1px solid var(--line)}
+.foot-grid{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));gap:40px;padding-bottom:40px;border-bottom:1px solid var(--line)}
 .foot-brand p{margin-top:14px;font-size:13px;max-width:34ch;color:var(--muted)}
 .foot-col h4{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:14px}
-.foot-col a{display:block;font-size:15px;color:var(--ink);padding:5px 0}
+.foot-col a{display:block;font-size:15px;color:var(--ink);padding:5px 0;overflow-wrap:break-word}
 .foot-col a:hover{color:var(--blue)}
 .foot-bottom{padding-top:24px;font-size:13px;color:var(--muted)}
 

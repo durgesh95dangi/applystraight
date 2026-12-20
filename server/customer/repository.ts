@@ -684,13 +684,7 @@ export function createCustomerRepository(pool: Pool) {
         );
         await advance(2);
       } else if (input.step === "role") {
-        const current = await loadProfile(client, user);
-        if (current.onboarding_next === "name")
-          throw new CustomerError(
-            409,
-            "NAME_FIRST",
-            "Tell us your name first.",
-          );
+        // The role is the first question; a name is no longer required.
         await writePreferencesInTx(client, user.id, {
           roles: input.roles,
           open_to_any_role: false,

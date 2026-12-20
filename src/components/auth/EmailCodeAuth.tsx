@@ -39,6 +39,11 @@ import {
   pathAfterDraft,
   readOnboardingDraft,
 } from "@/lib/customer/onboarding-draft";
+import {
+  fetchWeeklyJobs,
+  weeklyJobsHeadline,
+  type WeeklyJobsAnswers,
+} from "@/lib/customer/weekly-jobs";
 import { AuthCard } from "./AuthCard";
 
 /**
@@ -135,6 +140,33 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
   useEffect(() => {
     void fetchAuthOptions().then(setOptions);
   }, []);
+  // A visitor who answered the questions sees how many jobs we found for
+  // them this week, then signs up to get them ("Where should we send them?").
+  const showCount =
+    mode === "sign-up" && !loading && !session && draftComplete();
+  const [weekly, setWeekly] = useState<{
+    answers: WeeklyJobsAnswers;
+    total: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!showCount) return;
+    const draft = readOnboardingDraft();
+    const prefs =
+      draft?.preferences && !draft.preferences.skip ? draft.preferences : null;
+    const answers: WeeklyJobsAnswers = {
+      roles: draft?.roles ?? [],
+      workplace_types: prefs?.workplace_types ?? [],
+      locations: prefs?.locations ?? [],
+    };
+    const controller = new AbortController();
+    fetchWeeklyJobs(answers, 1, controller.signal)
+      .then((res) => {
+        setWeekly({ answers, total: res.total });
+        capture("weekly_count_viewed", { jobs_this_week: res.total });
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [showCount]);
   useEffect(() => {
     if (loading || session?.user.emailVerified) return;
     // Not yet shown: a visitor with questions left is sent to them first.
@@ -239,21 +271,36 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
     (mode === "sign-up" ? "/login" : "/signup") +
     (next ? `?next=${encodeURIComponent(next)}` : "");
 
+  const weeklyTitle = weekly
+    ? weekly.total > 0
+      ? `We found ${weekly.total.toLocaleString()} new ${weeklyJobsHeadline(weekly.answers, weekly.total)} this week`
+      : `New ${weeklyJobsHeadline(weekly.answers, 0)} show up every week`
+    : null;
+
   return (
     <AuthCard
       title={
-        mode === "sign-up"
-          ? "Find new jobs while they’re fresh"
-          : "Welcome back"
+        mode === "sign-in"
+          ? "Welcome back"
+          : showCount
+            ? (weeklyTitle ?? "Your jobs are ready")
+            : "Find new jobs while they’re fresh"
       }
       subtitle={
-        mode === "sign-up"
-          ? "On big job sites, a new job can take days to show up. By then, lots of people have already applied. We take jobs straight from each company’s own careers page, newest first."
-          : "Sign in to see your jobs."
+        mode === "sign-in"
+          ? "Sign in to see your jobs."
+          : showCount
+            ? "Where should we send them? Free for 14 days, no card needed. Sign up with Google, or get a code by email."
+            : "On big job sites, a new job can take days to show up. By then, lots of people have already applied. We take jobs straight from each company’s own careers page, newest first."
       }
       showSubtitle
       footer={
         <div className="auth-links">
+          {showCount && (
+            <p>
+              <Link to={onboardingPaths.role}>Change my answers</Link>
+            </p>
+          )}
           <p>
             {mode === "sign-up"
               ? "Already have an account? "

@@ -13,6 +13,10 @@ export type BillingSummary = {
   enabled: boolean;
   mode: "test" | "live" | null;
   plan: "free" | "premium";
+  /** Free trial length in days (no card). */
+  trial_days?: number;
+  /** While the free trial runs: when it ends. Null after it ends. */
+  trial_ends_at?: string | null;
   subscription: {
     status: string;
     current_period_end: string | null;
@@ -41,7 +45,9 @@ function formatDate(iso: string) {
 }
 
 /** Sends the signed-in customer to Dodo's hosted checkout. */
-export async function startPremiumCheckout(from: "pricing" | "profile") {
+export async function startPremiumCheckout(
+  from: "pricing" | "profile" | "onboarding" | "unlock_bar" | "job_detail",
+) {
   capture("premium_checkout_started", { from });
   const res = await customerRequest<{ checkout_url: string }>(
     "/api/customer/billing/checkout",
@@ -92,6 +98,7 @@ export function PlanCard() {
 
   const sub = summary.subscription;
   const premium = summary.plan === "premium";
+  const trialEnd = !premium && summary.enabled ? summary.trial_ends_at : null;
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -111,7 +118,8 @@ export function PlanCard() {
           <div className="min-w-0 flex-1 basis-60 space-y-1">
             <p className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
               <Crown className="size-4 text-primary" aria-hidden="true" />
-              Your plan: {premium ? "Premium" : "Free"}
+              Your plan:{" "}
+              {premium ? "Premium" : trialEnd ? "Free trial" : "Free"}
               {summary.mode === "test" && (
                 <Badge variant="outline">Test mode</Badge>
               )}
@@ -126,6 +134,12 @@ export function PlanCard() {
                   (sub.cancel_at_period_end || sub.status === "cancelled"
                     ? `Premium ends on ${formatDate(sub.current_period_end)}.`
                     : `Renews on ${formatDate(sub.current_period_end)}.`)}
+              </p>
+            ) : trialEnd ? (
+              <p className="text-caption">
+                Every company and apply link is open until{" "}
+                {formatDate(trialEnd)}. No card needed. After that, Premium is
+                $9 a month.
               </p>
             ) : (
               <p className="text-caption">

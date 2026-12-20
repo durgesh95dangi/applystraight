@@ -233,6 +233,11 @@ export type CustomerSearchFilters = {
   hasExplicitSort: boolean;
   limit: number;
   cursor: string | null;
+  /**
+   * Server only: the viewer may not see companies (Free after the trial, or a
+   * guest), so a search must not match or rank by company name.
+   */
+  hideCompanies?: boolean;
 };
 
 export type CustomerFacetOption = {
