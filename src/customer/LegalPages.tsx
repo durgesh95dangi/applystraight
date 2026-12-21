@@ -37,8 +37,12 @@ export const BUSINESS = {
 } as const;
 
 export const PREMIUM_PRICE = "$9";
-/** Free trial for new accounts, no card (Durga, 19 Dec 2026; server/billing/dodo.ts). */
-export const FREE_TRIAL_DAYS = 14;
+/**
+ * Free trial (Durga, 21 Dec 2026): the first checkout starts Premium with 7
+ * free days; the card or UPI is added there and $9 is charged when the trial
+ * ends unless they cancel (server/billing/dodo.ts).
+ */
+export const FREE_TRIAL_DAYS = 7;
 
 const FREE_FEATURES = [
   "See every new job for your role, with where and when we found it",
@@ -145,6 +149,7 @@ function PremiumAction() {
     mode: "test" | "live" | null;
   } | null>(null);
   const [plan, setPlan] = useState<"free" | "premium" | null>(null);
+  const [trialAvailable, setTrialAvailable] = useState(true);
   const [paymentProblem, setPaymentProblem] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -172,6 +177,7 @@ function PremiumAction() {
       .then((res) => {
         if (!active) return;
         setPlan(res.plan);
+        setTrialAvailable(res.trial_available !== false);
         setPaymentProblem(Boolean(res.subscription?.payment_problem));
       })
       .catch(() => {});
@@ -208,7 +214,9 @@ function PremiumAction() {
         <Button asChild className="min-h-11 w-full">
           <Link to="/signup">Start your {FREE_TRIAL_DAYS}-day free trial</Link>
         </Button>
-        {note("No card needed. Already have an account? Sign in.")}
+        {note(
+          `Then ${PREMIUM_PRICE} a month. Cancel before the trial ends and pay nothing.`,
+        )}
       </>
     );
   } else if (plan === "premium") {
@@ -243,7 +251,9 @@ function PremiumAction() {
           });
         }}
       >
-        Go Premium
+        {trialAvailable
+          ? `Start your ${FREE_TRIAL_DAYS}-day free trial`
+          : "Go Premium"}
       </Button>
     );
   }
@@ -257,7 +267,11 @@ function PremiumAction() {
     <div className="mt-auto space-y-2">
       {action}
       {canBuy &&
-        note("Pay by card, or UPI in India. Renews monthly. Cancel anytime.")}
+        note(
+          trialAvailable
+            ? `Add a card, or UPI in India. Nothing is charged for ${FREE_TRIAL_DAYS} days, then ${PREMIUM_PRICE} a month. Cancel anytime.`
+            : "Pay by card, or UPI in India. Renews monthly. Cancel anytime.",
+        )}
       {billing?.mode === "test" &&
         note("Test mode: no real money is taken. Use a test card.")}
       {error && (
@@ -272,7 +286,7 @@ function PremiumAction() {
 export function PricingPage() {
   useCustomerDocumentMeta({
     title: "Pricing",
-    description: `Browsing jobs on ApplyStraight is free. New accounts get Premium free for ${FREE_TRIAL_DAYS} days, no card needed. Then Premium is ${PREMIUM_PRICE} a month for the company and apply link on every job, early alerts and advanced matching. Cancel anytime.`,
+    description: `Browsing jobs on ApplyStraight is free. Premium is free for the first ${FREE_TRIAL_DAYS} days, then ${PREMIUM_PRICE} a month for the company and apply link on every job, early alerts and advanced matching. Cancel anytime.`,
     canonicalPath: "/pricing",
   });
 
@@ -320,7 +334,7 @@ export function PricingPage() {
               </span>
             </p>
             <p className="text-sm font-medium text-primary">
-              First {FREE_TRIAL_DAYS} days free. No card needed.
+              First {FREE_TRIAL_DAYS} days free. Cancel anytime.
             </p>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-6">
@@ -333,14 +347,14 @@ export function PricingPage() {
       <Section title="How billing works">
         <p>
           Premium is a single monthly subscription at {PREMIUM_PRICE} (USD) a
-          month. There is no annual plan. Applicable taxes may be added at
-          checkout depending on where you live.
+          month, tax included. There is no annual plan.
         </p>
         <p>
-          New accounts get everything in Premium free for {FREE_TRIAL_DAYS}{" "}
-          days, starting when you sign up. We don’t ask for a card, so nothing
-          is charged when the trial ends. After that, company names and apply
-          links are hidden until you choose Premium.
+          Your first {FREE_TRIAL_DAYS} days of Premium are free. You add a card,
+          or UPI in India, when you start the trial, and nothing is charged
+          until it ends. Cancel before then and you pay nothing. Otherwise
+          Premium renews at {PREMIUM_PRICE} a month. Without Premium, company
+          names and apply links are hidden.
         </p>
         <p>
           Payment is taken through our payment partner’s secure hosted checkout.
@@ -391,9 +405,9 @@ export function RefundPolicyPage() {
           Browsing jobs and your personalized feed are free. The only paid
           product is ApplyStraight Premium, a monthly subscription at{" "}
           {PREMIUM_PRICE} (USD) a month that renews automatically until you
-          cancel. There is no annual plan. New accounts get a{" "}
-          {`${FREE_TRIAL_DAYS}-day`} free trial without a card, so nothing is
-          charged when it ends.
+          cancel. There is no annual plan. The first {FREE_TRIAL_DAYS} days are
+          a free trial: cancel before it ends and nothing is charged; otherwise{" "}
+          {PREMIUM_PRICE} is charged when it ends.
         </p>
       </Section>
 
@@ -617,11 +631,13 @@ export function TermsPage() {
       <Section title="Free and Premium plans">
         <p>
           Browsing jobs is free. ApplyStraight Premium is an optional monthly
-          subscription at {PREMIUM_PRICE} (USD) a month, plus any applicable
-          taxes. It shows the company and apply link for every job, and adds
-          early alerts for new jobs that match you and advanced matching. There
-          is no annual plan. New accounts get Premium free for {FREE_TRIAL_DAYS}{" "}
-          days without a card, so nothing is charged when the trial ends.
+          subscription at {PREMIUM_PRICE} (USD) a month, tax included. It shows
+          the company and apply link for every job, and adds early alerts for
+          new jobs that match you and advanced matching. There is no annual
+          plan. Your first Premium plan starts with a {FREE_TRIAL_DAYS}-day
+          free trial. You add a payment method to start it, nothing is charged
+          if you cancel before it ends, and {PREMIUM_PRICE} is charged when it
+          ends if you don’t.
         </p>
         <p>
           Premium is sold and paid through Dodo Payments, our Merchant of

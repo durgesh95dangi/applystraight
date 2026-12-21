@@ -35,7 +35,11 @@ export function fakeDodo(origin) {
         product_id: body.product_cart?.[0]?.product_id,
         customer: { customer_id: customerId, email: body.customer?.email },
         metadata: body.metadata,
-        next_billing_date: new Date(Date.now() + 30 * 86400000).toISOString(),
+        // A free trial puts the first charge at its end (like Dodo).
+        next_billing_date: new Date(
+          Date.now() +
+            (body.subscription_data?.trial_period_days || 30) * 86400000,
+        ).toISOString(),
         cancel_at_next_billing_date: false,
       });
       return Response.json({

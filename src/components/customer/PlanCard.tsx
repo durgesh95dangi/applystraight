@@ -14,14 +14,18 @@ export type BillingSummary = {
   enabled: boolean;
   mode: "test" | "live" | null;
   plan: "free" | "premium";
-  /** Free trial length in days (no card). */
+  /** Free trial length in days, started at checkout (card or UPI added). */
   trial_days?: number;
-  /** While the free trial runs: when it ends. Null after it ends. */
+  /** Older accounts' no-card trial: when it ends. Null otherwise. */
   trial_ends_at?: string | null;
+  /** No plan yet: checkout starts the free trial. */
+  trial_available?: boolean;
   subscription: {
     status: string;
     current_period_end: string | null;
     cancel_at_period_end: boolean;
+    /** In the free days of a checkout trial; the first charge is current_period_end. */
+    trialing?: boolean;
     can_manage: boolean;
     /** Premium and renewing: can cancel at the end of the paid month. */
     can_cancel?: boolean;
@@ -176,7 +180,9 @@ export function PlanCard() {
               <Crown className="size-4 text-primary" aria-hidden="true" />
               Your plan:{" "}
               {premium
-                ? "Premium"
+                ? sub?.trialing
+                  ? "Premium free trial"
+                  : "Premium"
                 : problem
                   ? "Premium (paused)"
                   : trialEnd
@@ -195,13 +201,14 @@ export function PlanCard() {
                 {sub.current_period_end &&
                   (sub.cancel_at_period_end || sub.status === "cancelled"
                     ? `Premium ends on ${formatDate(sub.current_period_end)}.`
-                    : `Renews on ${formatDate(sub.current_period_end)}.`)}
+                    : sub.trialing
+                      ? `Free until ${formatDate(sub.current_period_end)}, then $9 a month.`
+                      : `Renews on ${formatDate(sub.current_period_end)}.`)}
               </p>
             ) : trialEnd ? (
               <p className="text-caption">
                 Every company and apply link is open until{" "}
-                {formatDate(trialEnd)}. No card needed. After that, Premium is
-                $9 a month.
+                {formatDate(trialEnd)}. After that, Premium is $9 a month.
               </p>
             ) : problem ? (
               <p className="text-caption">
@@ -214,7 +221,10 @@ export function PlanCard() {
                   ? `${statusText[sub.status] ?? sub.status}. `
                   : ""}
                 Premium shows the company and apply link for every job, for $9 a
-                month.{" "}
+                month
+                {summary.trial_available
+                  ? `, and the first ${summary.trial_days ?? 7} days are free.`
+                  : "."}{" "}
                 <Link className="text-link" to="/pricing">
                   See pricing
                 </Link>
@@ -249,7 +259,7 @@ export function PlanCard() {
               loading={busy}
               onClick={() => void run(() => startPremiumCheckout("profile"))}
             >
-              Go Premium
+              {summary.trial_available ? "Start free trial" : "Go Premium"}
             </Button>
           )}
         </div>
@@ -281,8 +291,9 @@ export function PlanCard() {
         {returned && premium && sub?.can_cancel && !notice && (
           <Alert variant="success" role="status">
             <AlertDescription>
-              Payment received. You're on Premium: every company and apply link
-              is open now.
+              {sub.trialing
+                ? "Your free trial has started. Every company and apply link is open now, and nothing is charged until the trial ends."
+                : "Payment received. You're on Premium: every company and apply link is open now."}
             </AlertDescription>
           </Alert>
         )}

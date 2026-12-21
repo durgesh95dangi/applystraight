@@ -7,9 +7,9 @@ import { useOptionalCustomerSession } from "./session";
  * Free or Premium, for the paywall (19 Dec 2026): when Premium checkout is on
  * (`enabled`), a signed-in Free customer sees job cards without the company
  * (blurred) and an "Unlock" button where the apply link would be. Premium
- * customers, new accounts in their 14-day free trial (no card,
- * `trial_ends_at` from the server), and everyone while payments are off,
- * see everything.
+ * customers (including the 7-day free trial started at checkout), accounts
+ * from before 21 Dec 2026 still in their 14-day no-card trial (`trial_ends_at`
+ * from the server), and everyone while payments are off, see everything.
  *
  * The server also leaves the company and apply link out of every job API
  * response for these accounts and for guests (server/customer/premium-access.ts).

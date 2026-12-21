@@ -3,10 +3,17 @@ import { Lock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { startPremiumCheckout } from "@/components/customer/PlanCard";
+import { usePlan } from "@/lib/customer/plan";
 import { cn } from "@/lib/utils";
 
 /** Same price as the pricing page (LegalPages PREMIUM_PRICE). */
 const PRICE = "$9";
+
+/** Free days a first checkout starts with (server/billing/dodo.ts). */
+function useTrialOffer() {
+  const plan = usePlan();
+  return plan?.trial_available ? (plan.trial_days ?? 7) : 0;
+}
 
 function useCheckout(from: "unlock_bar" | "job_detail") {
   const [busy, setBusy] = useState(false);
@@ -35,6 +42,7 @@ export function PremiumUnlockBar({
   trialDaysLeft?: number;
 }) {
   const { busy, error, go } = useCheckout("unlock_bar");
+  const trialOffer = useTrialOffer();
   return (
     <div
       role="region"
@@ -56,7 +64,9 @@ export function PremiumUnlockBar({
             <span>
               Company names and apply links are hidden.{" "}
               <span className="text-muted-foreground">
-                Unlock every job for {PRICE}/month.
+                {trialOffer > 0
+                  ? `Try every job free for ${trialOffer} days, then ${PRICE}/month.`
+                  : `Unlock every job for ${PRICE}/month.`}
               </span>
             </span>
           )}
@@ -67,7 +77,11 @@ export function PremiumUnlockBar({
           loading={busy}
           onClick={() => void go()}
         >
-          {trialDaysLeft > 0 ? "Get Premium" : `Unlock for ${PRICE}/month`}
+          {trialDaysLeft > 0
+            ? "Get Premium"
+            : trialOffer > 0
+              ? `Start ${trialOffer}-day free trial`
+              : `Unlock for ${PRICE}/month`}
         </Button>
       </div>
       {error && (
@@ -81,7 +95,7 @@ export function PremiumUnlockBar({
 
 /**
  * Takes the place of "Apply directly" on a job page for a Free customer, or
- * for a guest (`signupHref`: sign up and get 14 days free).
+ * for a guest (`signupHref`: sign up, then start the free trial).
  */
 export function UnlockApplyButton({
   className,
@@ -91,6 +105,7 @@ export function UnlockApplyButton({
   signupHref?: string;
 }) {
   const { busy, error, go } = useCheckout("job_detail");
+  const trialOffer = useTrialOffer();
   if (signupHref)
     return (
       <div className="space-y-1 text-center">
@@ -105,7 +120,7 @@ export function UnlockApplyButton({
           </Link>
         </Button>
         <p className="text-xs text-muted-foreground">
-          See the company and apply link. 14 days free, no card needed.
+          See the company and apply link. First 7 days free.
         </p>
       </div>
     );
@@ -119,10 +134,14 @@ export function UnlockApplyButton({
         className={cn("h-12 min-h-12 w-full gap-2 text-base", className)}
       >
         <Lock className="size-4" aria-hidden="true" />
-        Unlock to apply · {PRICE}/month
+        {trialOffer > 0
+          ? `Unlock to apply · ${trialOffer} days free`
+          : `Unlock to apply · ${PRICE}/month`}
       </Button>
       <p className="text-xs text-muted-foreground">
-        Premium shows the company and the apply link for every job.
+        {trialOffer > 0
+          ? `Premium shows the company and the apply link for every job. Free for ${trialOffer} days, then ${PRICE}/month. Cancel anytime.`
+          : "Premium shows the company and the apply link for every job."}
       </p>
       {error && (
         <p role="alert" className="text-xs text-destructive">

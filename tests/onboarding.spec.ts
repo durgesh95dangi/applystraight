@@ -225,10 +225,16 @@ test("questions first, then email code sign-up, then first results, with every f
   await expect(
     page.getByRole("region", { name: "Newest for you" }).getByText(jobTitle),
   ).toBeVisible();
-  // New accounts start the 14-day free trial (no card): everything open.
-  await expect(
-    page.getByText("Your 14-day free trial has started"),
-  ).toBeVisible();
+  // New accounts see Premium's 7-day free trial; this one starts it, so the
+  // jobs below are open (as after checkout and Dodo's webhook).
+  await db.query(
+    `insert into public.customer_subscriptions
+       (user_id, mode, provider_subscription_id, status, current_period_end)
+     select id, 'test', 'sub_onboarding_' || id, 'active', now() + interval '7 days'
+       from directapply_auth."user" where email = $1`,
+    [email],
+  );
+  await page.reload();
   // "Not now" opens the free job list; ?welcome=1 is dropped once read.
   await leaveWelcome(page);
   await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });

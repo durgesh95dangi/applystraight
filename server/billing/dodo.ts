@@ -29,8 +29,21 @@ export const DODO_BASE_URL: Record<BillingMode, string> = {
   live: "https://live.dodopayments.com",
 };
 
-/** Free trial length from sign-up; no card asked. */
-export const FREE_TRIAL_DAYS = 14;
+/**
+ * Free trial (Durga, 21 Dec 2026: "7 days free trial no other option"): the
+ * first checkout of an account starts Premium with 7 free days. The card or
+ * UPI mandate is added at checkout and the first $9 is taken when the 7 days
+ * end, unless they cancel first.
+ */
+export const FREE_TRIAL_DAYS = 7;
+
+/**
+ * The earlier no-card trial (14 days from sign-up, 19 Dec 2026) is kept only
+ * for accounts created before this moment, so nobody loses days they were
+ * promised. Later accounts start their trial at checkout.
+ */
+export const NO_CARD_TRIAL_DAYS = 14;
+export const NO_CARD_TRIAL_CUTOFF = new Date("2026-12-21T13:00:00Z");
 
 /**
  * Payment methods offered at checkout (21 Dec 2026). Dodo shows each one only
@@ -170,6 +183,7 @@ type SubscriptionRow = {
   cancel_at_period_end: boolean;
   provider_customer_id: string | null;
   provider_subscription_id: string | null;
+  created_at: Date;
 };
 
 /** Two-letter country from the CDN (Cloudflare), if the request came that way. */
@@ -245,7 +259,7 @@ export function createBillingService(
     return withCustomer(userId, async (client) => {
       const { rows } = await client.query<SubscriptionRow>(
         `select status, current_period_end, cancel_at_period_end, provider_customer_id,
-                provider_subscription_id
+                provider_subscription_id, created_at
            from public.customer_subscriptions where user_id = $1 and mode = $2`,
         [userId, config.mode],
       );
@@ -254,9 +268,9 @@ export function createBillingService(
   }
 
   /**
-   * Free trial (Durga, 19 Dec 2026): everything open for 14 days from sign-up,
-   * no card. Returns when it ends, or null once it has ended. Only while
-   * payments are on; with payments off nothing is locked anyway.
+   * The old no-card trial: 14 days from sign-up, only for accounts created
+   * before NO_CARD_TRIAL_CUTOFF. Returns when it ends, or null (ended, or a
+   * newer account). Only while payments are on.
    */
   async function trialEndsAt(userId: string) {
     if (!config) return null;
@@ -265,8 +279,10 @@ export function createBillingService(
       [userId],
     );
     if (!rows[0]) return null;
+    if (rows[0].created_at.getTime() >= NO_CARD_TRIAL_CUTOFF.getTime())
+      return null;
     const ends = new Date(
-      rows[0].created_at.getTime() + FREE_TRIAL_DAYS * 86_400_000,
+      rows[0].created_at.getTime() + NO_CARD_TRIAL_DAYS * 86_400_000,
     );
     return ends.getTime() > Date.now() ? ends : null;
   }
@@ -277,17 +293,30 @@ export function createBillingService(
       ? hasPremium(row.status, row.current_period_end)
       : false;
     const trialEnd = premium ? null : await trialEndsAt(user.id);
+    // Inside the 7 free days of a checkout trial: the first charge is the
+    // first billing date, about a week after the plan started (a paid month
+    // later puts it 5 weeks out).
+    const trialing = Boolean(
+      premium &&
+        row?.status === "active" &&
+        row.current_period_end &&
+        row.current_period_end.getTime() - row.created_at.getTime() <=
+          (FREE_TRIAL_DAYS + 1) * 86_400_000,
+    );
     return {
       enabled: Boolean(config),
       mode: config?.mode ?? null,
       plan: premium ? "premium" : "free",
       trial_days: FREE_TRIAL_DAYS,
       trial_ends_at: trialEnd?.toISOString() ?? null,
+      // Never had a plan in this mode: checkout starts the free trial.
+      trial_available: !row,
       subscription: row
         ? {
             status: row.status,
             current_period_end: row.current_period_end?.toISOString() ?? null,
             cancel_at_period_end: row.cancel_at_period_end,
+            trialing,
             can_manage: Boolean(row.provider_customer_id),
             // Cancel or keep from inside the app (Settings → Your plan).
             can_cancel:
@@ -472,6 +501,10 @@ export function createBillingService(
         // Where the buyer seems to be, so the price opens in their currency
         // (INR shows UPI). They can change the country on the checkout page.
         ...(country ? { billing_address: { country } } : {}),
+        // First plan in this mode: 7 days free, then $9 a month.
+        ...(row
+          ? {}
+          : { subscription_data: { trial_period_days: FREE_TRIAL_DAYS } }),
         allowed_payment_method_types: CHECKOUT_PAYMENT_METHODS,
         mandate_min_amount_inr_paise: INR_MANDATE_CEILING_PAISE,
         show_saved_payment_methods: true,

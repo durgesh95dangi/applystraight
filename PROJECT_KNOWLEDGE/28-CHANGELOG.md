@@ -5,7 +5,7 @@
 - Onboarding no longer asks email-code accounts for a password (`onboardingNextStep` never returns "password"; the server's PASSWORD_FIRST guard is gone). Tests set a password through `/api/customer/password` where they sign in with one.
 - The role screen shows how many jobs for the picked roles were found in the last 7 days.
 - The home page's "Find jobs" buttons open `/explore?pick=role`, where a visitor without a role is asked "What job are you looking for?" (Choose my role / Just browse). Tests: `tests/role-prompt.spec.ts`.
-- Still to decide (Durga): what happens to the 14-day no-card trial now that a subscribe screen follows sign-up.
+- Free trial changed (Durga: "7 days free trial no other option"): the first checkout of an account sends `subscription_data.trial_period_days: 7` to Dodo, so the card or UPI mandate is added at checkout, ₹0 / $0 is due today and $9 (₹864.94 in India, tax included) is charged after 7 days unless cancelled. The 14-day no-card trial now applies only to accounts created before 21 Dec 2026 13:00 UTC (`NO_CARD_TRIAL_CUTOFF`). `/api/customer/billing` adds `trial_available` and `subscription.trialing`. Pricing, plan card, unlock bar and job-page buttons say "Start 7-day free trial". Checked on a live checkout session (no payment): "7 days free trial", total due today ₹0.00.
 
 ## 21 December 2026 · Live Dodo payments on applystraight.com (release ca4dcc4)
 
