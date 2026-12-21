@@ -20,6 +20,35 @@ export const discoverySeniorityValues = seniorities.filter(
 );
 export const discoverySeniorityFilterValues = [...seniorities] as const;
 
+/** Onboarding experience answers (Durga, 21 Dec 2026). */
+export const customerExperienceBands = ["fresher", "1-3", "3-5", "5+"] as const;
+export type CustomerExperienceBand = (typeof customerExperienceBands)[number];
+
+/**
+ * Job levels kept for each answer. "unknown" is always kept: about 6 in 10
+ * jobs carry no level, and dropping them would hide most matches. "mid" is
+ * kept wherever it could fit (few jobs are tagged mid today).
+ */
+export const EXPERIENCE_BAND_LEVELS: Record<
+  CustomerExperienceBand,
+  readonly (typeof seniorities)[number][]
+> = {
+  fresher: ["internship", "entry", "junior", "unknown"],
+  "1-3": ["entry", "junior", "mid", "unknown"],
+  "3-5": ["mid", "senior", "unknown"],
+  "5+": [
+    "mid",
+    "senior",
+    "lead",
+    "staff",
+    "principal",
+    "manager",
+    "director",
+    "executive",
+    "unknown",
+  ],
+};
+
 export const discoveredWindowValues = [
   "24h",
   "3d",
@@ -223,7 +252,14 @@ export type CustomerSearchFilters = {
   cities: string[];
   workplaces: DiscoveryWorkplaceFilter[];
   employments: string[];
+  /**
+   * Experience levels a job may carry (job_effective_values.seniority_level).
+   * Filled only from ?experience= (the onboarding answer); always includes
+   * "unknown", because most jobs carry no level.
+   */
   seniorities: string[];
+  /** The onboarding experience answer, when given (?experience=). */
+  experience?: CustomerExperienceBand | null;
   companies: string[];
   discovered: DiscoveredWindow;
   salaryMin: number | null;
@@ -424,9 +460,24 @@ export function parseCustomerSearchParams(
     return lower;
   });
 
-  // Experience level (seniority) stays in the database but customers can no
-  // longer filter by it. Old links with ?seniority= are accepted and ignored.
-  const senioritiesList: string[] = [];
+  // Explore has no experience filter; old links with ?seniority= are accepted
+  // and ignored. The onboarding answer (?experience=) leaves out jobs whose
+  // level clearly does not fit and keeps the many that carry no level.
+  const rawExperience = params.get("experience")?.trim() || null;
+  if (
+    rawExperience &&
+    !customerExperienceBands.includes(rawExperience as CustomerExperienceBand)
+  ) {
+    throw new CustomerError(
+      400,
+      "INVALID_EXPERIENCE",
+      "Invalid experience filter.",
+    );
+  }
+  const experience = rawExperience as CustomerExperienceBand | null;
+  const senioritiesList: string[] = experience
+    ? [...EXPERIENCE_BAND_LEVELS[experience]]
+    : [];
 
   const companies = splitMultiParam(params, "company").map((comp) => {
     if (!UUID_RE.test(comp) && !ID_SLUG_RE.test(comp)) {
@@ -544,6 +595,7 @@ export function parseCustomerSearchParams(
     workplaces,
     employments,
     seniorities: senioritiesList,
+    experience,
     companies,
     discovered,
     salaryMin,
@@ -575,6 +627,7 @@ export function buildSearchQueryString(
     params.set("employment", filters.employments.join(","));
   if (filters.companies?.length)
     params.set("company", filters.companies.join(","));
+  if (filters.experience) params.set("experience", filters.experience);
   if (filters.discovered && filters.discovered !== "any")
     params.set("discovered", filters.discovered);
   if (filters.salaryMin != null)

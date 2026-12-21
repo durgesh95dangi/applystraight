@@ -35,6 +35,7 @@ export function JobCard({
   density = "comfortable",
   onApply,
   unlocked = false,
+  preview = false,
 }: {
   job: CustomerPublicJob | CustomerJobCardItem;
   sourceContext?: ApplicationSourceContext;
@@ -43,6 +44,8 @@ export function JobCard({
   onApply?: () => void;
   /** Shown in full even to a Free customer (the /welcome teaser jobs). */
   unlocked?: boolean;
+  /** Onboarding preview (MatchesPage): no Apply button on a guest card. */
+  preview?: boolean;
 }) {
   const [flag, setFlag] = useState<"idle" | "saving" | "flagged" | "error">(
     "idle",
@@ -60,11 +63,24 @@ export function JobCard({
     const signupHref =
       "/signup?next=" +
       encodeURIComponent(routerLocation.pathname + routerLocation.search);
-    return <GuestJobCard job={job} density={density} signupHref={signupHref} />;
+    return (
+      <GuestJobCard
+        job={job}
+        density={density}
+        signupHref={signupHref}
+        hideAction={preview}
+      />
+    );
   }
   if (lock !== "open" && !unlocked)
     return (
-      <GuestJobCard job={job} density={density} signupHref="/pricing" premium />
+      <GuestJobCard
+        job={job}
+        density={density}
+        signupHref="/pricing"
+        premium
+        hideAction={preview}
+      />
     );
   const card = job as Partial<CustomerJobCardItem>;
   const companySlug = card.company_slug;
@@ -366,12 +382,15 @@ function GuestJobCard({
   density,
   signupHref,
   premium = false,
+  hideAction = false,
 }: {
   job: CustomerPublicJob | CustomerJobCardItem;
   density: "comfortable" | "compact";
   signupHref: string;
   /** Signed-in Free customer: the same card, leading to Premium. */
   premium?: boolean;
+  /** No Apply button (onboarding preview). */
+  hideAction?: boolean;
 }) {
   const date = job.discovered_at;
   const employment = formatEnumLabel(job.employment_type);
@@ -433,23 +452,25 @@ function GuestJobCard({
             date={date}
           />
         </div>
-        <Button
-          asChild
-          size="sm"
-          className="relative min-h-11 w-full shrink-0 basis-full sm:min-h-9 sm:w-auto sm:basis-auto"
-        >
-          <Link
-            to={signupHref}
-            aria-label={
-              premium
-                ? `Unlock ${job.title}: get Premium to see the company and apply`
-                : `Apply for ${job.title}: create a free account to see the company and apply`
-            }
+        {!hideAction && (
+          <Button
+            asChild
+            size="sm"
+            className="relative min-h-11 w-full shrink-0 basis-full sm:min-h-9 sm:w-auto sm:basis-auto"
           >
-            {premium ? "Unlock" : "Apply"}
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </Button>
+            <Link
+              to={signupHref}
+              aria-label={
+                premium
+                  ? `Unlock ${job.title}: get Premium to see the company and apply`
+                  : `Apply for ${job.title}: create a free account to see the company and apply`
+              }
+            >
+              {premium ? "Unlock" : "Apply"}
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

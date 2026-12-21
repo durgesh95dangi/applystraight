@@ -174,10 +174,17 @@ export async function applyOnboardingDraft(): Promise<CustomerOnboardingData | n
 }
 
 /**
- * After onboarding: the "jobs this week" screen with the latest jobs and
- * Premium (see WelcomePage), unless they were on their way somewhere.
+ * After sign-up: the 7-day free trial paywall with the newest jobs (see
+ * WelcomePage), unless they were on their way somewhere.
  */
 export const WELCOME_PATH = "/welcome";
+
+/**
+ * The aha screen, right after the last question (MatchesPage): how many real
+ * jobs match the answers and how many were posted this week. Visitors sign up
+ * from there; signed-in people go on to /welcome.
+ */
+export const MATCHES_PATH = "/onboarding/matches";
 
 /** Where to go once the draft is saved: results, or the step still missing. */
 export function pathAfterDraft(

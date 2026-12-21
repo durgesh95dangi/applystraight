@@ -11,11 +11,14 @@ export function GoogleButton({
   disabled,
   onClick,
   className,
+  label = "Continue with Google",
 }: {
   loading?: boolean;
   disabled?: boolean;
   onClick: () => void;
   className?: string;
+  /** Sign-up says "Sign up with Google" (21 Dec 2026). */
+  label?: string;
 }) {
   return (
     <Button
@@ -32,7 +35,7 @@ export function GoogleButton({
       {!loading && (
         <img src="/google-g.svg" alt="" aria-hidden="true" className="size-5" />
       )}
-      Continue with Google
+      {label}
     </Button>
   );
 }

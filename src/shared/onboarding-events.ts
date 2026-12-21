@@ -70,6 +70,8 @@ const RULES: Record<OnboardingEventName, Record<string, Rule>> = {
       kind: "enum",
       values: ["internship", "junior", "mid", "senior", "lead", "open"],
     },
+    // The quiz's experience answer (21 Dec 2026).
+    experience: { kind: "enum", values: ["fresher", "1-3", "3-5", "5+"] },
   },
   preferences_skipped: {},
   first_results_viewed: {

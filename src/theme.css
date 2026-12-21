@@ -663,6 +663,49 @@
   }
 }
 
+/* Onboarding quiz motion (21 Dec 2026): a picked answer pops, the aha
+   screen's scan bar sweeps and its radar rings pulse. Entrances use
+   tw-animate-css (animate-in fade-in slide-in-from-*). Turned off by the
+   reduced-motion rule above. */
+@keyframes quiz-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@utility animate-quiz-pop {
+  animation: quiz-pop 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes quiz-scan {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+@utility animate-quiz-scan {
+  animation: quiz-scan 1.1s ease-in-out infinite;
+}
+@keyframes quiz-ring {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+@utility animate-quiz-ring {
+  animation: quiz-ring 1.6s ease-out infinite;
+}
+
 /* Named dimensions retain established layout hooks while centralizing all values. */
 :root {
   --dimension-1: 2px;

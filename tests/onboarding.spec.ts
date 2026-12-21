@@ -172,7 +172,7 @@ test("questions first, then email code sign-up, then first results, with every f
   await page.goto("/signup");
   // The role is the first question (no name screen).
   await expect(page).toHaveURL(/\/onboarding\/role$/);
-  await expect(page.getByText("Step 1 of 4")).toBeVisible();
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   // The guard keeps a visitor on the first unanswered question.
   await page.goto("/onboarding/preferences");
@@ -192,13 +192,11 @@ test("questions first, then email code sign-up, then first results, with every f
 
   // Email last: one wrong code first, then the right one.
   await expect(page).toHaveURL(/\/signup$/);
-  // This week's count for the answers, then "where should we send them".
+  // The count for the answers is repeated in the sign-up title.
   await expect(
-    page.getByRole("heading", {
-      name: /^We found [\d,]+ new remote Product Designer jobs? this week$/,
-    }),
+    page.getByRole("heading", { name: /^Sign up to see your [\d,]+ jobs?$/ }),
   ).toBeVisible({ timeout: 20000 });
-  await expect(page.getByText(/^Where should we send them\?/)).toBeVisible();
+  await expect(page.getByText("Your answers are saved.")).toBeVisible();
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page).toHaveURL(/\/verify$/);
@@ -314,6 +312,7 @@ test("questions first, then email code sign-up, then first results, with every f
   expect(props("preferences_completed")).toEqual({
     locations_count: 0,
     work_modes: ["remote"],
+    experience: "3-5",
   });
   expect(props("first_results_viewed")).toMatchObject({
     used_fallback: false,
@@ -593,27 +592,34 @@ test("every onboarding screen works on a 360px phone, and Remote lands on result
     expect(box!.x + box!.width, String(name)).toBeLessThanOrEqual(360);
     expect(box!.height, String(name)).toBeGreaterThanOrEqual(44);
   }
-  // Office asks where; Back returns to the work style.
+  // Any work type leads to the experience question; Back returns.
   await page.getByRole("radio", { name: /^Office/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Where do you want to work?" }),
+    page.getByRole("heading", { name: "How much experience do you have?" }),
   ).toBeVisible();
   expect(await noHorizontalOverflow(page)).toBe(true);
+  await page.getByRole("button", { name: "Back" }).click();
   await expect(
-    page.getByRole("button", { name: "Show my jobs" }),
-  ).toBeDisabled();
+    page.getByRole("heading", { name: "How do you want to work?" }),
+  ).toBeVisible();
+  // Office is still picked: tapping it again does nothing, so Continue
+  // moves on (and Back again).
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByRole("heading", { name: "How much experience do you have?" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Back" }).click();
   // A reload keeps the answers given so far.
   await page.reload();
   await expect(page).toHaveURL(/\/onboarding\/preferences$/);
-  // Remote asks nothing further.
+  // Remote, experience, the matches screen, then sign-up.
   await chooseWorkStyle(page, "Remote");
 
-  // This week's count, then email and code.
+  // Sign-up repeats the count (or a plain title with none), then email and code.
   await expect(page).toHaveURL(/\/signup$/);
   await expect(
     page.getByRole("heading", {
-      name: /remote Underwater basket weaver jobs? (this week|show up every week)/,
+      name: /^(Sign up to see your [\d,]+ jobs|Create your account)$/,
     }),
   ).toBeVisible({ timeout: 20000 });
   expect(await noHorizontalOverflow(page)).toBe(true);

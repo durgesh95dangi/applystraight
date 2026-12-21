@@ -200,22 +200,23 @@ export async function completeOnboarding(
   return password;
 }
 
-/** Office, Hybrid or Remote; Office and Hybrid then pick the first popular place. */
+/** Remote, Hybrid or Office, then "3–5 years", then on from the matches screen. */
 export async function chooseWorkStyle(
   page: Page,
   mode: "Remote" | "Hybrid" | "Office",
 ) {
+  // The quiz (21 Dec 2026): work type, then experience, then the matches
+  // screen, whose main button leads on (sign-up for visitors, /welcome for
+  // signed-in people). There is no location question any more.
   await page.getByRole("radio", { name: new RegExp(`^${mode}`) }).click();
-  if (mode === "Remote") return;
   await expect(
-    page.getByRole("heading", { name: "Where do you want to work?" }),
+    page.getByRole("heading", { name: "How much experience do you have?" }),
   ).toBeVisible();
+  await page.getByRole("radio", { name: /^3–5 years/ }).click();
+  await expect(page).toHaveURL(/\/onboarding\/matches/, { timeout: 20000 });
   await page
-    .getByRole("group", { name: "Location" })
-    .getByRole("button")
-    .first()
-    .click();
-  await page.getByRole("button", { name: "Show my jobs" }).click();
+    .getByRole("link", { name: /^(Sign up to see my jobs|Continue)$/ })
+    .click({ timeout: 20000 });
 }
 
 /** From /welcome (jobs this week and Premium) to the job list. */

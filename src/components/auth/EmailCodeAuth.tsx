@@ -40,16 +40,15 @@ import {
   readOnboardingDraft,
 } from "@/lib/customer/onboarding-draft";
 import {
-  fetchWeeklyJobs,
-  weeklyJobsHeadline,
+  fetchMatchCounts,
   type WeeklyJobsAnswers,
 } from "@/lib/customer/weekly-jobs";
 import { AuthCard } from "./AuthCard";
 
 /**
  * Customer sign-up and sign-in.
- * Sign-up: enter an email, get a 6-digit code, enter it; the new account
- * then must set a password during onboarding (PasswordStep).
+ * Sign-up (21 Dec 2026): two buttons only, "Sign up with Google" and "Sign
+ * up with email"; email opens the address field, then a 6-digit code.
  * Sign-in (/login): a standard email + password form (or Google). An older
  * account without a password sets one through "Forgot password?".
  * Sign-up comes last: /signup first sends a visitor through the onboarding
@@ -140,14 +139,16 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
   useEffect(() => {
     void fetchAuthOptions().then(setOptions);
   }, []);
-  // A visitor who answered the questions sees how many jobs we found for
-  // them this week, then signs up to get them ("Where should we send them?").
+  // Sign-up comes after the aha screen (MatchesPage): the title repeats how
+  // many jobs matched, and there are two ways in: Google or email.
   const showCount =
     mode === "sign-up" && !loading && !session && draftComplete();
-  const [weekly, setWeekly] = useState<{
-    answers: WeeklyJobsAnswers;
-    total: number;
-  } | null>(null);
+  const [matched, setMatched] = useState<number | null>(null);
+  // "Sign up with email" opens the email field (already open when a code
+  // was just sent, or when Google sign-in is not set up).
+  const [emailOpen, setEmailOpen] = useState(
+    () => mode === "sign-in" || Boolean(readPending()?.email),
+  );
   useEffect(() => {
     if (!showCount) return;
     const draft = readOnboardingDraft();
@@ -157,16 +158,21 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
       roles: draft?.roles ?? [],
       workplace_types: prefs?.workplace_types ?? [],
       locations: prefs?.locations ?? [],
+      experience_level: prefs?.experience_level ?? null,
     };
     const controller = new AbortController();
-    fetchWeeklyJobs(answers, 1, controller.signal)
+    fetchMatchCounts(answers, 1, controller.signal)
       .then((res) => {
-        setWeekly({ answers, total: res.total });
-        capture("weekly_count_viewed", { jobs_this_week: res.total });
+        setMatched(res.total);
+        capture("weekly_count_viewed", {
+          jobs_total: res.total,
+          jobs_this_week: res.thisWeek,
+        });
       })
       .catch(() => undefined);
     return () => controller.abort();
   }, [showCount]);
+  const showEmailForm = emailOpen || (options !== null && !options.google);
   useEffect(() => {
     if (loading || session?.user.emailVerified) return;
     // Not yet shown: a visitor with questions left is sent to them first.
@@ -271,27 +277,19 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
     (mode === "sign-up" ? "/login" : "/signup") +
     (next ? `?next=${encodeURIComponent(next)}` : "");
 
-  const weeklyTitle = weekly
-    ? weekly.total > 0
-      ? `We found ${weekly.total.toLocaleString()} new ${weeklyJobsHeadline(weekly.answers, weekly.total)} this week`
-      : `New ${weeklyJobsHeadline(weekly.answers, 0)} show up every week`
-    : null;
-
   return (
     <AuthCard
       title={
         mode === "sign-in"
           ? "Welcome back"
-          : showCount
-            ? (weeklyTitle ?? "Your jobs are ready")
-            : "Find new jobs while they’re fresh"
+          : matched
+            ? `Sign up to see your ${matched.toLocaleString()} jobs`
+            : "Create your account"
       }
       subtitle={
         mode === "sign-in"
           ? "Sign in to see your jobs."
-          : showCount
-            ? "Where should we send them? Free for 14 days, no card needed. Sign up with Google, or get a code by email."
-            : "On big job sites, a new job can take days to show up. By then, lots of people have already applied. We take jobs straight from each company’s own careers page, newest first."
+          : "Your answers are saved. Pick how you want to sign up."
       }
       showSubtitle
       footer={
@@ -323,18 +321,46 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
             loading={busy === "google"}
             disabled={busy !== null}
             onClick={() => void continueWithGoogle()}
+            label={
+              mode === "sign-up" ? "Sign up with Google" : "Continue with Google"
+            }
           />
-          <div
-            className="flex items-center gap-3 py-2 text-xs text-muted-foreground"
-            aria-hidden="true"
-          >
-            <span className="h-px flex-1 bg-border" />
-            or
-            <span className="h-px flex-1 bg-border" />
-          </div>
+          {mode === "sign-in" && (
+            <div
+              className="flex items-center gap-3 py-2 text-xs text-muted-foreground"
+              aria-hidden="true"
+            >
+              <span className="h-px flex-1 bg-border" />
+              or
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          )}
         </>
       )}
-      <form onSubmit={sendCode} noValidate>
+      {/* Sign-up: two options only (21 Dec 2026). The email field opens
+          under its button. */}
+      {mode === "sign-up" && !showEmailForm && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy !== null}
+          onClick={() => setEmailOpen(true)}
+          className="mt-3 h-13 w-full gap-2.5 rounded-xl border-foreground/20 bg-card text-base font-semibold text-foreground shadow-none hover:bg-muted hover:text-foreground"
+        >
+          <Mail className="size-5" aria-hidden="true" />
+          Sign up with email
+        </Button>
+      )}
+      {showEmailForm && (
+      <form
+        onSubmit={sendCode}
+        noValidate
+        className={
+          mode === "sign-up"
+            ? "animate-in duration-panel-close fade-in slide-in-from-top-2"
+            : undefined
+        }
+      >
         <Label>
           Email address
           <Input
@@ -385,10 +411,15 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
           <ArrowRight size={17} />
         </Button>
       </form>
+      )}
       {mode === "sign-up" && (
+        // .field-hint pulls itself up (negative margin) to sit under a form
+        // field; under the sign-up buttons it needs room, or it overlaps.
+        <div className="pt-7">
         <p className="field-hint">
-          We’ll email you a 6-digit code to confirm your address. By continuing,
-          you agree to our{" "}
+          {showEmailForm &&
+            "We’ll email you a 6-digit code to confirm your address. "}
+          By continuing, you agree to our{" "}
           <Link className="text-link" to="/terms">
             Terms
           </Link>{" "}
@@ -398,6 +429,7 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
           </Link>
           .
         </p>
+        </div>
       )}
     </AuthCard>
   );

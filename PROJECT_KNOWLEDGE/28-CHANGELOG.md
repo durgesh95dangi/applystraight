@@ -1,5 +1,13 @@
 # Evidence-based changelog
 
+## 21 December 2026 · Onboarding quiz and matches screen
+
+- Questions: role, then work type (Remote, Hybrid, Office), then experience (Fresher, 1–3, 3–5, 5+ years). The location question is gone. Tapping an answer moves on; a Continue button is there too, for coming back with an answer already picked.
+- `/onboarding/matches` (MatchesPage) comes after the last question: the open-job count for the answers, then "Sign up to see my jobs" (visitors) or "Continue" right under the numbers, so nobody scrolls for it, then preview cards with no Apply button (`JobCard preview`).
+- Signed-in people who just answered the last question go to the matches screen, not Explore (`onboardingRedirect`).
+- Sign-up card: room between the two sign-up buttons and under them, so the terms text no longer overlaps on phone or desktop.
+- `?experience=` on job search filters out jobs clearly not at that level.
+
 ## 21 December 2026 · Sign-up without a password; last-week count on the role screen
 
 - Onboarding no longer asks email-code accounts for a password (`onboardingNextStep` never returns "password"; the server's PASSWORD_FIRST guard is gone). Tests set a password through `/api/customer/password` where they sign in with one.

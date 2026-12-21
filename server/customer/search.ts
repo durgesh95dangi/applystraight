@@ -479,6 +479,14 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
     whereClauses.push(`e.employment_type = any(${pEmp}::text[])`);
   }
 
+  // Onboarding experience answer: keep jobs whose level fits or is unknown.
+  if (filters.seniorities.length) {
+    const pSen = push(filters.seniorities);
+    whereClauses.push(
+      `coalesce(e.seniority_level, 'unknown') = any(${pSen}::text[])`,
+    );
+  }
+
   if (filters.companies.length) {
     const lowerComps = filters.companies.map((c) => c.toLowerCase());
     const pComps = push(lowerComps);

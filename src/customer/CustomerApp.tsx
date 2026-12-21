@@ -30,9 +30,11 @@ import { JobDetailsOverlay } from "./JobDetailsOverlay";
 import { WelcomePage } from "./WelcomePage";
 import {
   draftNextStep,
+  MATCHES_PATH,
   readOnboardingDraft,
   WELCOME_PATH,
 } from "@/lib/customer/onboarding-draft";
+import { MatchesPage } from "./MatchesPage";
 import {
   onboardingPaths,
   sanitizeCustomerRedirect,
@@ -65,7 +67,22 @@ function onboardingRedirect(
   if (!data || data.profile.role === "admin") return null;
   const next = data.profile.onboarding_next;
   const params = new URLSearchParams(search);
+  // The aha screen comes right after the last question: open once the
+  // questions are answered, otherwise back to the question still open.
+  if (pathname === MATCHES_PATH) {
+    if (next === "done") return null;
+    const keep = params.get("next");
+    return (
+      onboardingPaths[next] + (keep ? `?next=${encodeURIComponent(keep)}` : "")
+    );
+  }
   if (pathname === "/onboarding" || pathname.startsWith("/onboarding/")) {
+    // The last question was just answered (saving it marks onboarding done
+    // before the page moves on): the matches screen comes next, not Explore.
+    if (next === "done" && pathname === onboardingPaths.preferences) {
+      const keep = params.get("next");
+      return MATCHES_PATH + (keep ? `?next=${encodeURIComponent(keep)}` : "");
+    }
     if (next === "done")
       return sanitizeCustomerRedirect(params.get("next"), "/explore");
     if (pathname === "/onboarding") return null;
@@ -229,6 +246,7 @@ export default function CustomerApp() {
               [onboardingPaths.role, <RoleStep />],
               [onboardingPaths.password, <PasswordStep />],
               [onboardingPaths.preferences, <PreferencesStep />],
+              [MATCHES_PATH, <MatchesPage />],
             ] as const
           ).map(([path, page]) => (
             <Route

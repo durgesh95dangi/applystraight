@@ -1,12 +1,15 @@
 import type {
   CustomerSearchFilters,
+  DiscoveredWindow,
   DiscoveryWorkplaceFilter,
 } from "../../shared/jobs-discovery";
 import type {
+  CustomerExperienceLevel,
   CustomerWorkplaceType,
   PreferredLocationInput,
 } from "../../shared/customer";
 import { fetchPublicJobs } from "./discovery";
+import { experienceBandFromLevel } from "./experience";
 import type { CustomerJobCardItem } from "../../shared/jobs-discovery";
 
 /**
@@ -25,6 +28,8 @@ export type WeeklyJobsAnswers = {
   }[];
   workplace_types: CustomerWorkplaceType[];
   locations: PreferredLocationInput[];
+  /** The saved experience level; leaves out jobs that clearly don't fit. */
+  experience_level?: CustomerExperienceLevel | null;
 };
 
 export type WeeklyJobs = {
@@ -37,6 +42,7 @@ const WORKPLACES: DiscoveryWorkplaceFilter[] = ["remote", "hybrid", "onsite"];
 export function weeklyJobsFilters(
   answers: WeeklyJobsAnswers,
   limit: number,
+  window: DiscoveredWindow = "7d",
 ): Partial<CustomerSearchFilters> {
   const roles = answers.roles
     .map((r) => r.normalized_role_id)
@@ -62,7 +68,8 @@ export function weeklyJobsFilters(
     countries: places
       .filter((p) => p.location_type === "country")
       .map((p) => p.country_code),
-    discovered: "7d",
+    experience: experienceBandFromLevel(answers.experience_level),
+    discovered: window,
     sort: "discovered",
     limit,
   };
@@ -75,6 +82,35 @@ export async function fetchWeeklyJobs(
 ): Promise<WeeklyJobs> {
   const feed = await fetchPublicJobs(weeklyJobsFilters(answers, limit), signal);
   return { total: feed.total, latest: feed.items.slice(0, limit) };
+}
+
+export type MatchCounts = {
+  /** Open jobs that match the answers, found at any time. */
+  total: number;
+  /** Of those, first found in the last 7 days. */
+  thisWeek: number;
+  /** The newest few matches (this week's when there are any). */
+  latest: CustomerJobCardItem[];
+};
+
+/**
+ * The aha screen's numbers: every open match, and the ones posted this
+ * week, both from the public job search with the same answers.
+ */
+export async function fetchMatchCounts(
+  answers: WeeklyJobsAnswers,
+  latest: number,
+  signal?: AbortSignal,
+): Promise<MatchCounts> {
+  const [all, week] = await Promise.all([
+    fetchPublicJobs(weeklyJobsFilters(answers, latest, "any"), signal),
+    fetchPublicJobs(weeklyJobsFilters(answers, latest, "7d"), signal),
+  ]);
+  return {
+    total: all.total,
+    thisWeek: week.total,
+    latest: (week.items.length ? week.items : all.items).slice(0, latest),
+  };
 }
 
 /** "Product Designer", "Product Designer and UX Designer", "3 roles". */
