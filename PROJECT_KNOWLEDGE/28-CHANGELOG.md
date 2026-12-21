@@ -1,5 +1,11 @@
 # Evidence-based changelog
 
+## 21 December 2026 · Live Dodo payments on applystraight.com (release ca4dcc4)
+
+- Dodo Live mode set up in the dashboard: product imported from test (`pdt_0NuYrilDC8UnwRFVqE29I`), webhook endpoint for `https://applystraight.com/api/billing/dodo/webhook`, Adaptive Currency and UPI already on.
+- Live key and signing secret pushed from Durga's PC into `/etc/directapply/web.env` (see [Payments](PAYMENTS-DODO.md)); log shows `billing.enabled mode=live`.
+- Released `20261221113232-ca4dcc4d24b7` (tag `release-20261221113232-ca4dcc4d24b7`). After deploy: web and sync active, /pricing 200, unsigned webhook 401, `/api/customer/billing/cancel` 401 without a session. A real purchase and refund is still to be done by Durga.
+
 ## 21 December 2026 · Dodo live-ready: UPI for India, cancel in the app, failed payments
 
 - Durga: Dodo is approved and live; one plan, $9 a month, monthly autopay, no annual plan; Indians pay with UPI. `server/billing/dodo.ts`: checkout offers cards, UPI (`upi_intent`), Apple Pay and Google Pay, fills the billing country from `cf-ipcountry` when present, and sets a ₹2,000 Indian card-mandate ceiling; new `POST /api/customer/billing/cancel` and `/resume`; `payment.failed` handled; checkout refused (409 `PAYMENT_PROBLEM`) while a renewal is failing; the summary adds `can_cancel`, `can_resume`, `payment_problem`. `PlanCard.tsx`: Cancel Premium (confirm), Keep Premium, Premium (paused) with Update payment method. Test stand-in: `scripts/fake-dodo.mjs` (PATCH, control) and `/__fake-dodo/…` in `scripts/dev.mjs` (tests only). Details: [Payments](PAYMENTS-DODO.md). Backups: `.claude-backup/dodo-live-20261221/`.
