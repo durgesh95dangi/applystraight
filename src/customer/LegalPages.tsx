@@ -145,6 +145,7 @@ function PremiumAction() {
     mode: "test" | "live" | null;
   } | null>(null);
   const [plan, setPlan] = useState<"free" | "premium" | null>(null);
+  const [paymentProblem, setPaymentProblem] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -169,7 +170,9 @@ function PremiumAction() {
     let active = true;
     void customerRequest<BillingSummary>("/api/customer/billing")
       .then((res) => {
-        if (active) setPlan(res.plan);
+        if (!active) return;
+        setPlan(res.plan);
+        setPaymentProblem(Boolean(res.subscription?.payment_problem));
       })
       .catch(() => {});
     return () => {
@@ -214,6 +217,18 @@ function PremiumAction() {
         <Link to="/profile#plan">You have Premium · Manage</Link>
       </Button>
     );
+  } else if (paymentProblem) {
+    // A renewal failed: paying again would charge twice, so fix the payment.
+    action = (
+      <>
+        <Button asChild className="min-h-11 w-full">
+          <Link to="/profile#plan">Update payment method</Link>
+        </Button>
+        {note(
+          "Your last payment didn't go through. Update it and Premium turns back on.",
+        )}
+      </>
+    );
   } else {
     action = (
       <Button
@@ -232,10 +247,17 @@ function PremiumAction() {
       </Button>
     );
   }
+  const canBuy =
+    billing?.enabled &&
+    status === "authenticated" &&
+    plan !== "premium" &&
+    !paymentProblem;
 
   return (
     <div className="mt-auto space-y-2">
       {action}
+      {canBuy &&
+        note("Pay by card, or UPI in India. Renews monthly. Cancel anytime.")}
       {billing?.mode === "test" &&
         note("Test mode: no real money is taken. Use a test card.")}
       {error && (

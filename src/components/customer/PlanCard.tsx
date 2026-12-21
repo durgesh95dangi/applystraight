@@ -72,11 +72,14 @@ export function PlanCard() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [params] = useSearchParams();
   const returned = params.get("billing") === "done";
+  // Back from checkout and still waiting for Dodo's confirmation.
+  const [confirming, setConfirming] = useState(returned);
 
   useEffect(() => {
     let active = true;
     let tries = 0;
     let timer = 0;
+    setConfirming(returned);
     // After checkout, the payment confirmation can take a few seconds to
     // arrive, so check again for up to about 30 seconds.
     const load = () =>
@@ -86,22 +89,35 @@ export function PlanCard() {
           setSummary(res);
           // Back from checkout and Premium is on: count it once.
           if (returned && res.plan === "premium") {
+            setConfirming(false);
             const key = `applystraight.premium-seen.${res.subscription?.current_period_end ?? ""}`;
             if (!sessionStorage.getItem(key)) {
               sessionStorage.setItem(key, "1");
               capture("premium_started", { mode: res.mode });
             }
           }
-          if (returned && res.plan !== "premium" && tries++ < 10)
-            timer = window.setTimeout(load, 3000);
+          if (returned && res.plan !== "premium") {
+            if (tries++ < 10) timer = window.setTimeout(load, 3000);
+            else setConfirming(false);
+          }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (active) setConfirming(false);
+        });
     void load();
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
   }, [returned]);
+
+  // The card appears only once billing has loaded, after the profile page has
+  // already tried to scroll to #plan, so scroll here (e.g. back from checkout).
+  const loaded = summary !== null;
+  useEffect(() => {
+    if (loaded && window.location.hash === "#plan")
+      document.getElementById("plan")?.scrollIntoView({ block: "start" });
+  }, [loaded]);
 
   if (!summary || (!summary.enabled && !summary.subscription)) return null;
 
@@ -226,7 +242,7 @@ export function PlanCard() {
               {problem ? "Update payment method" : "Manage billing"}
             </Button>
           )}
-          {!premium && !problem && summary.enabled && (
+          {!premium && !problem && !confirming && summary.enabled && (
             <Button
               type="button"
               className="min-h-11"
@@ -262,11 +278,28 @@ export function PlanCard() {
             <AlertDescription>{notice}</AlertDescription>
           </Alert>
         )}
-        {returned && !premium && !problem && (
+        {returned && premium && sub?.can_cancel && !notice && (
+          <Alert variant="success" role="status">
+            <AlertDescription>
+              Payment received. You're on Premium: every company and apply link
+              is open now.
+            </AlertDescription>
+          </Alert>
+        )}
+        {returned && !premium && !problem && confirming && (
           <Alert variant="info" role="status">
             <AlertDescription>
-              Thanks. We are confirming your payment; this usually takes a few
+              Thanks. We're confirming your payment. This usually takes a few
               seconds.
+            </AlertDescription>
+          </Alert>
+        )}
+        {returned && !premium && !problem && !confirming && (
+          <Alert variant="info" role="status">
+            <AlertDescription>
+              We haven't had the payment confirmation yet. If you paid, Premium
+              turns on by itself within a few minutes, so there's no need to
+              pay again. Questions? Email hello@applystraight.com.
             </AlertDescription>
           </Alert>
         )}

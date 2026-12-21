@@ -13,6 +13,10 @@ Premium ($9/month) is sold through Dodo Payments' hosted checkout. Code: `server
 
 Live mode, done in the dashboard on 21 Dec 2026: Adaptive Currency on (it already was), UPI enabled, product imported, webhook endpoint `https://applystraight.com/api/billing/dodo/webhook` (`ep_3NmTGAmvbyEHSEmZrlrUQdwCaS7`, all event types; the app ignores the ones it doesn't use). Live key and signing secret: Durga keeps them in `%USERPROFILE%\.applystraight-secrets\dodo-live.env` on their PC (outside the repo); `push-dodo-live.ps1` in the same folder backs up `/etc/directapply/web.env`, replaces its `DODO_PAYMENTS_*` lines and restarts `directapply-web`. Pushed 21 Dec 2026 11:29 UTC; the log shows `billing.enabled mode=live`, and an unsigned POST to the webhook returns 401. API key IP allow list: 34.100.170.249 (scraper-1).
 
+Live checkout check (21 Dec 2026, sessions created on the server, nothing paid): the exact checkout body is accepted by the live API. India opens in INR with UPI and Card: ₹864.94 + GST ₹155.69 = ₹1,020.62 a month (GST is added on top for Indian buyers). US opens in USD: $9.00, sales tax $0.00, card plus Apple Pay/Google Pay.
+
+Return from checkout: the plan card hides Go Premium while it waits for the webhook (about 30 s), then says "Payment received", or, if nothing arrived, that Premium turns on by itself and not to pay again. The card scrolls itself into view on `/profile#plan`. The pricing page shows "Update payment method" instead of Go Premium when a renewal failed.
+
 - Local: put them in `.env` (gitignored). Live server: the private environment in `/etc/directapply` (each also accepts `NAME_FILE`).
 - Only the mode set and the other three missing (a copied `.env.example`) = payments off. Some but not all of the three = the server refuses to start, so a half setup never reaches customers.
 - Payments off: the pricing page shows "Premium checkout is coming soon" and the profile has no Plan card.

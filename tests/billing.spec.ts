@@ -264,7 +264,17 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
       timestamp: new Date().toISOString(),
       data: { payload_type: "Subscription", subscription_id: subscriptionId },
     });
+  // Back from checkout before Dodo confirms: no second Go Premium, and the
+  // card switches to Premium by itself once the webhook lands.
+  await page.goto("/profile?billing=done#plan");
+  await expect(page.getByText(/We're confirming your payment/)).toBeVisible();
+  await expect(
+    page.locator("#plan").getByRole("button", { name: "Go Premium" }),
+  ).toHaveCount(0);
   expect((await webhook("subscription.active")).status()).toBe(200);
+  await expect(page.getByText(/Payment received/)).toBeVisible({
+    timeout: 10_000,
+  });
 
   // Cancel from the profile: asks first, keeps Premium to the end of the month.
   await page.goto("/profile#plan");
@@ -329,6 +339,13 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
   });
   expect(second.status()).toBe(409);
   expect((await second.json()).code).toBe("PAYMENT_PROBLEM");
+  // The pricing page sends them to fix the payment, not to a second checkout.
+  await page.goto("/pricing");
+  await expect(
+    page.getByRole("link", { name: "Update payment method" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Go Premium" })).toHaveCount(0);
+  await page.goto("/profile#plan");
   await plan.getByRole("button", { name: "Update payment method" }).click();
   await expect(page).toHaveURL(/fake_portal=1/);
 
