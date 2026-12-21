@@ -8,6 +8,8 @@ export const FAKE_DODO_WEBHOOK_SECRET =
 
 export function fakeDodo(origin) {
   const subscriptions = new Map();
+  /** The last checkout request body, for tests to check what was sent. */
+  let lastCheckout = null;
   let next = 1;
   const config = {
     mode: "test",
@@ -23,6 +25,7 @@ export function fakeDodo(origin) {
       return Response.json({ message: "bad key" }, { status: 401 });
     if (url.pathname === "/checkouts" && init.method === "POST") {
       const body = JSON.parse(String(init.body));
+      lastCheckout = body;
       const id = `sub_fake_${next}`;
       const customerId = body.customer?.customer_id ?? `cus_fake_${next}`;
       next += 1;
@@ -47,11 +50,35 @@ export function fakeDodo(origin) {
         ? Response.json(found)
         : Response.json({ message: "not found" }, { status: 404 });
     }
+    if (sub && init.method === "PATCH") {
+      const found = subscriptions.get(decodeURIComponent(sub[1]));
+      if (!found)
+        return Response.json({ message: "not found" }, { status: 404 });
+      const body = JSON.parse(String(init.body ?? "{}"));
+      if (typeof body.cancel_at_next_billing_date === "boolean")
+        found.cancel_at_next_billing_date = body.cancel_at_next_billing_date;
+      // Like Dodo's answer, without metadata.
+      const { metadata: _omit, ...rest } = found;
+      return Response.json(rest);
+    }
     if (/^\/customers\/[^/]+\/customer-portal\/session$/.test(url.pathname))
       return Response.json({
         link: `${origin}/profile?fake_portal=1#plan`,
       });
     return new Response("not found", { status: 404 });
   }
-  return { config, fetch: fetchFake };
+  /**
+   * Test-only control (scripts/dev.mjs /__fake-dodo/…): change a stored
+   * subscription, e.g. to a failed renewal, and read the last checkout.
+   */
+  const control = {
+    update(id, changes) {
+      const found = subscriptions.get(id);
+      if (!found) return null;
+      Object.assign(found, changes);
+      return found;
+    },
+    lastCheckout: () => lastCheckout,
+  };
+  return { config, fetch: fetchFake, control };
 }

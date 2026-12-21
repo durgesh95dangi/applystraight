@@ -32,6 +32,31 @@ export const DODO_BASE_URL: Record<BillingMode, string> = {
 /** Free trial length from sign-up; no card asked. */
 export const FREE_TRIAL_DAYS = 14;
 
+/**
+ * Payment methods offered at checkout (21 Dec 2026). Dodo shows each one only
+ * where it works: UPI (`upi_intent`, with UPI Autopay for the monthly renewal)
+ * appears when the buyer's billing country is India and the price is shown in
+ * INR, which needs "Adaptive Currency" turned on in the Dodo dashboard.
+ * Cards stay as the fallback everywhere.
+ */
+export const CHECKOUT_PAYMENT_METHODS = [
+  "credit",
+  "debit",
+  "upi_intent",
+  "apple_pay",
+  "google_pay",
+] as const;
+
+/**
+ * Ceiling of the RBI e-mandate for Indian cards, in paise. Dodo's default is
+ * ₹15,000, which the buyer sees as the most we may charge; ₹2,000 still
+ * covers $9 in INR with tax and currency movement. UPI Autopay ignores it.
+ */
+export const INR_MANDATE_CEILING_PAISE = 200_000;
+
+/** Statuses where the last renewal did not go through. */
+const PAYMENT_PROBLEM = new Set(["on_hold", "past_due", "failed"]);
+
 /** Seconds a webhook timestamp may differ from now (Standard Webhooks). */
 export const WEBHOOK_TOLERANCE_SECONDS = 300;
 
@@ -144,7 +169,14 @@ type SubscriptionRow = {
   current_period_end: Date | null;
   cancel_at_period_end: boolean;
   provider_customer_id: string | null;
+  provider_subscription_id: string | null;
 };
+
+/** Two-letter country from the CDN (Cloudflare), if the request came that way. */
+function countryHint(request: Request) {
+  const value = (request.headers.get("cf-ipcountry") ?? "").toUpperCase();
+  return /^[A-Z]{2}$/.test(value) && value !== "XX" ? value : null;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -212,7 +244,8 @@ export function createBillingService(
     if (!config) return null;
     return withCustomer(userId, async (client) => {
       const { rows } = await client.query<SubscriptionRow>(
-        `select status, current_period_end, cancel_at_period_end, provider_customer_id
+        `select status, current_period_end, cancel_at_period_end, provider_customer_id,
+                provider_subscription_id
            from public.customer_subscriptions where user_id = $1 and mode = $2`,
         [userId, config.mode],
       );
@@ -256,6 +289,19 @@ export function createBillingService(
             current_period_end: row.current_period_end?.toISOString() ?? null,
             cancel_at_period_end: row.cancel_at_period_end,
             can_manage: Boolean(row.provider_customer_id),
+            // Cancel or keep from inside the app (Settings → Your plan).
+            can_cancel:
+              premium &&
+              row.status === "active" &&
+              !row.cancel_at_period_end &&
+              Boolean(row.provider_subscription_id),
+            can_resume:
+              premium &&
+              row.status === "active" &&
+              row.cancel_at_period_end &&
+              Boolean(row.provider_subscription_id),
+            // The last renewal failed: update the card or UPI in billing.
+            payment_problem: PAYMENT_PROBLEM.has(row.status),
           }
         : null,
     };
@@ -354,7 +400,9 @@ export function createBillingService(
     let result = "ignored";
     if (
       subscriptionId &&
-      (type.startsWith("subscription.") || type === "payment.succeeded")
+      (type.startsWith("subscription.") ||
+        type === "payment.succeeded" ||
+        type === "payment.failed")
     ) {
       try {
         // Read the latest state from Dodo rather than trusting delivery order.
@@ -385,7 +433,10 @@ export function createBillingService(
     return Response.json({ received: true });
   }
 
-  async function checkout(user: AuthenticatedUser): Promise<Response> {
+  async function checkout(
+    user: AuthenticatedUser,
+    request: Request,
+  ): Promise<Response> {
     if (!config)
       throw new BillingError(
         503,
@@ -399,6 +450,15 @@ export function createBillingService(
         "You already have Premium.",
         "ALREADY_PREMIUM",
       );
+    // A plan whose renewal failed is fixed by updating the payment method,
+    // not by buying a second plan (that would charge twice).
+    if (row?.provider_customer_id && row.status === "on_hold")
+      throw new BillingError(
+        409,
+        "Your last payment didn't go through. Open Manage billing to update your card or UPI, and Premium turns back on.",
+        "PAYMENT_PROBLEM",
+      );
+    const country = countryHint(request);
     const session = await dodo<{
       session_id: string;
       checkout_url: string | null;
@@ -409,6 +469,12 @@ export function createBillingService(
         customer: row?.provider_customer_id
           ? { customer_id: row.provider_customer_id }
           : { email: user.email, name: user.name || user.email },
+        // Where the buyer seems to be, so the price opens in their currency
+        // (INR shows UPI). They can change the country on the checkout page.
+        ...(country ? { billing_address: { country } } : {}),
+        allowed_payment_method_types: CHECKOUT_PAYMENT_METHODS,
+        mandate_min_amount_inr_paise: INR_MANDATE_CEILING_PAISE,
+        show_saved_payment_methods: true,
         return_url: `${origin}/profile?billing=done#plan`,
         cancel_url: `${origin}/pricing`,
         metadata: { user_id: user.id, mode: config.mode },
@@ -448,6 +514,59 @@ export function createBillingService(
     return Response.json({ link: res.link });
   }
 
+  /**
+   * Cancel at the end of the paid month, or keep a plan whose cancellation
+   * is scheduled. Premium stays on until the period ends either way; Dodo
+   * also sends a webhook, which finds the same state.
+   */
+  async function setCancelAtPeriodEnd(
+    user: AuthenticatedUser,
+    cancel: boolean,
+  ): Promise<Response> {
+    const row = await currentRow(user.id);
+    if (
+      !row?.provider_subscription_id ||
+      !hasPremium(row.status, row.current_period_end) ||
+      row.status !== "active"
+    )
+      throw new BillingError(
+        404,
+        "There is no active Premium plan to change.",
+        "NO_SUBSCRIPTION",
+      );
+    if (row.cancel_at_period_end !== cancel) {
+      const sub = await dodo<DodoSubscription>(
+        `/subscriptions/${encodeURIComponent(row.provider_subscription_id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(
+            cancel
+              ? {
+                  cancel_at_next_billing_date: true,
+                  cancel_reason: "cancelled_by_customer",
+                }
+              : { cancel_at_next_billing_date: false },
+          ),
+        },
+      );
+      // The PATCH answer may omit our metadata; keep the user it belongs to.
+      await saveSubscription(
+        {
+          ...sub,
+          subscription_id: sub.subscription_id ?? row.provider_subscription_id,
+          metadata: { ...(sub.metadata ?? {}), user_id: user.id },
+        },
+        new Date(),
+      );
+    }
+    log(cancel ? "billing.cancel_scheduled" : "billing.cancel_undone", {
+      mode: config?.mode,
+    });
+    return Response.json(await summary(user), {
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
   /** /api/customer/billing, /checkout and /portal (signed-in customers). */
   async function customerRoute(
     request: Request,
@@ -463,9 +582,13 @@ export function createBillingService(
         path === "/api/customer/billing/checkout" &&
         request.method === "POST"
       )
-        return await checkout(user);
+        return await checkout(user, request);
       if (path === "/api/customer/billing/portal" && request.method === "POST")
         return await portal(user);
+      if (path === "/api/customer/billing/cancel" && request.method === "POST")
+        return await setCancelAtPeriodEnd(user, true);
+      if (path === "/api/customer/billing/resume" && request.method === "POST")
+        return await setCancelAtPeriodEnd(user, false);
       return Response.json({ error: "Unknown billing route" }, { status: 404 });
     } catch (error) {
       if (error instanceof BillingError)

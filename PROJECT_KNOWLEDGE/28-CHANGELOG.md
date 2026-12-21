@@ -1,5 +1,10 @@
 # Evidence-based changelog
 
+## 21 December 2026 · Dodo live-ready: UPI for India, cancel in the app, failed payments
+
+- Durga: Dodo is approved and live; one plan, $9 a month, monthly autopay, no annual plan; Indians pay with UPI. `server/billing/dodo.ts`: checkout offers cards, UPI (`upi_intent`), Apple Pay and Google Pay, fills the billing country from `cf-ipcountry` when present, and sets a ₹2,000 Indian card-mandate ceiling; new `POST /api/customer/billing/cancel` and `/resume`; `payment.failed` handled; checkout refused (409 `PAYMENT_PROBLEM`) while a renewal is failing; the summary adds `can_cancel`, `can_resume`, `payment_problem`. `PlanCard.tsx`: Cancel Premium (confirm), Keep Premium, Premium (paused) with Update payment method. Test stand-in: `scripts/fake-dodo.mjs` (PATCH, control) and `/__fake-dodo/…` in `scripts/dev.mjs` (tests only). Details: [Payments](PAYMENTS-DODO.md). Backups: `.claude-backup/dodo-live-20261221/`.
+- Needs Durga in the Dodo dashboard: Adaptive Currency on, the live product, the webhook with `payment.failed`, and the live keys in `.env`.
+
 ## 21 December 2026 · Released ee90785 to applystraight.com
 
 - Pushed `ee90785` (Explore filters, job cards, job details, header, Dodo-ready policies, plus the earlier onboarding/paywall/trial work) to `origin/main`, after `npm run lint`, `npm run build` and `tests/customer.spec.ts`, `billing.spec.ts`, `onboarding.spec.ts` (all passing; the boxed account button was raised from 40px to 44px to meet the tap-target check).

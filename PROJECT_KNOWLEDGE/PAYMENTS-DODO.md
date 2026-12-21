@@ -9,7 +9,9 @@ Premium ($9/month) is sold through Dodo Payments' hosted checkout. Code: `server
 | `DODO_PAYMENTS_MODE` | `test` | `live` |
 | `DODO_PAYMENTS_API_KEY` | Test mode → Developer → API keys | Live mode → Developer → API keys |
 | `DODO_PAYMENTS_WEBHOOK_SECRET` | `whsec_…` of the test webhook endpoint | `whsec_…` of the live webhook endpoint |
-| `DODO_PAYMENTS_PRODUCT_ID` | `pdt_0NuN6ORSNdVKVQcPwYlxx` (ApplyStraight Premium, created 19 Dec 2026) | Create the same product in Live mode |
+| `DODO_PAYMENTS_PRODUCT_ID` | `pdt_0NuN6ORSNdVKVQcPwYlxx` (ApplyStraight Premium, created 19 Dec 2026) | `pdt_0NuYrilDC8UnwRFVqE29I` (imported from test mode, 21 Dec 2026) |
+
+Live mode, done in the dashboard on 21 Dec 2026: Adaptive Currency on (it already was), UPI enabled, product imported, webhook endpoint `https://applystraight.com/api/billing/dodo/webhook` (`ep_3NmTGAmvbyEHSEmZrlrUQdwCaS7`, all event types; the app ignores the ones it doesn't use). Live key and signing secret: Durga keeps them in `%USERPROFILE%\.applystraight-secrets\dodo-live.env` on their PC (outside the repo); `push-dodo-live.ps1` in the same folder backs up `/etc/directapply/web.env`, replaces its `DODO_PAYMENTS_*` lines and restarts `directapply-web`. Pushed 21 Dec 2026 11:29 UTC; the log shows `billing.enabled mode=live`, and an unsigned POST to the webhook returns 401. API key IP allow list: 34.100.170.249 (scraper-1).
 
 - Local: put them in `.env` (gitignored). Live server: the private environment in `/etc/directapply` (each also accepts `NAME_FILE`).
 - Only the mode set and the other three missing (a copied `.env.example`) = payments off. Some but not all of the three = the server refuses to start, so a half setup never reaches customers.
@@ -32,10 +34,17 @@ Dodo reviews every domain against its live site before it can take payments ([Ac
 
 hello@applystraight.com must be a monitored inbox before review.
 
+## One price, India and the US (Durga, 21 Dec 2026)
+
+- One plan: **$9 a month**, monthly autopay only, no annual plan. The same product serves every country.
+- Indian buyers pay in **INR with UPI Autopay** (or an Indian card on an RBI e-mandate) through Dodo **Adaptive Currency**: Dodo shows the price in the buyer's currency from the billing country chosen on the checkout page. UPI appears only when the billing country is India and the currency is INR, and for a merchant outside India only when Adaptive Currency is on ([India payment methods](https://docs.dodopayments.com/features/payment-methods/india)).
+- We don't need to know where the buyer is. If the request carries Cloudflare's `cf-ipcountry`, checkout opens with that country filled in (`billing_address.country`), and the buyer can change it. Without it, the buyer picks their country on the checkout page.
+- Checkout sends `allowed_payment_method_types` = credit, debit, upi_intent, apple_pay, google_pay (Dodo shows each only where it works) and `mandate_min_amount_inr_paise` = 200000 (a ₹2,000 ceiling for Indian card e-mandates instead of Dodo's ₹15,000 default; UPI Autopay ignores it). Indian renewals are charged 48 hours after the bank's pre-debit notice (RBI rule).
+
 ## Going live (no code change)
 
-1. In Dodo, switch to **Live mode** (after the account is approved). Create the product "ApplyStraight Premium": Subscription, $9 USD every 1 month, tax category SaaS, tax not included.
-2. Live mode → Developer → Webhooks → Add endpoint `https://applystraight.com/api/billing/dodo/webhook`, events: all `subscription.*` and `payment.succeeded`. Copy its signing secret.
+1. In Dodo, switch to **Live mode** (after the account is approved). Create the product "ApplyStraight Premium": Subscription, $9 USD every 1 month, tax category SaaS, tax not included. **Turn on Adaptive Currency** (Business settings), or Indian buyers can't use UPI for the subscription.
+2. Live mode → Developer → Webhooks → Add endpoint `https://applystraight.com/api/billing/dodo/webhook`, events: all `subscription.*`, `payment.succeeded` and `payment.failed`. Copy its signing secret.
 3. Live mode → Developer → API keys → create a key with write access.
 4. On the server set `DODO_PAYMENTS_MODE=live` and the live key, secret and product id; restart the web service. The log shows `billing.enabled` with `mode: live`.
 5. Buy once with a real card, check the profile shows Premium, then refund it in Dodo.
@@ -49,13 +58,16 @@ Test-mode subscriptions are stored with `mode='test'` and never count as Premium
 - **What Premium unlocks on the server:** company and apply link in every job API response (`server/customer/premium-access.ts`; see [Customer application](14-CUSTOMER-APPLICATION.md)).
 - **Free trial (Durga, 19 Dec 2026):** every new account gets Premium access for 14 days from sign-up (`directapply_auth."user"."createdAt"`), with no card and nothing charged at the end. It is not a Dodo trial; Dodo is only used when the person chooses Premium. `FREE_TRIAL_DAYS` in `server/billing/dodo.ts` and `src/customer/LegalPages.tsx`. Accounts created more than 14 days before payments are switched on get no trial.
 - `POST /api/customer/billing/checkout`: creates a Dodo checkout session (`POST /checkouts`) with `metadata.user_id` and `metadata.mode`; returns `checkout_url`. Return URL `/profile?billing=done#plan` (the Plan card re-checks for ~30 s while the webhook arrives). 409 if already Premium.
-- `POST /api/customer/billing/portal`: Dodo customer portal link (cancel, change card, invoices).
+- `POST /api/customer/billing/portal`: Dodo customer portal link (cancel, change card or UPI, invoices).
+- `POST /api/customer/billing/cancel` and `/resume` (21 Dec 2026): cancel at the end of the paid month, or keep a plan whose cancellation is scheduled (`PATCH /subscriptions/{id}` `cancel_at_next_billing_date`). Both answer with the new summary. Profile → Your plan shows "Cancel Premium" (with a confirm step) and "Keep Premium". Premium stays on until the period ends.
+- Failed renewal: Dodo moves the plan to `on_hold` (webhooks `payment.failed`, `subscription.on_hold`). Premium pauses, the summary has `payment_problem: true`, and the Plan card says "Premium (paused)" with **Update payment method** (customer portal). A new checkout is refused with 409 `PAYMENT_PROBLEM`, so nobody pays twice. When the payment goes through, `payment.succeeded` or `subscription.active` turns Premium back on.
+- Refunds are made in the Dodo dashboard. A refund alone does not end the plan; cancel the subscription there too, and the `subscription.cancelled` webhook ends Premium.
 - `POST /api/billing/dodo/webhook`: Standard Webhooks signature (HMAC-SHA256 over `id.timestamp.body`, 5-minute tolerance), each `webhook-id` handled once (`billing_webhook_events`). For subscription events and `payment.succeeded` it reads the subscription from Dodo (`GET /subscriptions/{id}`) and stores it in `customer_subscriptions` (one row per user and mode; an older event never overwrites a newer one). If Dodo can't be read, it answers 502 and Dodo retries.
 - Premium = status `active`, or `cancelled`/`past_due` until the paid period ends.
-- Premium does not unlock any feature yet; it is recorded and shown only.
+- Premium unlocks the company and apply link of every job (see above).
 
 ## Tests
 
-`tests/billing.spec.ts` (desktop and phone). The test server uses `scripts/fake-dodo.mjs` instead of Dodo and signs webhooks with a fixed test secret. Covers: status, sign-in required, pricing buttons, checkout redirect, forged and stale signatures (401), signed activation, duplicate delivery, profile Plan card, second checkout refused (409), portal, failed read → 502 and retry.
+`tests/billing.spec.ts` (desktop and phone). The test server uses `scripts/fake-dodo.mjs` instead of Dodo and signs webhooks with a fixed test secret. Covers: status, sign-in required, pricing buttons, checkout redirect, forged and stale signatures (401), signed activation, duplicate delivery, profile Plan card, second checkout refused (409), portal, failed read → 502 and retry. Since 21 Dec it also covers the India checkout (country, UPI, mandate ceiling), cancel with a confirm step, keep Premium, failed renewal → paused with Update payment method and checkout refused, recovery, and a plan that ended → can buy again. In tests only, `scripts/dev.mjs` serves `/__fake-dodo/…` to change a stand-in subscription and read the last checkout.
 
 Dodo test cards: `4242 4242 4242 4242`, expiry 06/32, CVV 123 (success); `4000 0000 0000 0002` (declined).

@@ -132,6 +132,8 @@ const authMail = mail
       mode: `captured in the local test inbox (http://127.0.0.1:${mailPort}/)`,
     }
   : resend;
+/** Stand-in Dodo for automated tests (DIRECTAPPLY_TEST only). */
+let fakeBilling = null;
 const handle = toNodeHandler(
   createApi(
     pool,
@@ -303,7 +305,7 @@ const handle = toNodeHandler(
       // Tests use a stand-in Dodo; normal development reads DODO_PAYMENTS_*
       // from .env (payments stay off when they are not set).
       billing: test
-        ? fakeDodo(origin)
+        ? (fakeBilling ??= fakeDodo(origin))
         : { config: qa ? null : billingConfiguration(envFileReader()) },
     },
   ),
@@ -336,6 +338,30 @@ const vite = await createServer({
           } catch {
             res.writeHead(400).end();
             return;
+          }
+          // Tests only: drive the stand-in Dodo (a failed renewal, the last
+          // checkout sent). Never present outside DIRECTAPPLY_TEST.
+          if (test && fakeBilling && path.startsWith("/__fake-dodo/")) {
+            const reply = (status, body) => {
+              res.writeHead(status, { "Content-Type": "application/json" });
+              res.end(JSON.stringify(body));
+            };
+            if (path === "/__fake-dodo/last-checkout")
+              return reply(200, fakeBilling.control.lastCheckout());
+            const match = path.match(/^\/__fake-dodo\/subscriptions\/([^/]+)$/);
+            if (match && req.method === "POST") {
+              let raw = "";
+              req.on("data", (chunk) => (raw += chunk));
+              req.on("end", () => {
+                const found = fakeBilling.control.update(
+                  match[1],
+                  JSON.parse(raw || "{}"),
+                );
+                reply(found ? 200 : 404, found ?? { error: "not found" });
+              });
+              return;
+            }
+            return reply(404, { error: "not found" });
           }
           const isSeoSitemap =
             path === "/sitemap.xml" || path.startsWith("/sitemaps/");

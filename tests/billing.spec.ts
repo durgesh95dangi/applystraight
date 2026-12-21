@@ -226,6 +226,141 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
   expect(retried.status()).toBe(502);
 });
 
+test("Monthly plan: UPI for India, cancel and keep from the profile, failed renewal and recovery", async ({
+  page,
+}) => {
+  const origin = new URL(testOrigin).origin;
+  const email = makeEmail();
+  await signUpWithCode(page, email);
+  await completeOnboarding(page, {
+    name: "Asha Monthly",
+    roleSearch: "Software Engineer",
+    skipPreferences: true,
+  });
+
+  // A buyer in India: checkout opens with India as the billing country, UPI
+  // offered next to cards, and a small card-mandate ceiling.
+  await page.setExtraHTTPHeaders({ "cf-ipcountry": "IN" });
+  await page.goto("/pricing");
+  await page.getByRole("button", { name: "Go Premium" }).click();
+  await expect(page).toHaveURL(/fake_checkout=sub_fake_\d+/);
+  await page.setExtraHTTPHeaders({});
+  const subscriptionId = new URL(page.url()).searchParams.get("fake_checkout")!;
+  const sent = await (
+    await page.request.get("/__fake-dodo/last-checkout")
+  ).json();
+  expect(sent).toMatchObject({
+    billing_address: { country: "IN" },
+    mandate_min_amount_inr_paise: 200000,
+    return_url: `${origin}/profile?billing=done#plan`,
+  });
+  expect(sent.allowed_payment_method_types).toEqual(
+    expect.arrayContaining(["upi_intent", "credit", "debit"]),
+  );
+
+  const webhook = (type: string) =>
+    sendWebhook(page.request, {
+      type,
+      timestamp: new Date().toISOString(),
+      data: { payload_type: "Subscription", subscription_id: subscriptionId },
+    });
+  expect((await webhook("subscription.active")).status()).toBe(200);
+
+  // Cancel from the profile: asks first, keeps Premium to the end of the month.
+  await page.goto("/profile#plan");
+  const plan = page.locator("#plan");
+  await expect(plan.getByText("Your plan: Premium")).toBeVisible();
+  await expect(
+    plan.getByText("Billed every month until you cancel."),
+  ).toBeVisible();
+  await plan.getByRole("button", { name: "Cancel Premium" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByText("Cancel Premium?")).toBeVisible();
+  await dialog.getByRole("button", { name: "Keep Premium" }).click();
+  await expect(dialog).toBeHidden();
+  await plan.getByRole("button", { name: "Cancel Premium" }).click();
+  await dialog.getByRole("button", { name: "Cancel Premium" }).click();
+  await expect(plan.getByText(/Your plan is cancelled/)).toBeVisible();
+  await expect(plan.getByText(/Premium ends on/)).toBeVisible();
+  let billing = await (await page.request.get("/api/customer/billing")).json();
+  expect(billing.plan).toBe("premium");
+  expect(billing.subscription).toMatchObject({
+    cancel_at_period_end: true,
+    can_cancel: false,
+    can_resume: true,
+  });
+  expect(await noHorizontalOverflow(page)).toBe(true);
+
+  // Changed their mind: keep Premium.
+  await plan.getByRole("button", { name: "Keep Premium" }).click();
+  await expect(
+    plan.getByText("Premium will keep renewing every month."),
+  ).toBeVisible();
+  await expect(plan.getByText(/Renews on/)).toBeVisible();
+  billing = await (await page.request.get("/api/customer/billing")).json();
+  expect(billing.subscription.cancel_at_period_end).toBe(false);
+
+  // The monthly renewal fails (card declined, UPI mandate not paid): Dodo puts
+  // the plan on hold. Premium pauses and the profile asks to update payment.
+  await page.request.post(`/__fake-dodo/subscriptions/${subscriptionId}`, {
+    data: {
+      status: "on_hold",
+      next_billing_date: new Date(Date.now() - 3_600_000).toISOString(),
+    },
+  });
+  expect((await webhook("payment.failed")).status()).toBe(200);
+  billing = await (await page.request.get("/api/customer/billing")).json();
+  expect(billing.plan).toBe("free");
+  expect(billing.subscription).toMatchObject({
+    status: "on_hold",
+    payment_problem: true,
+    can_cancel: false,
+  });
+  // Same page with a new #hash does not reload, so reload to read it again.
+  await page.reload();
+  await expect(plan.getByText(/last payment didn't go through/)).toBeVisible();
+  await expect(
+    plan.getByRole("button", { name: "Update payment method" }),
+  ).toBeVisible();
+  await expect(plan.getByRole("button", { name: "Go Premium" })).toHaveCount(0);
+  // Buying again would charge twice; the server sends them to billing instead.
+  const second = await page.request.post("/api/customer/billing/checkout", {
+    headers: { origin },
+  });
+  expect(second.status()).toBe(409);
+  expect((await second.json()).code).toBe("PAYMENT_PROBLEM");
+  await plan.getByRole("button", { name: "Update payment method" }).click();
+  await expect(page).toHaveURL(/fake_portal=1/);
+
+  // The customer updates their payment method and the late payment succeeds.
+  await page.request.post(`/__fake-dodo/subscriptions/${subscriptionId}`, {
+    data: {
+      status: "active",
+      next_billing_date: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    },
+  });
+  expect((await webhook("payment.succeeded")).status()).toBe(200);
+  billing = await (await page.request.get("/api/customer/billing")).json();
+  expect(billing.plan).toBe("premium");
+  expect(billing.subscription.payment_problem).toBe(false);
+
+  // The plan ends for good (cancelled and the month is over): back to Free.
+  await page.request.post(`/__fake-dodo/subscriptions/${subscriptionId}`, {
+    data: {
+      status: "cancelled",
+      next_billing_date: new Date(Date.now() - 60_000).toISOString(),
+    },
+  });
+  expect((await webhook("subscription.cancelled")).status()).toBe(200);
+  billing = await (await page.request.get("/api/customer/billing")).json();
+  expect(billing.plan).toBe("free");
+  // ...and they can buy Premium again.
+  const again = await page.request.post("/api/customer/billing/checkout", {
+    headers: { origin },
+  });
+  expect(again.status()).toBe(200);
+});
+
 test("Free customers: 2 newest jobs in full on /welcome, the rest locked with the price; Premium unlocks", async ({
   page,
 }) => {

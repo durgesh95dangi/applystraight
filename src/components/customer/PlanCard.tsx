@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ConfirmationDialog } from "@/components/customer/ConfirmationDialog";
 import { StatusIndicator } from "@/components/customer/Feedback";
 import { capture } from "@/lib/analytics";
 import { customerRequest } from "@/lib/customer/api";
@@ -22,6 +23,12 @@ export type BillingSummary = {
     current_period_end: string | null;
     cancel_at_period_end: boolean;
     can_manage: boolean;
+    /** Premium and renewing: can cancel at the end of the paid month. */
+    can_cancel?: boolean;
+    /** Cancellation scheduled: can keep Premium instead. */
+    can_resume?: boolean;
+    /** The last renewal failed: update the card or UPI. */
+    payment_problem?: boolean;
   } | null;
 };
 
@@ -61,6 +68,8 @@ export function PlanCard() {
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [params] = useSearchParams();
   const returned = params.get("billing") === "done";
 
@@ -98,18 +107,49 @@ export function PlanCard() {
 
   const sub = summary.subscription;
   const premium = summary.plan === "premium";
-  const trialEnd = !premium && summary.enabled ? summary.trial_ends_at : null;
+  const problem = Boolean(sub?.payment_problem);
+  const trialEnd =
+    !premium && !problem && summary.enabled ? summary.trial_ends_at : null;
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, stayBusy = true) {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await action();
+      if (!stayBusy) setBusy(false);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
     }
   }
+
+  const openPortal = () =>
+    void run(async () => {
+      capture("billing_portal_opened");
+      const res = await customerRequest<{ link: string }>(
+        "/api/customer/billing/portal",
+        { method: "POST" },
+      );
+      window.location.assign(res.link);
+    });
+
+  const changeCancel = (cancel: boolean) =>
+    void run(async () => {
+      const res = await customerRequest<BillingSummary>(
+        `/api/customer/billing/${cancel ? "cancel" : "resume"}`,
+        { method: "POST" },
+      );
+      capture(cancel ? "premium_cancel_scheduled" : "premium_cancel_undone");
+      setSummary(res);
+      setConfirmCancel(false);
+      const end = res.subscription?.current_period_end;
+      setNotice(
+        cancel
+          ? `Your plan is cancelled. Premium stays on until ${end ? formatDate(end) : "the end of this month"}, and you won't be charged again.`
+          : "Premium will keep renewing every month.",
+      );
+    }, false);
 
   return (
     <Card id="plan" className="scroll-mt-24">
@@ -119,7 +159,13 @@ export function PlanCard() {
             <p className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
               <Crown className="size-4 text-primary" aria-hidden="true" />
               Your plan:{" "}
-              {premium ? "Premium" : trialEnd ? "Free trial" : "Free"}
+              {premium
+                ? "Premium"
+                : problem
+                  ? "Premium (paused)"
+                  : trialEnd
+                    ? "Free trial"
+                    : "Free"}
               {summary.mode === "test" && (
                 <Badge variant="outline">Test mode</Badge>
               )}
@@ -141,39 +187,46 @@ export function PlanCard() {
                 {formatDate(trialEnd)}. No card needed. After that, Premium is
                 $9 a month.
               </p>
+            ) : problem ? (
+              <p className="text-caption">
+                <StatusIndicator tone="warning" label="Payment failed" />{" "}
+                Companies and apply links are hidden until it&apos;s paid.
+              </p>
             ) : (
               <p className="text-caption">
-                {sub && sub.status !== "expired"
+                {sub && sub.status !== "expired" && !problem
                   ? `${statusText[sub.status] ?? sub.status}. `
                   : ""}
-                Premium adds early alerts for new jobs that match you.{" "}
+                Premium shows the company and apply link for every job, for $9 a
+                month.{" "}
                 <Link className="text-link" to="/pricing">
                   See pricing
                 </Link>
               </p>
             )}
           </div>
+          {sub?.can_resume && (
+            <Button
+              type="button"
+              className="min-h-11"
+              loading={busy}
+              onClick={() => changeCancel(false)}
+            >
+              Keep Premium
+            </Button>
+          )}
           {sub?.can_manage && (
             <Button
               type="button"
-              variant="outline"
+              variant={problem ? "default" : "outline"}
               className="min-h-11"
               loading={busy}
-              onClick={() =>
-                void run(async () => {
-                  capture("billing_portal_opened");
-                  const res = await customerRequest<{ link: string }>(
-                    "/api/customer/billing/portal",
-                    { method: "POST" },
-                  );
-                  window.location.assign(res.link);
-                })
-              }
+              onClick={openPortal}
             >
-              Manage billing
+              {problem ? "Update payment method" : "Manage billing"}
             </Button>
           )}
-          {!premium && summary.enabled && (
+          {!premium && !problem && summary.enabled && (
             <Button
               type="button"
               className="min-h-11"
@@ -184,7 +237,32 @@ export function PlanCard() {
             </Button>
           )}
         </div>
-        {returned && !premium && (
+        {sub?.can_cancel && (
+          <p className="text-caption">
+            Billed every month until you cancel.{" "}
+            <button
+              type="button"
+              className="text-link underline-offset-4 hover:underline"
+              onClick={() => setConfirmCancel(true)}
+            >
+              Cancel Premium
+            </button>
+          </p>
+        )}
+        {problem && (
+          <Alert variant="warning" role="alert">
+            <AlertDescription>
+              Your last payment didn't go through. Update your card or UPI and
+              we'll try again. Premium turns back on as soon as it's paid.
+            </AlertDescription>
+          </Alert>
+        )}
+        {notice && (
+          <Alert variant="success" role="status">
+            <AlertDescription>{notice}</AlertDescription>
+          </Alert>
+        )}
+        {returned && !premium && !problem && (
           <Alert variant="info" role="status">
             <AlertDescription>
               Thanks. We are confirming your payment; this usually takes a few
@@ -198,6 +276,17 @@ export function PlanCard() {
           </Alert>
         )}
       </CardContent>
+      <ConfirmationDialog
+        open={confirmCancel}
+        onOpenChange={setConfirmCancel}
+        title="Cancel Premium?"
+        description={`You won't be charged again. Premium stays on until ${sub?.current_period_end ? formatDate(sub.current_period_end) : "the end of the month you paid for"}, then companies and apply links are hidden again. You can keep Premium any time before then.`}
+        confirmLabel="Cancel Premium"
+        cancelLabel="Keep Premium"
+        destructive
+        busy={busy}
+        onConfirm={() => changeCancel(true)}
+      />
     </Card>
   );
 }
