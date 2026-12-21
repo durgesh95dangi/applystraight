@@ -694,13 +694,6 @@ export function createCustomerRepository(pool: Pool) {
         const prefs = await loadPreferences(client, user.id);
         if (!prefs.open_to_any_role && prefs.roles.length === 0)
           throw new CustomerError(409, "ROLE_FIRST", "Pick a role first.");
-        // First onboarding needs a password (email-code accounts only).
-        if ((await loadProfile(client, user)).onboarding_next === "password")
-          throw new CustomerError(
-            409,
-            "PASSWORD_FIRST",
-            "Set a password first.",
-          );
         if (!input.skip) {
           await writePreferencesInTx(client, user.id, {
             locations: input.locations ?? [],

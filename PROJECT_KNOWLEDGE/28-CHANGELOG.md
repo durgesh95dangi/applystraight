@@ -1,5 +1,12 @@
 # Evidence-based changelog
 
+## 21 December 2026 · Sign-up without a password; last-week count on the role screen
+
+- Onboarding no longer asks email-code accounts for a password (`onboardingNextStep` never returns "password"; the server's PASSWORD_FIRST guard is gone). Tests set a password through `/api/customer/password` where they sign in with one.
+- The role screen shows how many jobs for the picked roles were found in the last 7 days.
+- The home page's "Find jobs" buttons open `/explore?pick=role`, where a visitor without a role is asked "What job are you looking for?" (Choose my role / Just browse). Tests: `tests/role-prompt.spec.ts`.
+- Still to decide (Durga): what happens to the 14-day no-card trial now that a subscribe screen follows sign-up.
+
 ## 21 December 2026 · Live Dodo payments on applystraight.com (release ca4dcc4)
 
 - Dodo Live mode set up in the dashboard: product imported from test (`pdt_0NuYrilDC8UnwRFVqE29I`), webhook endpoint for `https://applystraight.com/api/billing/dodo/webhook`, Adaptive Currency and UPI already on.

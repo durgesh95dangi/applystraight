@@ -30,6 +30,10 @@ import { filterRoles, loadRoleCatalog } from "@/lib/customer/role-catalog";
 import { LIVE_SEARCH_DELAY_MS } from "@/lib/live-search";
 import { fetchJobFilterFacets } from "@/lib/customer/discovery";
 import {
+  fetchWeeklyJobs,
+  weeklyJobsHeadline,
+} from "@/lib/customer/weekly-jobs";
+import {
   applyOnboardingDraft,
   draftNextStep,
   pathAfterDraft,
@@ -616,6 +620,38 @@ export function RoleStep() {
     }
   }
 
+  // Right after a role is picked: how many jobs for it we found in the last
+  // 7 days, the motivating number before the rest of the questions.
+  const [lastWeek, setLastWeek] = useState<{
+    key: string;
+    total: number;
+  } | null>(null);
+  const selectedKey = selected.map((r) => r.key).join("|");
+  const weekRoles = selected.map((r) => ({
+    normalized_role_id: r.normalized_role_id ?? null,
+    custom_role_text: r.custom_role_text ?? null,
+    label: r.label,
+  }));
+  useEffect(() => {
+    if (!selected.length) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetchWeeklyJobs(
+        { roles: weekRoles, workplace_types: [], locations: [] },
+        1,
+        controller.signal,
+      )
+        .then((res) => setLastWeek({ key: selectedKey, total: res.total }))
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [selectedKey]);
+  const weekCount =
+    selected.length && lastWeek?.key === selectedKey ? lastWeek.total : null;
+
   const shown = term ? results : (popular ?? []);
   // The search box is focused on arrival, so suggestions start open.
   const rolePanel = useSearchPanel(true);
@@ -628,15 +664,46 @@ export function RoleStep() {
       hint="Pick one or more roles. We’ll show jobs for them first, so you don’t have to dig through everything else. You can change them later."
       error={error}
       footer={
-        <Button
-          type="button"
-          loading={busy}
-          disabled={!selected.length}
-          onClick={() => void save()}
-          className="min-h-11 w-full sm:ml-auto sm:w-auto sm:px-8"
-        >
-          Continue
-        </Button>
+        <>
+          {weekCount !== null && (
+            <p
+              role="status"
+              className="rounded-lg bg-primary/10 px-4 py-3 text-sm text-foreground"
+            >
+              {weekCount > 0 ? (
+                <>
+                  <span className="text-lg font-semibold tabular-nums">
+                    {weekCount.toLocaleString()}
+                  </span>{" "}
+                  new{" "}
+                  {weeklyJobsHeadline(
+                    { roles: weekRoles, workplace_types: [], locations: [] },
+                    weekCount,
+                  )}{" "}
+                  found in the last 7 days.
+                </>
+              ) : (
+                <>
+                  New{" "}
+                  {weeklyJobsHeadline(
+                    { roles: weekRoles, workplace_types: [], locations: [] },
+                    0,
+                  )}{" "}
+                  show up every week. We'll send them to you.
+                </>
+              )}
+            </p>
+          )}
+          <Button
+            type="button"
+            loading={busy}
+            disabled={!selected.length}
+            onClick={() => void save()}
+            className="min-h-11 w-full sm:ml-auto sm:w-auto sm:px-8"
+          >
+            Continue
+          </Button>
+        </>
       }
     >
       <div

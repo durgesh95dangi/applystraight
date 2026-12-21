@@ -23,6 +23,7 @@ import {
   LoadingSkeleton,
 } from "@/components/customer/Feedback";
 import { JobCard } from "@/components/customer/JobCard";
+import { RolePrompt } from "@/components/customer/RolePrompt";
 import { formatEnumLabel } from "@/components/customer/Formatting";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
 import {
@@ -591,7 +592,7 @@ export function ExplorePage() {
   const showMatches =
     status === "authenticated" &&
     [...searchParams.keys()].every(
-      (key) => barOnlyKeys.has(key) || key === "welcome",
+      (key) => barOnlyKeys.has(key) || key === "welcome" || key === "pick",
     );
   const { filters: urlFilters, paramError } = parsedState;
   // One event per search the person commits (the box updates the address).
@@ -945,6 +946,7 @@ export function ExplorePage() {
 
   return (
     <CustomerPageContainer className="max-w-feed space-y-6">
+      <RolePrompt />
       <section aria-label="Job filters" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
           <h1 className="min-w-0 text-xl font-semibold tracking-tight sm:text-2xl">

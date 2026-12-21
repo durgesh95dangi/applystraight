@@ -76,20 +76,22 @@ export async function enterCode(page: Page, code: string) {
 }
 
 /**
- * First onboarding of an email-code account: the required password step.
- * Sets one and returns it.
+ * Since 21 Dec 2026 onboarding asks no password (email-code accounts sign in
+ * with a code). Checks the screen is not shown, then sets a password through
+ * the API, the way the later optional prompt does, and returns it so tests
+ * can still sign in with one.
  */
 export async function setOnboardingPassword(
   page: Page,
   password = `pw-${Date.now()}-${Math.random().toString(36).slice(2)}`,
 ) {
-  await expect(page).toHaveURL(/\/onboarding\/password/, { timeout: 20000 });
-  await page.getByLabel("New password").fill(password);
-  await page.getByRole("textbox", { name: "Confirm password" }).fill(password);
-  await page.getByRole("button", { name: "Save password" }).click();
-  await expect(page).not.toHaveURL(/\/onboarding\/password/, {
-    timeout: 20000,
+  await expect(page).not.toHaveURL(/\/verify/, { timeout: 20000 });
+  await expect(page).not.toHaveURL(/\/onboarding\/password/);
+  const response = await page.request.post("/api/customer/password", {
+    data: { password },
+    headers: { origin: new URL(page.url()).origin },
   });
+  expect(response.status()).toBe(200);
   return password;
 }
 
@@ -179,12 +181,12 @@ export async function completeOnboarding(
     await group.getByRole("button").first().click();
   }
   await page.getByRole("button", { name: "Continue" }).click();
-  // Signed in with a code: the password comes before the last step.
+  await expect(page).toHaveURL(/\/onboarding\/preferences/);
+  // No password step in onboarding; one is set through the API for tests
+  // that sign in with a password later.
   const password = options.signedOut
     ? undefined
     : await setOnboardingPassword(page);
-
-  await expect(page).toHaveURL(/\/onboarding\/preferences/);
   await chooseWorkStyle(
     page,
     options.skipPreferences ? "Remote" : (options.workMode ?? "Remote"),

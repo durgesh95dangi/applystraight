@@ -103,8 +103,9 @@ export function onboardingNextStep(profile: {
   needs_password?: boolean;
 }): OnboardingNext {
   if (profile.onboarding_status === "completed") return "done";
-  if (profile.onboarding_current_step >= 3)
-    return profile.needs_password ? "password" : "preferences";
+  // 21 Dec 2026: email-code sign-ups no longer set a password during
+  // onboarding (they sign in with a code; a password is offered later).
+  if (profile.onboarding_current_step >= 3) return "preferences";
   // Onboarding starts with the role (19 Dec 2026). The name screen is no
   // longer part of it; /onboarding/name stays for old links only.
   return "role";

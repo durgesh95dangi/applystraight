@@ -814,57 +814,41 @@ test("several roles can be picked, and the feed covers each of them", async ({
   ).toBeVisible();
 });
 
-test("first onboarding requires a password, which then signs in", async ({
+test("email sign-up asks no password: the answers are saved and results open", async ({
   page,
 }) => {
   const email = makeEmail();
-  const password = `pw-${randomUUID()}`;
   await page.goto("/signup");
+  // Picking a role shows how many jobs for it we found in the last 7 days.
+  await expect(page).toHaveURL(/\/onboarding\/role/);
+  await page.getByLabel("Search roles").fill("Product Designer");
+  await page
+    .getByRole("group", { name: "Matching roles" })
+    .getByRole("button")
+    .first()
+    .click();
+  await expect(page.getByRole("status")).toContainText(
+    /found in the last 7 days|show up every week/,
+  );
+  await page.getByRole("button", { name: /Product Designer/ }).first().click();
+  await page.goto("/onboarding/role");
   await completeOnboarding(page, {
-    name: "Pass Word",
+    name: "No Password",
     roleSearch: "Product Designer",
     skipPreferences: true,
     signedOut: true,
   });
-  // Signed out, the password screen sends people back to sign up.
-  await page.goto("/onboarding/password");
-  await expect(page).toHaveURL(/\/signup$/);
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Send code" }).click();
   await enterCode(page, await waitForCode(page.request, email));
-  await expect(page).toHaveURL(/\/onboarding\/password/, { timeout: 20000 });
-  await expect(page.getByText("Step 4 of 4")).toBeVisible();
-  // Required: no way to skip, and other pages lead back here.
-  await expect(page.getByRole("button", { name: /Skip/ })).toHaveCount(0);
-  await page.goto("/explore");
-  await expect(page).toHaveURL(/\/onboarding\/password/);
-  const blocked = await page.request.patch("/api/customer/onboarding/step", {
-    data: { step: "preferences", skip: true },
-    headers: { Origin: origin },
-  });
-  expect(blocked.status()).toBe(409);
-  // Too short, then mismatched, then right.
-  await page.getByLabel("New password").fill("short");
-  await page.getByRole("textbox", { name: "Confirm password" }).fill("short");
-  await page.getByRole("button", { name: "Save password" }).click();
-  await expect(page.getByRole("alert")).toContainText("at least 12");
-  await page.getByLabel("New password").fill(password);
-  await page
-    .getByRole("textbox", { name: "Confirm password" })
-    .fill(password + "x");
-  await page.getByRole("button", { name: "Save password" }).click();
-  await expect(page.getByRole("alert")).toContainText("do not match");
-  await page.getByRole("textbox", { name: "Confirm password" }).fill(password);
-  await page.getByRole("button", { name: "Save password" }).click();
-  // The answers given before sign-up are saved, and the page they tried to
-  // open (/explore, kept as ?next) opens instead of /welcome.
-  await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
+  // Straight to the results, never to a password screen.
+  await expect(page).toHaveURL(/\/welcome/, { timeout: 20000 });
   const saved = await (await page.request.get("/api/customer/profile")).json();
   expect(saved.profile.onboarding_next).toBe("done");
   expect(saved.preferences.roles).toHaveLength(1);
-
-  // Signed out, /login signs in with the password and goes straight to jobs.
-  await page.context().clearCookies();
-  await signInWithPassword(page, email, password);
-  await expect(page).toHaveURL(/\/explore/, { timeout: 20000 });
+  const pw = await (await page.request.get("/api/customer/password")).json();
+  expect(pw.has_password).toBe(false);
+  // The old password link no longer holds anyone back.
+  await page.goto("/explore");
+  await expect(page).toHaveURL(/\/explore/);
 });
