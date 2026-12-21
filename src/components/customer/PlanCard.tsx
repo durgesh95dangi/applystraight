@@ -78,6 +78,21 @@ export function PlanCard() {
   const returned = params.get("billing") === "done";
   // Back from checkout and still waiting for Dodo's confirmation.
   const [confirming, setConfirming] = useState(returned);
+  // Email-code accounts have no password (none is asked at sign-up, 21 Dec
+  // 2026); once they have paid or started the trial, offer one, optional.
+  const [noPassword, setNoPassword] = useState(false);
+  useEffect(() => {
+    if (!returned) return;
+    let active = true;
+    void customerRequest<{ has_password: boolean }>("/api/customer/password")
+      .then((res) => {
+        if (active) setNoPassword(!res.has_password);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [returned]);
 
   useEffect(() => {
     let active = true;
@@ -296,6 +311,17 @@ export function PlanCard() {
                 : "Payment received. You're on Premium: every company and apply link is open now."}
             </AlertDescription>
           </Alert>
+        )}
+        {returned && premium && noPassword && (
+          <p className="text-caption">
+            Optional: sign in without waiting for an email code.{" "}
+            <Link
+              className="text-link"
+              to="/set-password?next=%2Fprofile%23plan"
+            >
+              Set a password
+            </Link>
+          </p>
         )}
         {returned && !premium && !problem && confirming && (
           <Alert variant="info" role="status">

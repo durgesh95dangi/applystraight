@@ -225,6 +225,10 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
   await expect(plan.getByText("Your plan: Premium free trial")).toBeVisible();
   await expect(plan.getByText(/Free until .*, then \$9 a month/)).toBeVisible();
   await expect(plan.getByText(/Your free trial has started/)).toBeVisible();
+  // This account already has a password: none is offered.
+  await expect(plan.getByRole("link", { name: "Set a password" })).toHaveCount(
+    0,
+  );
   await expect(
     plan.getByRole("button", { name: "Manage billing" }),
   ).toBeVisible();
@@ -539,10 +543,15 @@ test("Free trial: 7 days from checkout with a card or UPI, nothing open before i
     page.getByRole("region", { name: "Job search results" }),
   ).toBeVisible();
   await expect(bar).toHaveCount(0);
-  await page.goto("/profile#plan");
+  // Back from checkout: signed up with a code only, so a password is
+  // offered now, optional.
+  await page.goto("/profile?billing=done#plan");
   await expect(
     page.locator("#plan").getByText("Your plan: Premium free trial"),
   ).toBeVisible();
+  await expect(
+    page.locator("#plan").getByRole("link", { name: "Set a password" }),
+  ).toHaveAttribute("href", "/set-password?next=%2Fprofile%23plan");
 
   // Cancelled during the trial: when it ends, the paywall is back.
   await endPlan(email);
