@@ -7,6 +7,11 @@
 - Early stop: JSON API and HTML page boards with `sort: newest_first` stop paging at a page whose jobs are all listed or stale. Success with an incomplete snapshot (closes nothing; worker records it completed); `incremental.early_stopped` and `pages_skipped`. Off by default and for built-in providers.
 - Tests: new HTML page and JSON API early-stop tests in tests/providers.spec.ts. Not committed or deployed.
 
+## 22 December 2026 · Google Analytics and Tag Manager
+
+- `public/google-tag.js` loads container `GTM-W6R6WKFP`, which carries Analytics stream `G-FRMW4Q0909`, on the homepage and customer app, only on applystraight.com (locally with `?ga_test=1`), never on admin. Privacy page and Cloudflare CSP updated. Details: [Google Analytics](ANALYTICS-GOOGLE.md).
+- Not committed or deployed.
+
 ## 22 December 2026 · Board status model; Capgemini provider removed
 
 - Board status (derived by `public.board_status`, migration `20261222030000_board_status.sql` / `board_status_v1`): Not verified, Verified, Connected, Disconnected. New column `sync_board_settings.last_fetch_ok_at`, backfilled from completed/partial sync runs and set by the worker on each completed or partial run. Identity edits also clear the fetch times.
@@ -23,10 +28,31 @@
 - Admin: Add ATS Board has a JSON API settings section; Test Connection shows the count and the first 3 jobs as mapped. Method sheet on /admin/methods.
 - Checks: tsc passed; admin UI check 0 violations (the app check still reports 5 in other threads' customer files PlanCard/PlanPicker); new JSON API tests in tests/providers.spec.ts. Not committed or deployed.
 
-## 22 December 2026 · Google Analytics and Tag Manager
+## 22 December 2026 · Rippling job details and a polite delay for Workday and Rippling
 
-- `public/google-tag.js` loads container `GTM-W6R6WKFP`, which carries Analytics stream `G-FRMW4Q0909`, on the homepage and customer app, only on applystraight.com (locally with `?ga_test=1`), never on admin. Privacy page and Cloudflare CSP updated. Details: [Google Analytics](ANALYTICS-GOOGLE.md).
-- Deployed on its own, 22 December 2026.
+- `server/ats/extraction/rippling.ts`: boards with 150 jobs or fewer now fetch each job's detail from `https://ats.rippling.com/api/v1/board/{slug}/jobs/{id}` (the `/api/v2/...` detail path returns 404 on every board), 4 at a time with a 200 ms pause. Adds description (role + company HTML), posted date from `createdOn`, employment type and the pay range. Bigger boards (Rippling's own, 733 jobs) stay list-only so their content doesn't flip between full and partial runs.
+- `server/ats/extraction/workday.ts`: 200 ms pause after each job-detail request.
+- Method sheet updated. Checks: tsc with unused checks passed; `.local-checks/remote100/verify-new-methods.ts` passed (adds a Rippling detail run and a big-board run). Not committed or deployed.
+- Note: the same day's live check found Cloudflare blocks the app's Node fetcher on ats.rippling.com, so these details only help once that block is solved.
+
+## 22 December 2026 · Live check of Workday, Rippling and Gem boards from the server's fetcher
+
+- No code change. Ran the app's own `extractJobs` (Node `fetch`, as the server does) against 11 boards, and the raw list APIs from PowerShell and a browser.
+- Works: Salesforce Workday `salesforce.wd12/salesforce/External_Career_Site` (1,328 jobs; status `partial` because the 250 detail requests run out), Gem `gem` (1), `clarity` (4), `silkline` (4), `snout` (13). Gem endpoint `api.gem.com/job_board/v0/{slug}/job_posts/` confirmed. Ready to import: `outputs/ats-live-check/ats-live-check-import.csv`.
+- Blocked for the server: Rippling (`ats.rippling.com`) shows a Cloudflare "Just a moment" challenge (403) to every non-browser client, even with browser headers; the slugs `rippling`, `opendoor`, `boom-supersonic`, `d-wave-quantum`, `anaconda` all work in a browser. Workday tenants behind Cloudflare (NVIDIA wd5, Adobe wd5, Intel wd1) answer Node with 429 while PowerShell gets 200 from the same IP a minute apart; Salesforce wd12 is not behind Cloudflare. The same 429 hits 6 of the 7 Workday boards in `outputs/remote-100/remote-100-import.csv` (Zillow passed), and Root's Rippling board there is blocked too. Not tried: changing the fetcher to get past these checks.
+- Dell left Workday: jobs.dell.com redirects to Oracle Recruiting Cloud; the old tenant returns 422. List in `outputs/ats-live-check/ats-live-check-skipped.csv`.
+- Checked only from this Windows machine (Indian residential IP); the hosted server's IP may be treated differently.
+
+## 22 December 2026 · Insights: Day, Week and Month views in India time, popular roles
+
+- `/admin/insights` now has **Day** (24 hourly columns), **Week** (Monday to Sunday, 7 columns) and **Month** (day 1 to the last day of that month) views, all in India time (Asia/Kolkata), with previous/next buttons to step back through earlier days, weeks or months. Replaces the old rolling Weekly/Monthly/Yearly view (12 weeks, 12 months, 5 years, UTC), which mostly showed empty history because jobs only go back to late November, and whose last point always dropped because the newest bucket was still filling.
+- Hours or days still in the future are left empty instead of drawn as zero; the one in progress is drawn lighter. Columns instead of a line.
+- **Count by** switch: "Found by us" (`first_seen_at`, default, exact to the minute for every job) or "Posted by company" (`source_published_at`, falling back to `first_seen_at`). The page states for the jobs on screen how many have an exact posted time, a date only (shown at 05:30, midnight UTC) and no posted date.
+- Comparison badges compare with the same stretch before: today until now vs yesterday until the same time; a finished day, week or month vs the whole one before.
+- New **Popular roles** card: top roles today, this week (Mon to Sun) and this month with job counts and totals. New API `GET /api/admin/insights/popular-roles?basis=`.
+- API `GET /api/admin/insights`, `/roles/{id}`, `/companies/{id}` now take `view=day|week|month`, `offset` (0 = current) and `basis=found|posted`; responses add `range` and posted-date coverage counts. Sparklines are now India-time weeks. Role details and Company details Hiring trend cards use the same controls.
+- Checks (cloud copy of the tree): eslint, tsc (unused), design tokens, admin UI check and prettier pass for the changed files; `vite build` passes. API tested on Postgres 16 with 4,000 synthetic jobs (hourly sum matched a direct count; bad view/offset rejected). Insights page checked in headless Chromium at desktop and phone width. Full `npm run lint` still fails on other, unrelated customer files (PlanCard, PlanPicker, QuizMotion, MatchesPage, OnboardingFlow, RolePrompt, EmailCodeAuth, tests/onboarding.spec.ts). Not checked against real data or production.
+- Backups in `.claude-backup/2026-12-22-insights/originals/`.
 
 ## 21 December 2026 · Onboarding quiz and matches screen
 

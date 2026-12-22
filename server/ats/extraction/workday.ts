@@ -21,6 +21,9 @@ import {
 // close by mistake) but cannot be admitted anyway.
 
 const detailMap = new WeakMap<SourceObject, SourceObject>();
+const POLITE_DELAY_MS = 200;
+const politePause = () =>
+  new Promise((resolve) => setTimeout(resolve, POLITE_DELAY_MS));
 const DETAIL_MAX_AGE_DAYS = 30;
 
 // "Posted Today", "Posted Yesterday", "Posted 3 Days Ago", "Posted 30+ Days Ago".
@@ -85,6 +88,8 @@ export const workday: ExtractionAdapter = {
       const res = await context.fetchDetail(
         `https://${parts.host}/wday/cxs/${parts.tenant}/${parts.site}${path}`,
       );
+      // Polite pause between detail requests (per worker, 4 workers).
+      await politePause();
       if (res.ok && object(res.data) && object(res.data.jobPostingInfo))
         detailMap.set(record, res.data.jobPostingInfo);
       else if (!warned) {

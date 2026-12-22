@@ -1872,7 +1872,13 @@ test.describe("JSON API (custom) method", () => {
       jsonBoard({
         list_url: "https://jobs.example.com/api/jobs",
         sort: "newest_first",
-        pagination: { type: "page", page_param: "page", first_page: 1, page_size: 2, max_pages: 10 },
+        pagination: {
+          type: "page",
+          page_param: "page",
+          first_page: 1,
+          page_size: 2,
+          max_pages: 10,
+        },
         records_path: "data",
         total_path: "count",
         fields: { id: "id", title: "title" },
@@ -1900,9 +1906,15 @@ test.describe("JSON API (custom) method", () => {
       },
     );
     expect(requested).toHaveLength(2);
-    expect(result).toMatchObject({ status: "success", snapshot_complete: false });
+    expect(result).toMatchObject({
+      status: "success",
+      snapshot_complete: false,
+    });
     // 10 jobs at 2 per page = 5 pages; 2 read, 3 skipped.
-    expect(result.incremental).toMatchObject({ early_stopped: true, pages_skipped: 3 });
+    expect(result.incremental).toMatchObject({
+      early_stopped: true,
+      pages_skipped: 3,
+    });
   });
   test("Capgemini country pages are detected as JSON API boards with the preset", () => {
     for (const [url, country] of [
@@ -1940,7 +1952,10 @@ test.describe("HTML page (custom) method", () => {
     restoreResolver = setPublicHostResolver(async () => ["93.184.216.34"]);
   });
   test.afterAll(() => restoreResolver());
-  const htmlBoard = (source_config: Record<string, unknown>, id = "acme-careers") => ({
+  const htmlBoard = (
+    source_config: Record<string, unknown>,
+    id = "acme-careers",
+  ) => ({
     provider: "html_page" as const,
     board_identifier: id,
     api_region: "global" as const,
@@ -1988,8 +2003,16 @@ test.describe("HTML page (custom) method", () => {
       htmlBoard({ list_url: "https://careers.acme.com/jobs" }),
       async (url) => (url.endsWith("/robots.txt") ? robots() : html(page)),
     );
-    expect(result).toMatchObject({ status: "success", snapshot_complete: true, extracted: 3 });
-    expect(result.jobs.map((job) => job.external_job_id)).toEqual(["101", "102", "103"]);
+    expect(result).toMatchObject({
+      status: "success",
+      snapshot_complete: true,
+      extracted: 3,
+    });
+    expect(result.jobs.map((job) => job.external_job_id)).toEqual([
+      "101",
+      "102",
+      "103",
+    ]);
     expect(result.jobs[0]).toMatchObject({
       title: "Designer",
       location_raw: "Pune, IN",
@@ -2014,7 +2037,12 @@ test.describe("HTML page (custom) method", () => {
         list_url: "https://www.acme.com/careers",
         mode: "selectors",
         selectors,
-        pagination: { type: "page", page_param: "p", first_page: 1, max_pages: 5 },
+        pagination: {
+          type: "page",
+          page_param: "p",
+          first_page: 1,
+          max_pages: 5,
+        },
       }),
       async (url) => {
         requested.push(url);
@@ -2040,23 +2068,34 @@ test.describe("HTML page (custom) method", () => {
       "https://www.acme.com/careers?p=3",
     ]);
     // robots.txt is read once per host per run.
-    expect(requested.filter((url) => url.endsWith("robots.txt"))).toHaveLength(1);
+    expect(requested.filter((url) => url.endsWith("robots.txt"))).toHaveLength(
+      1,
+    );
 
     const linked = await extractJobs(
       htmlBoard({
         list_url: "https://www.acme.com/careers",
         mode: "selectors",
         selectors,
-        pagination: { type: "next_link", next_link_selector: "a[rel=next]", max_pages: 5 },
+        pagination: {
+          type: "next_link",
+          next_link_selector: "a[rel=next]",
+          max_pages: 5,
+        },
       }),
       async (url) => {
         if (url.endsWith("/robots.txt")) return robots();
         return url.endsWith("/careers")
-          ? html(`<ul>${item("1", "One")}</ul><a rel="next" href="/careers/2">Next</a>`)
+          ? html(
+              `<ul>${item("1", "One")}</ul><a rel="next" href="/careers/2">Next</a>`,
+            )
           : html(`<ul>${item("2", "Two")}</ul>`);
       },
     );
-    expect(linked).toMatchObject({ status: "success", snapshot_complete: true });
+    expect(linked).toMatchObject({
+      status: "success",
+      snapshot_complete: true,
+    });
     expect(linked.jobs.map((job) => job.external_job_id)).toEqual(["1", "2"]);
   });
 
@@ -2075,19 +2114,37 @@ test.describe("HTML page (custom) method", () => {
         )
       ).jobs.map((job) => job.external_job_id);
     expect(await read({ id_from: "url_path_last" })).toEqual(["4521"]);
-    expect(await read({ id_from: "url_regex", id_regex: "jobs/(\\d+)" })).toEqual(["4521"]);
-    expect(await read({ id_from: "attribute", id_attribute: "data-req" })).toEqual(["R-77"]);
+    expect(
+      await read({ id_from: "url_regex", id_regex: "jobs/(\\d+)" }),
+    ).toEqual(["4521"]);
+    expect(
+      await read({ id_from: "attribute", id_attribute: "data-req" }),
+    ).toEqual(["R-77"]);
   });
 
   test("relative and day-first dates are parsed; no date means the date is unknown", () => {
     const now = Date.UTC(2026, 11, 22, 10);
-    expect(parseHtmlDate("Posted today", "relative", now)).toBe("2026-12-22T00:00:00.000Z");
-    expect(parseHtmlDate("Yesterday", "relative", now)).toBe("2026-12-21T00:00:00.000Z");
-    expect(parseHtmlDate("2 days ago", "relative", now)).toBe("2026-12-20T00:00:00.000Z");
-    expect(parseHtmlDate("Posted 30+ days ago", "relative", now)).toBe("2026-11-21T00:00:00.000Z");
-    expect(parseHtmlDate("05/11/2026", "dd/mm/yyyy", now)).toBe("2026-11-05T00:00:00.000Z");
-    expect(parseHtmlDate("05/11/2026", "mm/dd/yyyy", now)).toBe("2026-05-11T00:00:00.000Z");
-    expect(parseHtmlDate("3 Dec 2026", "d mmm yyyy", now)).toBe("2026-12-03T00:00:00.000Z");
+    expect(parseHtmlDate("Posted today", "relative", now)).toBe(
+      "2026-12-22T00:00:00.000Z",
+    );
+    expect(parseHtmlDate("Yesterday", "relative", now)).toBe(
+      "2026-12-21T00:00:00.000Z",
+    );
+    expect(parseHtmlDate("2 days ago", "relative", now)).toBe(
+      "2026-12-20T00:00:00.000Z",
+    );
+    expect(parseHtmlDate("Posted 30+ days ago", "relative", now)).toBe(
+      "2026-11-21T00:00:00.000Z",
+    );
+    expect(parseHtmlDate("05/11/2026", "dd/mm/yyyy", now)).toBe(
+      "2026-11-05T00:00:00.000Z",
+    );
+    expect(parseHtmlDate("05/11/2026", "mm/dd/yyyy", now)).toBe(
+      "2026-05-11T00:00:00.000Z",
+    );
+    expect(parseHtmlDate("3 Dec 2026", "d mmm yyyy", now)).toBe(
+      "2026-12-03T00:00:00.000Z",
+    );
     expect(parseHtmlDate("31/02/2026", "dd/mm/yyyy", now)).toBeNull();
     expect(parseHtmlDate(null, "relative", now)).toBeNull();
   });
@@ -2146,7 +2203,12 @@ test.describe("HTML page (custom) method", () => {
       htmlBoard({
         list_url: "https://careers.acme.com/jobs",
         sort: "newest_first",
-        pagination: { type: "page", page_param: "page", first_page: 1, max_pages: 5 },
+        pagination: {
+          type: "page",
+          page_param: "page",
+          first_page: 1,
+          max_pages: 5,
+        },
       }),
       async (url) => {
         if (url.endsWith("/robots.txt")) return robots();
@@ -2166,9 +2228,19 @@ test.describe("HTML page (custom) method", () => {
       },
     );
     expect(requested).toHaveLength(2);
-    expect(result).toMatchObject({ status: "success", snapshot_complete: false });
-    expect(result.incremental).toMatchObject({ early_stopped: true, pages_skipped: 3 });
-    expect(result.jobs.map((job) => job.external_job_id)).toEqual(["10", "9", "8"]);
+    expect(result).toMatchObject({
+      status: "success",
+      snapshot_complete: false,
+    });
+    expect(result.incremental).toMatchObject({
+      early_stopped: true,
+      pages_skipped: 3,
+    });
+    expect(result.jobs.map((job) => job.external_job_id)).toEqual([
+      "10",
+      "9",
+      "8",
+    ]);
   });
 
   test("robots.txt disallow, private hosts and ATS-backed pages are refused clearly", async () => {
@@ -2208,15 +2280,28 @@ test.describe("HTML page (custom) method", () => {
             ),
     );
     expect(tested.status).toBe("failed");
-    expect(tested.suggestion).toMatchObject({ provider: "greenhouse", board_identifier: "acme" });
-    expect(tested.error_message).toBe("This page uses Greenhouse; add it with that method instead.");
+    expect(tested.suggestion).toMatchObject({
+      provider: "greenhouse",
+      board_identifier: "acme",
+    });
+    expect(tested.error_message).toBe(
+      "This page uses Greenhouse; add it with that method instead.",
+    );
   });
 
   test("a run recipe is written for every provider", () => {
     for (const provider of Object.keys(providers) as Provider[]) {
       const recipe = extractionMethods[provider].recipe;
       expect(recipe, provider).toBeTruthy();
-      for (const key of ["list", "identity", "newness", "date", "details", "stop", "last24h"] as const)
+      for (const key of [
+        "list",
+        "identity",
+        "newness",
+        "date",
+        "details",
+        "stop",
+        "last24h",
+      ] as const)
         expect(recipe[key].length, `${provider}.${key}`).toBeGreaterThan(1);
     }
     expect(extractionMethods.html_page.status).toBe("documented");

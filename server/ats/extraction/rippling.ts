@@ -1,13 +1,32 @@
 import { ProviderError } from "../http.ts";
-import { validateUrl } from "../../normalization/values.ts";
-import type { ExtractionAdapter } from "./types.ts";
-import { baseJob, object, pushLocation, string } from "./mapping.ts";
+import {
+  publicationTimestamp,
+  validateTimestamp,
+  validateUrl,
+} from "../../normalization/values.ts";
+import type { ExtractionAdapter, SourceObject } from "./types.ts";
+import {
+  baseJob,
+  description,
+  enrichConcurrently,
+  object,
+  pushLocation,
+  string,
+} from "./mapping.ts";
 
 // Rippling ATS public board (ats.rippling.com/{slug}/jobs). The list API returns
 // id, title, department, locations (with workplaceType) and the job URL, 100 per
-// page. It has no posting date and no description, so newness comes from the id
-// (first_seen) and the role filter uses the title.
+// page. Each job's description, creation date and employment type come from
+// GET /api/v1/board/{slug}/jobs/{id} (the /api/v2 detail path answers 404).
+// Details are read only for boards of up to DETAIL_MAX_JOBS jobs, so every run
+// reads all of them within the run budget and descriptions never flip between
+// runs. Bigger boards (Rippling's own, 733 jobs) keep list fields only, and
+// newness comes from the id (first_seen).
 const jobId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DETAIL_MAX_JOBS = 150;
+const POLITE_DELAY_MS = 200;
+const boardTotal = new WeakMap<SourceObject, number>();
+const detailMap = new WeakMap<SourceObject, SourceObject>();
 
 export const rippling: ExtractionAdapter = {
   identity: (value) =>
@@ -17,6 +36,10 @@ export const rippling: ExtractionAdapter = {
   readEnvelope(value, http) {
     if (!object(value) || !Array.isArray(value.items))
       throw new ProviderError("INVALID_RESPONSE", http);
+    const total = Number(value.totalItems);
+    if (Number.isSafeInteger(total))
+      for (const item of value.items)
+        if (object(item)) boardTotal.set(item, total);
     return { records: value.items, warnings: [] };
   },
   nextPage(value, current) {
@@ -33,11 +56,38 @@ export const rippling: ExtractionAdapter = {
     next.searchParams.set("page", String(page + 1));
     return next.href;
   },
+  async enrich(records, board, context) {
+    const first = records.find(object);
+    const total = first ? boardTotal.get(first) : undefined;
+    if (total === undefined || total > DETAIL_MAX_JOBS) return;
+    const slug = encodeURIComponent(board.board_identifier);
+    let warned = false;
+    await enrichConcurrently(records, 4, context, async (record) => {
+      if (!object(record)) return;
+      const id = rippling.identity(record, board);
+      if (!id) return;
+      const res = await context.fetchDetail(
+        `https://ats.rippling.com/api/v1/board/${slug}/jobs/${id}`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, POLITE_DELAY_MS));
+      if (res.ok && object(res.data) && res.data.uuid === id)
+        detailMap.set(record, res.data);
+      else if (!warned) {
+        warned = true;
+        context.warn(
+          res.ok || !res.limited
+            ? "One or more Rippling job details failed; list fields retained."
+            : "Rippling detail requests reached the run budget; some descriptions are missing.",
+        );
+      }
+    });
+  },
   map(value, board, at) {
     if (!object(value)) return null;
     const id = rippling.identity(value, board);
     const title = string(value.name)?.trim();
     if (!id || !title) return null;
+    const detail = detailMap.get(value) ?? null;
     const job = baseJob(board, id, title, at, value);
     const presence = job.source_field_presence!;
     const locations: string[] = [],
@@ -81,6 +131,39 @@ export const rippling: ExtractionAdapter = {
     if (job.source_job_url)
       presence.source_job_url = presence.apply_url = "present";
     presence.description_html = "unavailable";
+    if (!detail) return job;
+
+    // Detail: description is { company, role } HTML; the role part comes first.
+    const parts = object(detail.description) ? detail.description : null;
+    const html = [string(parts?.role), string(parts?.company)]
+      .filter((part): part is string => !!part?.trim())
+      .join("\n");
+    if (html) {
+      description(job, html);
+      presence.description_html = "present";
+    }
+    const created = validateTimestamp(detail.createdOn)
+      ? publicationTimestamp(detail.createdOn)
+      : null;
+    if (created) {
+      job.source_published_at = created;
+      presence.source_published_at = "present";
+    }
+    const employment = object(detail.employmentType)
+      ? string(detail.employmentType.id)
+      : null;
+    if (employment?.trim()) {
+      job.employment_type_raw = employment.trim();
+      presence.employment_type_raw = "present";
+    }
+    const pay: SourceObject[] = Array.isArray(detail.payRangeDetails)
+      ? detail.payRangeDetails.filter(object)
+      : [];
+    if (pay.length)
+      job.source_metadata = [
+        { name: "Pay range", value: JSON.stringify(pay).slice(0, 500) },
+      ];
+    job.raw_source_data = { ...value, detail };
     return job;
   },
 };

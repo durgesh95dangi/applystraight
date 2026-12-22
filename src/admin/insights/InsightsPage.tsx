@@ -3,33 +3,38 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { AdminPageHeader, ErrorState, SectionCard } from "../components/Page";
 import {
+  BasisNote,
+  InsightToolbar,
   Kpi,
-  PeriodSwitch,
   RankBars,
   TrendChart,
+  basisLabels,
   formatNumber,
   insightsBase,
-  periodLabels,
-  savedPeriod,
-  windowLabels,
-  type Bucket,
-  type Period,
-  type Ranked,
+  previousLabel,
   useInsight,
+  useInsightControls,
+  type Basis,
+  type Bucket,
+  type PostedCoverage,
+  type Range,
+  type Ranked,
+  type View,
 } from "./charts";
 
 /*
- * Insights: how many jobs we find over time, which roles have the most jobs
- * and which companies are hiring most. A job counts when we first found it.
+ * Insights: jobs per hour (Day), per day (Week, Mon–Sun) or per day of the
+ * month (Month), in India time, with role and company rankings for the
+ * chosen period and the most popular roles today, this week and this month.
  */
 
 type Overview = {
-  period: Period;
-  days: number;
+  view: View;
+  basis: Basis;
+  offset: number;
+  range: Range;
   series: Bucket[];
-  totals: {
-    jobs: number;
-    previous: number;
+  totals: PostedCoverage & {
     companies: number;
     roles: number;
     without_role: number;
@@ -37,29 +42,46 @@ type Overview = {
   top_roles: (Ranked & { companies: number })[];
   top_companies: (Ranked & { roles: number })[];
 };
+type Popular = {
+  totals: { today: number; week: number; month: number };
+  today: Ranked[];
+  week: Ranked[];
+  month: Ranked[];
+};
+
+const periodWord: Record<View, string> = {
+  day: "this day",
+  week: "this week",
+  month: "this month",
+};
 
 export default function InsightsPage() {
-  const [period, setPeriod] = useState<Period>(savedPeriod);
+  const controls = useInsightControls();
   const [limit, setLimit] = useState(10);
   const resource = useInsight<Overview>(
-    `${insightsBase}?period=${period}&limit=${limit}`,
+    `${insightsBase}?${controls.query}&limit=${limit}`,
   );
-  const data = resource.data;
-  const span = windowLabels[period];
+  // A previous answer can still be on screen while the new one loads; only
+  // read it with the view it was made for.
+  const data =
+    resource.data &&
+    resource.data.view === controls.view &&
+    resource.data.basis === controls.basis
+      ? resource.data
+      : undefined;
+  const view = controls.view;
+  const against = previousLabel(view, data?.range);
+  const inPeriod = data?.range.is_current
+    ? { day: "today", week: "this week", month: "this month" }[view]
+    : periodWord[view];
   return (
     <>
       <AdminPageHeader
         title="Insights"
-        description="Which roles have the most jobs, which companies are hiring most, and how that changes over time. A job counts on the day we first found it."
+        description="Jobs per hour, day and month in India time, which roles have the most jobs and which companies are hiring most."
       />
-      <div className="ins-toolbar">
-        <p>
-          Rankings cover the {span}, compared with the{" "}
-          {span.replace("last ", "")} before. The chart shows{" "}
-          {periodLabels[period].toLowerCase()} totals.
-        </p>
-        <PeriodSwitch value={period} onChange={setPeriod} />
-      </div>
+      <InsightToolbar controls={controls} range={data?.range} />
+      <BasisNote basis={controls.basis} totals={data?.totals} />
       {resource.error && (
         <ErrorState
           title="Insights unavailable"
@@ -69,55 +91,64 @@ export default function InsightsPage() {
       )}
       <div className="adm-stats-grid ins-kpis">
         <Kpi
-          title={`New jobs · ${span}`}
+          title={`Jobs ${inPeriod}`}
           value={data?.totals.jobs}
           previous={data?.totals.previous}
+          against={against}
           note={
             data
-              ? `${formatNumber(data.totals.previous)} in the ${span.replace("last ", "")} before`
+              ? `${formatNumber(data.totals.previous)} ${against}`
               : undefined
           }
         />
         <Kpi
-          title={`Companies hiring · ${span}`}
+          title={`Companies hiring ${inPeriod}`}
           value={data?.totals.companies}
-          note="Companies with at least one new job"
+          note="With at least one new job"
         />
         <Kpi
-          title={`Roles with jobs · ${span}`}
+          title={`Roles with jobs ${inPeriod}`}
           value={data?.totals.roles}
-          note="Roles that got at least one new job"
+          note="Roles that got at least one job"
         />
         <Kpi
-          title={`Jobs without a role · ${span}`}
+          title={`Jobs without a role ${inPeriod}`}
           value={data?.totals.without_role}
           note={
             data && data.totals.jobs
-              ? `${Math.round((data.totals.without_role * 100) / data.totals.jobs)}% of new jobs. Fix in Job Intelligence.`
-              : "Jobs whose title matched no role"
+              ? `${Math.round((data.totals.without_role * 100) / data.totals.jobs)}% of these jobs. Fix in Job Intelligence.`
+              : "Titles that matched no role"
           }
         />
       </div>
       <SectionCard
-        title="New jobs over time"
-        description="Jobs we found in each week, month or year (UTC). Weeks start on Monday. The latest bucket is still in progress."
+        title={
+          view === "day"
+            ? "Jobs per hour"
+            : view === "week"
+              ? "Jobs per day, Monday to Sunday"
+              : "Jobs per day of the month"
+        }
+        description={`India time. ${basisLabels[controls.basis]} decides which time a job counts at. Empty columns later in the period have not happened yet; a lighter column is still counting.`}
       >
         <TrendChart
           series={data?.series}
-          period={period}
-          label="New jobs over time"
+          view={view}
+          label="Jobs over time"
           loading={resource.loading}
         />
       </SectionCard>
+      <PopularRoles basis={controls.basis} />
       <div className="ins-grid">
         <SectionCard
-          title="Role ranking"
-          description={`Roles with the most new jobs in the ${span}. The badge compares with the period before.`}
+          title={`Role ranking · ${inPeriod}`}
+          description={`Roles with the most jobs in the period shown above. The badge compares with ${against}.`}
         >
           <RankBars
             rows={data?.top_roles}
+            against={against}
             linkTo={(row) => `/admin/intelligence/roles/${row.id}`}
-            empty={`No jobs with a role in the ${span}.`}
+            empty="No jobs with a role in this period."
             meta={(row) => {
               const companies = (row as Ranked & { companies: number })
                 .companies;
@@ -126,13 +157,14 @@ export default function InsightsPage() {
           />
         </SectionCard>
         <SectionCard
-          title="Company ranking"
-          description={`Companies with the most new jobs in the ${span}. The badge compares with the period before.`}
+          title={`Company ranking · ${inPeriod}`}
+          description={`Companies with the most jobs in the period shown above. The badge compares with ${against}.`}
         >
           <RankBars
             rows={data?.top_companies}
+            against={against}
             linkTo={(row) => `/admin/companies/${row.id}`}
-            empty={`No company posted new jobs in the ${span}.`}
+            empty="No company had new jobs in this period."
             meta={(row) => {
               const roles = (row as Ranked & { roles: number }).roles;
               return `${row.website_domain ?? ""}${row.website_domain ? " · " : ""}${formatNumber(roles)} ${roles === 1 ? "role" : "roles"}`;
@@ -152,33 +184,72 @@ export default function InsightsPage() {
           </Link>
           .
         </p>
-        <PeriodLimit value={limit} onChange={setLimit} />
+        <div className="ins-switch" role="group" aria-label="How many to rank">
+          {[10, 25, 50].map((size) => (
+            <Button
+              key={size}
+              type="button"
+              size="sm"
+              variant={size === limit ? "default" : "ghost"}
+              aria-pressed={size === limit}
+              onClick={() => setLimit(size)}
+            >
+              Top {size}
+            </Button>
+          ))}
+        </div>
       </div>
     </>
   );
 }
 
-function PeriodLimit({
-  value,
-  onChange,
-}: {
-  value: number;
-  onChange: (limit: number) => void;
-}) {
+/** Most popular roles today, this week (Mon–Sun) and this month. */
+function PopularRoles({ basis }: { basis: Basis }) {
+  const resource = useInsight<Popular>(
+    `${insightsBase}/popular-roles?basis=${basis}&limit=10`,
+  );
+  const data = resource.data;
+  const columns: [keyof Popular["totals"], string][] = [
+    ["today", "Today"],
+    ["week", "This week"],
+    ["month", "This month"],
+  ];
   return (
-    <div className="ins-switch" role="group" aria-label="How many to rank">
-      {[10, 25, 50].map((limit) => (
-        <Button
-          key={limit}
-          type="button"
-          size="sm"
-          variant={limit === value ? "default" : "ghost"}
-          aria-pressed={limit === value}
-          onClick={() => onChange(limit)}
-        >
-          Top {limit}
-        </Button>
-      ))}
-    </div>
+    <SectionCard
+      title="Popular roles"
+      description="Roles with the most jobs today, this week (Monday to Sunday) and this month, India time. The number is how many jobs each role got."
+      className="ins-popular-card"
+    >
+      {resource.error ? (
+        <ErrorState
+          description={resource.error.message}
+          onRetry={resource.reload}
+        />
+      ) : (
+        <div className="ins-popular">
+          {columns.map(([key, title]) => (
+            <section
+              key={key}
+              aria-label={`Popular roles ${title.toLowerCase()}`}
+            >
+              <h3 className="ins-subheading">
+                {title}
+                {data && (
+                  <span>
+                    {formatNumber(data.totals[key])}{" "}
+                    {data.totals[key] === 1 ? "job" : "jobs"} in total
+                  </span>
+                )}
+              </h3>
+              <RankBars
+                rows={data?.[key]}
+                linkTo={(row) => `/admin/intelligence/roles/${row.id}`}
+                empty={`No jobs with a role ${title.toLowerCase()} yet.`}
+              />
+            </section>
+          ))}
+        </div>
+      )}
+    </SectionCard>
   );
 }

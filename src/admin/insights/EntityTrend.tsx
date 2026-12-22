@@ -1,35 +1,37 @@
-import { useState } from "react";
 import { ErrorState, SectionCard } from "../components/Page";
 import {
+  BasisNote,
+  InsightToolbar,
   Kpi,
-  PeriodSwitch,
   RankBars,
   TrendChart,
   formatNumber,
   insightsBase,
-  savedPeriod,
-  windowLabels,
-  type Bucket,
-  type Period,
-  type Ranked,
+  previousLabel,
   useInsight,
+  useInsightControls,
+  type Basis,
+  type Bucket,
+  type PostedCoverage,
+  type Range,
+  type Ranked,
+  type View,
 } from "./charts";
 
 /*
  * Hiring trend for one role (with the companies hiring most for it) or one
- * company (with the roles it hires most for). Used on Role details and
- * Company details.
+ * company (with the roles it hires most for), by hour, day of the week or
+ * day of the month in India time. Used on Role details and Company details.
  */
 
-type RoleTrend = {
+type Trend = {
+  view: View;
+  basis: Basis;
+  range: Range;
   series: Bucket[];
-  totals: { jobs: number; previous: number; companies: number };
-  top_companies: Ranked[];
-};
-type CompanyTrend = {
-  series: Bucket[];
-  totals: { jobs: number; previous: number; roles: number };
-  top_roles: Ranked[];
+  totals: PostedCoverage & { companies?: number; roles?: number };
+  top_companies?: Ranked[];
+  top_roles?: Ranked[];
 };
 
 export function HiringTrend({
@@ -39,27 +41,34 @@ export function HiringTrend({
   kind: "role" | "company";
   id: string;
 }) {
-  const [period, setPeriod] = useState<Period>(savedPeriod);
-  const path = `${insightsBase}/${kind === "role" ? "roles" : "companies"}/${encodeURIComponent(id)}?period=${period}&limit=8`;
-  const resource = useInsight<RoleTrend | CompanyTrend>(path);
-  const data = resource.data;
-  const span = windowLabels[period];
-  const ranked =
-    data && ("top_companies" in data ? data.top_companies : data.top_roles);
-  const spread =
-    data &&
-    ("companies" in data.totals ? data.totals.companies : data.totals.roles);
+  const controls = useInsightControls();
+  const path = `${insightsBase}/${kind === "role" ? "roles" : "companies"}/${encodeURIComponent(id)}?${controls.query}&limit=8`;
+  const resource = useInsight<Trend>(path);
+  const data =
+    resource.data &&
+    resource.data.view === controls.view &&
+    resource.data.basis === controls.basis
+      ? resource.data
+      : undefined;
+  const view = controls.view;
+  const against = previousLabel(view, data?.range);
+  const inPeriod = data?.range.is_current
+    ? { day: "today", week: "this week", month: "this month" }[view]
+    : { day: "this day", week: "this week", month: "this month" }[view];
+  const ranked = kind === "role" ? data?.top_companies : data?.top_roles;
+  const spread = kind === "role" ? data?.totals.companies : data?.totals.roles;
   return (
     <SectionCard
       title="Hiring trend"
       description={
         kind === "role"
-          ? "New jobs for this role over time, and the companies hiring most for it. A job counts on the day we first found it."
-          : "New jobs at this company over time, and the roles it hires most for. A job counts on the day we first found it."
+          ? "Jobs for this role per hour, day or day of the month (India time), and the companies hiring most for it."
+          : "Jobs at this company per hour, day or day of the month (India time), and the roles it hires most for."
       }
-      action={<PeriodSwitch value={period} onChange={setPeriod} />}
       className="ins-entity"
     >
+      <InsightToolbar controls={controls} range={data?.range} />
+      <BasisNote basis={controls.basis} totals={data?.totals} />
       {resource.error ? (
         <ErrorState
           description={resource.error.message}
@@ -69,20 +78,21 @@ export function HiringTrend({
         <>
           <div className="adm-stats-grid ins-kpis">
             <Kpi
-              title={`New jobs · ${span}`}
+              title={`Jobs ${inPeriod}`}
               value={data?.totals.jobs}
               previous={data?.totals.previous}
+              against={against}
               note={
                 data
-                  ? `${formatNumber(data.totals.previous)} in the ${span.replace("last ", "")} before`
+                  ? `${formatNumber(data.totals.previous)} ${against}`
                   : undefined
               }
             />
             <Kpi
               title={
                 kind === "role"
-                  ? `Companies hiring · ${span}`
-                  : `Roles hiring · ${span}`
+                  ? `Companies hiring ${inPeriod}`
+                  : `Roles hiring ${inPeriod}`
               }
               value={spread}
             />
@@ -90,7 +100,7 @@ export function HiringTrend({
           <div className="ins-detail-grid">
             <TrendChart
               series={data?.series}
-              period={period}
+              view={view}
               label={
                 kind === "role"
                   ? "Jobs for this role over time"
@@ -101,11 +111,12 @@ export function HiringTrend({
             <div>
               <h3 className="ins-subheading">
                 {kind === "role"
-                  ? `Top companies · ${span}`
-                  : `Top roles · ${span}`}
+                  ? `Top companies ${inPeriod}`
+                  : `Top roles ${inPeriod}`}
               </h3>
               <RankBars
                 rows={ranked}
+                against={against}
                 linkTo={(row) =>
                   kind === "role"
                     ? `/admin/companies/${row.id}`
@@ -113,8 +124,8 @@ export function HiringTrend({
                 }
                 empty={
                   kind === "role"
-                    ? `No company posted this role in the ${span}.`
-                    : `No jobs with a role in the ${span}.`
+                    ? "No company posted this role in this period."
+                    : "No jobs with a role in this period."
                 }
               />
             </div>

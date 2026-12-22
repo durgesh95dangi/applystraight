@@ -1,27 +1,41 @@
 import type { Pool } from "pg";
 
 /*
- * Admin hiring insights: how many jobs we found over time, which roles and
- * companies have the most jobs, and the trend for one role or one company.
+ * Admin hiring insights, in India time (Asia/Kolkata).
  *
- * A job counts on the day we first found it (jobs.first_seen_at), the same rule
- * as Companies and Jobs by role. Roles come from job_role_tags, the role
- * customers see. Buckets are UTC weeks (Monday start), months or years.
+ * Views (offset 0 = the current one, 1 = the one before, ...):
+ *   day   → one calendar day, 24 hourly points (00:00 to 23:00)
+ *   week  → one Monday-to-Sunday week, 7 daily points
+ *   month → one calendar month, a point for every day (1 to 28/29/30/31)
+ * Hours and days that have not happened yet come back as null, so the line
+ * stops at "now" instead of dropping to zero.
  *
- * Periods:
- *   week  → chart: last 12 weeks by week;  rankings: last 7 days vs the 7 before
- *   month → chart: last 12 months by month; rankings: last 30 days vs the 30 before
- *   year  → chart: last 5 years by year;    rankings: last 365 days vs the 365 before
+ * What counts as the job's time (basis):
+ *   found  → jobs.first_seen_at, when our sync first saw the job (exact time,
+ *            every job has it). Default.
+ *   posted → jobs.source_published_at, the date the company's career page
+ *            gives; jobs without one fall back to first_seen_at. Many sources
+ *            give a date only (stored as 00:00 UTC = 05:30 India), so hourly
+ *            charts on this basis pile up at 05:30. The totals say how many.
+ *
+ * "previous" compares with the same stretch of the period before: today until
+ * now vs yesterday until the same time; a finished period vs the whole period
+ * before it.
+ *
+ * Roles come from job_role_tags (the role customers see).
  */
 
-export type InsightPeriod = "week" | "month" | "year";
-const periods: Record<
-  InsightPeriod,
-  { unit: "week" | "month" | "year"; buckets: number; days: number }
-> = {
-  week: { unit: "week", buckets: 12, days: 7 },
-  month: { unit: "month", buckets: 12, days: 30 },
-  year: { unit: "year", buckets: 5, days: 365 },
+export type InsightView = "day" | "week" | "month";
+export type InsightBasis = "found" | "posted";
+const TZ = "Asia/Kolkata";
+const views: Record<InsightView, { step: "hour" | "day"; max: number }> = {
+  day: { step: "hour", max: 400 },
+  week: { step: "day", max: 104 },
+  month: { step: "day", max: 36 },
+};
+const timeOf: Record<InsightBasis, string> = {
+  found: "j.first_seen_at",
+  posted: "coalesce(j.source_published_at, j.first_seen_at)",
 };
 const roleId = /^[\w.:-]{1,160}$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,29 +44,19 @@ function bad(message: string, status = 400) {
   return Response.json({ error: message }, { status });
 }
 
-// Fill every bucket in the chart range, including empty ones.
-function seriesSql(unit: string, buckets: number, filter: string) {
-  return `with b as (
-      select generate_series(
-        date_trunc('${unit}', clock_timestamp() at time zone 'UTC') - interval '${buckets - 1} ${unit}',
-        date_trunc('${unit}', clock_timestamp() at time zone 'UTC'),
-        interval '1 ${unit}') bucket),
-    c as (
-      select date_trunc('${unit}', j.first_seen_at at time zone 'UTC') bucket, count(*)::int n
-        from public.jobs j left join public.job_role_tags t on t.job_id=j.id
-       where j.first_seen_at >= (date_trunc('${unit}', clock_timestamp() at time zone 'UTC') - interval '${buckets - 1} ${unit}') at time zone 'UTC'
-         and ${filter}
-       group by 1)
-    select to_char(b.bucket,'YYYY-MM-DD') bucket, coalesce(c.n,0)::int jobs
-      from b left join c using (bucket) order by b.bucket`;
-}
-
-// Jobs in the last N days and the N days before that.
-function windowSql(days: number) {
-  return {
-    current: `j.first_seen_at >= clock_timestamp() - interval '${days} days'`,
-    previous: `j.first_seen_at >= clock_timestamp() - interval '${days * 2} days' and j.first_seen_at < clock_timestamp() - interval '${days} days'`,
-  };
+/*
+ * One row "r" with the chosen period's bounds. $1 is the offset (integer).
+ * start_local/end_local are India wall-clock times; *_at are real instants.
+ */
+function rangeCte(view: InsightView) {
+  return `r as (
+    select s start_local, s + interval '1 ${view}' end_local,
+           s at time zone '${TZ}' start_at,
+           (s + interval '1 ${view}') at time zone '${TZ}' end_at,
+           (s - interval '1 ${view}') at time zone '${TZ}' prev_start_at,
+           least(s at time zone '${TZ}',
+                 ((s - interval '1 ${view}') at time zone '${TZ}') + (clock_timestamp() - (s at time zone '${TZ}'))) prev_end_at
+      from (select date_trunc('${view}', clock_timestamp() at time zone '${TZ}') - $1::int * interval '1 ${view}' s) x)`;
 }
 
 export function createInsightsService(
@@ -68,67 +72,175 @@ export function createInsightsService(
         { status: 405, headers: { Allow: "GET" } },
       );
     const url = new URL(request.url),
-      route = path.slice(base.length);
-    const periodKey = (url.searchParams.get("period") ??
-      "week") as InsightPeriod;
-    if (!periods[periodKey]) return bad("Choose week, month or year.");
-    const { unit, buckets, days } = periods[periodKey];
-    const w = windowSql(days);
-    const limit = Math.min(
-      50,
-      Math.max(1, Number(url.searchParams.get("limit")) || 10),
-    );
+      route = path.slice(base.length),
+      params = url.searchParams;
+    const view = (params.get("view") ?? "day") as InsightView;
+    if (!views[view]) return bad("Choose day, week or month.");
+    const basis = (params.get("basis") ?? "found") as InsightBasis;
+    if (!timeOf[basis]) return bad("Choose found or posted.");
+    const offset = Math.trunc(Number(params.get("offset") ?? 0));
+    if (!Number.isFinite(offset) || offset < 0 || offset > views[view].max)
+      return bad("Choose a period that is not in the future.");
+    const limit = Math.min(50, Math.max(1, Number(params.get("limit")) || 10));
+    const { step } = views[view];
+    const ts = timeOf[basis];
+    const r = rangeCte(view);
+    const inRange = `${ts} >= r.start_at and ${ts} < r.end_at`;
+    const inPrevious = `${ts} >= r.prev_start_at and ${ts} < r.prev_end_at`;
+    const window = `${ts} >= r.prev_start_at and ${ts} < r.end_at`;
+
+    // filter uses $2 when it needs a value.
+    const series = (filter: string, values: unknown[] = []) =>
+      pool.query<{ bucket: string; jobs: number | null }>(
+        `with ${r},
+           b as (select generate_series(r.start_local, r.end_local - interval '1 ${step}', interval '1 ${step}') bucket from r),
+           c as (select date_trunc('${step}', ${ts} at time zone '${TZ}') bucket, count(*)::int n
+                   from public.jobs j left join public.job_role_tags t on t.job_id=j.id, r
+                  where ${inRange} and ${filter}
+                  group by 1)
+         select to_char(b.bucket, 'YYYY-MM-DD"T"HH24:MI') bucket,
+                case when b.bucket at time zone '${TZ}' > clock_timestamp() then null
+                     else coalesce(c.n, 0) end jobs
+           from b left join c using (bucket) order by b.bucket`,
+        [offset, ...values],
+      );
+    const period = () =>
+      pool.query<{
+        start: string;
+        end: string;
+        is_current: boolean;
+        previous_until: string;
+      }>(
+        `with ${r}
+         select to_char(r.start_local, 'YYYY-MM-DD') start,
+                to_char(r.end_local - interval '1 day', 'YYYY-MM-DD') "end",
+                clock_timestamp() < r.end_at is_current,
+                to_char(r.prev_end_at at time zone '${TZ}', 'YYYY-MM-DD"T"HH24:MI') previous_until
+           from r`,
+        [offset],
+      );
+    // with_posted_*: how trustworthy "posted" times are in this period.
+    const totalsSql = (filter: string, extra: string) =>
+      `with ${r}
+       select count(*) filter (where ${inRange})::int jobs,
+              count(*) filter (where ${inPrevious})::int previous,
+              count(*) filter (where ${inRange} and j.source_published_at is not null)::int with_posted_date,
+              count(*) filter (where ${inRange} and j.source_published_at is not null
+                               and (j.source_published_at at time zone 'UTC')::time <> time '00:00')::int with_posted_time
+              ${extra}
+         from public.jobs j left join public.job_role_tags t on t.job_id=j.id, r
+        where ${window} and ${filter}`;
+    const rankRoles = (filter: string, values: unknown[] = []) =>
+      pool.query(
+        `with ${r}
+         select ro.id, ro.name,
+                count(*) filter (where ${inRange})::int jobs,
+                count(*) filter (where ${inPrevious})::int previous,
+                count(distinct j.company_id) filter (where ${inRange})::int companies
+           from public.job_role_tags t
+           join public.jobs j on j.id=t.job_id
+           join public.job_roles ro on ro.id=t.role_id, r
+          where ${window} and ${filter}
+          group by ro.id, ro.name
+         having count(*) filter (where ${inRange}) > 0
+          order by jobs desc, lower(ro.name), ro.id
+          limit ${limit}`,
+        [offset, ...values],
+      );
+    const rankCompanies = (filter: string, values: unknown[] = []) =>
+      pool.query(
+        `with ${r}
+         select c.id, c.name, c.website_domain,
+                count(*) filter (where ${inRange})::int jobs,
+                count(*) filter (where ${inPrevious})::int previous,
+                count(distinct t.role_id) filter (where ${inRange})::int roles
+           from public.jobs j
+           join public.companies c on c.id=j.company_id
+           left join public.job_role_tags t on t.job_id=j.id, r
+          where ${window} and ${filter}
+          group by c.id, c.name, c.website_domain
+         having count(*) filter (where ${inRange}) > 0
+          order by jobs desc, lower(c.name), c.id
+          limit ${limit}`,
+        [offset, ...values],
+      );
 
     if (route === "" || route === "/") {
-      const [series, totals, roles, companies] = await Promise.all([
-        pool.query(seriesSql(unit, buckets, "true")),
+      const [range, chart, totals, roles, companies] = await Promise.all([
+        period(),
+        series("true"),
         pool.query(
-          `select count(*) filter (where ${w.current})::int jobs,
-                  count(*) filter (where ${w.previous})::int previous,
-                  count(distinct j.company_id) filter (where ${w.current})::int companies,
-                  count(distinct t.role_id) filter (where ${w.current})::int roles,
-                  count(*) filter (where ${w.current} and t.role_id is null)::int without_role
-             from public.jobs j left join public.job_role_tags t on t.job_id=j.id
-            where j.first_seen_at >= clock_timestamp() - interval '${days * 2} days'`,
+          totalsSql(
+            "true",
+            `, count(distinct j.company_id) filter (where ${inRange})::int companies,
+               count(distinct t.role_id) filter (where ${inRange})::int roles,
+               count(*) filter (where ${inRange} and t.role_id is null)::int without_role`,
+          ),
+          [offset],
         ),
-        pool.query(
-          `select r.id, r.name,
-                  count(*) filter (where ${w.current})::int jobs,
-                  count(*) filter (where ${w.previous})::int previous,
-                  count(distinct j.company_id) filter (where ${w.current})::int companies
-             from public.job_role_tags t
-             join public.jobs j on j.id=t.job_id
-             join public.job_roles r on r.id=t.role_id
-            where j.first_seen_at >= clock_timestamp() - interval '${days * 2} days'
-            group by r.id, r.name
-           having count(*) filter (where ${w.current}) > 0
-            order by jobs desc, lower(r.name), r.id
-            limit $1`,
-          [limit],
-        ),
-        pool.query(
-          `select c.id, c.name, c.website_domain,
-                  count(*) filter (where ${w.current})::int jobs,
-                  count(*) filter (where ${w.previous})::int previous,
-                  count(distinct t.role_id) filter (where ${w.current})::int roles
-             from public.jobs j
-             join public.companies c on c.id=j.company_id
-             left join public.job_role_tags t on t.job_id=j.id
-            where j.first_seen_at >= clock_timestamp() - interval '${days * 2} days'
-            group by c.id, c.name, c.website_domain
-           having count(*) filter (where ${w.current}) > 0
-            order by jobs desc, lower(c.name), c.id
-            limit $1`,
-          [limit],
-        ),
+        rankRoles("true"),
+        rankCompanies("true"),
       ]);
       return Response.json({
-        period: periodKey,
-        days,
-        series: series.rows,
+        view,
+        basis,
+        offset,
+        timezone: TZ,
+        range: range.rows[0],
+        series: chart.rows,
         totals: totals.rows[0],
         top_roles: roles.rows,
         top_companies: companies.rows,
+      });
+    }
+
+    if (route === "/popular-roles") {
+      // Top roles today, this week (Mon-Sun) and this month, India time.
+      const bounds = `w as (select date_trunc('day', clock_timestamp() at time zone '${TZ}') d,
+                           date_trunc('week', clock_timestamp() at time zone '${TZ}') wk,
+                           date_trunc('month', clock_timestamp() at time zone '${TZ}') m)`;
+      const counts = `count(*) filter (where ${ts} >= w.d at time zone '${TZ}')::int "today",
+                count(*) filter (where ${ts} >= w.wk at time zone '${TZ}')::int "week",
+                count(*) filter (where ${ts} >= w.m at time zone '${TZ}')::int "month"`;
+      const since = `${ts} >= least(w.wk, w.m) at time zone '${TZ}' and ${ts} <= clock_timestamp()`;
+      const [roles, totals] = await Promise.all([
+        pool.query<{
+          id: string;
+          name: string;
+          today: number;
+          week: number;
+          month: number;
+        }>(
+          `with ${bounds}
+           select ro.id, ro.name, ${counts}
+             from public.job_role_tags t
+             join public.jobs j on j.id=t.job_id
+             join public.job_roles ro on ro.id=t.role_id, w
+            where ${since}
+            group by ro.id, ro.name`,
+        ),
+        pool.query<{ today: number; week: number; month: number }>(
+          `with ${bounds} select ${counts} from public.jobs j, w where ${since}`,
+        ),
+      ]);
+      const top = (key: "today" | "week" | "month") =>
+        roles.rows
+          .filter((row) => row[key] > 0)
+          .sort(
+            (a, b) =>
+              b[key] - a[key] ||
+              a.name.localeCompare(b.name) ||
+              a.id.localeCompare(b.id),
+          )
+          .slice(0, limit)
+          .map((row) => ({ id: row.id, name: row.name, jobs: row[key] }));
+      return Response.json({
+        basis,
+        timezone: TZ,
+        totals: totals.rows[0],
+        today: top("today"),
+        week: top("week"),
+        month: top("month"),
       });
     }
 
@@ -141,36 +253,26 @@ export function createInsightsService(
         [id],
       );
       if (!found.rows[0]) return bad("Unknown role.", 404);
-      const [series, totals, companies] = await Promise.all([
-        pool.query(seriesSql(unit, buckets, "t.role_id=$1"), [id]),
+      const [range, chart, totals, companies] = await Promise.all([
+        period(),
+        series("t.role_id=$2", [id]),
         pool.query(
-          `select count(*) filter (where ${w.current})::int jobs,
-                  count(*) filter (where ${w.previous})::int previous,
-                  count(distinct j.company_id) filter (where ${w.current})::int companies
-             from public.job_role_tags t join public.jobs j on j.id=t.job_id
-            where t.role_id=$1 and j.first_seen_at >= clock_timestamp() - interval '${days * 2} days'`,
-          [id],
+          totalsSql(
+            "t.role_id=$2",
+            `, count(distinct j.company_id) filter (where ${inRange})::int companies`,
+          ),
+          [offset, id],
         ),
-        pool.query(
-          `select c.id, c.name, c.website_domain,
-                  count(*) filter (where ${w.current})::int jobs,
-                  count(*) filter (where ${w.previous})::int previous
-             from public.job_role_tags t
-             join public.jobs j on j.id=t.job_id
-             join public.companies c on c.id=j.company_id
-            where t.role_id=$1 and j.first_seen_at >= clock_timestamp() - interval '${days * 2} days'
-            group by c.id, c.name, c.website_domain
-           having count(*) filter (where ${w.current}) > 0
-            order by jobs desc, lower(c.name), c.id
-            limit $2`,
-          [id, limit],
-        ),
+        rankCompanies("t.role_id=$2", [id]),
       ]);
       return Response.json({
-        period: periodKey,
-        days,
+        view,
+        basis,
+        offset,
+        timezone: TZ,
         role: found.rows[0],
-        series: series.rows,
+        range: range.rows[0],
+        series: chart.rows,
         totals: totals.rows[0],
         top_companies: companies.rows,
       });
@@ -185,48 +287,36 @@ export function createInsightsService(
         [id],
       );
       if (!found.rows[0]) return bad("Unknown company.", 404);
-      const [series, totals, roles] = await Promise.all([
-        pool.query(seriesSql(unit, buckets, "j.company_id=$1"), [id]),
+      const [range, chart, totals, roles] = await Promise.all([
+        period(),
+        series("j.company_id=$2", [id]),
         pool.query(
-          `select count(*) filter (where ${w.current})::int jobs,
-                  count(*) filter (where ${w.previous})::int previous,
-                  count(distinct t.role_id) filter (where ${w.current})::int roles
-             from public.jobs j left join public.job_role_tags t on t.job_id=j.id
-            where j.company_id=$1 and j.first_seen_at >= clock_timestamp() - interval '${days * 2} days'`,
-          [id],
+          totalsSql(
+            "j.company_id=$2",
+            `, count(distinct t.role_id) filter (where ${inRange})::int roles`,
+          ),
+          [offset, id],
         ),
-        pool.query(
-          `select r.id, r.name,
-                  count(*) filter (where ${w.current})::int jobs,
-                  count(*) filter (where ${w.previous})::int previous
-             from public.jobs j
-             join public.job_role_tags t on t.job_id=j.id
-             join public.job_roles r on r.id=t.role_id
-            where j.company_id=$1 and j.first_seen_at >= clock_timestamp() - interval '${days * 2} days'
-            group by r.id, r.name
-           having count(*) filter (where ${w.current}) > 0
-            order by jobs desc, lower(r.name), r.id
-            limit $2`,
-          [id, limit],
-        ),
+        rankRoles("j.company_id=$2", [id]),
       ]);
       return Response.json({
-        period: periodKey,
-        days,
+        view,
+        basis,
+        offset,
+        timezone: TZ,
         company: found.rows[0],
-        series: series.rows,
+        range: range.rows[0],
+        series: chart.rows,
         totals: totals.rows[0],
         top_roles: roles.rows,
       });
     }
 
     if (route === "/sparklines") {
-      // Jobs per UTC week for the last 8 weeks, for up to 100 roles or companies.
-      const kind = url.searchParams.get("kind");
+      // Jobs found per India-time week (Monday start), last 8 weeks.
+      const kind = params.get("kind");
       const ids = [
-        ...new Set(
-          (url.searchParams.get("ids") ?? "").split(",").filter(Boolean),
-        ),
+        ...new Set((params.get("ids") ?? "").split(",").filter(Boolean)),
       ];
       if (kind !== "role" && kind !== "company")
         return bad("Choose role or company.");
@@ -244,14 +334,14 @@ export function createInsightsService(
       }>(
         `with b as (
             select generate_series(
-              date_trunc('week', clock_timestamp() at time zone 'UTC') - interval '7 week',
-              date_trunc('week', clock_timestamp() at time zone 'UTC'),
+              date_trunc('week', clock_timestamp() at time zone '${TZ}') - interval '7 week',
+              date_trunc('week', clock_timestamp() at time zone '${TZ}'),
               interval '1 week') bucket),
           c as (
-            select ${key} id, date_trunc('week', j.first_seen_at at time zone 'UTC') bucket, count(*)::int n
+            select ${key} id, date_trunc('week', j.first_seen_at at time zone '${TZ}') bucket, count(*)::int n
               from public.jobs j left join public.job_role_tags t on t.job_id=j.id
              where ${key} = any($1::text[])
-               and j.first_seen_at >= (date_trunc('week', clock_timestamp() at time zone 'UTC') - interval '7 week') at time zone 'UTC'
+               and j.first_seen_at >= (date_trunc('week', clock_timestamp() at time zone '${TZ}') - interval '7 week') at time zone '${TZ}'
              group by 1, 2)
           select i.id, to_char(b.bucket,'YYYY-MM-DD') bucket, coalesce(c.n,0)::int jobs
             from unnest($1::text[]) i(id) cross join b
@@ -262,7 +352,7 @@ export function createInsightsService(
       const weeks: string[] = [];
       const series: Record<string, number[]> = {};
       for (const row of rows) {
-        if (row.id === ids[0]) weeks.push(row.bucket);
+        if (row.id === rows[0].id) weeks.push(row.bucket);
         (series[row.id] ??= []).push(row.jobs);
       }
       return Response.json({ weeks, series });

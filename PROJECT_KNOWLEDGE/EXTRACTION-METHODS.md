@@ -87,6 +87,7 @@ Workday tenant: the API path uses the tenant name, which is usually the host wit
 
 Verification on 14 December 2026: tsc (with unused checks) passed; `.local-checks/remote100/verify-new-methods.ts` (mocked responses shaped like the live ones) checks detection, endpoints, the Workday POST paging and detail budget, and a run per method; the migration was applied on PostgreSQL 16 over the earlier provider-constraint migrations and accepted/rejected sample rows as expected. Live list calls were made from a browser for all 7 Workday sites, Rippling joinroot and Gem promptql; boards-api.eu.greenhouse.io could not be opened from that browser, so the EU boards were checked on job-boards.eu.greenhouse.io (Binance 237, Invisible 18). The first real runs happen after deploy.
 
+Live check from the server's fetcher, 22 December 2026: Gem works (gem, clarity, silkline, snout); Workday works where the tenant is not behind Cloudflare (Salesforce wd12, Zillow); Cloudflare-fronted Workday tenants (NVIDIA, Adobe, Intel, Red Hat, CrowdStrike and others) answer Node `fetch` with 429, and every Rippling board shows a Cloudflare challenge (403). The earlier browser checks did not catch this. Details in the 28-CHANGELOG entry of that day.
 
 Not built yet (companies from the same plan left out): iCIMS HTML lists (Yelp, PowerSchool, Cactus), Phenom (Circle), Manatal (Welocalize), a general Oracle Recruiting method (Akamai; today's Oracle adapter only serves Hexaware), page-data/HTML career sites (Revolut, Remote.com, Toptal, Surge AI, Automattic). See `outputs/remote-100/remote-100-skipped.csv`.
 
@@ -174,7 +175,7 @@ Every method now declares its run recipe in `src/shared/extraction-methods.ts` (
 | SAP SuccessFactors | search pages | id in link | listed date | none |
 | Oracle | offset pages | Id | PostedDate | none |
 | Workday | POST pages of 20 | id after the last _ | detail startDate, else "Posted N days ago" | only jobs posted in the last 30 days |
-| Rippling | pages of 100 | UUID | none (first_seen_at) | none |
+| Rippling | pages of 100 | UUID | detail createdOn (≤150 jobs) else none | every job on boards ≤150 |
 | Gem | one response | id | first_published_at / created_at | none |
 | JSON API (custom) | page/offset, ≤50 pages | mapped id | mapped posted_at, else none | optional job page on detail_hosts for a date |
 | HTML page (custom) | page/offset/next link, ≤20 pages | link last part, pattern or attribute | JobPosting datePosted or date selector | job page for unseen, role-matching, non-stale jobs |

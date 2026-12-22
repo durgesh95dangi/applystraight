@@ -176,8 +176,9 @@ export const runRecipes: Record<Provider, RunRecipe> = {
     list: "GET api/v2/board/{board}/jobs?page=&pageSize=100, following the pages.",
     identity: "The job UUID.",
     newness: sharedNewness,
-    date: "None in the API, so first_seen_at is used.",
-    details: "None: the list has no description.",
+    date: "createdOn from the detail (boards of 150 jobs or fewer); otherwise none, so first_seen_at is used.",
+    details:
+      "GET api/v1/board/{board}/jobs/{id} for every job on boards of 150 jobs or fewer, 4 at a time with a 200 ms pause; bigger boards stay list-only.",
     stop: sharedStop,
     last24h: fullList,
   },
@@ -717,7 +718,7 @@ const rippling: Omit<ExtractionMethod, "recipe"> = {
   status: "documented",
   kind: "public_ats_api",
   summary:
-    "Rippling ATS public board API. Returns title, department, locations with workplace type and the job URL, 100 per page. No posting date and no description.",
+    "Rippling ATS public board API. Returns title, department, locations with workplace type and the job URL, 100 per page. Boards with 150 jobs or fewer also get each job's detail (description, created date, employment type, pay range); bigger boards stay list-only.",
   setup: {
     accepts: [
       "Board URL: https://ats.rippling.com/{board}/jobs, or a job URL on it",
@@ -738,12 +739,18 @@ const rippling: Omit<ExtractionMethod, "recipe"> = {
       url: "https://ats.rippling.com/api/v2/board/{board}/jobs?page=0&pageSize=100",
       note: "items[], page, totalPages, totalItems. The next page is requested while page + 1 < totalPages.",
     },
+    {
+      name: "Job detail",
+      method: "GET",
+      url: "https://ats.rippling.com/api/v1/board/{board}/jobs/{id}",
+      note: "Only on boards with 150 jobs or fewer, 4 at a time with a 200 ms pause. The v2 detail path returns 404.",
+    },
   ],
   pagination: "page and pageSize (100).",
   postingDate: {
     field: null,
     trusted: false,
-    note: "None in the API. Newness comes from the job id (first_seen).",
+    note: "Not in the list. The detail's createdOn is stored as the posted date on boards with 150 jobs or fewer. Newness comes from the job id (first_seen).",
   },
   updatedField: null,
   incremental: {

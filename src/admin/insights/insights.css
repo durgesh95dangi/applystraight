@@ -249,3 +249,62 @@
 .ins-entity .adm-stats-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.ins-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+}
+.ins-nav {
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  gap: var(--space-1);
+}
+.ins-nav-label {
+  flex: 0 1 var(--dimension-94);
+  min-inline-size: 0;
+  color: var(--adm-text);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  font-weight: var(--weight-600);
+  text-align: center;
+}
+.ins-note {
+  max-inline-size: var(--dimension-101);
+  margin-block-end: var(--space-6);
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.ins-trend .recharts-bar-rectangle path {
+  fill: currentColor;
+}
+.ins-trend .ins-bar-partial {
+  opacity: 0.45;
+}
+.ins-cursor-band {
+  fill: var(--adm-soft);
+}
+.ins-popular-card {
+  margin-block-start: var(--space-6);
+}
+.ins-popular {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+.ins-subheading span {
+  display: block;
+  color: var(--adm-muted);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  font-weight: var(--weight-500);
+}
+@media (max-width: 64rem) {
+  .ins-popular {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
