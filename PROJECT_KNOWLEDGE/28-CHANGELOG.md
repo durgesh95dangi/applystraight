@@ -1,5 +1,28 @@
 # Evidence-based changelog
 
+## 22 December 2026 · HTML page (custom) method; run recipes; early stop
+
+- New provider `html_page` ("HTML page (custom)"): careers pages read as plain HTML, JobPosting JSON-LD first, else CSS selectors; paging by page, offset or next link (≤20 pages); IDs from the link, a pattern or an attribute; ISO, relative and day/month dates. Job pages only for unseen, role-matching, non-stale jobs. Public-host check with pinned address, at most 3 same-site redirects, robots.txt obeyed. Admin "HTML page settings" with Detect (`POST /api/admin/ats/html-detect`) and an ATS hint when the page links a supported board. Migration `20261222040000_html_page_method.sql` (`html_page_method_v1`).
+- Every method declares its run recipe (`runRecipes` in `src/shared/extraction-methods.ts`), shown on /admin/methods under "How a run works" and in [Extraction methods](EXTRACTION-METHODS.md#how-a-run-works-per-method-22-december-2026).
+- Early stop: JSON API and HTML page boards with `sort: newest_first` stop paging at a page whose jobs are all listed or stale. Success with an incomplete snapshot (closes nothing; worker records it completed); `incremental.early_stopped` and `pages_skipped`. Off by default and for built-in providers.
+- Tests: new HTML page and JSON API early-stop tests in tests/providers.spec.ts. Not committed or deployed.
+
+## 22 December 2026 · Board status model; Capgemini provider removed
+
+- Board status (derived by `public.board_status`, migration `20261222030000_board_status.sql` / `board_status_v1`): Not verified, Verified, Connected, Disconnected. New column `sync_board_settings.last_fetch_ok_at`, backfilled from completed/partial sync runs and set by the worker on each completed or partial run. Identity edits also clear the fetch times.
+- Fetching now takes every board whose test once passed (verified, connected, disconnected), so disconnected boards retry; not-verified boards are skipped (sync scheduling, run-now, per-method run, worker checks, manual fetch/import, monitoring counts).
+- Admin: board badge, list filter (`status=not_verified|verified|connected|disconnected`), summary cards and provider breakdown use the four words; the save button for an untested board reads "Save as Not Verified". Method rows show one status: Connected while any page fetched in 24 hours, Disconnected only when all fetched pages failed. The earlier "Not tested" on every row came from a dev server still running the older server code (no activity field); the rows now fall back to board counts.
+- Capgemini provider removed: adapter file, registry, allowlist host, job-page exception and legacy filters. Migration `20261222020000_retire_capgemini_provider.sql` (`retire_capgemini_provider_v1`) adds `*_no_capgemini` checks when no row uses the value. The JSON API Capgemini preset stays.
+- Not committed or deployed.
+
+## 22 December 2026 · JSON API (custom) method; Capgemini moved onto it
+
+- New provider `json_api` ("JSON API (custom)"): one method for any careers page that loads jobs from an open JSON API. Each board saves its list URL, paging (none, page, offset), jobs array path, total path, field map and up to 5 skip rules in the new column `company_boards.source_config`. No per-company code. Details: [Extraction methods](EXTRACTION-METHODS.md#json-api-custom-22-december-2026).
+- Safety: settings are validated (https, public domain name, no IP/port/login; plain dot paths only, `__proto__`/`constructor`/`prototype` refused). Requests for these boards resolve the host, require only public unicast addresses and connect to the checked address (`server/ats/public-host.ts`, `publicHost` option in `server/ats/http.ts`); other providers keep the fixed allowlist. Career discovery now uses the same address check.
+- Capgemini: country job-search pages are detected as JSON API boards `capgemini-{country}` with a Capgemini preset that maps the feed exactly as the old adapter did. Migration `20261222010000_json_api_method.sql` (`json_api_method_v1`) adds the column and checks and moves existing `capgemini` boards and their job/run rows in place (guard triggers paused only for that update). "Capgemini (legacy)" stays readable but is no longer offered for new boards and is hidden on the dashboard with 0 boards.
+- Admin: Add ATS Board has a JSON API settings section; Test Connection shows the count and the first 3 jobs as mapped. Method sheet on /admin/methods.
+- Checks: tsc passed; admin UI check 0 violations (the app check still reports 5 in other threads' customer files PlanCard/PlanPicker); new JSON API tests in tests/providers.spec.ts. Not committed or deployed.
+
 ## 22 December 2026 · Google Analytics and Tag Manager
 
 - `public/google-tag.js` loads container `GTM-W6R6WKFP`, which carries Analytics stream `G-FRMW4Q0909`, on the homepage and customer app, only on applystraight.com (locally with `?ga_test=1`), never on admin. Privacy page and Cloudflare CSP updated. Details: [Google Analytics](ANALYTICS-GOOGLE.md).

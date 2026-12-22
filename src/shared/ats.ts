@@ -5,6 +5,22 @@ import {
   oraclePage,
 } from "./oracle-careers.ts";
 import { sapBoards, sapPath } from "./sap-boards.ts";
+import {
+  JsonApiConfigError,
+  jsonApiIdentifierPattern,
+  jsonApiPageUrl,
+  jsonApiPresets,
+  publicHttpsUrl,
+  validateJsonApiConfig,
+  type JsonApiConfig,
+} from "./json-api.ts";
+import {
+  HtmlPageConfigError,
+  htmlPageUrl,
+  validateHtmlPageConfig,
+  type HtmlPageConfig,
+  type SourceConfig,
+} from "./html-page.ts";
 export const atsProviderIds = [
   "greenhouse",
   "lever",
@@ -16,11 +32,17 @@ export const atsProviderIds = [
   "bamboohr",
   "successfactors",
   "oracle",
-  "capgemini",
   "workday",
   "rippling",
   "gem",
+  "json_api",
+  "html_page",
 ] as const;
+/** Methods whose boards carry their own settings (source_config). */
+export const customProviderIds = ["json_api", "html_page"] as const;
+export function isCustomProvider(provider: string) {
+  return (customProviderIds as readonly string[]).includes(provider);
+}
 export type Provider = (typeof atsProviderIds)[number];
 export const leverPageSize = 50;
 // Workday boards are identified as "{host}.{wdN}/{tenant}/{site}", for example
@@ -53,6 +75,8 @@ export type BoardConfig = {
   provider: Provider;
   board_identifier: string;
   api_region: ApiRegion;
+  /** Custom method settings: JSON API or HTML page; other boards have none. */
+  source_config?: SourceConfig | null;
 };
 export type BoardInput = BoardConfig & {
   company_id: string;
@@ -70,6 +94,22 @@ export type ConnectionResult = {
   tested_at: string;
   error_code: string | null;
   error_message: string | null;
+  /** JSON API boards: the first mapped records, to check the field map. */
+  preview?: {
+    id: string;
+    title: string;
+    location: string | null;
+    url: string | null;
+    posted_at: string | null;
+  }[];
+  /** HTML page boards: the page links to this supported ATS board instead. */
+  suggestion?: {
+    provider: Provider;
+    label: string;
+    board_identifier: string;
+    api_region: ApiRegion;
+    board_url: string;
+  };
 };
 export type CompanyBoard = BoardInput & {
   stored_job_count?: number;
@@ -87,7 +127,9 @@ export type CompanyBoard = BoardInput & {
   company_name: string;
   company_status: "active" | "inactive";
   api_url: string;
+  /** Result of the latest connection test only; use `status` for the board. */
   connection_status: ConnectionStatus;
+  status: BoardStatus;
   last_tested_at: string | null;
   last_successful_test_at: string | null;
   last_error_code: string | null;
@@ -100,13 +142,76 @@ export type CompanyBoard = BoardInput & {
   updated_at: string;
   version: number;
 };
+/**
+ * One status per board, derived in the database (public.board_status):
+ * not_verified: added, its connection test never passed;
+ * verified: test passed, no fetch yet;
+ * connected: the latest fetch worked (the lasting state);
+ * disconnected: the latest fetch failed, or a test failed after it worked.
+ * Every board but a not-verified one is fetched, so disconnected boards retry.
+ */
+export const boardStatusIds = [
+  "not_verified",
+  "verified",
+  "connected",
+  "disconnected",
+] as const;
+export type BoardStatus = (typeof boardStatusIds)[number];
+export const boardStatusLabels: Record<BoardStatus, string> = {
+  not_verified: "Not verified",
+  verified: "Verified",
+  connected: "Connected",
+  disconnected: "Disconnected",
+};
 export type BoardSummary = {
   total: number;
   enabled: number;
-  connected: number;
-  failed: number;
-  untested: number;
+} & Record<BoardStatus, number>;
+/** Enabled boards of active companies, each counted once by its latest sync run. */
+export type MethodActivity = {
+  companies: number;
+  boards: number;
+  ok_24h: number;
+  partial_24h: number;
+  failed_24h: number;
+  not_fetched_24h: number;
+  /** Boards with any fetch that worked (completed or partial), ever. */
+  ever_ok: number;
+  /** Boards whose connection test passed at some point. */
+  verified: number;
 };
+/**
+ * One status per method (ATS). Disconnected only when every board fetched in
+ * the last 24 hours failed: one working career page keeps the method connected.
+ * With no fetch in 24 hours: connected if any board ever fetched, else verified
+ * if any board passed its test, else not verified.
+ */
+export function methodStatus(
+  summary: BoardSummary | undefined,
+  activity: MethodActivity | undefined,
+): { label: string; tone: "success" | "neutral"; status: BoardStatus | null } {
+  if (!summary?.total)
+    return { label: "No boards", tone: "neutral", status: null };
+  let status: BoardStatus;
+  const ok = activity ? activity.ok_24h + activity.partial_24h : 0,
+    failed = activity?.failed_24h ?? 0;
+  if (ok > 0) status = "connected";
+  else if (failed > 0) status = "disconnected";
+  else if (activity ? activity.ever_ok > 0 : summary.connected > 0)
+    status = "connected";
+  else if (
+    activity
+      ? activity.verified > 0
+      : summary.verified + summary.connected + summary.disconnected > 0
+  )
+    status = "verified";
+  else status = "not_verified";
+  return {
+    label: boardStatusLabels[status],
+    tone: status === "connected" ? "success" : "neutral",
+    status,
+  };
+}
 export type BoardList = {
   items: CompanyBoard[];
   summary: BoardSummary;
@@ -207,48 +312,6 @@ export const providers: Record<Provider, ProviderAdapter> = {
     extractionEndpoint: () =>
       "https://" + oracleHost + oracleSearchPath(0, 200),
     validateResponse: (v) => oraclePage(v)?.total ?? null,
-  },
-  capgemini: {
-    id: "capgemini",
-    label: "Capgemini Careers",
-    domains: ["www.capgemini.com"],
-    regions: ["global"],
-    capabilities: {
-      pagination: true,
-      multiple_locations: false,
-      workplace: false,
-      employment: true,
-      compensation: false,
-      publication_timestamp: false,
-      modification_timestamp: false,
-      regional: true,
-    },
-    apiHost: () => "cg-jobstream-api.azurewebsites.net",
-    apiPath: (country) =>
-      `/api/job-search?country_code=${encodeURIComponent(country)}&page=1&size=100`,
-    boardHost: () => "www.capgemini.com",
-    boardUrl: (config) =>
-      config.board_identifier.toLowerCase() === "us-en"
-        ? "https://www.capgemini.com/us-en/join-us/?page=1&size=11&country_code=us-en"
-        : `https://www.capgemini.com/${encodeURIComponent(config.board_identifier)}/careers/join-capgemini/job-search/?page=1&size=11&country_code=${encodeURIComponent(config.board_identifier)}`,
-    extractionEndpoint: (config) => apiEndpoint(config),
-    validateResponse: (value) => {
-      const result = objectValue(value);
-      return result &&
-        Array.isArray(result.data) &&
-        typeof result.count === "number" &&
-        Number.isSafeInteger(result.count) &&
-        result.count >= 0 &&
-        result.data.length <= 100 &&
-        result.data.every(
-          (row) =>
-            objectValue(row) &&
-            (typeof row.id === "string" || typeof row.id === "number") &&
-            typeof row.title === "string",
-        )
-        ? result.count
-        : null;
-    },
   },
   successfactors: {
     id: "successfactors",
@@ -622,7 +685,73 @@ export const providers: Record<Provider, ProviderAdapter> = {
         (job) => typeof job.id === "string" && typeof job.title === "string",
       ),
   },
+  // Each board stores its own list URL, paging and field map (source_config).
+  // The connection test reads the response through that map (server/ats/tester.ts).
+  json_api: {
+    capabilities: {
+      pagination: true,
+      multiple_locations: false,
+      workplace: false,
+      employment: true,
+      compensation: false,
+      publication_timestamp: true,
+      modification_timestamp: true,
+      regional: false,
+    },
+    id: "json_api",
+    label: "JSON API (custom)",
+    domains: [],
+    regions: ["global"],
+    apiHost: () => "",
+    apiPath: () => "",
+    boardHost: () => "",
+    extractionEndpoint: (config) =>
+      jsonApiPageUrl(requireJsonApiConfig(config), 0),
+    validateResponse: () => null,
+  },
+  // Careers pages that list jobs in their HTML (schema.org JobPosting data or
+  // CSS selectors). Settings in source_config; see src/shared/html-page.ts.
+  html_page: {
+    capabilities: {
+      pagination: true,
+      multiple_locations: false,
+      workplace: false,
+      employment: true,
+      compensation: true,
+      publication_timestamp: true,
+      modification_timestamp: false,
+      regional: false,
+    },
+    id: "html_page",
+    label: "HTML page (custom)",
+    domains: [],
+    regions: ["global"],
+    apiHost: () => "",
+    apiPath: () => "",
+    boardHost: () => "",
+    extractionEndpoint: (config) =>
+      htmlPageUrl(requireHtmlPageConfig(config), 0),
+    validateResponse: () => null,
+  },
 };
+export function requireJsonApiConfig(config: BoardConfig): JsonApiConfig {
+  if (config.provider !== "json_api" || !config.source_config)
+    throw new AtsError(
+      400,
+      "INVALID_CONFIG",
+      "Enter the JSON API settings for this board.",
+    );
+  return config.source_config as JsonApiConfig;
+}
+export function requireHtmlPageConfig(config: BoardConfig): HtmlPageConfig {
+  if (config.provider !== "html_page" || !config.source_config)
+    throw new AtsError(
+      400,
+      "INVALID_CONFIG",
+      "Enter the HTML page settings for this board.",
+    );
+  return config.source_config as HtmlPageConfig;
+}
 const reservedSubdomains = new Set([
   "www",
   "api",
@@ -643,9 +772,9 @@ function isValidBoardIdentifier(
   id: string,
 ): boolean {
   if (provider === "oracle") return id === "hexaware";
-  if (provider === "capgemini") return /^[a-z]{2}-[a-z]{2}$/i.test(id);
   if (provider === "successfactors") return Object.hasOwn(sapBoards, id);
   if (provider === "workday") return workdayParts(id) !== null;
+  if (isCustomProvider(provider)) return jsonApiIdentifierPattern.test(id);
   if (adapter.subdomainHosted) {
     return (
       /^[a-z0-9][a-z0-9-]{0,62}$/i.test(id) &&
@@ -688,9 +817,11 @@ export function boardConfig(raw: unknown): BoardConfig {
         ? "Use a valid company subdomain identifier (1–63 letters, numbers or hyphens)."
         : provider === "workday"
           ? "Use a Workday board as {host}.{wdN}/{tenant}/{site}, for example redhat.wd5/redhat/jobs."
-          : provider === "ashby"
-            ? "Use an Ashby board identifier with 1–128 letters, numbers, hyphens, underscores, single dots or spaces. Paths and URLs are not identifiers."
-            : "Use a board identifier with 1–128 letters, numbers, hyphens or underscores. Paths and URLs are not identifiers.",
+          : isCustomProvider(provider)
+            ? "Use a board name of 1–64 lowercase letters, numbers or hyphens, for example capgemini-in-en."
+            : provider === "ashby"
+              ? "Use an Ashby board identifier with 1–128 letters, numbers, hyphens, underscores, single dots or spaces. Paths and URLs are not identifiers."
+              : "Use a board identifier with 1–128 letters, numbers, hyphens or underscores. Paths and URLs are not identifiers.",
     );
   if (!adapter.regions.includes(region as ApiRegion))
     throw new AtsError(
@@ -698,16 +829,42 @@ export function boardConfig(raw: unknown): BoardConfig {
       "INVALID_REGION",
       "Choose a supported API region for this ATS provider.",
     );
-  return { provider, board_identifier: id, api_region: region as ApiRegion };
+  if (!isCustomProvider(provider))
+    return { provider, board_identifier: id, api_region: region as ApiRegion };
+  try {
+    return {
+      provider,
+      board_identifier: id,
+      api_region: region as ApiRegion,
+      source_config:
+        provider === "html_page"
+          ? validateHtmlPageConfig(value.source_config)
+          : validateJsonApiConfig(value.source_config),
+    };
+  } catch (error) {
+    if (error instanceof HtmlPageConfigError)
+      throw new AtsError(400, "INVALID_HTML_PAGE", error.message);
+    if (error instanceof JsonApiConfigError)
+      throw new AtsError(400, "INVALID_JSON_API", error.message);
+    throw error;
+  }
 }
 export function apiEndpoint(raw: unknown) {
   const config = boardConfig(raw),
     adapter = providers[config.provider];
+  if (config.provider === "json_api")
+    return requireJsonApiConfig(config).list_url;
+  if (config.provider === "html_page")
+    return requireHtmlPageConfig(config).list_url;
   return `https://${adapter.apiHost(config.api_region, config.board_identifier)}${adapter.apiPath(config.board_identifier)}`;
 }
 export function officialBoardUrl(raw: unknown) {
   const config = boardConfig(raw),
     adapter = providers[config.provider];
+  if (config.provider === "json_api" || config.provider === "html_page") {
+    const source = config.source_config as SourceConfig;
+    return source.board_url ?? source.list_url;
+  }
   return adapter.boardUrl
     ? adapter.boardUrl(config)
     : `https://${adapter.boardHost(config.api_region, config.board_identifier)}/${encodeURIComponent(config.board_identifier)}`;
@@ -842,32 +999,15 @@ export function detectBoard(raw: string): Detection {
     );
   const trimmedPath = url.pathname.replace(/\/+$/, "").slice(1),
     segments = trimmedPath ? trimmedPath.split("/") : [];
-  if (url.hostname === "www.capgemini.com") {
-    const country = segments[0];
-    const countryPage =
-      (country === "us-en" &&
-        segments.length === 2 &&
-        segments[1] === "join-us") ||
-      (country === "in-en" &&
-        segments.length === 4 &&
-        segments[1] === "careers" &&
-        segments[2] === "join-capgemini" &&
-        segments[3] === "job-search");
-    if (
-      !countryPage ||
-      !country ||
-      !/^[a-z]{2}-[a-z]{2}$/i.test(country) ||
-      url.searchParams.get("country_code")?.toLowerCase() !==
-        country.toLowerCase()
-    )
-      return {
-        status: "invalid",
-        message:
-          "Enter a Capgemini country job-search page with a matching country_code.",
-      };
+  // Careers pages with a known open JSON API become JSON API (custom) boards.
+  for (const preset of jsonApiPresets) {
+    const hit = preset.match(url);
+    if (!hit) continue;
+    if ("error" in hit) return { status: "invalid", message: hit.error };
     const config = boardConfig({
-      provider: "capgemini",
-      board_identifier: country.toLowerCase(),
+      provider: "json_api",
+      board_identifier: hit.board_identifier,
+      source_config: hit.source_config,
     });
     return {
       status: "supported",
@@ -1070,6 +1210,7 @@ export function validateBoard(
       "board_identifier",
       "api_region",
       "board_url",
+      "source_config",
       "is_enabled",
       ...(partial ? ["expected_version"] : []),
     ];
@@ -1123,9 +1264,13 @@ export function validateBoard(
   }
   if (
     !partial ||
-    ["provider", "board_identifier", "api_region", "board_url"].some((key) =>
-      Object.hasOwn(value, key),
-    )
+    [
+      "provider",
+      "board_identifier",
+      "api_region",
+      "board_url",
+      "source_config",
+    ].some((key) => Object.hasOwn(value, key))
   ) {
     const config = boardConfig(value);
     Object.assign(data, config);
@@ -1141,7 +1286,27 @@ export function validateBoard(
         "INVALID_BOARD_URL",
         "Enter an official board URL.",
       );
-    if (source) {
+    if (source && isCustomProvider(config.provider)) {
+      // Any public careers page may front a custom board; a preset page must match.
+      const detected = detectBoard(source);
+      if (
+        detected.status === "supported" &&
+        (detected.config.provider !== config.provider ||
+          detected.config.board_identifier !== config.board_identifier)
+      )
+        throw new AtsError(
+          400,
+          "CONFIG_MISMATCH",
+          "This careers page belongs to another board configuration. Clear the URL or use the matching board.",
+        );
+      try {
+        data.board_url = publicHttpsUrl(source, "the careers page URL");
+      } catch (error) {
+        if (error instanceof JsonApiConfigError)
+          throw new AtsError(400, "INVALID_BOARD_URL", error.message);
+        throw error;
+      }
+    } else if (source) {
       const detected = detectBoard(source);
       if (detected.status !== "supported")
         throw new AtsError(400, "INVALID_BOARD_URL", detected.message);

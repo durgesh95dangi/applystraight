@@ -74,7 +74,7 @@ export function createSyncRepository(pool: Pool) {
     if (
       !b ||
       !b.is_enabled ||
-      b.connection_status !== "connected" ||
+      !b.last_successful_test_at ||
       b.company_status !== "active" ||
       (trigger === "scheduled" && !b.sync_enabled)
     )
@@ -116,7 +116,7 @@ export function createSyncRepository(pool: Pool) {
            from public.company_boards b
            join public.companies c on c.id=b.company_id
            join public.sync_board_settings s on s.board_id=b.id
-           where b.provider=$1 and b.is_enabled and b.connection_status='connected' and c.status='active'
+           where b.provider=$1 and b.is_enabled and b.last_successful_test_at is not null and c.status='active'
            order by b.id
          ), queued as (
            insert into public.sync_runs(board_id,company_id,provider,trigger_type,requested_by,priority)
@@ -165,7 +165,7 @@ export function createSyncRepository(pool: Pool) {
       const boardsOf = async (company: string) =>
         (
           await client.query(
-            "select b.id from public.company_boards b join public.sync_board_settings s on s.board_id=b.id where b.company_id=$1 and b.is_enabled and b.connection_status='connected' order by b.id",
+            "select b.id from public.company_boards b join public.sync_board_settings s on s.board_id=b.id where b.company_id=$1 and b.is_enabled and b.last_successful_test_at is not null order by b.id",
             [company],
           )
         ).rows as { id: string }[];
@@ -375,10 +375,10 @@ export function createSyncRepository(pool: Pool) {
     return (
       await pool.query(`select
       (select count(*)::int from public.company_boards) configured_boards,
-      (select count(*)::int from public.company_boards b join public.companies c on c.id=b.company_id join public.company_sync_schedules cs on cs.company_id=b.company_id where cs.enabled and b.is_enabled and b.connection_status='connected' and c.status='active') automatic_boards,
+      (select count(*)::int from public.company_boards b join public.companies c on c.id=b.company_id join public.company_sync_schedules cs on cs.company_id=b.company_id where cs.enabled and b.is_enabled and b.last_successful_test_at is not null and c.status='active') automatic_boards,
       (select count(*)::int from public.sync_workers where kind='worker' and stopped_at is null and heartbeat_at>clock_timestamp()-interval '90 seconds') active_workers,
-      (select min(cs.next_run_at) from public.company_sync_schedules cs join public.companies c on c.id=cs.company_id where cs.enabled and c.status='active' and exists(select 1 from public.company_boards b where b.company_id=c.id and b.is_enabled and b.connection_status='connected')) next_sync_at,
-      (select count(*)::int from public.company_boards b join public.companies c on c.id=b.company_id join public.company_sync_schedules cs on cs.company_id=b.company_id where cs.enabled and b.is_enabled and b.connection_status='connected' and c.status='active' and cs.next_run_at<=clock_timestamp()) due_boards,
+      (select min(cs.next_run_at) from public.company_sync_schedules cs join public.companies c on c.id=cs.company_id where cs.enabled and c.status='active' and exists(select 1 from public.company_boards b where b.company_id=c.id and b.is_enabled and b.last_successful_test_at is not null)) next_sync_at,
+      (select count(*)::int from public.company_boards b join public.companies c on c.id=b.company_id join public.company_sync_schedules cs on cs.company_id=b.company_id where cs.enabled and b.is_enabled and b.last_successful_test_at is not null and c.status='active' and cs.next_run_at<=clock_timestamp()) due_boards,
       (select count(*)::int from public.sync_workers where kind='worker' and stopped_at is null and heartbeat_at>clock_timestamp()-interval '90 seconds') active_workers,
       count(*) filter(where status='pending')::int pending,count(*) filter(where status='running' and lease_expires_at>clock_timestamp())::int running,count(*) filter(where status='retry')::int retry,count(*) filter(where status='failed')::int failed,count(*) filter(where status='completed')::int completed,
       count(*) filter(where status='completed' and completed_at>=${day})::int completed_today,count(*) filter(where status='failed' and completed_at>=${day})::int failed_today,

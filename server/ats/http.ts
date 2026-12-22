@@ -2,6 +2,11 @@ import type { BoardConfig } from "../../src/shared/ats.ts";
 import type { ExtractedJob } from "./extraction/types.ts";
 import { jobPageUrl } from "./job-page.ts";
 import { sapRequest, parseSapPage } from "./sap-search.ts";
+import {
+  PublicHostError,
+  pinnedFetch,
+  resolvePublicAddresses,
+} from "./public-host.ts";
 export type AtsFetch = (url: string, init: RequestInit) => Promise<Response>;
 const allowedHosts = new Set([
   "fa-etqo-saasfaprod1.fa.ocs.oraclecloud.com",
@@ -14,7 +19,6 @@ const allowedHosts = new Set([
   "api.ashbyhq.com",
   "apply.workable.com",
   "api.smartrecruiters.com",
-  "cg-jobstream-api.azurewebsites.net",
 ]);
 const reservedHostPrefixes = new Set([
   "www",
@@ -61,7 +65,63 @@ const messages = {
   RESPONSE_TOO_LARGE:
     "The provider response exceeded the configured size limit.",
   INVALID_CONTENT_TYPE: "The provider did not return a JSON content type.",
+  UNSAFE_HOST:
+    "The host must be a public domain name that resolves to public addresses.",
+  ROBOTS_DISALLOWED:
+    "This site's robots.txt does not allow reading this page, so it can't be fetched.",
+  INVALID_HTML: "The page did not return readable HTML.",
 };
+
+/** Same registrable domain (careers.acme.com and www.acme.com), approximately. */
+export function sameSite(a: string, b: string) {
+  const site = (host: string) => {
+    const labels = host.toLowerCase().split(".");
+    const short =
+      labels.length >= 3 &&
+      labels[labels.length - 1].length === 2 &&
+      ["co", "com", "net", "org", "gov", "ac", "edu"].includes(
+        labels[labels.length - 2],
+      );
+    return labels.slice(short ? -3 : -2).join(".");
+  };
+  return site(a) === site(b);
+}
+
+/**
+ * A public web page (HTML page method): any public host, checked by DNS and
+ * pinned like JSON API boards. Up to `redirects` same-site redirects are
+ * followed, each one checked again. Returns the body as text.
+ */
+export async function requestPublicPage(
+  endpoint: string,
+  fetcher: AtsFetch = fetch,
+  options: {
+    timeoutMs?: number;
+    maxBytes?: number;
+    accept: "html" | "text";
+    redirects?: number;
+  },
+): Promise<{ http: number; bytes: number; data: string; url: string }> {
+  let url = endpoint;
+  for (let hop = 0; ; hop++) {
+    const response = await requestAts(
+      url,
+      fetcher,
+      { ...options, publicHost: true },
+      options.accept,
+    );
+    if (!("location" in response))
+      return { ...response, data: response.data as string, url };
+    const next = new URL(response.location, url);
+    if (
+      hop >= (options.redirects ?? 3) ||
+      next.protocol !== "https:" ||
+      !sameSite(next.hostname, new URL(url).hostname)
+    )
+      throw new ProviderError("REDIRECT_BLOCKED", response.http);
+    url = next.href;
+  }
+}
 export class ProviderError extends Error {
   readonly code: keyof typeof messages;
   readonly http: number | null;
@@ -111,39 +171,67 @@ export function workdayRequest(url: URL) {
 export function requestAtsJson(
   endpoint: string,
   fetcher: AtsFetch = fetch,
-  options: { timeoutMs?: number; maxBytes?: number } = {},
+  options: { timeoutMs?: number; maxBytes?: number; publicHost?: boolean } = {},
 ) {
-  return requestAts(endpoint, fetcher, options);
+  return requestAts(endpoint, fetcher, options).then(body);
 }
 
 export function requestJobPage(
   board: BoardConfig,
   job: ExtractedJob,
   fetcher: AtsFetch,
-  options: { timeoutMs: number; maxBytes: number },
+  options: { timeoutMs: number; maxBytes: number; publicHost?: boolean },
 ) {
   const endpoint = jobPageUrl(board, job);
   if (!endpoint) throw new Error("Unapproved job detail URL");
-  return requestAts(endpoint, fetcher, options, true);
+  return requestAts(endpoint, fetcher, options, "job_page").then(body);
+}
+// Only HTML page boards follow redirects; every other request treats one as blocked.
+function body(
+  response: Awaited<ReturnType<typeof requestAts>>,
+): { http: number; bytes: number; data: unknown } {
+  if ("location" in response)
+    throw new ProviderError("REDIRECT_BLOCKED", response.http);
+  return response;
 }
 
 async function requestAts(
   endpoint: string,
   fetcher: AtsFetch = fetch,
-  options: { timeoutMs?: number; maxBytes?: number } = {},
-  htmlPage = false,
-) {
+  options: { timeoutMs?: number; maxBytes?: number; publicHost?: boolean } = {},
+  mode: "json" | "job_page" | "html" | "text" = "json",
+): Promise<
+  | { http: number; bytes: number; data: unknown }
+  | { http: number; location: string }
+> {
+  const htmlPage = mode !== "json",
+    redirectable = mode === "html" || mode === "text";
   const url = new URL(endpoint);
-  const sap = htmlPage ? null : sapRequest(url);
-  const workday = htmlPage ? null : workdayRequest(url);
+  // JSON API (custom) boards: any public host, checked by DNS below instead of
+  // the static allowlist. Every other provider keeps the allowlist.
+  const publicHost = options.publicHost === true;
+  const sap = htmlPage || publicHost ? null : sapRequest(url);
+  const workday = htmlPage || publicHost ? null : workdayRequest(url);
   if (
     url.protocol !== "https:" ||
-    (!htmlPage && !sap && !isAllowedAtsHost(url.hostname)) ||
+    (!htmlPage && !publicHost && !sap && !isAllowedAtsHost(url.hostname)) ||
     url.port ||
     url.username ||
     url.password
   )
     throw new Error("Unapproved ATS endpoint");
+  if (publicHost) {
+    let addresses: string[];
+    try {
+      addresses = await resolvePublicAddresses(url.hostname);
+    } catch (error) {
+      if (error instanceof PublicHostError)
+        throw new ProviderError("UNSAFE_HOST", null);
+      throw error;
+    }
+    // Connect to the checked address. An injected fetcher (tests) is used as is.
+    if (fetcher === fetch) fetcher = pinnedFetch(addresses[0]);
+  }
   const controller = new AbortController(),
     limit = options.maxBytes ?? 5 * 1024 * 1024;
   let http: number | null = null,
@@ -169,7 +257,14 @@ async function requestAts(
           method: "GET",
           credentials: "omit",
           redirect: "manual",
-          headers: { Accept: htmlPage ? "text/html" : "application/json" },
+          headers: {
+            Accept:
+              mode === "text"
+                ? "text/plain"
+                : htmlPage
+                  ? "text/html"
+                  : "application/json",
+          },
           ...sap?.init,
           ...workday?.init,
           signal: controller.signal,
@@ -180,8 +275,12 @@ async function requestAts(
     http = response.status;
     if (http === 206 || response.headers.has("Content-Range"))
       throw new ProviderError("INVALID_RESPONSE", http);
-    if (http >= 300 && http < 400)
+    if (http >= 300 && http < 400) {
+      const location = response.headers.get("location");
+      // HTML page boards follow same-site redirects (requestPublicPage).
+      if (redirectable && location && http !== 304) return { http, location };
       throw new ProviderError("REDIRECT_BLOCKED", http);
+    }
     if (!response.ok) {
       const header = response.headers.get("Retry-After");
       const delay =
@@ -206,8 +305,14 @@ async function requestAts(
     }
     if (
       !(
+        mode === "text" &&
+        /^text\/plain(?:\s*;|$)/i.test(
+          response.headers.get("content-type") ?? "",
+        )
+      ) &&
+      !(
         (htmlPage || sap?.html) &&
-        /^text\/html(?:\s*;|$)/i.test(
+        /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(
           response.headers.get("content-type") ?? "",
         )
       ) &&

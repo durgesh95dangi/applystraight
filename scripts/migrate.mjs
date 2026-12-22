@@ -142,6 +142,19 @@ export async function migrate(pool) {
       "billing_subscriptions_v1",
       "20261219010000_billing_subscriptions.sql",
     ]);
+    migrations.push([
+      "json_api_method_v1",
+      "20261222010000_json_api_method.sql",
+    ]);
+    migrations.push([
+      "retire_capgemini_provider_v1",
+      "20261222020000_retire_capgemini_provider.sql",
+    ]);
+    migrations.push(["board_status_v1", "20261222030000_board_status.sql"]);
+    migrations.push([
+      "html_page_method_v1",
+      "20261222040000_html_page_method.sql",
+    ]);
     for (const [version, file] of migrations) {
       if (result.rows[0].history || version !== "better_auth_v1") {
         const applied = await client.query(

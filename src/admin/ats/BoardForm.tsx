@@ -23,8 +23,10 @@ import { Input } from "../../components/ui/input";
 import {
   apiEndpoint,
   detectBoard,
+  isCustomProvider,
   providers,
   validateBoard,
+  boardStatusLabels,
   type ApiRegion,
   type BoardInput,
   type CompanyBoard,
@@ -35,6 +37,18 @@ import {
 import type { CompanyList } from "../../shared/companies";
 import { ApiError, companyRequest, useCompanyResource } from "../companies/api";
 import { ErrorState, StatusBadge } from "../components/Page";
+import {
+  cleanJsonApiDraft,
+  emptyJsonApiDraft,
+  JsonApiSettings,
+  type JsonApiDraft,
+} from "./JsonApiSettings";
+import {
+  cleanHtmlPageDraft,
+  emptyHtmlPageDraft,
+  HtmlPageSettings,
+  type HtmlPageDraft,
+} from "./HtmlPageSettings";
 function restoreBoardFocus(board?: CompanyBoard, view = false) {
   const buttons = Array.from(
     document.querySelectorAll<HTMLButtonElement>(".ats-workspace button"),
@@ -95,6 +109,27 @@ export function ConnectionResultPanel({
           <dd>{new Date(result.tested_at).toLocaleString()}</dd>
         </div>
       </dl>
+      {result.preview && result.preview.length > 0 && (
+        <>
+          <h4>First jobs as mapped</h4>
+          <ul className="ats-preview-list">
+            {result.preview.map((job) => (
+              <li key={job.id}>
+                <strong>{job.title}</strong> · {job.location ?? "No location"}
+                {" · "}
+                {job.posted_at
+                  ? new Date(job.posted_at).toLocaleDateString()
+                  : "No posting date"}
+                <br />
+                <small>
+                  ID {job.id}
+                  {job.url ? " · " + job.url : " · No job URL"}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <p>Connection tests do not import jobs or perform synchronization.</p>
     </div>
   );
@@ -170,6 +205,7 @@ export function BoardForm({
     api_region: board?.api_region ?? "global",
     board_url: board?.board_url ?? "",
     is_enabled: board?.is_enabled ?? true,
+    ...(board?.source_config ? { source_config: board.source_config } : {}),
   };
   const [values, setValues] = useState(initial),
     [pageUrl, setPageUrl] = useState(initial.board_url),
@@ -182,7 +218,20 @@ export function BoardForm({
     [receipt, setReceipt] = useState<string | undefined>(),
     [inspecting, setInspecting] = useState(false),
     [busy, setBusy] = useState<"test" | "save" | null>(null),
-    [error, setError] = useState<ApiError | Error | null>(null);
+    [error, setError] = useState<ApiError | Error | null>(null),
+    // JSON API settings as typed; values.source_config holds the cleaned copy.
+    [jsonDraft, setJsonDraft] = useState<JsonApiDraft>(
+      board?.provider === "json_api"
+        ? (board.source_config as unknown as JsonApiDraft)
+        : emptyJsonApiDraft,
+    ),
+    [htmlDraft, setHtmlDraft] = useState<HtmlPageDraft>(
+      board?.provider === "html_page"
+        ? (board.source_config as unknown as HtmlPageDraft)
+        : emptyHtmlPageDraft,
+    ),
+    // Remounts the JSON API section when a preset fills it in.
+    [jsonKey, setJsonKey] = useState(0);
   const form = useRef<HTMLFormElement>(null),
     inFlight = useRef(false),
     saved = useRef(false);
@@ -214,7 +263,14 @@ export function BoardForm({
     /* Show endpoint only after valid manual input or detection. */
   }
   function accept(hit: Extract<Detection, { status: "supported" }>) {
-    update({ ...hit.config, board_url: hit.board_url }, true);
+    update(
+      { source_config: undefined, ...hit.config, board_url: hit.board_url },
+      true,
+    );
+    if (hit.config.source_config) {
+      setJsonDraft(hit.config.source_config as JsonApiDraft);
+      setJsonKey((key) => key + 1);
+    }
     setChoices([]);
     setDetection(hit);
   }
@@ -228,6 +284,9 @@ export function BoardForm({
       (!explicitProvider || hit.config.provider === values.provider)
     )
       accept(hit);
+    else if (isCustomProvider(values.provider) && hit.status !== "supported")
+      // Any public careers page can front a custom board; the settings stay.
+      update({ board_url: raw }, true);
     else {
       update(
         { board_url: raw, board_identifier: "", api_region: "global" },
@@ -327,6 +386,9 @@ export function BoardForm({
           provider: values.provider,
           board_identifier: values.board_identifier,
           api_region: values.api_region,
+          ...(isCustomProvider(values.provider)
+            ? { source_config: values.source_config }
+            : {}),
         }),
       });
       setResult(response.result);
@@ -469,6 +531,12 @@ export function BoardForm({
                       api_region: "global",
                       board_url: pageUrl,
                       board_identifier: "",
+                      source_config:
+                        provider === "json_api"
+                          ? cleanJsonApiDraft(jsonDraft)
+                          : provider === "html_page"
+                            ? cleanHtmlPageDraft(htmlDraft)
+                            : undefined,
                     },
                     true,
                   );
@@ -481,6 +549,33 @@ export function BoardForm({
               ))}
             </SelectField>
           </div>
+          {values.provider === "json_api" && (
+            <JsonApiSettings
+              key={jsonKey}
+              value={jsonDraft}
+              onChange={(draft) => {
+                setJsonDraft(draft);
+                update({ source_config: cleanJsonApiDraft(draft) }, true);
+              }}
+            />
+          )}
+          {values.provider === "html_page" && (
+            <HtmlPageSettings
+              value={htmlDraft}
+              onChange={(draft) => {
+                setHtmlDraft(draft);
+                update({ source_config: cleanHtmlPageDraft(draft) }, true);
+              }}
+              onUseAts={(boardUrl) => {
+                const hit = detectBoard(boardUrl);
+                if (hit.status === "supported") {
+                  setExplicitProvider(false);
+                  setPageUrl(boardUrl);
+                  accept(hit);
+                }
+              }}
+            />
+          )}
           <Collapsible className="cmp-field-wide" defaultOpen={!!board}>
             <CollapsibleTrigger asChild>
               <Button type="button" variant="outline" className="mb-3 gap-2">
@@ -587,8 +682,8 @@ export function BoardForm({
       {result && <ConnectionResultPanel result={result} />}
       {board && (
         <p className="cmp-help">
-          Changing the provider, region or identifier saves the board as
-          untested. Run a new test on the saved configuration to verify it.
+          Changing the provider, region or identifier saves the board as not
+          verified. Run a new test on the saved configuration to verify it.
         </p>
       )}
       <div className="ats-form-footer">
@@ -630,7 +725,7 @@ export function BoardForm({
                 ? "Save Changes"
                 : result
                   ? "Save ATS Board"
-                  : "Save Untested Draft"}
+                  : "Save as Not Verified"}
           </Button>
         </div>
       </div>
@@ -705,7 +800,15 @@ export function BoardViewDialog({
     ["Board identifier", board.board_identifier],
     ["API region", board.api_region],
     ["Enabled", board.is_enabled ? "Yes" : "No"],
-    ["Connection", board.connection_status],
+    ["Status", boardStatusLabels[board.status] ?? "Not verified"],
+    [
+      "Latest test",
+      board.connection_status === "connected"
+        ? "Passed"
+        : board.connection_status === "failed"
+          ? "Failed"
+          : "Not run",
+    ],
     [
       "Last test",
       board.last_tested_at

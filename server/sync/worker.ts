@@ -318,7 +318,7 @@ export function createSyncWorker(
         [id, token, status],
       );
       await client.query(
-        "update public.sync_board_settings set last_completed_at=clock_timestamp(),last_success_at=case when $2 then clock_timestamp() else last_success_at end,last_complete_snapshot_at=case when $2 then clock_timestamp() else last_complete_snapshot_at end,consecutive_failures=0,consecutive_empty=case when $3=0 then consecutive_empty+1 else 0 end where board_id=$1",
+        "update public.sync_board_settings set last_completed_at=clock_timestamp(),last_fetch_ok_at=clock_timestamp(),last_success_at=case when $2 then clock_timestamp() else last_success_at end,last_complete_snapshot_at=case when $2 then clock_timestamp() else last_complete_snapshot_at end,consecutive_failures=0,consecutive_empty=case when $3=0 then consecutive_empty+1 else 0 end where board_id=$1",
         [row.board_id, complete, row.observed_count],
       );
       await client.query(
@@ -358,13 +358,13 @@ export function createSyncWorker(
       }
       const eligibility = (
         await client.query(
-          "select b.version,b.is_enabled,b.connection_status,c.status from public.company_boards b join public.companies c on c.id=b.company_id where b.id=$1 for share of b,c",
+          "select b.version,b.is_enabled,b.last_successful_test_at,c.status from public.company_boards b join public.companies c on c.id=b.company_id where b.id=$1 for share of b,c",
           [context.board.id],
         )
       ).rows[0];
       if (
         !eligibility?.is_enabled ||
-        eligibility.connection_status !== "connected" ||
+        !eligibility.last_successful_test_at ||
         eligibility.status !== "active" ||
         eligibility.version !== context.board.version
       )
@@ -534,7 +534,7 @@ export function createSyncWorker(
       if (
         !board.is_enabled ||
         board.company_status !== "active" ||
-        board.connection_status !== "connected" ||
+        !board.last_successful_test_at ||
         (row.trigger_type === "scheduled" && !bs.effective_enabled)
       ) {
         await pool.query(
@@ -632,7 +632,7 @@ export function createSyncWorker(
           id,
           workerId,
           null,
-          `listed=${extraction.received ?? 0};new_in_window=${stats.new_in_window};outside_window=${stats.outside_window};unknown_date=${stats.unknown_date};tracked_unchanged_skipped=${stats.tracked_unchanged_skipped};indexed_no_role_skipped=${stats.indexed_no_role_skipped};tracked_refreshed=${stats.tracked_refreshed};detail_requests=${stats.detail_requests}`,
+          `listed=${extraction.received ?? 0};new_in_window=${stats.new_in_window};outside_window=${stats.outside_window};unknown_date=${stats.unknown_date};tracked_unchanged_skipped=${stats.tracked_unchanged_skipped};indexed_no_role_skipped=${stats.indexed_no_role_skipped};tracked_refreshed=${stats.tracked_refreshed};detail_requests=${stats.detail_requests}${stats.early_stopped === undefined ? "" : `;early_stopped=${stats.early_stopped};pages_skipped=${stats.pages_skipped ?? 0}`}`,
         );
       }
       await ensure();
@@ -734,7 +734,15 @@ export function createSyncWorker(
             : bs.publication_policy,
         );
       await checkpoints.checkpoint?.("after_reconciliation", id);
-      const partial = extraction.status !== "success" || !complete;
+      // An early stop (newest-first list, the rest already seen) is a clean run
+      // whose snapshot is incomplete: it closes nothing but is not partial.
+      const earlyStopped =
+        extraction.incremental?.early_stopped === true &&
+        extraction.identity_complete &&
+        counts.failed_jobs === 0 &&
+        counts.skipped_jobs === 0;
+      const partial =
+        extraction.status !== "success" || !(complete || earlyStopped);
       await pool.query(
         "update public.job_ingestion_runs set status=$2,completed_at=clock_timestamp(),duration_ms=greatest(0,extract(epoch from clock_timestamp()-started_at)*1000)::int,error_code=$3 where id=$1",
         [

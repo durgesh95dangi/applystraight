@@ -2,7 +2,12 @@ import type { Provider } from "./ats";
 
 // How a scheduled run avoided re-extracting jobs it already holds.
 export type IncrementalStats = {
-  strategy: "greenhouse_light_list";
+  /** listing_index: a newest-first list checked against public.job_listings. */
+  strategy: "greenhouse_light_list" | "listing_index";
+  /** The run stopped paging at a page whose jobs were all known or stale. */
+  early_stopped?: boolean;
+  /** Pages not read because of the early stop (from the total, else the page cap). */
+  pages_skipped?: number;
   indexed_no_role_skipped: number;
   tracked_unchanged_skipped: number;
   tracked_refreshed: number;

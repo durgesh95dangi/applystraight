@@ -112,6 +112,7 @@ export type CompanyDashboard = {
   boards: {
     summary: import("./ats").BoardSummary;
     providers: Record<import("./ats").Provider, import("./ats").BoardSummary>;
+    activity: Record<import("./ats").Provider, import("./ats").MethodActivity>;
   };
   summary: CompanySummary;
   recent: Pick<Company, "id" | "name" | "website_domain" | "created_at">[];

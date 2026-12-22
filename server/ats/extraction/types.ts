@@ -53,11 +53,35 @@ export interface ExtractionAdapter {
     offsetParam?: string;
     limitParam?: string;
   };
-  nextPage?: (value: unknown, currentUrl: URL) => string | null;
-  exclude?: (value: unknown) => boolean;
+  // `board` is passed so per-board methods (JSON API) can read their settings.
+  nextPage?: (
+    value: unknown,
+    currentUrl: URL,
+    board: BoardSource,
+  ) => string | null;
+  exclude?: (value: unknown, board: BoardSource) => boolean;
+  /** html: list pages are read as HTML from any public host (HTML page method). */
+  format?: "json" | "html";
+  /**
+   * True when this board's list is newest first: a run may stop paging once a
+   * whole page holds only known or stale jobs (early stop, incomplete snapshot).
+   */
+  newestFirst?: (board: BoardSource) => boolean;
+  /** Total pages the list reports, to count the pages an early stop skipped. */
+  totalPages?: (value: unknown, board: BoardSource) => number | null;
+  /**
+   * Job pages read after mapping, only for unseen, role-matching jobs inside
+   * the staleness window (the same rule as Greenhouse details).
+   */
+  detail?: {
+    url(job: ExtractedJob, board: BoardSource): string | null;
+    apply(job: ExtractedJob, page: string, board: BoardSource): ExtractedJob;
+  };
   readEnvelope(
     value: unknown,
     http: number,
+    board: BoardSource,
+    pageUrl?: URL,
   ): { records: unknown[]; warnings: string[] };
   enrich?: (
     records: unknown[],

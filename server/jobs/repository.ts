@@ -318,7 +318,7 @@ export function createJobRepository(pool: Pool) {
         );
       const board = (
         await client.query(
-          "select b.version,b.is_enabled,b.connection_status,c.name company_name,c.status company_status from public.company_boards b join public.companies c on c.id=b.company_id where b.id=$1 for share of b,c",
+          "select b.version,b.is_enabled,b.last_successful_test_at,c.name company_name,c.status company_status from public.company_boards b join public.companies c on c.id=b.company_id where b.id=$1 for share of b,c",
           [context.board.id],
         )
       ).rows[0];
@@ -326,7 +326,7 @@ export function createJobRepository(pool: Pool) {
         !board ||
         !board.is_enabled ||
         board.company_status !== "active" ||
-        board.connection_status !== "connected" ||
+        !board.last_successful_test_at ||
         board.version !== context.board.version
       )
         throw new IngestionError(

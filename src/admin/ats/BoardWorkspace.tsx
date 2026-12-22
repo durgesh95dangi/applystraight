@@ -34,6 +34,8 @@ import {
 } from "lucide-react";
 
 import {
+  boardStatusIds,
+  boardStatusLabels,
   providers,
   type BoardList,
   type CompanyBoard,
@@ -63,20 +65,14 @@ import { BoardSyncSettings } from "../SynchronizationPage";
 
 export function BoardConnectionBadge({ board }: { board: CompanyBoard }) {
   return (
-    <StatusBadge
-      tone={board.connection_status === "connected" ? "success" : "neutral"}
-    >
-      {board.connection_status === "connected"
-        ? "Connected"
-        : board.connection_status === "failed"
-          ? "Failed"
-          : "Untested"}
+    <StatusBadge tone={board.status === "connected" ? "success" : "neutral"}>
+      {boardStatusLabels[board.status] ?? "Not verified"}
     </StatusBadge>
   );
 }
 const boardFilterLabels: Record<string, string> = {
   provider: "Provider",
-  status: "Connection status",
+  status: "Status",
   enabled: "Enabled status",
 };
 function BoardFilters({
@@ -165,16 +161,18 @@ function BoardFilters({
                   </SelectField>
                 </Label>
                 <Label>
-                  Connection status
+                  Status
                   <SelectField
-                    aria-label="Connection status"
+                    aria-label="Status"
                     name="status"
                     defaultValue={values.get("status") ?? ""}
                   >
-                    <SelectOption value="">All connections</SelectOption>
-                    <SelectOption value="connected">Connected</SelectOption>
-                    <SelectOption value="failed">Failed</SelectOption>
-                    <SelectOption value="untested">Untested</SelectOption>
+                    <SelectOption value="">All statuses</SelectOption>
+                    {boardStatusIds.map((id) => (
+                      <SelectOption key={id} value={id}>
+                        {boardStatusLabels[id]}
+                      </SelectOption>
+                    ))}
                   </SelectField>
                 </Label>
                 <Label>
@@ -345,19 +343,12 @@ export default function BoardWorkspace({
       setBusy(null);
     }
   }
-  const stats = company
-    ? ([
-        ["Configured boards", "total", Plug],
-        ["Enabled boards", "enabled", CheckCircle2],
-        ["Verified connections", "connected", CheckCircle2],
-        ["Failed connections", "failed", TriangleAlert],
-      ] as const)
-    : ([
-        ["Configured boards", "total", Plug],
-        ["Connected boards", "connected", CheckCircle2],
-        ["Failed connections", "failed", TriangleAlert],
-        ["Untested boards", "untested", CircleDashed],
-      ] as const);
+  const stats = [
+    ["Configured boards", "total", Plug],
+    ["Connected", "connected", CheckCircle2],
+    ["Disconnected", "disconnected", TriangleAlert],
+    ["Not verified", "not_verified", CircleDashed],
+  ] as const;
   return (
     <div className="ats-workspace">
       {company ? (
@@ -428,9 +419,10 @@ export default function BoardWorkspace({
                       [
                         ["Configured boards", "total"],
                         ["Enabled boards", "enabled"],
-                        ["Verified connections", "connected"],
-                        ["Failed connections", "failed"],
-                        ["Untested configurations", "untested"],
+                        ["Connected", "connected"],
+                        ["Verified", "verified"],
+                        ["Disconnected", "disconnected"],
+                        ["Not verified", "not_verified"],
                       ] as const
                     ).map(([title, key]) => (
                       <div key={key}>
@@ -635,8 +627,7 @@ export default function BoardWorkspace({
                                       className="adm-menu-item"
                                       disabled={
                                         !board.is_enabled ||
-                                        board.connection_status !==
-                                          "connected" ||
+                                        !board.last_successful_test_at ||
                                         board.company_status !== "active"
                                       }
                                       onSelect={() =>
@@ -652,8 +643,7 @@ export default function BoardWorkspace({
                                       className="adm-menu-item"
                                       disabled={
                                         !board.is_enabled ||
-                                        board.connection_status !==
-                                          "connected" ||
+                                        !board.last_successful_test_at ||
                                         board.company_status !== "active"
                                       }
                                       onSelect={() => ingestion.open(board)}
@@ -773,7 +763,7 @@ export default function BoardWorkspace({
           onSaved={(board) => {
             setForm(null);
             setNotice(
-              `${board.board_name} saved${board.connection_status === "untested" ? " as an untested draft" : ""}.`,
+              `${board.board_name} saved${board.status === "not_verified" ? " as a draft, not verified yet" : ""}.`,
             );
             resource.reload();
           }}

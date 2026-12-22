@@ -75,7 +75,7 @@ export function extractionEligible(board: CompanyBoard, version: unknown) {
       "BOARD_DISABLED",
       "Enable the board before fetching jobs.",
     );
-  if (board.connection_status !== "connected")
+  if (!board.last_successful_test_at)
     throw new AtsError(
       409,
       "BOARD_UNVERIFIED",

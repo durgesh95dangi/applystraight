@@ -256,6 +256,10 @@ export function createOperationsWorker(
                 provider: data.board.provider,
                 api_region: data.board.api_region,
                 board_identifier: data.board.board_identifier,
+                // JSON API boards detected from a preset careers URL carry settings.
+                ...(data.board.source_config
+                  ? { source_config: data.board.source_config }
+                  : {}),
                 board_name: data.board.board_name,
                 board_url: data.board.board_url,
                 is_enabled: true,

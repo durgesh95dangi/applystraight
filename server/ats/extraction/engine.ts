@@ -9,8 +9,10 @@ import {
   requestJobPage,
   ProviderError,
   requestAtsJson,
+  requestPublicPage,
   type AtsFetch,
 } from "../http.ts";
+import { fetchRobots, robotsAllows, type RobotsRules } from "../robots.ts";
 import { publicationWindowDecision } from "../../jobs/admission.ts";
 import { BASELINE_MAX_AGE_DAYS } from "../../../src/shared/jobs-discovery.ts";
 
@@ -41,13 +43,13 @@ import type {
 } from "./types.ts";
 import { oracle } from "./oracle.ts";
 import { successfactors } from "./successfactors.ts";
-import { capgemini } from "./capgemini.ts";
 import { workday } from "./workday.ts";
 import { rippling } from "./rippling.ts";
 import { gem } from "./gem.ts";
+import { jsonApi } from "./json-api.ts";
+import { htmlPage } from "./html-page.ts";
 export const adapters: Record<Provider, ExtractionAdapter> = {
   oracle,
-  capgemini,
   successfactors,
   greenhouse,
   lever,
@@ -60,6 +62,8 @@ export const adapters: Record<Provider, ExtractionAdapter> = {
   workday,
   rippling,
   gem,
+  json_api: jsonApi,
+  html_page: htmlPage,
 };
 export async function extractJobs(
   board: BoardSource,
@@ -131,16 +135,42 @@ export async function extractJobs(
   const identifiers = new Set<string>(),
     at = new Date().toISOString(),
     // Workday serves 20 per page and at most 2000 results per query.
+    // Custom boards set their own page limit (JSON API at most 50, HTML 20).
     pageLimit =
-      config.provider === "lever"
-        ? 201
-        : config.provider === "workday"
-          ? 100
-          : 41,
+      config.provider === "json_api" || config.provider === "html_page"
+        ? config.source_config!.pagination.max_pages
+        : config.provider === "lever"
+          ? 201
+          : config.provider === "workday"
+            ? 100
+            : 41,
     maxPages = Math.min(options.maxPages ?? pageLimit, pageLimit);
   let terminal = false,
     nextUrl: string | null = null,
     detailRequests = 0;
+  // Admin-entered hosts (JSON API, HTML page) must resolve to public addresses.
+  const publicHost =
+      config.provider === "json_api" || config.provider === "html_page",
+    html = adapter.format === "html";
+  // HTML pages obey robots.txt, read once per host per run.
+  const robots = new Map<string, Promise<RobotsRules>>();
+  async function checkRobots(target: URL) {
+    let rules = robots.get(target.origin);
+    if (!rules) {
+      rules = fetchRobots(target.origin, fetcher, {
+        timeoutMs: Math.max(1, Math.min(8000, deadline - performance.now())),
+      });
+      robots.set(target.origin, rules);
+    }
+    if (!robotsAllows(await rules, target))
+      throw new ProviderError("ROBOTS_DISALLOWED", null);
+  }
+  // Early stop (newest-first lists only): the listing index tells which IDs
+  // were already seen. A stop leaves the snapshot incomplete, so it never closes jobs.
+  const earlyStop = adapter.newestFirst?.(board) === true;
+  let listingIndex: ListingContext | null = null,
+    earlyStopped = false,
+    pagesSkipped = 0;
 
   async function requestWithRetry(targetUrl: string, maxBytes: number) {
     const attempt = async () => {
@@ -149,6 +179,20 @@ export async function extractJobs(
       result.request_count!++;
       const tick = performance.now();
       try {
+        if (html) {
+          await checkRobots(new URL(targetUrl));
+          return await requestPublicPage(targetUrl, fetcher, {
+            accept: "html",
+            timeoutMs: Math.max(
+              1,
+              Math.min(options.timeoutMs ?? 10000, deadline - performance.now()),
+            ),
+            maxBytes: Math.min(
+              maxBytes,
+              Math.max(1, 32 * 1024 * 1024 - result.response_bytes!),
+            ),
+          });
+        }
         return await requestAtsJson(targetUrl, fetcher, {
           timeoutMs: Math.max(
             1,
@@ -158,6 +202,7 @@ export async function extractJobs(
             maxBytes,
             Math.max(1, 32 * 1024 * 1024 - result.response_bytes!),
           ),
+          publicHost,
         });
       } finally {
         result.retrieval_ms! += performance.now() - tick;
@@ -230,7 +275,12 @@ export async function extractJobs(
       result.http_status = response.http;
       result.response_bytes! += response.bytes;
       const validation = performance.now(),
-        envelope = adapter.readEnvelope(response.data, response.http);
+        envelope = adapter.readEnvelope(
+          response.data,
+          response.http,
+          board,
+          "url" in response ? new URL(response.url as string) : url,
+        );
       result.validation_ms! += performance.now() - validation;
       result.received = (result.received ?? 0) + envelope.records.length;
       for (const message of envelope.warnings) warn(message);
@@ -241,7 +291,7 @@ export async function extractJobs(
         warn("The provider exceeded the requested page size.");
       if (adapter.enrich) {
         const eligible = envelope.records.filter(
-          (record) => !adapter.exclude?.(record),
+          (record) => !adapter.exclude?.(record, board),
         );
         await adapter.enrich(eligible, board, {
           fetchDetail,
@@ -269,10 +319,15 @@ export async function extractJobs(
           unknown_date: 0,
           detail_requests: 0,
         };
+      if (earlyStop && !listingIndex && options.greenhouseListingContext)
+        listingIndex = await options.greenhouseListingContext();
+      // Per page: every listed ID, and whether each is already known or stale.
+      let pageKnown = 0,
+        pageListed = 0;
       const mapping = performance.now();
       let progress = 0;
       for (const [index, record] of envelope.records.entries()) {
-        if (adapter.exclude?.(record)) {
+        if (adapter.exclude?.(record, board)) {
           result.excluded_records!++;
           continue;
         }
@@ -301,6 +356,54 @@ export async function extractJobs(
           continue;
         }
         identifiers.add(job.external_job_id);
+        if (listingIndex) {
+          pageListed++;
+          if (
+            listingIndex.listings.has(job.external_job_id) ||
+            publicationWindowDecision(
+              job.source_published_at,
+              started.getTime(),
+              ...(listingIndex.baseline ? [BASELINE_MAX_AGE_DAYS] : []),
+            ) === "outsideWindow"
+          )
+            pageKnown++;
+        }
+        // Job pages (HTML page method): only unseen jobs whose title matches an
+        // import-enabled role and that are not older than the staleness window.
+        if (
+          adapter.detail &&
+          options.needsPostingDate &&
+          adapter.detail.url(job, board) &&
+          publicationWindowDecision(
+            job.source_published_at,
+            started.getTime(),
+            ...(listingIndex?.baseline ? [BASELINE_MAX_AGE_DAYS] : []),
+          ) !== "outsideWindow" &&
+          (await options.needsPostingDate(job))
+        ) {
+          if (detailRequests >= maxDetailRequests || performance.now() >= deadline)
+            warn("Job page budget exhausted.");
+          else {
+            detailRequests++;
+            try {
+              const page = await requestWithRetry(
+                adapter.detail.url(job, board)!,
+                2 * 1024 * 1024,
+              );
+              result.response_bytes! += page.bytes;
+              if (typeof page.data === "string")
+                job = adapter.detail.apply(job, page.data, board);
+            } catch (error) {
+              if (!(error instanceof ProviderError)) throw error;
+              warn(
+                "Job page unavailable for job " +
+                  job.external_job_id +
+                  ": " +
+                  error.code,
+              );
+            }
+          }
+        }
         let recoveredDate: string | null = null;
         let unseenWindow: string | null = null;
         if (
@@ -327,6 +430,7 @@ export async function extractJobs(
                   Math.min(options.timeoutMs ?? 8000, deadline - tick),
                 ),
                 maxBytes: Math.min(remainingBytes, 1024 * 1024),
+                publicHost,
               });
               result.response_bytes! += response.bytes;
               if (typeof response.data === "string")
@@ -444,9 +548,17 @@ export async function extractJobs(
       }
       result.mapping_ms! += performance.now() - mapping;
       if (adapter.nextPage) {
-        const candidate = adapter.nextPage(response.data, url);
+        const candidate = adapter.nextPage(response.data, url, board);
         if (!candidate) {
           terminal = true;
+          break;
+        }
+        // Newest first and this whole page was already seen (or stale): the
+        // remaining pages hold older jobs, so stop reading them.
+        if (listingIndex && pageListed > 0 && pageKnown === pageListed) {
+          earlyStopped = true;
+          const total = adapter.totalPages?.(response.data, board) ?? maxPages;
+          pagesSkipped = Math.max(0, total - (page + 1));
           break;
         }
         nextUrl = candidate;
@@ -470,12 +582,31 @@ export async function extractJobs(
         break;
       }
     }
-    if (!terminal)
+    if (!terminal && !earlyStopped)
       warn("Required pagination did not finish within the configured limits.");
+    if (earlyStop && listingIndex)
+      result.incremental = {
+        ...(result.incremental ?? {
+          strategy: "listing_index",
+          indexed_no_role_skipped: 0,
+          tracked_unchanged_skipped: 0,
+          tracked_refreshed: 0,
+          new_in_window: 0,
+          outside_window: 0,
+          unknown_date: 0,
+          detail_requests: 0,
+        }),
+        early_stopped: earlyStopped,
+        pages_skipped: pagesSkipped,
+      };
     if (result.skipped > 0 && result.jobs.length >= 10000)
       warn("The board exceeds the 10,000-record processing limit.");
     result.snapshot_complete = terminal && result.warning_count === 0;
-    result.status = result.snapshot_complete ? "success" : "partial";
+    // An early stop with no warnings is a clean run; its snapshot stays incomplete.
+    result.status =
+      result.snapshot_complete || (earlyStopped && result.warning_count === 0)
+        ? "success"
+        : "partial";
   } catch (error) {
     if (!(error instanceof ProviderError)) throw error;
     result.http_status = error.http;

@@ -1,10 +1,20 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import {
   apiEndpoint,
   AtsError,
   type BoardConfig,
   type ConnectionResult,
 } from "../../src/shared/ats.ts";
+// The receipt binds the tested endpoint and, for JSON API boards, the exact settings.
+function target(config: BoardConfig) {
+  return config.source_config
+    ? apiEndpoint(config) +
+        "#" +
+        createHash("sha256")
+          .update(JSON.stringify(config.source_config))
+          .digest("base64url")
+    : apiEndpoint(config);
+}
 export function connectionReceipts(secret: string) {
   const sign = (payload: string) =>
     createHmac("sha256", secret)
@@ -15,7 +25,7 @@ export function connectionReceipts(secret: string) {
       const payload = Buffer.from(
         JSON.stringify({
           actor,
-          endpoint: apiEndpoint(config),
+          endpoint: target(config),
           result,
           expires: Date.now() + 300000,
         }),
@@ -45,7 +55,7 @@ export function connectionReceipts(secret: string) {
         );
         if (
           value.actor !== actor ||
-          value.endpoint !== apiEndpoint(config) ||
+          value.endpoint !== target(config) ||
           value.expires < Date.now() ||
           value.expires > Date.now() + 300000
         )

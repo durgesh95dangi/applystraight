@@ -89,7 +89,7 @@ export function createSyncService(
           );
         const boards = (
           await pool.query(
-            "select id from public.company_boards where company_id=$1 and is_enabled and connection_status='connected' order by id limit 101",
+            "select id from public.company_boards where company_id=$1 and is_enabled and last_successful_test_at is not null order by id limit 101",
             [companySchedule[1]],
           )
         ).rows;

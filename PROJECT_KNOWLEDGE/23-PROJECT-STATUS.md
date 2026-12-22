@@ -1,5 +1,17 @@
 # Project implementation and release status
 
+## 22 December 2026 · Board status model; Capgemini provider removed
+
+Built, not committed. Boards show one status: Not verified, Verified, Connected or Disconnected; each method row shows one of the same words (disconnected only when every page fetched in 24 hours failed). The `capgemini` provider is removed from code and blocked by checks. Deleting the Capgemini company's own rows from the local database is waiting for Durga's confirmation. See [Extraction methods](EXTRACTION-METHODS.md#board-and-method-status-22-december-2026).
+
+## 22 December 2026 · HTML page (custom) method and run recipes
+
+Built, not committed. Careers pages that list jobs in their HTML can be added without code (JobPosting data or selectors, robots.txt obeyed, no headless browser). Every method's run logic is written down and shown on /admin/methods. Newest-first custom boards stop paging once they reach jobs already seen. Limits: pages that build their list with JavaScript and have no JobPosting data can't be read; built-in providers still read their whole list.
+
+## 22 December 2026 · JSON API (custom) method
+
+Built, not committed. Any careers page backed by an open JSON API can be added from the admin form without code; Capgemini runs on it through a preset. Next: an "HTML page (custom)" method for pages without an API, and opening SAP SuccessFactors and Oracle Recruiting to any employer. See [Extraction methods](EXTRACTION-METHODS.md).
+
 Snapshot date: 11 December 2026. Git HEAD is unavailable in this checkout; source hashes/timestamps identify inspected files. Existing historical documents contain phase-relative claims and must not override this current inventory.
 
 | Phase                             | Scope / evidence                                                          | Status and remaining work                                                                                                                                                                                                                                                                                                    |

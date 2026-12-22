@@ -10,7 +10,9 @@ import { inspectEmployerPage } from "./career-discovery.ts";
 import { readJson } from "../input.ts";
 import { createAudit } from "../security.ts";
 import { createBoardRepository, boardId } from "./repository.ts";
-import { testConnection, type AtsFetch } from "./tester.ts";
+import { detectHtmlPage, testConnection, type AtsFetch } from "./tester.ts";
+import { ProviderError } from "./http.ts";
+import { JsonApiConfigError } from "../../src/shared/json-api.ts";
 import { connectionReceipts } from "./receipt.ts";
 import { createExtractionService } from "./extraction/service.ts";
 import { temporaryExtractions } from "../normalization/temporary.ts";
@@ -202,12 +204,37 @@ export function createBoardServices(
       );
       return Response.json({ rows });
     }
+    // HTML page (custom): read one careers page and suggest settings.
+    if (path === "/api/admin/ats/html-detect" && request.method === "POST") {
+      const raw = await input(request);
+      if (Object.keys(raw).some((key) => key !== "url"))
+        throw new AtsError(400, "PROTECTED_FIELDS", "Send only the page URL.");
+      let detected;
+      try {
+        detected = await repository.withTestLimit(actor.id, () =>
+          detectHtmlPage(raw.url, fetcher),
+        );
+      } catch (error) {
+        if (error instanceof JsonApiConfigError)
+          throw new AtsError(400, "INVALID_HTML_PAGE", error.message);
+        if (error instanceof ProviderError)
+          throw new AtsError(422, error.code, error.message);
+        throw error;
+      }
+      await authorize(request);
+      return Response.json(detected);
+    }
     if (path === "/api/admin/ats/test" && request.method === "POST") {
       const raw = await input(request);
       if (
         Object.keys(raw).some(
           (key) =>
-            !["provider", "board_identifier", "api_region"].includes(key),
+            ![
+              "provider",
+              "board_identifier",
+              "api_region",
+              "source_config",
+            ].includes(key),
         )
       )
         throw new AtsError(

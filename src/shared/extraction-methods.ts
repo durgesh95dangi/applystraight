@@ -34,9 +34,192 @@ export type ExtractionMethod = {
   fields: MethodField[];
   limits: string[];
   officialDocs: string | null;
+  /** The whole fetch logic of one run, written from the adapter code. */
+  recipe: RunRecipe;
 };
 
-const greenhouse: ExtractionMethod = {
+/**
+ * How one scheduled run of a method works, step by step. Written from the
+ * current code (server/ats/extraction/*), not from plans.
+ */
+export type RunRecipe = {
+  /** How the list is read: request, paging, page cap. */
+  list: string;
+  /** Where the job ID comes from. */
+  identity: string;
+  /** What makes a job new (the same for every method). */
+  newness: string;
+  /** Which field gives the posting date, or none. */
+  date: string;
+  /** When per-job detail requests happen. */
+  details: string;
+  /** When a run stops reading. */
+  stop: string;
+  /** One sentence: how the run limits itself to new jobs. */
+  last24h: string;
+};
+const sharedNewness =
+  "An ID not yet in public.job_listings for this board is new; its first_seen_at is the discovery date. The posting date only filters stale listings: older than 30 days are not admitted (7 days on a board's first sync).";
+const sharedStop =
+  "End of the list, the page cap, or the run budget (60 seconds, 32 MB, 10,000 jobs). A run that stops early is partial and never closes missing jobs.";
+const fullList =
+  "The whole list is read every run (it is one request or a few pages); unseen IDs are admitted only when their title matches an import-enabled role and they are not stale, and tracked jobs are rewritten only when their content changes.";
+export const runRecipes: Record<Provider, RunRecipe> = {
+  greenhouse: {
+    list: "GET boards-api.greenhouse.io/v1/boards/{token}/jobs?content=false: every open job in one light response, no paging.",
+    identity: "id",
+    newness: sharedNewness,
+    date: "first_published (updated_at is the edit date, never a posting date).",
+    details:
+      "GET .../jobs/{id} only for unseen IDs that are not stale (and, when already in the listing index, whose title matches an import-enabled role), and for tracked jobs whose updated_at changed. At most 250 per run.",
+    stop: sharedStop,
+    last24h:
+      "One light list per run; details only for new, role-matching, non-stale IDs and changed tracked jobs, so a quiet board costs one request.",
+  },
+  lever: {
+    list: "GET api.lever.co/v0/postings/{company}?skip=&limit=50, up to 201 pages.",
+    identity: "id",
+    newness: sharedNewness,
+    date: "createdAt (epoch milliseconds).",
+    details: "None: descriptions are in the list.",
+    stop: sharedStop + " Also a page shorter than 50.",
+    last24h: fullList,
+  },
+  ashby: {
+    list: "GET api.ashbyhq.com/posting-api/job-board/{board}?includeCompensation=true: one response.",
+    identity: "The UUID in jobUrl.",
+    newness: sharedNewness,
+    date: "publishedAt (last publish; may be later than the first posting).",
+    details: "None: descriptions are in the board response.",
+    stop: sharedStop,
+    last24h: fullList,
+  },
+  workable: {
+    list: "GET apply.workable.com/api/v1/widget/accounts/{account}?details=true: one response.",
+    identity: "shortcode (multi-location items with one shortcode are merged).",
+    newness: sharedNewness,
+    date: "published_on (day precision).",
+    details: "None: descriptions are in the account response.",
+    stop: sharedStop,
+    last24h: fullList,
+  },
+  teamtailor: {
+    list: "GET {company}.teamtailor.com JSON:API jobs list, following its next links, up to 41 pages.",
+    identity: "id",
+    newness: sharedNewness,
+    date: "date_published, else the JobPosting datePosted it carries.",
+    details: "None.",
+    stop: sharedStop + " Also when there is no next link.",
+    last24h: fullList,
+  },
+  smartrecruiters: {
+    list: "GET api.smartrecruiters.com/v1/companies/{company}/postings?offset=&limit=100, up to 41 pages.",
+    identity: "id",
+    newness: sharedNewness,
+    date: "releasedDate (from the detail, else the list).",
+    details:
+      "One detail per listed posting, 8 at a time, before the role filter (descriptions are not in the list). The 250-detail and 60-second budget makes big boards partial.",
+    stop: sharedStop + " Also a page shorter than 100.",
+    last24h:
+      "Every posting is read and detailed each run; only new, role-matching, non-stale IDs are admitted.",
+  },
+  recruitee: {
+    list: "GET {company}.recruitee.com/api/offers: one response.",
+    identity: "id",
+    newness: sharedNewness,
+    date: "published_at.",
+    details: "None.",
+    stop: sharedStop,
+    last24h: fullList,
+  },
+  bamboohr: {
+    list: "GET {company}.bamboohr.com/careers/list: one response.",
+    identity: "id",
+    newness: sharedNewness,
+    date: "datePosted from each job's detail.",
+    details:
+      "One detail per listed job, 8 at a time, before the role filter. Same 250-detail budget.",
+    stop: sharedStop,
+    last24h:
+      "Every job is read and detailed each run; only new, role-matching, non-stale IDs are admitted.",
+  },
+  successfactors: {
+    list: "The employer's SAP SuccessFactors search pages (HTML or JSON, per sap-boards.ts), following the next page, up to 41 pages.",
+    identity: "The job id in each result link.",
+    newness: sharedNewness,
+    date: "The listed date (English dates such as Dec 10, 2026).",
+    details: "None.",
+    stop: sharedStop + " Also when there is no next page.",
+    last24h: fullList,
+  },
+  oracle: {
+    list: "Oracle Recruiting Cloud requisitions search, following the next offset, up to 41 pages (Hexaware only).",
+    identity: "Id",
+    newness: sharedNewness,
+    date: "PostedDate.",
+    details: "None.",
+    stop: sharedStop + " Also when there is no next page.",
+    last24h: fullList,
+  },
+  workday: {
+    list: "POST /wday/cxs/{tenant}/{site}/jobs with offset/limit 20, up to 100 pages.",
+    identity: "The requisition id after the last _ in externalPath.",
+    newness: sharedNewness,
+    date: "The detail's startDate, else an approximate day from 'Posted N Days Ago' (30+ = 31 days).",
+    details:
+      "GET {externalPath} only for jobs the list shows as posted in the last 30 days, 4 at a time.",
+    stop: sharedStop + " Also a page shorter than 20.",
+    last24h:
+      "The whole list is paged every run, but details are read only for recently posted jobs.",
+  },
+  rippling: {
+    list: "GET api/v2/board/{board}/jobs?page=&pageSize=100, following the pages.",
+    identity: "The job UUID.",
+    newness: sharedNewness,
+    date: "None in the API, so first_seen_at is used.",
+    details: "None: the list has no description.",
+    stop: sharedStop,
+    last24h: fullList,
+  },
+  gem: {
+    list: "GET api.gem.com/job_board/v0/{board}/job_posts/: one response.",
+    identity: "id",
+    newness: sharedNewness,
+    date: "first_published_at, else created_at.",
+    details: "None: descriptions are inline.",
+    stop: sharedStop,
+    last24h: fullList,
+  },
+  json_api: {
+    list: "GET {list_url} with the board's paging (none, page or offset), up to max_pages (at most 50).",
+    identity: "The mapped fields.id path.",
+    newness: sharedNewness,
+    date: "The mapped fields.posted_at path; with none, first_seen_at is used.",
+    details:
+      "None, except a job page on the listed detail_hosts for a structured posting date when the list has none and the job is unseen and role-matching.",
+    stop:
+      sharedStop +
+      " Also a short page or the reported total. Early stop (sort newest_first only): a page whose jobs are all already listed or stale ends the run; the snapshot is then incomplete and pages_skipped is counted.",
+    last24h:
+      "With sort newest_first the run reads only until it reaches jobs it has already seen; otherwise it reads the whole list.",
+  },
+  html_page: {
+    list: "GET {list_url} as plain HTML (no browser), paging by page number, offset or a next-page link, up to max_pages (at most 20). Same-site redirects only (at most 3), robots.txt obeyed.",
+    identity:
+      "From the job link: its last path part, a configured pattern's first group, or an attribute of the job item.",
+    newness: sharedNewness,
+    date: "JobPosting datePosted, or the date selector read with the board's date format (including relative dates like '2 days ago'); with none, first_seen_at is used.",
+    details:
+      "The job's own page (JobPosting JSON-LD first, else the description selector) only for unseen jobs whose title matches an import-enabled role and that are not stale. At most 250 per run.",
+    stop:
+      sharedStop +
+      " Also a page with no jobs or no next link. Early stop (sort newest_first only): a page whose jobs are all already listed or stale ends the run; the snapshot is then incomplete and pages_skipped is counted.",
+    last24h:
+      "With sort newest_first the run reads only until it reaches jobs it has already seen, and opens job pages only for new, role-matching ones.",
+  },
+};
+
+const greenhouse: Omit<ExtractionMethod, "recipe"> = {
   provider: "greenhouse",
   label: "Greenhouse",
   status: "documented",
@@ -153,7 +336,7 @@ function fullFeedSteps(read: string, extra: string[] = []): string[] {
   ];
 }
 
-const ashby: ExtractionMethod = {
+const ashby: Omit<ExtractionMethod, "recipe"> = {
   provider: "ashby",
   label: "Ashby",
   status: "documented",
@@ -242,7 +425,7 @@ const ashby: ExtractionMethod = {
   officialDocs: "https://developers.ashbyhq.com/docs/public-job-posting-api",
 };
 
-const workable: ExtractionMethod = {
+const workable: Omit<ExtractionMethod, "recipe"> = {
   provider: "workable",
   label: "Workable",
   status: "documented",
@@ -336,7 +519,7 @@ const workable: ExtractionMethod = {
   officialDocs: null,
 };
 
-const smartrecruiters: ExtractionMethod = {
+const smartrecruiters: Omit<ExtractionMethod, "recipe"> = {
   provider: "smartrecruiters",
   label: "SmartRecruiters",
   status: "documented",
@@ -442,7 +625,7 @@ const smartrecruiters: ExtractionMethod = {
   officialDocs: "https://developers.smartrecruiters.com/docs/posting-api",
 };
 
-const workday: ExtractionMethod = {
+const workday: Omit<ExtractionMethod, "recipe"> = {
   provider: "workday",
   label: "Workday",
   status: "documented",
@@ -528,7 +711,7 @@ const workday: ExtractionMethod = {
   officialDocs: null,
 };
 
-const rippling: ExtractionMethod = {
+const rippling: Omit<ExtractionMethod, "recipe"> = {
   provider: "rippling",
   label: "Rippling",
   status: "documented",
@@ -594,7 +777,7 @@ const rippling: ExtractionMethod = {
   officialDocs: null,
 };
 
-const gem: ExtractionMethod = {
+const gem: Omit<ExtractionMethod, "recipe"> = {
   provider: "gem",
   label: "Gem",
   status: "documented",
@@ -656,7 +839,95 @@ const gem: ExtractionMethod = {
   officialDocs: null,
 };
 
-const documented: Partial<Record<Provider, ExtractionMethod>> = {
+const jsonApi: Omit<ExtractionMethod, "recipe"> = {
+  provider: "json_api",
+  label: "JSON API (custom)",
+  status: "documented",
+  kind: "employer_api",
+  summary:
+    "For any careers page that loads its jobs from an open JSON API (no login or key). Nothing is written per company: each board saves the list URL, how it pages and which field holds what.",
+  setup: {
+    accepts: [
+      "A careers page with a known preset (for example a Capgemini country job search page). The settings are filled in for you.",
+      "Manual setup: the jobs list URL (find it in the browser's network tab on the careers page), the paging, the path to the jobs array and the field map.",
+    ],
+    identifier:
+      "Board name you choose: 1–64 lowercase letters, numbers or hyphens, for example capgemini-in-en.",
+    examples: [
+      {
+        input:
+          "https://www.capgemini.com/in-en/careers/join-capgemini/job-search/?page=1&size=11&country_code=in-en",
+        identifier: "capgemini-in-en",
+      },
+    ],
+  },
+  endpoints: [
+    {
+      name: "Jobs list",
+      method: "GET",
+      url: "{list_url} plus the paging parameters",
+      note: "The only request on a normal run. Details must be in the list itself.",
+    },
+    {
+      name: "Job page (optional)",
+      method: "GET",
+      url: "A job's own page, only on the job page hosts you list",
+      note: "Read for a structured posting date (JobPosting JSON-LD) when the list has none.",
+    },
+  ],
+  pagination:
+    "None, page number (page parameter, optional size parameter, first page 0 or 1) or offset (offset parameter, optional size parameter). Stops on a short page, when the reported total is reached, or at the page limit (at most 50). A list cut off by the limit is reported as partial.",
+  postingDate: {
+    field: "posted_at (the path you map)",
+    trusted: true,
+    note: "Whatever the mapped posted_at path holds (ISO date or date-time). With no posted_at path the date is unknown and newness comes from the job id.",
+  },
+  updatedField: "updated_at (the path you map)",
+  incremental: {
+    serverSideDateFilter: false,
+    strategy: "Full list every run",
+    steps: [
+      "Read the list every run (all pages); every job id is observed.",
+      "Details come from the list itself, so there are no per-job requests.",
+      "New = an id not seen before on this board. Unseen ids older than the posting window are not admitted; undated ones are.",
+      "Tracked jobs are rewritten only when their content hash changes.",
+    ],
+  },
+  fields: [
+    {
+      source: "fields.id",
+      target: "external_job_id",
+      note: "Text or whole number, up to 200 characters.",
+    },
+    { source: "fields.title", target: "title" },
+    { source: "fields.location", target: "location_raw" },
+    {
+      source: "fields.description_html or description_text",
+      target: "description_html / description_text",
+      note: "Treated as untrusted and sanitized.",
+    },
+    {
+      source: "fields.url / fields.apply_url",
+      target: "source_job_url / apply_url",
+      note: "Each falls back to the other.",
+    },
+    { source: "fields.posted_at", target: "source_published_at" },
+    { source: "fields.updated_at", target: "source_updated_at" },
+    { source: "fields.employment_type", target: "employment_type_raw" },
+    { source: "fields.department", target: "source_departments" },
+  ],
+  limits: [
+    "Paths are plain dot paths only (data, location.city, locations.0.name). No expressions; __proto__, constructor and prototype are refused.",
+    "Up to 5 skip rules (present, equals, not equals).",
+    "Safety: https only, no login, port or IP address. The host name must resolve only to public addresses, and the request goes to the checked address. Redirects are not followed. The usual time and size limits apply.",
+    "No salary or workplace mapping yet.",
+  ],
+  officialDocs: null,
+};
+
+const documented: Partial<
+  Record<Provider, Omit<ExtractionMethod, "recipe"> & { recipe?: RunRecipe }>
+> = {
   greenhouse,
   ashby,
   workable,
@@ -664,6 +935,7 @@ const documented: Partial<Record<Provider, ExtractionMethod>> = {
   workday,
   rippling,
   gem,
+  json_api: jsonApi,
 };
 
 function adapterOnly(provider: Provider): ExtractionMethod {
@@ -673,9 +945,7 @@ function adapterOnly(provider: Provider): ExtractionMethod {
     label: adapter.label,
     status: "adapter_only",
     kind:
-      provider === "oracle" ||
-      provider === "capgemini" ||
-      provider === "successfactors"
+      provider === "oracle" || provider === "successfactors"
         ? "employer_api"
         : "public_ats_api",
     summary: "An adapter exists. The method sheet has not been written yet.",
@@ -704,13 +974,93 @@ function adapterOnly(provider: Provider): ExtractionMethod {
     fields: [],
     limits: [],
     officialDocs: null,
+    recipe: runRecipes[provider],
   };
 }
+
+const htmlPageMethod: ExtractionMethod = {
+  provider: "html_page",
+  label: "HTML page (custom)",
+  status: "documented",
+  kind: "employer_api",
+  summary:
+    "For careers pages that list jobs in their HTML and have no open API. Reads schema.org JobPosting data when the page has it, else the CSS selectors you set. Nothing is written per company.",
+  setup: {
+    accepts: [
+      "The careers page URL. Detect fills in the settings when the page has JobPosting data, or points you to the ATS method when it links to a supported ATS board.",
+      "Manual setup: the job item, title and link selectors, how the list pages, and where the job ID comes from.",
+    ],
+    identifier:
+      "Board name you choose: 1–64 lowercase letters, numbers or hyphens, for example acme-careers.",
+    examples: [],
+  },
+  endpoints: [
+    {
+      name: "Jobs page",
+      method: "GET",
+      url: "{list_url} plus the paging parameters, or the next-page link",
+      note: "Plain HTML. robots.txt is read once per host per run and obeyed.",
+    },
+    {
+      name: "Job page (optional)",
+      method: "GET",
+      url: "Each job's own page on the employer's site",
+      note: "Only for unseen, role-matching, non-stale jobs, when job pages are switched on.",
+    },
+  ],
+  pagination:
+    "None, page number, offset or a next-page link selector. At most 20 pages. Stops on a page with no jobs or no next link.",
+  postingDate: {
+    field: "JobPosting datePosted, or the date selector",
+    trusted: true,
+    note: "Date formats: ISO, relative (today, yesterday, 2 days ago, 30+ days ago), dd/mm/yyyy, mm/dd/yyyy, d mmm yyyy. With no date, first_seen_at is the discovery date.",
+  },
+  updatedField: null,
+  incremental: {
+    serverSideDateFilter: false,
+    strategy:
+      "Newest-first early stop when sort is newest_first, else full list",
+    steps: runRecipes.html_page.last24h ? [runRecipes.html_page.last24h] : [],
+  },
+  fields: [
+    { source: "JobPosting.title or the title selector", target: "title" },
+    {
+      source: "JobPosting.url or the link selector",
+      target: "source_job_url / apply_url",
+      note: "Only links on the employer's site or a known ATS host are kept.",
+    },
+    {
+      source: "JobPosting.jobLocation or the location selector",
+      target: "location_raw",
+    },
+    {
+      source: "JobPosting.datePosted or the date selector",
+      target: "source_published_at",
+    },
+    {
+      source: "JobPosting.description or the description selector",
+      target: "description_html / description_text",
+      note: "Sanitized like every other adapter.",
+    },
+    { source: "JobPosting.employmentType", target: "employment_type_raw" },
+    { source: "JobPosting.baseSalary", target: "salary_raw" },
+  ],
+  limits: [
+    "No headless browser: pages that build their job list with JavaScript and have no JobPosting data can't be read; use JSON API (custom) with the page's own API instead.",
+    "Safety: https only, public host names that resolve only to public addresses, connections pinned to the checked address, at most 3 same-site redirects (each checked again), robots.txt obeyed, the usual time and size limits.",
+    "Selectors: tags, #id, .class, [attribute] forms, descendant and child (>) combinators, comma lists.",
+  ],
+  officialDocs: null,
+  recipe: runRecipes.html_page,
+};
+documented.html_page = htmlPageMethod;
 
 export const extractionMethods: Record<Provider, ExtractionMethod> =
   Object.fromEntries(
     (Object.keys(providers) as Provider[]).map((provider) => [
       provider,
-      documented[provider] ?? adapterOnly(provider),
+      documented[provider]
+        ? { ...documented[provider], recipe: runRecipes[provider] }
+        : adapterOnly(provider),
     ]),
   ) as Record<Provider, ExtractionMethod>;

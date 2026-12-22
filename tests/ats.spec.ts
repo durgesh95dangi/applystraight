@@ -12,6 +12,7 @@ import {
   apiEndpoint,
   boardConfig,
   detectBoard,
+  methodStatus,
   officialBoardUrl,
   providers,
   type BoardInput,
@@ -21,7 +22,10 @@ import {
 } from "../src/shared/ats";
 import { testConnection } from "../server/ats/tester";
 import { connectionReceipts } from "../server/ats/receipt";
-import { createBoardRepository } from "../server/ats/repository";
+import {
+  createBoardRepository,
+  methodActivitySql,
+} from "../server/ats/repository";
 import { createApi } from "../server/auth";
 import { readFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
@@ -77,22 +81,12 @@ test("company boards migration preserves existing company and administrator reco
         "select set_config('directapply.actor_id',$1,true)",
         [actor],
       );
-      const inserted = await boardProbe.query(
-        "insert into public.company_boards(company_id,board_name,provider,board_identifier,api_region,board_url,api_url,created_by) values($1,'Capgemini India','capgemini','in-en','global','https://www.capgemini.com/in-en/careers/join-capgemini/job-search/?page=1&size=11&country_code=in-en','https://cg-jobstream-api.azurewebsites.net/api/job-search?country_code=in-en&page=1&size=100',$2) returning provider,board_identifier",
-        [id, actor],
-      );
-      expect(inserted.rows[0]).toEqual({
-        provider: "capgemini",
-        board_identifier: "in-en",
-      });
-      const us = await boardProbe.query(
-        "insert into public.company_boards(company_id,board_name,provider,board_identifier,api_region,board_url,api_url,created_by) values($1,'Capgemini US','capgemini','us-en','global','https://www.capgemini.com/us-en/join-us/?page=1&size=11&country_code=us-en','https://cg-jobstream-api.azurewebsites.net/api/job-search?country_code=us-en&page=1&size=100',$2) returning provider,board_identifier",
-        [id, actor],
-      );
-      expect(us.rows[0]).toEqual({
-        provider: "capgemini",
-        board_identifier: "us-en",
-      });
+      await expect(
+        boardProbe.query(
+          "insert into public.company_boards(company_id,board_name,provider,board_identifier,api_region,board_url,api_url,created_by) values($1,'Capgemini India','capgemini','in-en','global','https://www.capgemini.com/in-en/careers/join-capgemini/job-search/?page=1&size=11&country_code=in-en','https://cg-jobstream-api.azurewebsites.net/api/job-search?country_code=in-en&page=1&size=100',$2)",
+          [id, actor],
+        ),
+      ).rejects.toThrow(/company_boards_no_capgemini/);
       await boardProbe.query("rollback");
     } catch (error) {
       await boardProbe.query("rollback");
@@ -152,7 +146,7 @@ test("board search, filters and pagination stay server-side and duplicate races 
     await (await request.get(`/api/admin/boards?${query}`)).json();
   expect((await list(`q=${marker}&page_size=10&page=2`)).items.length).toBe(6);
   expect(
-    (await list(`q=${marker}&provider=lever&enabled=false&status=untested`))
+    (await list(`q=${marker}&provider=lever&enabled=false&status=not_verified`))
       .total,
   ).toBe(8);
   expect(
@@ -592,18 +586,8 @@ test("deterministic ATS detection validates exact official hosts, identifiers, r
       "global",
     ],
     ["https://yeshouse.bamboohr.com/careers", "bamboohr", "yeshouse", "global"],
-    [
-      "https://www.capgemini.com/in-en/careers/join-capgemini/job-search/?page=1&size=11&country_code=in-en",
-      "capgemini",
-      "in-en",
-      "global",
-    ],
-    [
-      "https://www.capgemini.com/us-en/join-us/?page=1&size=11&country_code=us-en",
-      "capgemini",
-      "us-en",
-      "global",
-    ],
+    // Capgemini pages now detect as JSON API boards with the Capgemini preset
+    // (tests/providers.spec.ts, "JSON API (custom) method").
     [
       "https://yeshouse.bamboohr.com/careers/78",
       "bamboohr",
@@ -722,6 +706,8 @@ test("deterministic ATS detection validates exact official hosts, identifiers, r
 
 test("shared connection tester handles valid, empty, malformed, oversized, redirected and unavailable providers safely", async () => {
   for (const provider of Object.keys(providers) as Provider[]) {
+    // JSON API boards need their own settings; tested in providers.spec.ts.
+    if (provider === "json_api") continue;
     const config = boardConfig({
       provider,
       board_identifier:
@@ -729,9 +715,7 @@ test("shared connection tester handles valid, empty, malformed, oversized, redir
           ? "hexaware"
           : provider === "successfactors"
             ? "wipro"
-            : provider === "capgemini"
-              ? "in-en"
-              : "qa-board",
+            : "qa-board",
     });
     for (const empty of [false, true]) {
       const payload = empty
@@ -745,9 +729,7 @@ test("shared connection tester handles valid, empty, malformed, oversized, redir
                 ? { offers: [] }
                 : provider === "bamboohr"
                   ? { result: [] }
-                  : provider === "capgemini"
-                    ? { count: 0, data: [] }
-                    : { jobs: [] }
+                  : { jobs: [] }
         : provider === "greenhouse"
           ? { jobs: [{ id: 1, title: "QA" }] }
           : provider === "lever"
@@ -762,16 +744,14 @@ test("shared connection tester handles valid, empty, malformed, oversized, redir
                     ? { offers: [{ id: 1, title: "QA" }] }
                     : provider === "bamboohr"
                       ? { result: [{ id: "1", jobOpeningName: "QA" }] }
-                      : provider === "capgemini"
-                        ? { count: 1, data: [{ id: "1", title: "QA" }] }
-                        : {
-                            jobs: [
-                              {
-                                title: "QA",
-                                jobUrl: "https://jobs.ashbyhq.com/qa",
-                              },
-                            ],
-                          };
+                      : {
+                          jobs: [
+                            {
+                              title: "QA",
+                              jobUrl: "https://jobs.ashbyhq.com/qa",
+                            },
+                          ],
+                        };
       let calls = 0;
       const result = await testConnection(config, async (url, options) => {
         calls++;
@@ -962,6 +942,7 @@ test("boards persist across companies and providers, prevent duplicates, reset v
     verification = await preview(request, data);
   let board = await create(request, data, verification.verification_receipt);
   expect(board.connection_status).toBe("connected");
+  expect(board.status).toBe("verified");
   expect(board.last_test_job_count).toBe(1);
   expect(board.created_by).toBe(actor.id);
   await create(request, input(first.id, "lever"));
@@ -987,6 +968,7 @@ test("boards persist across companies and providers, prevent duplicates, reset v
   expect(response.status()).toBe(200);
   board = await response.json();
   expect(board.connection_status).toBe("untested");
+  expect(board.status).toBe("not_verified");
   expect(board.last_tested_at).toBeNull();
   expect(board.last_successful_test_at).toBeNull();
   expect(board.created_at).toBe(old.created_at);
@@ -998,6 +980,40 @@ test("boards persist across companies and providers, prevent duplicates, reset v
   expect(response.status(), await response.text()).toBe(200);
   board = (await response.json()).board;
   expect(board.connection_status).toBe("connected");
+  expect(board.status).toBe("verified");
+  // Fetch outcomes (as the sync worker records them) move the status: a fetch
+  // that works connects the board, a failed one disconnects it, the next good
+  // one reconnects it, and a passing test keeps a connected board connected.
+  const fetched = async (column: string) => {
+    await db.query(
+      `update public.sync_board_settings set ${column}=clock_timestamp() where board_id=$1`,
+      [board.id],
+    );
+    return (
+      (await (
+        await request.get(`/api/admin/boards/${board.id}`)
+      ).json()) as CompanyBoard
+    ).status;
+  };
+  expect(await fetched("last_fetch_ok_at")).toBe("connected");
+  expect(await fetched("last_failed_at")).toBe("disconnected");
+  expect(
+    (
+      await (
+        await request.get(
+          `/api/admin/boards?company_id=${first.id}&status=disconnected`,
+        )
+      ).json()
+    ).items.map((item: CompanyBoard) => item.id),
+  ).toEqual([board.id]);
+  expect(await fetched("last_fetch_ok_at")).toBe("connected");
+  response = await request.post(`/api/admin/boards/${board.id}/test`, {
+    headers: { origin },
+    data: { expected_version: board.version },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  board = (await response.json()).board;
+  expect(board.status).toBe("connected");
   response = await request.patch(`/api/admin/boards/${board.id}`, {
     headers: { origin },
     data: { is_enabled: false, expected_version: board.version },
@@ -1027,6 +1043,8 @@ test("boards persist across companies and providers, prevent duplicates, reset v
     failure = await preview(request, failureData),
     failed = await create(request, failureData, failure.verification_receipt);
   expect(failed.connection_status).toBe("failed");
+  // A failed test on a board that never worked stays "not verified".
+  expect(failed.status).toBe("not_verified");
   expect(failed.last_error_code).toBe("NOT_FOUND");
   expect(failed.last_test_job_count).toBeNull();
   const emptyData = input(second.id, "ashby", `qa-empty-${randomUUID()}`),
@@ -1380,7 +1398,7 @@ test("administrator configures multiple providers, tests, edits, disables and re
     .getByRole("button", { name: "Save Changes", exact: true })
     .click();
   await expect(page.locator(".ats-workspace > .cmp-notice")).toContainText(
-    "untested draft",
+    "not verified yet",
   );
   let board = (
     await (
@@ -1463,7 +1481,7 @@ test("administrator configures multiple providers, tests, edits, disables and re
     .getByLabel("Board identifier", { exact: false })
     .fill(`qa-manual-${randomUUID()}`);
   await dialog
-    .getByRole("button", { name: "Save Untested Draft", exact: true })
+    .getByRole("button", { name: "Save as Not Verified", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goto("/admin/dashboard");
@@ -1501,4 +1519,94 @@ test("administrator configures multiple providers, tests, edits, disables and re
   ).items[0];
   expect(board.is_enabled).toBe(true);
   expect(board.connection_status).toBe("connected");
+});
+
+test("method rows: connected while any page fetches, disconnected only when all fail", async () => {
+  const boards = {
+      total: 100,
+      enabled: 100,
+      not_verified: 0,
+      verified: 100,
+      connected: 0,
+      disconnected: 0,
+    },
+    activity = {
+      companies: 100,
+      boards: 100,
+      ok_24h: 0,
+      partial_24h: 0,
+      failed_24h: 0,
+      not_fetched_24h: 100,
+      ever_ok: 0,
+      verified: 100,
+    };
+  const label = (change: Partial<typeof activity>, summary = boards) =>
+    methodStatus(summary, { ...activity, ...change }).label;
+  expect(methodStatus({ ...boards, total: 0 }, activity).label).toBe(
+    "No boards",
+  );
+  // 1 of 100 pages fetched in the last 24 hours keeps the method connected.
+  expect(label({ ok_24h: 1, failed_24h: 99, not_fetched_24h: 0 })).toBe(
+    "Connected",
+  );
+  expect(label({ partial_24h: 1, failed_24h: 99, not_fetched_24h: 0 })).toBe(
+    "Connected",
+  );
+  // All 100 attempted pages failed: disconnected.
+  expect(label({ failed_24h: 100, not_fetched_24h: 0 })).toBe("Disconnected");
+  // Pages not attempted in 24 hours don't count toward the failures.
+  expect(label({ failed_24h: 1, not_fetched_24h: 99, ever_ok: 50 })).toBe(
+    "Disconnected",
+  );
+  // Nothing attempted in 24 hours is never "Disconnected".
+  expect(label({ ever_ok: 3 })).toBe("Connected");
+  expect(label({})).toBe("Verified");
+  expect(
+    label({ verified: 0 }, { ...boards, verified: 0, not_verified: 100 }),
+  ).toBe("Not verified");
+  // An older server without activity falls back to the board counts.
+  expect(methodStatus({ ...boards, connected: 1 }, undefined).label).toBe(
+    "Connected",
+  );
+  expect(methodStatus(boards, undefined).label).toBe("Verified");
+  // Board status function: tests and fetch outcomes, latest first.
+  const at = (minutes: number) =>
+    new Date(Date.parse("2026-12-22T00:00:00Z") + minutes * 60000);
+  const status = async (
+    test: string,
+    tested: number | null,
+    passed: number | null,
+    ok: number | null,
+    failed: number | null,
+  ) =>
+    (
+      await db.query("select public.board_status($1,$2,$3,$4,$5) s", [
+        test,
+        tested === null ? null : at(tested),
+        passed === null ? null : at(passed),
+        ok === null ? null : at(ok),
+        failed === null ? null : at(failed),
+      ])
+    ).rows[0].s;
+  expect(await status("untested", null, null, null, null)).toBe("not_verified");
+  expect(await status("failed", 1, null, null, null)).toBe("not_verified");
+  expect(await status("connected", 1, 1, null, null)).toBe("verified");
+  expect(await status("connected", 1, 1, 2, null)).toBe("connected");
+  expect(await status("connected", 1, 1, 2, 3)).toBe("disconnected");
+  expect(await status("connected", 1, 1, 4, 3)).toBe("connected");
+  // A later passing test keeps a connected board connected, and a disconnected
+  // one becomes verified again until it fetches.
+  expect(await status("connected", 5, 5, 4, 3)).toBe("connected");
+  expect(await status("connected", 5, 5, 2, 3)).toBe("verified");
+  // A failed test disconnects a board that once passed.
+  expect(await status("failed", 5, 1, null, null)).toBe("disconnected");
+  expect(await status("failed", 5, 1, 4, null)).toBe("disconnected");
+  // The counting query runs on the migrated schema and returns every method once.
+  const ids = Object.keys(providers);
+  const rows = (await db.query(methodActivitySql, [ids])).rows;
+  expect(rows.map((row) => row.provider).sort()).toEqual([...ids].sort());
+  for (const row of rows)
+    expect(row.boards).toBe(
+      row.ok_24h + row.partial_24h + row.failed_24h + row.not_fetched_24h,
+    );
 });

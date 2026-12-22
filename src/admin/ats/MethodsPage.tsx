@@ -10,11 +10,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AdminPageHeader, SectionCard, StatusBadge } from "../components/Page";
-import { providers, type Provider } from "../../shared/ats";
+import { methodStatus, providers, type Provider } from "../../shared/ats";
 import {
   extractionMethods,
   type ExtractionMethod,
 } from "../../shared/extraction-methods";
+import type { CompanyDashboard } from "../../shared/companies";
+import { useCompanyResource } from "../companies/api";
 import "./ats.css";
 import { AtsTabs } from "./AtsTabs";
 
@@ -31,6 +33,10 @@ function MethodTable({
   selected: Provider;
   onSelect: (provider: Provider) => void;
 }) {
+  // Same counts as the dashboard: verified boards, companies and the last 24 hours.
+  const boards = useCompanyResource<CompanyDashboard>("/api/admin/dashboard")
+    .data?.boards;
+  const n = (value?: number) => (value ?? 0).toLocaleString();
   return (
     <div
       className="cmp-table-scroll"
@@ -44,13 +50,18 @@ function MethodTable({
         </TableCaption>
         <TableHeader>
           <TableRow>
-            {["Method", "Source", "Posting date", "24-hour run", "Sheet"].map(
-              (title) => (
-                <TableHead key={title} scope="col">
-                  {title}
-                </TableHead>
-              ),
-            )}
+            {[
+              "Method",
+              "Source",
+              "Posting date",
+              "24-hour run",
+              "In use",
+              "Sheet",
+            ].map((title) => (
+              <TableHead key={title} scope="col">
+                {title}
+              </TableHead>
+            ))}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -69,15 +80,47 @@ function MethodTable({
                 </Button>
               </TableCell>
               <TableCell>
-                {method.kind === "public_ats_api"
-                  ? "Public ATS API"
-                  : "Employer-specific API"}
+                {method.provider === "json_api"
+                  ? "Any open JSON API"
+                  : method.provider === "html_page"
+                    ? "Any HTML careers page"
+                  : method.kind === "public_ats_api"
+                    ? "Public ATS API"
+                    : "Employer-specific API"}
               </TableCell>
               <TableCell>
                 {method.postingDate.field ??
                   (method.postingDate.trusted ? "Provided" : "Not verified")}
               </TableCell>
               <TableCell>{method.incremental.strategy}</TableCell>
+              <TableCell>
+                {boards ? (
+                  <>
+                    <StatusBadge
+                      tone={
+                        methodStatus(
+                          boards.providers[method.provider],
+                          boards.activity?.[method.provider],
+                        ).tone
+                      }
+                    >
+                      {
+                        methodStatus(
+                          boards.providers[method.provider],
+                          boards.activity?.[method.provider],
+                        ).label
+                      }
+                    </StatusBadge>
+                    <br />
+                    {n(boards.activity?.[method.provider]?.companies)} companies
+                    {boards.activity?.[method.provider]?.boards
+                      ? ` · 24h: ${n(boards.activity[method.provider].ok_24h)} ok · ${n(boards.activity[method.provider].partial_24h + boards.activity[method.provider].failed_24h)} failed · ${n(boards.activity[method.provider].not_fetched_24h)} not fetched`
+                      : ""}
+                  </>
+                ) : (
+                  "…"
+                )}
+              </TableCell>
               <TableCell>
                 <StatusBadge
                   tone={method.status === "documented" ? "success" : "neutral"}
@@ -184,6 +227,28 @@ function MethodDetails({ method }: { method: ExtractionMethod }) {
           </dl>
         </SectionCard>
       )}
+      <SectionCard
+        title="How a run works"
+        description={method.recipe.last24h}
+      >
+        <dl className="cmp-facts">
+          {(
+            [
+              ["List", method.recipe.list],
+              ["Job ID", method.recipe.identity],
+              ["New job", method.recipe.newness],
+              ["Posting date", method.recipe.date],
+              ["Job details", method.recipe.details],
+              ["Stops", method.recipe.stop],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </SectionCard>
       <SectionCard
         title="Every 24 hours"
         description={"Strategy: " + method.incremental.strategy}

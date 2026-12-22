@@ -4,20 +4,89 @@ import {
   apiEndpoint,
   AtsError,
   atsProviderIds,
+  boardStatusIds,
   providers as atsProviders,
   type BoardInput,
   type BoardList,
   type BoardSummary,
   type CompanyBoard,
   type ConnectionResult,
+  type MethodActivity,
   type Provider,
 } from "../../src/shared/ats.ts";
-const selection =
-    "b.*,c.name company_name,c.status company_status,(select count(*)::int from public.jobs j where j.board_id=b.id) stored_job_count,(select jsonb_build_object('id',r.id,'status',r.status,'started_at',r.started_at,'completed_at',r.completed_at,'new_jobs',r.new_jobs,'updated_jobs',r.updated_jobs,'unchanged_jobs',r.unchanged_jobs,'snapshot_complete',r.snapshot_complete) from public.job_ingestion_runs r where r.board_id=b.id order by r.started_at desc,r.id desc limit 1) last_ingestion",
+// Board status (not_verified, verified, connected, disconnected) from the latest
+// connection test and the latest fetch times; see public.board_status.
+export const boardStatusSql =
+  "public.board_status(b.connection_status,b.last_tested_at,b.last_successful_test_at,s.last_fetch_ok_at,s.last_failed_at)";
+const selection = `b.*,${boardStatusSql} status,c.name company_name,c.status company_status,(select count(*)::int from public.jobs j where j.board_id=b.id) stored_job_count,(select jsonb_build_object('id',r.id,'status',r.status,'started_at',r.started_at,'completed_at',r.completed_at,'new_jobs',r.new_jobs,'updated_jobs',r.updated_jobs,'unchanged_jobs',r.unchanged_jobs,'snapshot_complete',r.snapshot_complete) from public.job_ingestion_runs r where r.board_id=b.id order by r.started_at desc,r.id desc limit 1) last_ingestion`,
   join =
-    "from public.company_boards b join public.companies c on c.id=b.company_id";
+    "from public.company_boards b join public.companies c on c.id=b.company_id left join public.sync_board_settings s on s.board_id=b.id";
 const summary = (where: string) =>
-  `select count(*)::int total,count(*) filter(where is_enabled)::int enabled,count(*) filter(where connection_status='connected')::int connected,count(*) filter(where connection_status='failed')::int failed,count(*) filter(where connection_status='untested')::int untested from public.company_boards ${where}`;
+  `select count(*)::int total,count(*) filter(where b.is_enabled)::int enabled,count(*) filter(where st='not_verified')::int not_verified,count(*) filter(where st='verified')::int verified,count(*) filter(where st='connected')::int connected,count(*) filter(where st='disconnected')::int disconnected from (select b.*,${boardStatusSql} st from public.company_boards b left join public.sync_board_settings s on s.board_id=b.id) b ${where}`;
+const emptyActivity: MethodActivity = {
+  companies: 0,
+  boards: 0,
+  ok_24h: 0,
+  partial_24h: 0,
+  failed_24h: 0,
+  not_fetched_24h: 0,
+  ever_ok: 0,
+  verified: 0,
+};
+// Per method, over enabled boards of active companies: distinct companies, and
+// each board counted once by its latest finished (or retrying) sync run. That
+// run counts for the last 24 hours only if it finished or started within them.
+// One pass; the lateral lookup uses sync_run_board_history (board_id, scheduled_at desc).
+export const methodActivitySql = `
+with boards as (
+  select b.id, b.provider, b.company_id,
+    s.last_fetch_ok_at is not null ever_ok,
+    b.last_successful_test_at is not null verified
+  from public.company_boards b
+  join public.companies c on c.id = b.company_id
+  left join public.sync_board_settings s on s.board_id = b.id
+  where b.is_enabled and c.status = 'active'
+), latest as (
+  select boards.provider, boards.company_id, boards.ever_ok, boards.verified,
+    case
+      when r.status is null
+        or coalesce(r.completed_at, r.started_at, r.scheduled_at) < now() - interval '24 hours'
+        then 'not_fetched'
+      when r.status = 'completed' then 'ok'
+      when r.status = 'partial' then 'partial'
+      when r.status = 'failed' or r.error_code is not null then 'failed'
+      else 'not_fetched'
+    end as outcome
+  from boards
+  left join lateral (
+    select s.status, s.completed_at, s.started_at, s.scheduled_at, s.error_code
+    from public.sync_runs s
+    where s.board_id = boards.id
+      and s.status in ('completed', 'partial', 'failed', 'retry')
+    order by s.scheduled_at desc, s.id desc
+    limit 1
+  ) r on true
+), counts as (
+  select provider,
+    count(distinct company_id)::int companies,
+    count(*)::int boards,
+    count(*) filter (where outcome = 'ok')::int ok_24h,
+    count(*) filter (where outcome = 'partial')::int partial_24h,
+    count(*) filter (where outcome = 'failed')::int failed_24h,
+    count(*) filter (where outcome = 'not_fetched')::int not_fetched_24h,
+    count(*) filter (where ever_ok)::int ever_ok,
+    count(*) filter (where verified)::int verified
+  from latest
+  group by provider
+)
+select p.provider,
+  coalesce(c.companies, 0) companies, coalesce(c.boards, 0) boards,
+  coalesce(c.ok_24h, 0) ok_24h, coalesce(c.partial_24h, 0) partial_24h,
+  coalesce(c.failed_24h, 0) failed_24h,
+  coalesce(c.not_fetched_24h, 0) not_fetched_24h,
+  coalesce(c.ever_ok, 0) ever_ok, coalesce(c.verified, 0) verified
+from unnest($1::text[]) p(provider)
+left join counts c on c.provider = p.provider`;
 function dto(row: Record<string, unknown>): CompanyBoard {
   const copy = { ...row };
   for (const field of [
@@ -79,7 +148,7 @@ export function createBoardRepository(
       q.length > 200 ||
       q.includes("\u0000") ||
       (provider && !atsProviderIds.includes(provider as Provider)) ||
-      !["", "connected", "failed", "untested"].includes(status) ||
+      !["", ...boardStatusIds].includes(status) ||
       !["", "true", "false"].includes(enabled) ||
       !Number.isSafeInteger(page) ||
       page < 1 ||
@@ -106,7 +175,7 @@ export function createBoardRepository(
       );
     }
     if (provider) conditions.push(`b.provider=${bind(provider)}`);
-    if (status) conditions.push(`b.connection_status=${bind(status)}`);
+    if (status) conditions.push(`${boardStatusSql}=${bind(status)}`);
     if (enabled) conditions.push(`b.is_enabled=${bind(enabled === "true")}`);
     const where = conditions.length ? `where ${conditions.join(" and ")}` : "";
     const client = await pool.connect();
@@ -172,7 +241,14 @@ export function createBoardRepository(
         actor,
       ]);
       const fields: Record<string, unknown> = { ...data };
-      if (data.provider) fields.api_url = apiEndpoint(data);
+      if (data.provider) {
+        fields.api_url = apiEndpoint(data);
+        // Only custom boards (JSON API, HTML page) keep per-board settings.
+        fields.source_config =
+          (data.provider === "json_api" || data.provider === "html_page") && data.source_config
+            ? JSON.stringify(data.source_config)
+            : null;
+      }
       if (test) {
         fields.connection_status = test.status;
         fields.last_tested_at = test.tested_at;
@@ -337,7 +413,14 @@ export function createBoardRepository(
       result[id] = (
         await pool.query(summary("where provider=$1"), [id])
       ).rows[0];
-    return { summary: counts, providers: result };
+    const ids = Object.keys(atsProviders) as Provider[],
+      activity = {} as Record<Provider, MethodActivity>;
+    for (const id of ids) activity[id] = { ...emptyActivity };
+    for (const { provider, ...row } of (
+      await pool.query(methodActivitySql, [ids])
+    ).rows)
+      activity[provider as Provider] = row as MethodActivity;
+    return { summary: counts, providers: result, activity };
   }
   return { get, list, write, withTestLimit, overview };
 }

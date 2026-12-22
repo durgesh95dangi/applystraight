@@ -51,7 +51,7 @@ export function createMonitoringRepository(pool: Pool) {
         `with groups(provider,region) as(values('greenhouse','global'),('lever','global'),('lever','eu'),('ashby','global'),('workable','global'),('teamtailor','global'),('teamtailor','na'),('teamtailor','au'),('smartrecruiters','global'),('recruitee','global'),('bamboohr','global'),('greenhouse','eu'),('workday','global'),('rippling','global'),('gem','global')) select g.provider,g.region,
  (select count(*)::int from public.company_boards b where b.provider=g.provider and b.api_region=g.region) configured,
  (select count(*)::int from public.company_boards b where b.provider=g.provider and b.api_region=g.region and b.is_enabled) enabled,
- (select count(*)::int from public.company_boards b where b.provider=g.provider and b.api_region=g.region and b.connection_status='connected') verified,
+ (select count(*)::int from public.company_boards b where b.provider=g.provider and b.api_region=g.region and b.last_successful_test_at is not null) verified,
  count(r.id)::int runs,count(r.id) filter(where r.status='completed')::int successes,count(r.id) filter(where r.status='failed')::int failures,count(distinct r.board_id) filter(where r.status in ('failed','retry') and not exists(select 1 from public.sync_runs newer where newer.board_id=r.board_id and newer.scheduled_at>r.scheduled_at and newer.status='completed'))::int failing_boards,count(distinct r.board_id)::int observed_boards,
  count(r.id) filter(where r.error_code='TIMEOUT')::int timeouts,count(r.id) filter(where r.error_code='PROVIDER_RATE_LIMIT')::int rate_limits,count(distinct r.board_id) filter(where r.error_code='PROVIDER_RATE_LIMIT' and not exists(select 1 from public.sync_runs newer where newer.board_id=r.board_id and newer.scheduled_at>r.scheduled_at and newer.status='completed'))::int active_rate_limited_boards,count(r.id) filter(where r.error_code in ('NOT_FOUND','ACCESS_DENIED','INVALID_CONFIG','SOURCE_CHANGED'))::int configuration_errors,
  case when sum(r.request_count)>0 then sum(r.retrieval_ms)/sum(r.request_count) end average_request_ms,max(r.completed_at) filter(where r.status='completed') last_success_at,max(r.completed_at) filter(where r.status='failed') last_failure_at
@@ -190,7 +190,7 @@ export function createMonitoringRepository(pool: Pool) {
     const settings = await configuration();
     return (
       await pool.query(
-        "select count(*)::int total,count(*) filter(where coalesce(cs.enabled,false) and b.is_enabled and b.connection_status='connected' and c.status='active' and clock_timestamp()>coalesce(s.last_success_at,cs.updated_at,b.created_at)+make_interval(mins=>$1*1440))::int overdue from public.company_boards b join public.companies c on c.id=b.company_id join public.sync_board_settings s on s.board_id=b.id left join public.company_sync_schedules cs on cs.company_id=b.company_id",
+        "select count(*)::int total,count(*) filter(where coalesce(cs.enabled,false) and b.is_enabled and b.last_successful_test_at is not null and c.status='active' and clock_timestamp()>coalesce(s.last_success_at,cs.updated_at,b.created_at)+make_interval(mins=>$1*1440))::int overdue from public.company_boards b join public.companies c on c.id=b.company_id join public.sync_board_settings s on s.board_id=b.id left join public.company_sync_schedules cs on cs.company_id=b.company_id",
         [settings.stale_interval_multiplier],
       )
     ).rows[0] as { total: number; overdue: number };
@@ -199,7 +199,7 @@ export function createMonitoringRepository(pool: Pool) {
     const settings = await configuration();
     return (
       await pool.query(
-        "select b.id,b.company_id,b.board_name,b.provider,b.api_region,c.name company_name,s.consecutive_failures,s.last_failed_at,s.last_success_at,s.last_complete_snapshot_at,cs.next_run_at next_sync_at,s.consecutive_empty,coalesce(cs.enabled,false) sync_enabled,cs.daily_times,cs.timezone, coalesce(cs.enabled,false) and b.is_enabled and b.connection_status='connected' and c.status='active' and clock_timestamp()>coalesce(s.last_success_at,cs.updated_at,b.created_at)+make_interval(mins=>$1*1440) stale from public.company_boards b join public.companies c on c.id=b.company_id join public.sync_board_settings s on s.board_id=b.id left join public.company_sync_schedules cs on cs.company_id=b.company_id order by s.last_success_at nulls first,b.id limit 10000",
+        "select b.id,b.company_id,b.board_name,b.provider,b.api_region,c.name company_name,s.consecutive_failures,s.last_failed_at,s.last_success_at,s.last_complete_snapshot_at,cs.next_run_at next_sync_at,s.consecutive_empty,coalesce(cs.enabled,false) sync_enabled,cs.daily_times,cs.timezone, coalesce(cs.enabled,false) and b.is_enabled and b.last_successful_test_at is not null and c.status='active' and clock_timestamp()>coalesce(s.last_success_at,cs.updated_at,b.created_at)+make_interval(mins=>$1*1440) stale from public.company_boards b join public.companies c on c.id=b.company_id join public.sync_board_settings s on s.board_id=b.id left join public.company_sync_schedules cs on cs.company_id=b.company_id order by s.last_success_at nulls first,b.id limit 10000",
         [settings.stale_interval_multiplier],
       )
     ).rows;

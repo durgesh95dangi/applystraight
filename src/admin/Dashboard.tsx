@@ -16,7 +16,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
-import { providers } from "../shared/ats";
+import { methodStatus, providers } from "../shared/ats";
+import { extractionMethods } from "../shared/extraction-methods";
 import type { CompanyDashboard } from "../shared/companies";
 import { companyRequest, useCompanyResource } from "./companies/api";
 import { FeedbackNotice } from "./components/FeedbackNotice";
@@ -243,7 +244,7 @@ export default function Dashboard() {
         ? amount(data.summary.active) +
           " active companies; " +
           amount(data.boards.summary.connected) +
-          " verified ATS board connections. A connected board has passed its connection test; it may still need a schedule or import."
+          " connected ATS boards (their latest fetch worked)."
         : "Registered companies and sources",
       to: "/admin/companies",
       label: "Manage companies",
@@ -436,7 +437,8 @@ export default function Dashboard() {
         >
           <div className="adm-connection-list">
             {Object.values(providers).map((provider) => {
-              const summary = data?.boards.providers[provider.id];
+              const summary = data?.boards.providers[provider.id],
+                activity = data?.boards.activity?.[provider.id];
               return (
                 <div key={provider.id} className="adm-connection-row">
                   <Link
@@ -455,23 +457,32 @@ export default function Dashboard() {
                     <div>
                       <strong>{provider.label}</strong>
                       <small>
-                        {amount(summary?.connected)} verified ·{" "}
-                        {amount(summary?.total)} configured
+                        {extractionMethods[provider.id].status === "documented"
+                          ? "Documented"
+                          : "Adapter only"}{" "}
+                        · {amount(activity?.companies)} companies
                       </small>
+                      {!!activity?.boards && (
+                        <small>
+                          24h: {amount(activity.ok_24h)} ok
+                          {activity.partial_24h
+                            ? ` · ${amount(activity.partial_24h)} partial`
+                            : ""}{" "}
+                          · {amount(activity.failed_24h)} failed ·{" "}
+                          {amount(activity.not_fetched_24h)} not fetched
+                        </small>
+                      )}
                     </div>
+                    {/* One pill: the method's latest sync run, else its latest test. */}
                     <StatusBadge
                       tone={
-                        summary?.total && !summary.failed
-                          ? "success"
+                        summary
+                          ? methodStatus(summary, activity).tone
                           : "neutral"
                       }
                     >
                       {summary
-                        ? summary.failed
-                          ? summary.failed + " failed"
-                          : summary.total
-                            ? "Connected"
-                            : "No boards"
+                        ? methodStatus(summary, activity).label
                         : "Unavailable"}
                     </StatusBadge>
                   </Link>
@@ -480,10 +491,15 @@ export default function Dashboard() {
                     variant="outline"
                     size="icon"
                     className="adm-row-action-btn adm-provider-run"
-                    title={`Queue all connected ${provider.label} boards`}
+                    title={`Queue all verified ${provider.label} boards`}
                     aria-label={`Start sync for all connected ${provider.label} boards`}
                     disabled={
-                      providerSyncing !== null || !(summary?.connected ?? 0)
+                      providerSyncing !== null ||
+                      !(
+                        (summary?.verified ?? 0) +
+                        (summary?.connected ?? 0) +
+                        (summary?.disconnected ?? 0)
+                      )
                     }
                     loading={providerSyncing === provider.id}
                     onClick={() =>

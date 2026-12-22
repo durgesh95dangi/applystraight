@@ -1,7 +1,7 @@
-import { resolve4 } from "node:dns/promises";
 import { request } from "node:https";
 import { Parser } from "htmlparser2";
 import ipaddr from "ipaddr.js";
+import { resolvePublicAddresses } from "./public-host.ts";
 import {
   AtsError,
   detectBoard,
@@ -102,12 +102,10 @@ export function inspectCareerContent(
 }
 
 async function publicPage(url: URL, signal: AbortSignal) {
-  const addresses = await resolve4(url.hostname);
-  if (
-    !addresses.length ||
-    addresses.some((ip) => ipaddr.parse(ip).range() !== "unicast")
-  )
+  // Shared with JSON API boards: public unicast addresses only, then pinned.
+  const addresses = await resolvePublicAddresses(url.hostname).catch(() => {
     throw new Error("The career page must use a public address.");
+  });
   signal.throwIfAborted();
   return new Promise<{ body: string; type: string; location?: string }>(
     (resolve, reject) => {

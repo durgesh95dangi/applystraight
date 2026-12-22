@@ -87,13 +87,14 @@ Workday tenant: the API path uses the tenant name, which is usually the host wit
 
 Verification on 14 December 2026: tsc (with unused checks) passed; `.local-checks/remote100/verify-new-methods.ts` (mocked responses shaped like the live ones) checks detection, endpoints, the Workday POST paging and detail budget, and a run per method; the migration was applied on PostgreSQL 16 over the earlier provider-constraint migrations and accepted/rejected sample rows as expected. Live list calls were made from a browser for all 7 Workday sites, Rippling joinroot and Gem promptql; boards-api.eu.greenhouse.io could not be opened from that browser, so the EU boards were checked on job-boards.eu.greenhouse.io (Binance 237, Invisible 18). The first real runs happen after deploy.
 
+
 Not built yet (companies from the same plan left out): iCIMS HTML lists (Yelp, PowerSchool, Cactus), Phenom (Circle), Manatal (Welocalize), a general Oracle Recruiting method (Akamai; today's Oracle adapter only serves Hexaware), page-data/HTML career sites (Revolut, Remote.com, Toptal, Surge AI, Automattic). See `outputs/remote-100/remote-100-skipped.csv`.
 
 ## Adding companies by method (15 December 2026)
 
 Fetch Methods has an **Add companies** tab (`/admin/integrations/add`, [AddCompaniesPage.tsx](../src/admin/ats/AddCompaniesPage.tsx)). The admin picks a method, then uploads that method's Excel file or adds one company in a form.
 
-- Methods with templates: Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday, Rippling, Gem, BambooHR ([src/shared/method-templates.ts](../src/shared/method-templates.ts)). Teamtailor and Recruitee have no verified sample rows yet; Oracle, SuccessFactors and Capgemini are employer-specific and stay under Boards.
+- Methods with templates: Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday, Rippling, Gem, BambooHR ([src/shared/method-templates.ts](../src/shared/method-templates.ts)). Teamtailor and Recruitee have no verified sample rows yet; Oracle and SuccessFactors are employer-specific and stay under Boards.
 - Template columns: Company name, Company website, the method's board link or ID (one column, either form), Region (only for methods with more than one region), then optional careers page, industry, headquarters country and notes. Sheet "{Method} companies" plus a "How to fill" sheet. Uploading another method's template is refused with a clear message. A UTF-8 .csv with the same headers also works. Limits: 500 rows, 2 MB.
 - Sample files hold rows from the 100 remote companies plan whose boards answered live on 14 December 2026.
 - Reading and writing .xlsx is done by [server/imports/xlsx.ts](../server/imports/xlsx.ts) (zip + XML, no new dependency).
@@ -102,3 +103,120 @@ Fetch Methods has an **Add companies** tab (`/admin/integrations/add`, [AddCompa
 - Check issues a signed receipt (5 minutes); add uses it or tests again. Provider slots are shared with the sync workers and do not wait, so a busy provider is retried for up to 60 seconds per row.
 
 Verification on 15 December 2026: tsc with unused checks, eslint, prettier, design-token and admin-UI checks passed; vite build passed; templates round-tripped through openpyxl and LibreOffice; a `scripts/dev.mjs --test` run (mocked ATS replies) uploaded a mixed Greenhouse file, added 3 companies with connected boards, re-upload showed them as Already set up, and the one-company form worked. No live ATS calls were made from the test.
+
+## JSON API (custom) (22 December 2026)
+
+One method for any careers page whose jobs come from an open JSON API (no login, key or cookie). Nothing is coded per company: each board stores its settings in `company_boards.source_config` (jsonb). Provider id `json_api`, label "JSON API (custom)". Code: settings and validation [src/shared/json-api.ts](../src/shared/json-api.ts), adapter [server/ats/extraction/json-api.ts](../server/ats/extraction/json-api.ts), safe fetch [server/ats/public-host.ts](../server/ats/public-host.ts) and `publicHost` in [server/ats/http.ts](../server/ats/http.ts), form section [src/admin/ats/JsonApiSettings.tsx](../src/admin/ats/JsonApiSettings.tsx), migration `database/migrations/20261222010000_json_api_method.sql` (`json_api_method_v1`).
+
+Settings (all validated; unknown keys are refused):
+
+| Setting | Meaning |
+| --- | --- |
+| `list_url` | Jobs list URL. https, public domain name only: no IP address, port, login, `localhost`, `.local` or `.internal`. Stored as the board's `api_url`. |
+| `board_url` | Optional careers page shown to admins. |
+| `pagination` | `type` `none`, `page` (`page_param`, optional `size_param`, `first_page` 0 or 1) or `offset` (`offset_param`, optional `size_param`); `page_size` 1–200; `max_pages` 1–50 (default 10). |
+| `records_path` | Dot path to the jobs array (empty when the response is the array). |
+| `total_path` | Optional dot path to the total count (a whole number). |
+| `fields` | Dot paths for `id` and `title` (required), `location`, `description_html` or `description_text`, `url`, `apply_url`, `posted_at`, `updated_at`, `employment_type`, `department`. |
+| `exclude` | Up to 5 skip rules: `{path, op: present | equals | not_equals, value}`. `present` = a non-empty string, a number or `true`. `not_equals` skips only when the value exists and differs. |
+| `detail_hosts` | Up to 3 hosts whose job pages may be read for a JSON-LD posting date. |
+
+Paths are plain dot paths (`data`, `location.city`, `locations.0.name`): letters, numbers, `_ $ @ -`, at most 8 parts and 200 characters; `__proto__`, `constructor` and `prototype` are refused. No expressions or code.
+
+How a run works: page 1 is the list URL with the paging parameters set; the next page is requested only while a page is full and the reported total is not reached. A page with more records than `page_size`, a missing jobs array or a non-numeric total fails the run (`INVALID_RESPONSE`). If `max_pages` stops the list early the run is `partial`, never complete, so nothing is retired on a cut-off list. IDs may be text or whole numbers (stored as text). Descriptions are untrusted and always sanitized; a plain-text description is split into paragraphs and sanitized the same way. `url` and `apply_url` fall back to each other. Dates come only from the mapped `posted_at`/`updated_at` paths; with no path they are "unavailable", never guessed.
+
+Host safety (JSON API boards only; every other method keeps the fixed allowlist): the host name is resolved and every address must be public unicast (no private, loopback, link-local, carrier-grade NAT, multicast or reserved ranges); the request then connects to the checked address with TLS for the original name, so a second DNS answer cannot redirect it. Redirects are not followed; the usual 8-second timeout and size caps apply. A failure is `UNSAFE_HOST`.
+
+Connection test: reads page 1 through the settings and shows the job count (the reported total, else jobs on page 1) and the first 3 jobs as mapped (id, title, location, URL, posted date). The verification receipt is bound to the list URL and a hash of the exact settings, so a changed field map needs a new test.
+
+### Capgemini preset (replaces the Capgemini provider)
+
+Pasting a Capgemini country job-search page (India `/in-en/careers/join-capgemini/job-search/?country_code=in-en`, US `/us-en/join-us/?country_code=us-en`) is detected as a JSON API board named `capgemini-{country}` with these settings:
+
+```json
+{
+  "list_url": "https://cg-jobstream-api.azurewebsites.net/api/job-search?country_code=in-en",
+  "pagination": { "type": "page", "page_param": "page", "size_param": "size", "first_page": 1, "page_size": 100, "max_pages": 41 },
+  "records_path": "data",
+  "total_path": "count",
+  "fields": { "id": "id", "title": "title", "location": "location", "description_html": "description", "url": "wp_url", "apply_url": "apply_job_url", "employment_type": "contract_type" },
+  "exclude": [
+    { "path": "deleted_at", "op": "present" },
+    { "path": "wp_deleted_at", "op": "present" },
+    { "path": "status", "op": "not_equals", "value": "1" }
+  ],
+  "detail_hosts": ["www.capgemini.com", "careers.capgemini.com"]
+}
+```
+
+No posting date is mapped: the feed's `updated_at`/`indexed_at` are indexing times, as before. The migration moves existing `capgemini` boards in place (same board ids and history) and relabels their jobs, payloads, ingestion runs and sync runs to `json_api`. The `capgemini` provider was then removed entirely on 22 December 2026 (Durga's request): `server/ats/extraction/capgemini.ts`, its registry entry, host allowlist entry and job-page exception are gone, and migration `20261222020000_retire_capgemini_provider.sql` (`retire_capgemini_provider_v1`) adds checks refusing `capgemini` in every provider column (added only when no row uses it; 0 rows did locally). The preset's test checks its output against fixed fixture values.
+
+Adding another company: open its careers page with the browser's network tab, find the request that returns jobs as JSON, then in Add ATS Board choose "JSON API (custom)", paste that URL as the jobs list URL, set paging, the jobs array path and the field map, and run Test Connection to check the first 3 mapped jobs before saving.
+
+## How a run works, per method (22 December 2026)
+
+Every method now declares its run recipe in `src/shared/extraction-methods.ts` (`runRecipes`): how the list is read, where the job ID comes from, what makes a job new, which field is the posting date, when job details are requested, when a run stops, and one line on how it limits itself to new jobs. /admin/methods shows it under "How a run works". The rules shared by every method:
+
+- **New job** = an ID not yet in `public.job_listings` for that board. Its `first_seen_at` is the discovery date. The posting date only filters stale listings (older than 30 days are not admitted; 7 days on a board's first sync).
+- **Stops**: end of the list, the page cap, or the run budget (60 seconds, 32 MB, 10,000 jobs). A run cut short is partial and never closes missing jobs.
+- **Details** (per-job requests) only where the list lacks the description or date; the method table says when.
+
+| Method | List | Job ID | Posting date | Details |
+| --- | --- | --- | --- | --- |
+| Greenhouse | one light list | id | first_published | unseen, not stale (and role-matching when indexed), or updated_at changed; max 250 |
+| Lever | pages of 50 | id | createdAt | none |
+| Ashby | one response | UUID in jobUrl | publishedAt | none |
+| Workable | one response | shortcode | published_on | none |
+| Teamtailor | next links | id | date_published / JobPosting | none |
+| SmartRecruiters | offset pages of 100 | id | releasedDate | every posting (descriptions not in list) |
+| Recruitee | one response | id | published_at | none |
+| BambooHR | one response | id | detail datePosted | every job |
+| SAP SuccessFactors | search pages | id in link | listed date | none |
+| Oracle | offset pages | Id | PostedDate | none |
+| Workday | POST pages of 20 | id after the last _ | detail startDate, else "Posted N days ago" | only jobs posted in the last 30 days |
+| Rippling | pages of 100 | UUID | none (first_seen_at) | none |
+| Gem | one response | id | first_published_at / created_at | none |
+| JSON API (custom) | page/offset, ≤50 pages | mapped id | mapped posted_at, else none | optional job page on detail_hosts for a date |
+| HTML page (custom) | page/offset/next link, ≤20 pages | link last part, pattern or attribute | JobPosting datePosted or date selector | job page for unseen, role-matching, non-stale jobs |
+
+### Early stop (newest-first lists)
+
+JSON API and HTML page boards have a `sort` setting (`newest_first` or `unknown`, default unknown). With `newest_first` the engine (`server/ats/extraction/engine.ts`, adapter capability `newestFirst`) checks each page against the listing index: when every job on a page is already listed or older than the staleness window, it stops paging. The run is `success` but `snapshot_complete=false`, so it closes nothing; the worker records it as completed, not partial. `result.incremental` gets `strategy: "listing_index"`, `early_stopped` and `pages_skipped` (from the reported total when known, else the page cap). Built-in providers keep early stop off: their sort order is not verified.
+
+## HTML page (custom) (22 December 2026)
+
+Provider `html_page`, label "HTML page (custom)". For careers pages that list jobs in their HTML and have no open API. Settings live in `company_boards.source_config` (validated by `validateHtmlPageConfig` in `src/shared/html-page.ts`):
+
+- `list_url` (https, public host), `pagination` none | page (`page_param`, `first_page`) | offset (`offset_param`, `page_size`) | next_link (`next_link_selector`), `max_pages` ≤ 20.
+- `sort` newest_first | unknown; `mode` auto (JobPosting data, else selectors) | jsonld | selectors.
+- `selectors`: item, title, link, and optional location, date, department. The server reads them with a small CSS engine (`server/ats/css-select.ts`): tags, #id, .class, [attr], =, ~=, *=, ^=, $=, descendant and child combinators, comma lists.
+- `id_from`: url_path_last (a trailing /apply or /view is skipped), url_regex (`id_regex`, first group) or attribute (`id_attribute`). IDs at most 200 characters.
+- `date_format`: iso, relative (today, yesterday, 2 days ago, 30+ days ago), dd/mm/yyyy, mm/dd/yyyy, d mmm yyyy. No date: first_seen_at is used.
+- `detail`: `{enabled, use_jsonld, description_selector?}`.
+
+How it reads (`server/ats/extraction/html-page.ts`): plain HTML, no headless browser. JSON-LD JobPosting objects are found in arrays, `@graph`, ItemList `itemListElement` and `mainEntity`; ItemList entries that only link to job pages are used when there are no postings. Links are resolved against the page URL and kept only on the same registrable domain or a known ATS host. Job pages are read only for unseen jobs whose title matches an import-enabled role and that are not stale (`needsPostingDate`), and only on the employer's site; JobPosting data on the page gives description, datePosted, employmentType, location and baseSalary, else `description_selector`. Descriptions are sanitized like every adapter's.
+
+Safety: the same public-host check as JSON API (DNS, public unicast addresses only, connection pinned to the checked address). Redirects: at most 3, same registrable domain, https, each checked again (`requestPublicPage` in `server/ats/http.ts`). robots.txt is read once per host per run (`server/ats/robots.ts`, agent DirectApply, else *): a disallowed list or job page fails with ROBOTS_DISALLOWED; a missing robots.txt allows everything; a 5xx robots.txt disallows. Size and time caps as for other methods.
+
+Admin: Add ATS Board → provider "HTML page (custom)" shows "HTML page settings" with a **Detect** button (`POST /api/admin/ats/html-detect`): JobPosting data fills in a jsonld config; a link to a supported ATS board shows "This page uses <Provider>; add it with that method instead" with a button to switch. Test Connection shows the count and the first 3 jobs (id, title, location, url, date), or the same ATS hint when the page has no jobs but links an ATS board. Status model and method-row rules are the same as other methods.
+
+Migration `20261222040000_html_page_method.sql` (`html_page_method_v1`) adds `html_page` to the provider, identifier, URL and api_url checks of company_boards, jobs and sync_runs, and lets `source_config` be set for json_api and html_page only.
+
+## Board and method status (22 December 2026)
+
+Durga's model: a board is added (not verified), verified by a connection test, then connected once a real fetch works. It is disconnected only when it can't fetch its career page.
+
+| Board status | When |
+| --- | --- |
+| Not verified | Added, or provider/region/identifier changed, and no test has passed. A failed test on a board that never worked stays here. |
+| Verified | The connection test passed; no fetch yet (or the last fetch failed before this passing test). |
+| Connected | The latest fetch worked (completed, or partial with jobs read). A passing test keeps it connected. |
+| Disconnected | The latest fetch failed (any attempt, retries included), or a test failed after the board had worked. The next good fetch reconnects it. |
+
+The status is derived by `public.board_status(connection_status, last_tested_at, last_successful_test_at, last_fetch_ok_at, last_failed_at)` (migration `20261222030000_board_status.sql`, `board_status_v1`). `company_boards.connection_status` still stores only the latest test result (untested, connected, failed); the fetch times live in `sync_board_settings` (new column `last_fetch_ok_at`, set by the worker on every completed or partial run; `last_failed_at` on every failed attempt). It is derived rather than stored because the sync worker may not write `company_boards` and each write there bumps the board version and adds an audit row. Changing provider, region or identifier now also clears `last_fetch_ok_at` and `last_failed_at`.
+
+Fetching (scheduled, run-now, per-method run, manual Fetch/Import Jobs) takes every enabled board of an active company whose test once passed (`last_successful_test_at is not null`): verified, connected and disconnected boards, so a disconnected board keeps retrying. Not-verified boards are skipped.
+
+Board list: `GET /api/admin/boards?status=not_verified|verified|connected|disconnected`; each board has `status`; summaries count the four statuses.
+
+Method (ATS) status, one per row on the Dashboard and Fetch Methods: No boards; Connected if at least one board fetched in the last 24 hours (one working career page is enough); Disconnected only if boards were fetched in the last 24 hours and every one failed; with no fetch in 24 hours, Connected if any board ever fetched, else Verified if any board passed its test, else Not verified. The row also shows the companies count and the 24h ok · failed · not fetched counts.

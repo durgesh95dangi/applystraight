@@ -32,6 +32,7 @@ Validation, query keys, error codes, frontend callers, tests and literal SQL ref
 | POST | `/api/admin/boards` | List/create ATS boards | [server/ats/service.ts](../server/ats/service.ts) | POST: validated board config plus connection receipt where required → Handler's Response.json result |
 | GET | `/api/admin/boards/{id}` | Inspect/update board config | [server/ats/service.ts](../server/ats/service.ts) | PATCH validated fields/version → Handler's Response.json result |
 | PATCH | `/api/admin/boards/{id}` | Inspect/update board config | [server/ats/service.ts](../server/ats/service.ts) | PATCH validated fields/version → Handler's Response.json result |
+| POST | `/api/admin/ats/html-detect` | HTML page (custom): read one careers page (robots.txt obeyed) and suggest settings or a linked ATS board | [server/ats/service.ts](../server/ats/service.ts) | `{url}` → `{jsonld_postings, jsonld_links, config, suggestion, message}` |
 | POST | `/api/admin/ats/test` | Preview candidate ATS connection | [server/ats/service.ts](../server/ats/service.ts) | Provider/identifier/region candidate input → Handler's Response.json result |
 | POST | `/api/admin/boards/{id}/test` | Board test | [server/ats/service.ts](../server/ats/service.ts) | Current expected_version; extract accepts only that field → Handler's Response.json result |
 | POST | `/api/admin/boards/{id}/extract` | Board extract | [server/ats/service.ts](../server/ats/service.ts) | Current expected_version; extract accepts only that field → Handler's Response.json result |
