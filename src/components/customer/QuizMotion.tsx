@@ -32,7 +32,7 @@ export function Rise({
   return (
     <div
       className={cn(
-        "animate-in fill-mode-both duration-500 ease-out fade-in",
+        "animate-in duration-500 ease-out fill-mode-both fade-in",
         from === "bottom" ? "slide-in-from-bottom-3" : "slide-in-from-right-6",
         className,
       )}

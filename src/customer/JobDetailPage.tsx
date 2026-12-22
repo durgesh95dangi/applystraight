@@ -9,7 +9,6 @@ import {
   ExternalLink,
   Flag,
   Globe,
-  Lock,
   MapPin,
   Share2,
 } from "lucide-react";
@@ -48,7 +47,6 @@ import {
 } from "@/components/customer/Formatting";
 import { JobCard } from "@/components/customer/JobCard";
 import { UnlockApplyButton } from "@/components/customer/PremiumUnlock";
-import { usePremiumLock } from "@/lib/customer/plan";
 import { useOptionalCustomerSession } from "@/lib/customer/session";
 import {
   CustomerPageContainer,
@@ -65,134 +63,10 @@ import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import {
   jobReportReasonLabels,
   jobReportReasons,
-  type CustomerJobDetail,
   type CustomerJobDetailResponse,
   type JobReportReason,
 } from "../shared/customer-completion";
-
-const EMPLOYMENT_SCHEMA_MAP: Record<string, string> = {
-  full_time: "FULL_TIME",
-  part_time: "PART_TIME",
-  contract: "CONTRACTOR",
-  temporary: "TEMPORARY",
-  internship: "INTERN",
-  freelance: "CONTRACTOR",
-  volunteer: "VOLUNTEER",
-};
-
-const SALARY_UNIT_MAP: Record<string, string> = {
-  hourly: "HOUR",
-  daily: "DAY",
-  weekly: "WEEK",
-  monthly: "MONTH",
-  annual: "YEAR",
-};
-
-function buildClientJobPostingJsonLd(
-  job: CustomerJobDetail,
-  origin: string,
-): Record<string, unknown> | null {
-  if (
-    !job.title.trim() ||
-    !job.company_name.trim() ||
-    !job.description_text?.trim() ||
-    !job.source_published_at
-  ) {
-    return null;
-  }
-
-  const physicalPlaces = (job.locations ?? [])
-    .filter((loc) => loc.country_code || loc.country || loc.city)
-    .map((loc) => ({
-      "@type": "Place",
-      address: {
-        "@type": "PostalAddress",
-        ...(loc.city ? { addressLocality: loc.city } : {}),
-        ...(loc.state_or_region ? { addressRegion: loc.state_or_region } : {}),
-        ...(loc.country_code || loc.country
-          ? { addressCountry: loc.country_code ?? loc.country }
-          : {}),
-      },
-    }));
-
-  const isRemote = job.workplace_type === "remote";
-  if (isRemote) {
-    const hasKnownScope =
-      job.remote_eligibility === "worldwide" ||
-      (job.remote_eligibility === "country_restricted" &&
-        job.remote_eligible_countries.length > 0) ||
-      (job.remote_eligibility === "region_restricted" &&
-        job.remote_eligible_regions.length > 0) ||
-      physicalPlaces.length > 0;
-    if (!hasKnownScope) return null;
-  } else if (!physicalPlaces.length) {
-    return null;
-  }
-
-  const out: Record<string, unknown> = {
-    "@context": "https://schema.org/",
-    "@type": "JobPosting",
-    title: job.title,
-    description: job.description_html || job.description_text,
-    datePosted: job.source_published_at,
-    url: `${origin}/jobs/${job.slug}`,
-    identifier: {
-      "@type": "PropertyValue",
-      name: job.company_name,
-      value: job.id,
-    },
-    hiringOrganization: {
-      "@type": "Organization",
-      name: job.company_name,
-      sameAs: job.company_website_url,
-      ...(job.company_logo_url ? { logo: job.company_logo_url } : {}),
-    },
-  };
-  if (isRemote) {
-    out.jobLocationType = "TELECOMMUTE";
-    if (
-      job.remote_eligibility === "country_restricted" &&
-      job.remote_eligible_countries.length > 0
-    ) {
-      out.applicantLocationRequirements = job.remote_eligible_countries.map(
-        (cc) => ({ "@type": "Country", name: cc }),
-      );
-    } else if (
-      job.remote_eligibility === "region_restricted" &&
-      job.remote_eligible_regions.length > 0
-    ) {
-      out.applicantLocationRequirements = job.remote_eligible_regions.map(
-        (name) => ({ "@type": "AdministrativeArea", name }),
-      );
-    }
-  }
-  if (physicalPlaces.length) {
-    out.jobLocation =
-      physicalPlaces.length === 1 ? physicalPlaces[0] : physicalPlaces;
-  }
-  const emp = EMPLOYMENT_SCHEMA_MAP[job.employment_type];
-  if (emp) out.employmentType = emp;
-  const sal = job.salary_ranges?.[0];
-  const unit = sal?.period ? SALARY_UNIT_MAP[sal.period] : undefined;
-  if (sal && sal.currency && unit && (sal.min != null || sal.max != null)) {
-    const val: Record<string, unknown> = {
-      "@type": "QuantitativeValue",
-      unitText: unit,
-    };
-    if (sal.min != null && sal.max != null && sal.min !== sal.max) {
-      val.minValue = sal.min;
-      val.maxValue = sal.max;
-    } else {
-      val.value = sal.min ?? sal.max;
-    }
-    out.baseSalary = {
-      "@type": "MonetaryAmount",
-      currency: sal.currency,
-      value: val,
-    };
-  }
-  return out;
-}
+import { jobPageDescription, jobPageTitle } from "../shared/seo-text";
 
 export function JobDetailPage() {
   const { slug = "" } = useParams();
@@ -208,9 +82,6 @@ export function JobDetailContent({
 }) {
   const embedded = !!onBack;
   const navigate = useNavigate();
-  // Free customers while Premium checkout is on: "Unlock to apply" instead
-  // of the company's apply link (lib/customer/plan.ts).
-  const lock = usePremiumLock();
   const guest = useOptionalCustomerSession()?.status !== "authenticated";
 
   const [detail, setDetail] = useState<CustomerJobDetailResponse | null>(null);
@@ -277,38 +148,26 @@ export function JobDetailContent({
 
   const activeJob = detail?.availability === "available" ? detail.job : null;
   const closedJob = detail?.availability === "closed" ? detail.job : null;
-  // The server leaves out the company and apply link for guests and Free
-  // accounts after the trial (company_name is empty then).
-  const applyLocked =
-    lock !== "open" || (activeJob !== null && !activeJob.company_name);
-  // Guests sign up (14 days free) instead of going to checkout.
+  // Under 2 days old and the viewer isn't Premium: the server leaves the
+  // apply link out (server/customer/premium-access.ts).
+  const applyLocked = activeJob?.apply_locked === true;
+  // Guests sign up first; /welcome then offers Premium.
   const unlockHref = guest
     ? `/signup?next=${encodeURIComponent(`/jobs/${slug}`)}`
-    : "/pricing";
-  const origin =
-    typeof window !== "undefined"
-      ? window.location.origin
-      : "https://applystraight.com";
+    : undefined;
 
   useCustomerDocumentMeta({
     enabled: !embedded,
     title: activeJob
-      ? applyLocked
-        ? activeJob.title
-        : `${activeJob.title} at ${activeJob.company_name}`
+      ? jobPageTitle(activeJob.title, activeJob.company_name)
       : closedJob
-        ? "Job no longer available"
+        ? jobPageTitle(closedJob.title, closedJob.company_name)
         : notFound
           ? "Job not found"
           : "Job Details",
     description: activeJob
-      ? (
-          activeJob.description_text?.slice(0, 155) ||
-          `${activeJob.title} at ${activeJob.company_name}. Apply directly on the official company career page.`
-        )
-          .replace(/\s+/g, " ")
-          .trim()
-      : "ApplyStraight verified job details.",
+      ? jobPageDescription(activeJob)
+      : "A job from a company careers page, on ApplyStraight.",
     canonicalPath: activeJob
       ? `/jobs/${activeJob.slug}`
       : closedJob
@@ -316,7 +175,6 @@ export function JobDetailContent({
         : undefined,
     noindex: !activeJob,
     ogType: activeJob ? "article" : "website",
-    jsonLd: activeJob ? buildClientJobPostingJsonLd(activeJob, origin) : null,
   });
 
   function handleBack() {
@@ -423,7 +281,9 @@ export function JobDetailContent({
                 <Link to="/explore">Explore open jobs</Link>
               </Button>
               <Button asChild variant="outline" className="min-h-11">
-                <Link to="/companies">Browse companies</Link>
+                <Link to="/jobs" reloadDocument>
+                  Browse jobs by role
+                </Link>
               </Button>
             </div>
           }
@@ -473,28 +333,16 @@ export function JobDetailContent({
             </div>
 
             {closed.company_name && (
-              <Link
-                to={`/companies/${closed.company_slug}`}
-                className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50"
-              >
+              <div className="flex items-center gap-3">
                 <Avatar
                   name={closed.company_name}
                   src={closed.company_logo_url}
                   size="default"
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-foreground">
-                    {closed.company_name}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    View company profile
-                  </p>
-                </div>
-                <ChevronRight
-                  className="size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </Link>
+                <p className="min-w-0 truncate font-semibold text-foreground">
+                  {closed.company_name}
+                </p>
+              </div>
             )}
 
             <div className="space-y-2">
@@ -522,47 +370,22 @@ export function JobDetailContent({
             </div>
 
             <Alert>
-              <AlertTitle>This position is closed</AlertTitle>
+              <AlertTitle>This job has closed</AlertTitle>
               <AlertDescription>
-                This role is no longer accepting applications through
-                ApplyStraight.{" "}
-                {closed.company_name ? (
-                  <>
-                    Explore other verified openings at{" "}
-                    <Link
-                      to={`/companies/${closed.company_slug}`}
-                      className="font-medium text-primary underline"
-                    >
-                      {closed.company_name}
-                    </Link>{" "}
-                    or browse open opportunities below.
-                  </>
-                ) : (
-                  "Browse open opportunities below."
-                )}
+                {closed.company_name || "The company"} took it off its careers
+                page.
+                {detail.alternative_jobs.length > 0 &&
+                  " Similar open jobs are below."}
               </AlertDescription>
             </Alert>
-
-            <div className="flex flex-wrap gap-3">
-              <Button type="button" disabled className="min-h-11">
-                Applications closed
-              </Button>
-              {closed.company_name && (
-                <Button asChild variant="outline" className="min-h-11">
-                  <Link to={`/companies/${closed.company_slug}`}>
-                    View company jobs
-                  </Link>
-                </Button>
-              )}
-            </div>
           </CardContent>
         </Card>
 
         {detail.alternative_jobs.length > 0 && (
           <section aria-label="Alternative open jobs" className="space-y-4">
             <SectionHeader
-              title="Open alternative roles"
-              description="Active opportunities currently available on company career pages."
+              title="Similar open jobs"
+              description="From company careers pages, newest first."
             />
             <div className="space-y-4">
               {detail.alternative_jobs.map((alt) => (
@@ -579,15 +402,12 @@ export function JobDetailContent({
 
   const job = detail.job;
   const applyHref = safeExternalUrl(job.apply_url);
-  // Locked: no links to the company's site either (they lead to the job).
-  const companyWebsite = applyLocked
-    ? null
-    : safeExternalUrl(job.company_website_url);
-  const companyCareers = applyLocked
-    ? null
-    : safeExternalUrl(job.company_careers_url);
+  const companyWebsite = safeExternalUrl(job.company_website_url);
+  // Left out by the server while the apply link is locked.
+  const companyCareers = safeExternalUrl(job.company_careers_url);
   const locationHeadline = formatJobLocationHeadline(job);
   const employmentLabel = formatEnumLabel(job.employment_type);
+  const levelLabel = formatEnumLabel(job.seniority_level);
   const contractLabel = formatEnumLabel(job.contract_type);
   const hoursLabel = formatEnumLabel(job.working_hours_type);
   const workplaceLabel =
@@ -682,30 +502,17 @@ export function JobDetailContent({
           {/* Job Header Card */}
           <Card>
             <CardContent className="space-y-5 p-5 sm:p-6">
-              {applyLocked ? (
-                <Link
-                  to={unlockHref}
-                  className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted">
-                    <Lock
-                      className="size-4 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-foreground">
-                      Company hidden
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Premium shows the company and the apply link.
-                    </p>
-                  </div>
-                  <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
+              {guest ? (
+                <div className="flex items-center gap-3">
+                  <Avatar
+                    name={job.company_name}
+                    src={job.company_logo_url}
+                    size="default"
                   />
-                </Link>
+                  <p className="min-w-0 truncate font-semibold text-foreground">
+                    {job.company_name}
+                  </p>
+                </div>
               ) : (
                 <Link
                   to={`/companies/${job.company_slug}`}
@@ -766,6 +573,7 @@ export function JobDetailContent({
                   {job.normalized_role_name && (
                     <Badge variant="outline">{job.normalized_role_name}</Badge>
                   )}
+                  {levelLabel && <Badge variant="outline">{levelLabel}</Badge>}
                   {job.departments.map((dept) => (
                     <Badge key={dept} variant="outline">
                       {dept}
@@ -785,6 +593,16 @@ export function JobDetailContent({
                   </span>
                   {checkedText && <span>{checkedText}</span>}
                 </div>
+                {detail.role_page && (
+                  <p className="text-sm">
+                    <a
+                      href={detail.role_page.path}
+                      className="font-medium text-primary underline underline-offset-2"
+                    >
+                      {detail.role_page.label}: {detail.role_page.count} listed
+                    </a>
+                  </p>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -854,13 +672,12 @@ export function JobDetailContent({
           <Card className={cn("hidden", !embedded && "lg:block")}>
             <CardContent className="space-y-4 p-5">
               {applyLocked ? (
-                <div className="flex items-center gap-2">
-                  {shareButton}
-                  <div className="min-w-0 flex-1">
-                    <UnlockApplyButton
-                      signupHref={guest ? unlockHref : undefined}
-                    />
-                  </div>
+                <div className="space-y-4">
+                  <UnlockApplyButton
+                    signupHref={unlockHref}
+                    foundAt={job.discovered_at}
+                  />
+                  <div className="flex justify-center">{shareButton}</div>
                 </div>
               ) : applyHref ? (
                 <div className="space-y-2 text-center">
@@ -974,7 +791,7 @@ export function JobDetailContent({
             </CardContent>
           </Card>
 
-          {!applyLocked && (
+          {
             <Card>
               <CardHeader divided className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -1006,17 +823,19 @@ export function JobDetailContent({
                 </div>
 
                 <div className="flex flex-col gap-2 pt-1">
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="min-h-11 w-full justify-between"
-                  >
-                    <Link to={`/companies/${job.company_slug}`}>
-                      <span>View company profile</span>
-                      <ChevronRight className="size-4" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                  {detail.company_open_job_count > 1 && (
+                  {!guest && (
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="min-h-11 w-full justify-between"
+                    >
+                      <Link to={`/companies/${job.company_slug}`}>
+                        <span>View company profile</span>
+                        <ChevronRight className="size-4" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  )}
+                  {!guest && detail.company_open_job_count > 1 && (
                     <Button
                       asChild
                       variant="ghost"
@@ -1058,25 +877,32 @@ export function JobDetailContent({
                 </div>
               </CardContent>
             </Card>
-          )}
+          }
         </aside>
       </div>
 
       {/* More jobs from the same company */}
-      {!applyLocked && detail.more_company_jobs.length > 0 && (
+      {detail.more_company_jobs.length > 0 && (
         <section
           aria-label={`More jobs from ${job.company_name}`}
           className="space-y-4 border-t border-border pt-6"
         >
           <SectionHeader
             title={`More jobs at ${job.company_name}`}
-            description="Additional eligible roles collected directly from this employer's career board."
+            description="Also on its careers page right now."
             action={
-              <Button asChild variant="outline" size="sm" className="min-h-10">
-                <Link to={`/companies/${job.company_slug}`}>
-                  View all company jobs
-                </Link>
-              </Button>
+              guest ? undefined : (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="min-h-10"
+                >
+                  <Link to={`/companies/${job.company_slug}`}>
+                    View all company jobs
+                  </Link>
+                </Button>
+              )
             }
           />
           <div className="space-y-4">
@@ -1099,7 +925,7 @@ export function JobDetailContent({
         >
           <SectionHeader
             title="Related jobs"
-            description="Similar roles matched by role category, workplace compatibility, and location."
+            description="Similar roles at other companies."
           />
           <div className="space-y-4">
             {detail.related_jobs.map((rel) => (
@@ -1120,12 +946,13 @@ export function JobDetailContent({
       >
         {/* Share on the left edge, Apply on the right edge, space between. */}
         {applyLocked ? (
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-start justify-between gap-3">
             {shareButton}
             <div className="min-w-0">
               <UnlockApplyButton
-                className="rounded-xl"
-                signupHref={guest ? unlockHref : undefined}
+                className="rounded-xl px-3 text-sm"
+                signupHref={unlockHref}
+                foundAt={job.discovered_at}
               />
             </div>
           </div>

@@ -274,16 +274,13 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
          where is_enabled and lower(name) ilike $1`,
         [prepared.phraseLike],
       ),
-      // Locked viewers: a company's name must not find its jobs.
-      filters.hideCompanies
-        ? Promise.resolve({ rows: [] as { id: string; is_exact: boolean }[] })
-        : pool.query(
-            `select id, lower(name) = $1 as is_exact
-             from public.companies
-             where status = 'active' and lower(name) ilike $2
-             limit 100`,
-            [prepared.expandedPhrase, prepared.phraseLike],
-          ),
+      pool.query(
+        `select id, lower(name) = $1 as is_exact
+         from public.companies
+         where status = 'active' and lower(name) ilike $2
+         limit 100`,
+        [prepared.expandedPhrase, prepared.phraseLike],
+      ),
     ]);
     matchedRoleIds = roleMatchRes.rows.map((r) => String(r.id));
     exactRoleIds = roleMatchRes.rows
@@ -633,14 +630,10 @@ export async function searchPublicJobs(
       ? `(${tokenTitleConds.join(" and ")})`
       : "false";
 
-    const compExactCond = filters.hideCompanies
-      ? "false"
-      : exactCompIds.length
-        ? `j.company_id = any(${push(exactCompIds)}::uuid[])`
-        : `lower(c.name) = ${pExp}`;
-    const compLikeCond = filters.hideCompanies
-      ? "false"
-      : `lower(c.name) ilike ${pLike}`;
+    const compExactCond = exactCompIds.length
+      ? `j.company_id = any(${push(exactCompIds)}::uuid[])`
+      : `lower(c.name) = ${pExp}`;
+    const compLikeCond = `lower(c.name) ilike ${pLike}`;
 
     const roleExactBranch = exactRoleIds.length
       ? `or exists (

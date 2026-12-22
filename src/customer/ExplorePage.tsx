@@ -539,11 +539,12 @@ export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   useCustomerDocumentMeta({
-    title: "Explore Jobs",
+    title: "Explore jobs",
     description:
       "Search and filter publicly available jobs collected directly from official company career pages.",
     canonicalPath: "/explore",
-    robots: searchParams.size > 0 ? "noindex, follow" : "index, follow",
+    // Role pages (/jobs/...) are the ones for search engines.
+    robots: "noindex, follow",
   });
   const parsedState = useMemo(() => {
     try {

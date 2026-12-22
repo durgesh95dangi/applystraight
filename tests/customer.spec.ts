@@ -69,7 +69,10 @@ test.describe("Customer Step 13 Foundation", () => {
 
     const sitemap = await request.get("/sitemap.xml");
     expect(sitemap.status()).toBe(200);
-    expect(await sitemap.text()).toContain("<urlset");
+    expect(await sitemap.text()).toContain("<sitemapindex");
+    expect(await robots.text()).toContain(
+      "Sitemap: https://applystraight.com/sitemap.xml",
+    );
 
     const unauthApi = await request.get("/api/customer/profile");
     expect(unauthApi.status()).toBe(401);

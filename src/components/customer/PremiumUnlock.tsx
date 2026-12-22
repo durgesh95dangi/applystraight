@@ -5,9 +5,8 @@ import { Button } from "@/components/ui/button";
 import { startPremiumCheckout } from "@/components/customer/PlanCard";
 import { usePlan } from "@/lib/customer/plan";
 import { cn } from "@/lib/utils";
-
-/** Same price as the pricing page (LegalPages PREMIUM_PRICE). */
-const PRICE = "$9";
+import { applyOpensIn, EARLY_APPLY_DAYS } from "@/shared/apply-access";
+import { PREMIUM_PRICE_TEXT } from "@/shared/premium-plans";
 
 /** Free days a first checkout starts with (server/billing/dodo.ts). */
 function useTrialOffer() {
@@ -32,9 +31,9 @@ function useCheckout(from: "unlock_bar" | "job_detail") {
 }
 
 /**
- * Bottom bar on job lists for a Free customer while checkout is on: company
- * names and apply links are for Premium. In the last days of the free trial
- * (`trialDaysLeft` 1 to 3) it says when the trial ends instead.
+ * Bottom bar on job lists for a Free customer while checkout is on: the apply
+ * link of a job under 2 days old is for Premium. In the last days of an older
+ * account's free trial (`trialDaysLeft` 1 to 3) it says when the trial ends.
  */
 export function PremiumUnlockBar({
   trialDaysLeft = 0,
@@ -46,7 +45,7 @@ export function PremiumUnlockBar({
   return (
     <div
       role="region"
-      aria-label="Unlock Premium"
+      aria-label="Get Premium"
       className="fixed inset-x-0 bottom-0 z-dropdown border-t border-border bg-card px-4 py-3 shadow-lg"
     >
       <div className="mx-auto flex max-w-feed flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -57,16 +56,16 @@ export function PremiumUnlockBar({
               Your free trial ends in {trialDaysLeft}{" "}
               {trialDaysLeft === 1 ? "day" : "days"}.{" "}
               <span className="text-muted-foreground">
-                Keep every company and apply link for {PRICE}/month.
+                Keep the apply link on new jobs: {PREMIUM_PRICE_TEXT}.
               </span>
             </span>
           ) : (
             <span>
-              Company names and apply links are hidden.{" "}
+              Jobs open to everyone {EARLY_APPLY_DAYS} days after we find them.{" "}
               <span className="text-muted-foreground">
                 {trialOffer > 0
-                  ? `Try every job free for ${trialOffer} days, then ${PRICE}/month.`
-                  : `Unlock every job for ${PRICE}/month.`}
+                  ? `Premium gets the apply link right away. Free for ${trialOffer} days, then ${PREMIUM_PRICE_TEXT}.`
+                  : `Premium gets the apply link right away, for ${PREMIUM_PRICE_TEXT}.`}
               </span>
             </span>
           )}
@@ -77,11 +76,9 @@ export function PremiumUnlockBar({
           loading={busy}
           onClick={() => void go()}
         >
-          {trialDaysLeft > 0
-            ? "Get Premium"
-            : trialOffer > 0
-              ? `Start ${trialOffer}-day free trial`
-              : `Unlock for ${PRICE}/month`}
+          {trialDaysLeft === 0 && trialOffer > 0
+            ? `Start ${trialOffer}-day free trial`
+            : "Get Premium"}
         </Button>
       </div>
       {error && (
@@ -94,18 +91,22 @@ export function PremiumUnlockBar({
 }
 
 /**
- * Takes the place of "Apply directly" on a job page for a Free customer, or
- * for a guest (`signupHref`: sign up, then start the free trial).
+ * Takes the place of "Apply directly" on a job under 2 days old for a Free
+ * customer, or for a guest (`signupHref`). It says when anyone can apply.
  */
 export function UnlockApplyButton({
   className,
   signupHref,
+  foundAt,
 }: {
   className?: string;
   signupHref?: string;
+  /** When we first found the job (`discovered_at`). */
+  foundAt: string;
 }) {
   const { busy, error, go } = useCheckout("job_detail");
   const trialOffer = useTrialOffer();
+  const opens = `Free for everyone ${applyOpensIn(foundAt)}.`;
   if (signupHref)
     return (
       <div className="space-y-1 text-center">
@@ -116,11 +117,11 @@ export function UnlockApplyButton({
         >
           <Link to={signupHref}>
             <Lock className="size-4" aria-hidden="true" />
-            Sign up free to apply
+            Apply with Premium
           </Link>
         </Button>
         <p className="text-xs text-muted-foreground">
-          See the company and apply link. First 7 days free.
+          {opens} Premium is {PREMIUM_PRICE_TEXT}.
         </p>
       </div>
     );
@@ -135,13 +136,14 @@ export function UnlockApplyButton({
       >
         <Lock className="size-4" aria-hidden="true" />
         {trialOffer > 0
-          ? `Unlock to apply · ${trialOffer} days free`
-          : `Unlock to apply · ${PRICE}/month`}
+          ? `Apply now · ${trialOffer} days free`
+          : "Apply with Premium"}
       </Button>
       <p className="text-xs text-muted-foreground">
+        {opens}{" "}
         {trialOffer > 0
-          ? `Premium shows the company and the apply link for every job. Free for ${trialOffer} days, then ${PRICE}/month. Cancel anytime.`
-          : "Premium shows the company and the apply link for every job."}
+          ? `Premium is free for ${trialOffer} days, then ${PREMIUM_PRICE_TEXT}. Cancel anytime.`
+          : `Premium is ${PREMIUM_PRICE_TEXT}. Cancel anytime.`}
       </p>
       {error && (
         <p role="alert" className="text-xs text-destructive">

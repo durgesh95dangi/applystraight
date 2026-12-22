@@ -23,7 +23,9 @@ import {
   cleanOnboardingEvent,
 } from "../src/shared/onboarding-events.ts";
 import { invalidatePublicDiscoveryCache } from "./customer/cache.ts";
-import { withPremiumMasking } from "./customer/premium-access.ts";
+import { jobFirstSeen } from "./customer/job-detail.ts";
+import { renderHomepage } from "./customer/seo-pages.ts";
+import { withEarlyApplyLock } from "./customer/premium-access.ts";
 import {
   isPublicSeoPath,
   renderDynamicSitemapResponse,
@@ -61,6 +63,8 @@ export type ApiOptions = {
   google?: { clientId: string; clientSecret: string } | null;
   /** Dodo Payments; off when config is null (see server/billing/dodo.ts). */
   billing?: BillingOptions;
+  /** The homepage file; its live job counts are filled in here. */
+  serveHomepage?: (request: Request) => Promise<Response>;
 };
 export type SendMail = (message: AuthMail) => Promise<void>;
 
@@ -551,33 +555,37 @@ export function createApi(
         }),
       ),
   );
-  // Company and apply link only for Premium, the free trial, admins, or
-  // while payments are off (customer/premium-access.ts).
-  const premiumMasking = {
+  // The apply link of a job under 2 days old is for Premium, the free trial
+  // and admins, or for everyone while payments are off
+  // (customer/premium-access.ts). Company names are public.
+  const earlyApplyLock = {
     resolveUser: (request: Request) =>
       authorization.requireAuth(request.headers).catch(() => null),
     hasFullAccess: billing.hasFullAccess,
+    firstSeen: (idOrSlug: string) => jobFirstSeen(pool, idOrSlug),
   };
-  const customerApi = withPremiumMasking(
+  const customerApi = withEarlyApplyLock(
     createCustomerService(pool, async (request) => {
       const user = await authorization.requireAuth(request.headers);
       await checkOrigin(request);
       return user;
     }),
-    premiumMasking,
+    earlyApplyLock,
   );
-  const publicJobsApi = withPremiumMasking(
+  const publicJobsApi = withEarlyApplyLock(
     createPublicJobsService(pool, {
       resolveOptionalUser: (request) =>
         authorization.requireAuth(request.headers).catch(() => null),
       checkOrigin,
       analyticsSalt: secret,
     }),
-    premiumMasking,
+    earlyApplyLock,
   );
   async function route(request: Request) {
     const path = requestPath(request);
     let result: Response;
+    if (path === "/" && options.serveHomepage)
+      return renderHomepage(pool, await options.serveHomepage(request));
     if (
       (request.method === "GET" || request.method === "HEAD") &&
       isPublicSeoPath(path)
@@ -692,7 +700,11 @@ export function createApi(
     }
     if (path === "/api/billing/status" && request.method === "GET") {
       // Tells the pricing page whether checkout is open, and in which mode.
-      return Response.json({ enabled: billing.enabled, mode: billing.mode });
+      return Response.json({
+        enabled: billing.enabled,
+        mode: billing.mode,
+        plans: billing.plans,
+      });
     }
     if (
       path === "/api/customer/billing" ||

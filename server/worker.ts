@@ -46,11 +46,12 @@ export default {
     // "/home/" (not /home/index.html) avoids the assets trailing-slash redirect.
     const gate = homeGate(request);
     if (gate === "explore") return exploreRedirect();
-    if (gate === "home")
-      return env.ASSETS.fetch(
-        new Request(new URL("/home/", request.url), request),
-      );
+    const homepage = () =>
+      env.ASSETS.fetch(new Request(new URL("/home/", request.url), request));
+    // Without a database the homepage still opens, without its live counts.
+    if (gate === "home" && !env.DATABASE_URL) return homepage();
     if (
+      gate !== "home" &&
       !isAdminPath(path) &&
       path !== "/api" &&
       !path.startsWith("/api/") &&
@@ -86,6 +87,8 @@ export default {
           env.ASSETS.fetch(
             new Request(new URL("/index.html", document.url), document),
           ),
+        undefined,
+        { serveHomepage: homepage },
       );
       return await handle(request);
     } finally {

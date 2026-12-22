@@ -1,0 +1,75 @@
+/* Public pages rendered by server/customer/seo-pages.ts: job lists, company
+   pages, comparisons and guides. Uses the tokens and header/footer from
+   styles.css, which must load first. */
+.pg{padding-top:32px;padding-bottom:96px}
+.pg p{font-size:16px}
+.pg-crumbs ol{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:14px;color:var(--muted)}
+.pg-crumbs li:not(:last-child)::after{content:"/";margin-left:8px;color:var(--line-2)}
+.pg-crumbs a:hover{color:var(--blue)}
+.pg-head{max-width:760px;padding:40px 0 8px}
+.pg-head h1{font-size:clamp(36px,5vw,56px);line-height:1.06;letter-spacing:-.035em;text-wrap:balance}
+.pg-head h1 .serif{font-size:1.06em}
+.pg-head p{margin:18px 0 26px;font-size:18px;max-width:62ch}
+.pg-sec{margin-top:56px}
+.pg-sec h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin-bottom:20px}
+.pg-note{margin:-8px 0 20px;color:var(--muted);max-width:70ch}
+.pg-note a,.pg-text a,.pg-src a{color:var(--blue);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+
+/* Job list */
+.pg-jobs{display:grid;gap:10px}
+.pg-job{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;transition:border-color .2s}
+.pg-job:hover{border-color:var(--blue)}
+.pg-job h3{font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+.pg-job h3 a:hover{color:var(--blue)}
+.pg-job p{font-size:15px}
+.pg-job time{font-size:14px;color:var(--muted);white-space:nowrap}
+.pg-more{margin-top:20px}
+
+/* Short facts and link lists */
+.pg-facts{display:flex;flex-wrap:wrap;gap:12px 40px;margin-top:32px;padding:20px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pg-facts dt{font-size:14px;color:var(--muted)}
+.pg-facts dd{margin:2px 0 0;font-size:20px;font-weight:600;color:var(--ink);letter-spacing:-.02em}
+.pg-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 24px}
+.pg-links a{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:16px;font-weight:500;color:var(--ink)}
+.pg-links a:hover{color:var(--blue)}
+.pg-links span{color:var(--muted);font-weight:400}
+
+/* Articles and comparisons */
+.pg-answer{max-width:760px;margin-top:32px;background:#fff;border:2px solid var(--blue);border-radius:var(--r-lg);padding:24px 28px}
+.pg-answer h2{font-size:20px;margin-bottom:8px}
+.pg-answer p{font-size:17px;color:var(--ink)}
+.pg-text{max-width:720px}
+.pg-text p+p,.pg-text ul+p,.pg-text p+ul{margin-top:14px}
+.pg-text p{font-size:17px}
+.pg-text ul{list-style:disc;padding-left:22px;display:grid;gap:8px;font-size:17px}
+.pg-table{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg)}
+.pg-table table{width:100%;min-width:620px;border-collapse:collapse;font-size:16px}
+.pg-table th,.pg-table td{text-align:left;vertical-align:top;padding:16px 20px;border-bottom:1px solid var(--line)}
+.pg-table tr:last-child>*{border-bottom:0}
+.pg-table thead th{font-size:15px;color:var(--ink)}
+.pg-table tbody th{width:24%;font-weight:600;color:var(--ink)}
+.pg-src{margin-top:40px;max-width:720px;font-size:14px;color:var(--muted)}
+.pg-src p{font-size:14px}
+.pg-src ul{margin:8px 0;display:grid;gap:4px}
+
+.pg-table a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.pg-quote{max-width:760px;margin:32px 0 0;padding:4px 0 4px 22px;border-left:3px solid var(--blue);font-size:20px;line-height:1.5;color:var(--ink)}
+.pg-job .pg-full{grid-column:1/-1}
+.pg-more a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.pg-updated{margin-top:48px;font-size:14px!important;color:var(--muted)}
+
+/* Questions */
+.pg-faq{display:grid;gap:28px;max-width:760px}
+.pg-faq h3{font-size:18px;margin-bottom:6px}
+.pg-faq p{font-size:17px}
+
+@media (max-width:640px){
+  .pg{padding-top:20px;padding-bottom:64px}
+  .pg-head{padding-top:28px}
+  .pg-head p{font-size:17px}
+  .pg-head .btn{width:100%}
+  .pg-sec{margin-top:44px}
+  .pg-job{grid-template-columns:minmax(0,1fr);padding:16px}
+  .pg-answer{padding:20px}
+  .pg-facts{gap:14px 28px}
+}

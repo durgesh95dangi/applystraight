@@ -1,5 +1,18 @@
 # Evidence-based changelog
 
+## 22 December 2026 · Public role pages, answer pages, 2-day apply rule, one $19 plan
+
+- New server-rendered pages (`server/customer/seo-pages.ts`, `seo-catalogue.ts`, `seo-content.ts`, `seo-html.ts`): `/jobs`, role, place and level pages, `/about`, `/how-it-works`, `/blog` and the India post, 3 guides, 2 comparisons, `/llms.txt`. Details: [Public pages](SEO-PUBLIC-PAGES.md).
+- Job pages: canonical and sitemap URL are now the same slug; title, description, breadcrumbs and page text are in the HTML; JobPosting only from day 2, with `validThrough` and `directApply: false`. Closed jobs answer 200 with similar jobs for 30 days (not indexed), then 410.
+- Company pages and `/explore` are `noindex`; no company URLs in the sitemap (Durga: role pages only).
+- Sitemap index with static, roles and jobs files. The stale `public/sitemap.xml` is gone. `robots.txt` names the AI crawlers and no longer blocks the homepage's own CSS and JS.
+- Homepage: Browse by role, live count in the HTML, FAQ data that equals the visible answers, tech and design wording. New `og.png` and `logo.png` (`scripts/make-share-images.mjs`).
+- Company names are public; the apply link is Premium for a job's first 2 days (`src/shared/apply-access.ts`). One plan, $19 a month; `PlanPicker`, the week and 3-month plans and the discount codes are removed.
+- Fixed while testing: the apply link of an early job was still readable in `description_excerpt`.
+- Public copy rewritten in Durga's voice ("I", short plain lines, no dashes). The homepage's sample job cards are now filled with real open jobs (`fillSampleJobs` in `seo-pages.ts`), with neutral text when the database can't be read. "Early alerts" and "advanced matching" removed from the homepage, pricing and terms because no code does either.
+- Tests: `billing`, `seo-pages` (new) and `customer` pass on desktop and phone sizes. These fail the same way on commit 15337ef: `customer-discovery` (4), `customer-completion` admin lifecycle, `auth-design`, `companies:81`, `onboarding:796` on phone, `verify-step15-completion`, and the later parts of `verify-production-runtime` and `test-worker` (their new public page checks pass). `customer-completion:170` now stops at a sign-in step that expects the old onboarding. `companies:717` failed on `.ins-nav` in the admin insights work, 15 px too wide at 320 px; the period label now shrinks and the test passes.
+- Not committed or deployed.
+
 ## 22 December 2026 · HTML page (custom) method; run recipes; early stop
 
 - New provider `html_page` ("HTML page (custom)"): careers pages read as plain HTML, JobPosting JSON-LD first, else CSS selectors; paging by page, offset or next link (≤20 pages); IDs from the link, a pattern or an attribute; ISO, relative and day/month dates. Job pages only for unseen, role-matching, non-stale jobs. Public-host check with pinned address, at most 3 same-site redirects, robots.txt obeyed. Admin "HTML page settings" with Detect (`POST /api/admin/ats/html-detect`) and an ATS hint when the page links a supported board. Migration `20261222040000_html_page_method.sql` (`html_page_method_v1`).
@@ -53,6 +66,14 @@
 - API `GET /api/admin/insights`, `/roles/{id}`, `/companies/{id}` now take `view=day|week|month`, `offset` (0 = current) and `basis=found|posted`; responses add `range` and posted-date coverage counts. Sparklines are now India-time weeks. Role details and Company details Hiring trend cards use the same controls.
 - Checks (cloud copy of the tree): eslint, tsc (unused), design tokens, admin UI check and prettier pass for the changed files; `vite build` passes. API tested on Postgres 16 with 4,000 synthetic jobs (hourly sum matched a direct count; bad view/offset rejected). Insights page checked in headless Chromium at desktop and phone width. Full `npm run lint` still fails on other, unrelated customer files (PlanCard, PlanPicker, QuizMotion, MatchesPage, OnboardingFlow, RolePrompt, EmailCodeAuth, tests/onboarding.spec.ts). Not checked against real data or production.
 - Backups in `.claude-backup/2026-12-22-insights/originals/`.
+
+## 21 December 2026 · Three Premium plans with a plan picker
+
+- Plans (Durga, from a reference screenshot): 1 week $6, 1 month $15 the first month then $20 a month (picked first), 3 months $25 the first 3 months then $40 every 3 months. Catalog: `src/shared/premium-plans.ts`. Details and the Dodo setup still to do: [Payments](PAYMENTS-DODO.md).
+- "Choose a plan" rows (`PlanPicker`) on the `/welcome` paywall and `/pricing`: radio, name, "% off" tag, crossed-out full price, the picked row outlined in the primary color; terms line, "Pay $15 →", "Secure checkout by Dodo Payments", "Billing details".
+- Checkout takes `{plan}`; each plan is its own Dodo product (new optional settings `DODO_PAYMENTS_PRODUCT_ID_WEEKLY`, `_QUARTERLY`); the lower first payment is a Dodo discount code per plan (`DODO_PAYMENTS_INTRO_CODE_MONTHLY`, `_QUARTERLY`), sent only with an account's first plan. `/api/billing/status` and `/api/customer/billing` add `plans` and `intro_plans`; the summary adds `subscription.plan`.
+- No free trial at checkout any more (`CHECKOUT_TRIAL_DAYS = 0`); the week plan takes its place. Unlock bar and job page buy the 1-month plan ("Unlock for $15").
+- Pricing, terms and refund pages list the three plans. Tests: `tests/billing.spec.ts` (desktop and phone, 10 passing).
 
 ## 21 December 2026 · Onboarding quiz and matches screen
 

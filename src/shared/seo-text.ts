@@ -1,0 +1,112 @@
+/**
+ * Titles and descriptions for public pages, shared by the server HTML
+ * (server/customer/seo.ts) and the app screens, so both always say the same.
+ */
+import { PREMIUM_PRICE_TEXT } from "./premium-plans.ts";
+
+type JobText = {
+  title: string;
+  company_name: string;
+  workplace_type: string;
+  remote_label: string | null;
+  locations: Array<{
+    city: string | null;
+    state_or_region?: string | null;
+    country: string | null;
+    original_location?: string | null;
+  }>;
+  discovered_at: string;
+};
+
+export const PRICING_DESCRIPTION = `${PREMIUM_PRICE_TEXT}. Apply to new jobs from company careers pages on day one, without the 2-day wait. Looking through jobs is free.`;
+
+/** Role pages linked from the footer of every public page. */
+export const POPULAR_SEARCHES: ReadonlyArray<readonly [string, string]> = [
+  ["/jobs/product-designer", "Product designer jobs"],
+  ["/jobs/product-designer/remote", "Remote product designer jobs"],
+  ["/jobs/product-designer/remote-us", "Product designer jobs, remote US"],
+  [
+    "/jobs/product-designer/remote-india",
+    "Product designer jobs, remote India",
+  ],
+  ["/jobs/product-designer/bengaluru", "Product designer jobs in Bengaluru"],
+  ["/jobs/product-designer/london", "Product designer jobs in London"],
+  ["/jobs/product-designer/new-york", "Product designer jobs in New York"],
+  [
+    "/jobs/senior-product-designer/remote",
+    "Senior product designer jobs, remote",
+  ],
+  ["/jobs/ux-designer", "UX designer jobs"],
+  ["/jobs/ux-designer/remote", "Remote UX designer jobs"],
+  ["/jobs/ui-designer", "UI designer jobs"],
+  ["/jobs/ux-researcher", "UX researcher jobs"],
+  ["/jobs/design-lead", "Design lead jobs"],
+  ["/jobs/software-engineer", "Software engineer jobs"],
+  ["/jobs/frontend-developer", "Frontend developer jobs"],
+  ["/jobs/full-stack-developer", "Full stack developer jobs"],
+  ["/jobs/product-manager", "Product manager jobs"],
+  ["/jobs/data-engineer", "Data engineer jobs"],
+  ["/jobs/data-scientist", "Data scientist jobs"],
+  ["/jobs/ai-engineer", "AI engineer jobs"],
+];
+
+/** "Product Designer (REQ-1234)" -> "Product Designer". */
+export function cleanJobTitle(title: string): string {
+  const code = String.raw`(?:job\s*)?(?:req(?:uisition)?|jr|ref|id|r)?[\s#:_-]*\d[\d_-]{2,}`;
+  const cleaned = title
+    .replace(new RegExp(String.raw`\s*[([]\s*${code}\s*[)\]]`, "gi"), "")
+    .replace(new RegExp(String.raw`\s+[-–|]\s*${code}\s*$`, "i"), "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || title.trim();
+}
+
+/** "today", "1 day ago", "12 days ago". */
+export function daysAgo(date: string | Date, now = Date.now()): string {
+  const days = Math.max(
+    0,
+    Math.floor((now - new Date(date).getTime()) / 86_400_000),
+  );
+  if (days === 0) return "today";
+  return days === 1 ? "1 day ago" : `${days} days ago`;
+}
+
+/** "Remote, United States", "London, United Kingdom", or "". */
+export function jobPlaceText(
+  job: Pick<JobText, "workplace_type" | "remote_label" | "locations">,
+): string {
+  if (job.workplace_type === "remote") {
+    const label = job.remote_label ?? "Remote";
+    return /unknown|restricted$/i.test(label)
+      ? "Remote"
+      : label.replace(" — ", ", ");
+  }
+  const first = job.locations[0];
+  if (!first) return "";
+  return (
+    [first.city, first.country].filter(Boolean).join(", ") ||
+    first.original_location ||
+    ""
+  );
+}
+
+export function cutText(text: string, max = 155): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  return `${clean
+    .slice(0, max - 1)
+    .replace(/\s+\S*$/, "")
+    .replace(/[\s,.;:]+$/, "")}…`;
+}
+
+export function jobPageTitle(title: string, company: string): string {
+  const clean = cleanJobTitle(title);
+  return company ? `${clean} at ${company}` : clean;
+}
+
+export function jobPageDescription(job: JobText): string {
+  const place = jobPlaceText(job);
+  return cutText(
+    `${jobPageTitle(job.title, job.company_name)}${place ? `, ${place}` : ""}. Found ${daysAgo(job.discovered_at)} on ${job.company_name}’s careers page. Apply on their site.`,
+  );
+}

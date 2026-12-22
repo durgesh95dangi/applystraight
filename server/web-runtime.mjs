@@ -32,6 +32,7 @@ const contentTypes = {
   ".woff2": "font/woff2",
   ".json": "application/json",
   ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
 };
 
 export async function startWebRuntime({
@@ -127,6 +128,10 @@ export async function startWebRuntime({
           : null,
       // Dodo Payments; test or live is set by DODO_PAYMENTS_MODE alone.
       billing: { config: billingConfig },
+      serveHomepage: async () =>
+        new Response(await readFile(resolve(dist, "." + HOME_DOCUMENT_PATH)), {
+          headers: { "Content-Type": contentTypes[".html"] },
+        }),
     },
   );
   if (billingConfig)
@@ -184,12 +189,8 @@ export async function startWebRuntime({
     if (gate === "explore") return secureResponse(exploreRedirect());
     if (gate === "home") {
       try {
-        const page = await readFile(resolve(dist, "." + HOME_DOCUMENT_PATH));
-        return secureResponse(
-          new Response(page, {
-            headers: { "Content-Type": contentTypes[".html"] },
-          }),
-        );
+        await stat(resolve(dist, "." + HOME_DOCUMENT_PATH));
+        return api(request);
       } catch (error) {
         if (error.code !== "ENOENT") throw error;
         // Homepage not built: fall through to the app shell.

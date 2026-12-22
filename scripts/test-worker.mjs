@@ -174,6 +174,19 @@ try {
     "/admin/settings",
   ];
   for (const path of modulePaths) assert.equal((await fetch(path)).status, 302);
+  // Public pages through the Worker.
+  assert.equal((await fetch("/")).status, 200);
+  for (const [path, text] of [
+    ["/jobs", "All roles"],
+    ["/jobs/product-designer", "Product designer jobs"],
+    ["/about", "About ApplyStraight"],
+    ["/llms.txt", "# ApplyStraight"],
+    ["/sitemap.xml", "<sitemapindex"],
+  ]) {
+    const response = await fetch(path);
+    assert.equal(response.status, 200, path);
+    assert((await response.text()).includes(text), path);
+  }
   const email = `${randomUUID()}@example.test`,
     pass = randomBytes(24).toString("hex");
   const signup = await fetch("/api/auth/sign-up/email", {
@@ -742,12 +755,12 @@ try {
   });
   assert.equal(workerReportRes.status, 201);
 
-  const workerSitemapRes = await fetch("/sitemap.xml");
+  const workerSitemapRes = await fetch("/sitemaps/jobs-1.xml");
   assert.equal(workerSitemapRes.status, 200);
   const workerSitemapXml = await workerSitemapRes.text();
   assert(workerSitemapXml.includes("<urlset"));
   assert(workerSitemapXml.includes(manualJob.job.id));
-  assert(workerSitemapXml.includes(company.slug));
+  assert(!workerSitemapXml.includes("/companies/"));
 
   const workerSeoDoc = await mf.dispatchFetch(
     `${origin}/jobs/${workerDetail.job.slug}`,

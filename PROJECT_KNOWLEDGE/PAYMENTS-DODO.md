@@ -1,6 +1,19 @@
 # Premium payments (Dodo Payments)
 
-Premium ($9/month) is sold through Dodo Payments' hosted checkout. Code: `server/billing/dodo.ts` (server), `src/components/customer/PlanCard.tsx` and `PremiumAction` in `src/customer/LegalPages.tsx` (screens), migration `20261219010000_billing_subscriptions.sql`.
+Premium is sold through Dodo Payments' hosted checkout as one plan, $19 a month. Code: `server/billing/dodo.ts` (server), `src/shared/premium-plans.ts` (the price, shared by server and screens), `src/components/customer/PlanPrice.tsx` (the price and checkout note on `/welcome` and `/pricing`), `src/components/customer/PlanCard.tsx` and `PremiumAction` in `src/customer/LegalPages.tsx` (screens), migration `20261219010000_billing_subscriptions.sql`.
+
+## The plan (Durga, 22 Dec 2026)
+
+One plan: **$19 a month**, USD, tax included, renews until cancelled. It replaces the week, month and 3-month plans of 21 December, which never went live, and the live $9 plan.
+
+- Product: `DODO_PAYMENTS_PRODUCT_ID`. No discount codes and no other product settings.
+- `POST /api/customer/billing/checkout` takes `{"plan": "monthly"}` or no plan; anything else is 400 `UNKNOWN_PLAN`.
+- `subscription.plan` is `monthly` only when the stored product is the current one, else null. A person on an earlier product keeps Premium and sees no price, because theirs differs.
+- Card e-mandate ceiling (`INR_MANDATE_CEILING_PAISE`): ₹3,000.
+- No free trial at checkout (`CHECKOUT_TRIAL_DAYS = 0`; 7 brings it back).
+- What Premium gives: the apply link in a job's first 2 days. See [Customer application](14-CUSTOMER-APPLICATION.md).
+
+**To do in Dodo before deploy** (not done from here): the amount charged is the Dodo product's price, not the one in this code. The live product `pdt_0NuYrilDC8UnwRFVqE29I` is still $9. Durga (22 December 2026): change that existing product to $19, don't create a new one, so `DODO_PAYMENTS_PRODUCT_ID` stays the same. Change it at the same time as the deploy so the site and checkout show one price. Before changing it, check for people already subscribed at $9: subscriptions are matched by product id, so the app would show them the $19 plan.
 
 ## Settings (all four, or none)
 
@@ -28,7 +41,7 @@ Dodo reviews every domain against its live site before it can take payments ([Ac
 | Dodo asks for | Where it is |
 | --- | --- |
 | What you sell | `/terms` "The service", `/pricing`, landing page |
-| Pricing with billing interval | `/pricing`: $9 USD per month, billed monthly, 7-day free trial started at checkout (card or UPI added) |
+| Pricing with billing interval | `/pricing`: $19 USD per month, tax included, billed monthly, no free trial |
 | Terms of Service | `/terms` |
 | Privacy Policy | `/privacy` (incl. cookies and data retention) |
 | Refund and Cancellation Policy | `/refund-policy`: cancel steps (Profile → Your plan → Manage billing → Dodo portal) and refunds |
@@ -40,7 +53,7 @@ hello@applystraight.com must be a monitored inbox before review.
 
 ## One price, India and the US (Durga, 21 Dec 2026)
 
-- One plan: **$9 a month**, monthly autopay only, no annual plan. The same product serves every country.
+- ~~One plan: $9 a month~~ (replaced by the three plans above, 21 Dec 2026). Each plan's product serves every country.
 - Indian buyers pay in **INR with UPI Autopay** (or an Indian card on an RBI e-mandate) through Dodo **Adaptive Currency**: Dodo shows the price in the buyer's currency from the billing country chosen on the checkout page. UPI appears only when the billing country is India and the currency is INR, and for a merchant outside India only when Adaptive Currency is on ([India payment methods](https://docs.dodopayments.com/features/payment-methods/india)).
 - We don't need to know where the buyer is. If the request carries Cloudflare's `cf-ipcountry`, checkout opens with that country filled in (`billing_address.country`), and the buyer can change it. Without it, the buyer picks their country on the checkout page.
 - Checkout sends `allowed_payment_method_types` = credit, debit, upi_intent, apple_pay, google_pay (Dodo shows each only where it works) and `mandate_min_amount_inr_paise` = 200000 (a ₹2,000 ceiling for Indian card e-mandates instead of Dodo's ₹15,000 default; UPI Autopay ignores it). Indian renewals are charged 48 hours after the bank's pre-debit notice (RBI rule).
@@ -60,7 +73,7 @@ Test-mode subscriptions are stored with `mode='test'` and never count as Premium
 - `GET /api/billing/status` (public): `{enabled, mode}` for the pricing page.
 - `GET /api/customer/billing`: plan (`free`/`premium`), status, renewal date, `can_manage`, plus `trial_days` (7), `trial_available` (no plan yet in this mode, so checkout starts the trial), `subscription.trialing` (inside the 7 free days) and `trial_ends_at` (old no-card trial only: accounts created before 21 Dec 2026 13:00 UTC, sign-up + 14 days; otherwise null).
 - **What Premium unlocks on the server:** company and apply link in every job API response (`server/customer/premium-access.ts`; see [Customer application](14-CUSTOMER-APPLICATION.md)).
-- **Free trial (Durga, 21 Dec 2026, replaces the one below):** "7 days free trial no other option". The first checkout of an account (no `customer_subscriptions` row in this mode) sends `subscription_data: { trial_period_days: 7 }`; the card or UPI mandate is taken at checkout, nothing is due that day, and $9 is charged when the 7 days end unless cancelled. Later checkouts have no trial. New accounts without a plan see nothing unlocked.
+- **Free trial at checkout (Durga, 21 Dec 2026 morning; off since the plan picker the same evening, `CHECKOUT_TRIAL_DAYS = 0`):** "7 days free trial no other option". The first checkout of an account (no `customer_subscriptions` row in this mode) sends `subscription_data: { trial_period_days: 7 }`; the card or UPI mandate is taken at checkout, nothing is due that day, and $9 is charged when the 7 days end unless cancelled. Later checkouts have no trial. New accounts without a plan see nothing unlocked.
 - **Old free trial (Durga, 19 Dec 2026), kept only for accounts created before 21 Dec 2026 13:00 UTC (`NO_CARD_TRIAL_CUTOFF`):** every new account gets Premium access for 14 days from sign-up (`directapply_auth."user"."createdAt"`), with no card and nothing charged at the end. It is not a Dodo trial; Dodo is only used when the person chooses Premium. `FREE_TRIAL_DAYS` in `server/billing/dodo.ts` and `src/customer/LegalPages.tsx`. Accounts created more than 14 days before payments are switched on get no trial.
 - `POST /api/customer/billing/checkout`: creates a Dodo checkout session (`POST /checkouts`) with `metadata.user_id` and `metadata.mode`; returns `checkout_url`. Return URL `/profile?billing=done#plan` (the Plan card re-checks for ~30 s while the webhook arrives). 409 if already Premium.
 - `POST /api/customer/billing/portal`: Dodo customer portal link (cancel, change card or UPI, invoices).

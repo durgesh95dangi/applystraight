@@ -1,12 +1,19 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   startPremiumCheckout,
   type BillingSummary,
 } from "@/components/customer/PlanCard";
 import { customerRequest } from "@/lib/customer/api";
+import { CheckoutFootnote, PlanPrice } from "@/components/customer/PlanPrice";
+import {
+  PREMIUM_PRICE,
+  PREMIUM_PRICE_TEXT,
+  type PlanId,
+} from "@/shared/premium-plans";
 import { useCustomerSession } from "@/lib/customer/session";
+import { PRICING_DESCRIPTION } from "@/shared/seo-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,25 +43,23 @@ export const BUSINESS = {
   lastUpdated: "13 December 2026",
 } as const;
 
-export const PREMIUM_PRICE = "$9";
 /**
  * Free trial (Durga, 21 Dec 2026): the first checkout starts Premium with 7
- * free days; the card or UPI is added there and $9 is charged when the trial
- * ends unless they cancel (server/billing/dodo.ts).
+ * free days; the card or UPI is added there and the plan's price is charged
+ * when the trial ends unless they cancel (server/billing/dodo.ts).
  */
 export const FREE_TRIAL_DAYS = 7;
 
 const FREE_FEATURES = [
-  "See every new job for your role, with where and when we found it",
+  "Every job with the company name, where it is and when we found it",
   "Newest jobs first, with role, location, remote and job type filters",
-  "Personalized job feed from your role, location and job type",
+  "A job feed built from your role, location and job type",
+  "The apply link on every job, 2 days after we find it",
 ];
 
 export const PREMIUM_FEATURES = [
   "Everything in Free",
-  "The company and apply link for every job",
-  "Early alerts when new jobs that match you are posted",
-  "Advanced matching for a sharper personalized feed",
+  "The apply link on new jobs right away, without the 2-day wait",
   "Cancel anytime from your account",
 ];
 
@@ -137,64 +142,41 @@ function FeatureList({ items }: { items: string[] }) {
   );
 }
 
+type BillingStatus = {
+  enabled: boolean;
+  mode: "test" | "live" | null;
+  plans?: PlanId[];
+};
+
+/** What the signed-in person's account allows on the pricing page. */
+type Account = {
+  plan: "free" | "premium";
+  trialAvailable: boolean;
+  paymentProblem: boolean;
+};
+
 /**
- * The Premium card's button: checkout when payments are on and the person
- * is signed in, sign-up first for visitors, "coming soon" while payments
- * are off.
+ * The Premium card's button: checkout when payments are
+ * on and the person is signed in, sign-up first for visitors, "coming soon"
+ * while payments are off.
  */
-function PremiumAction() {
+function PremiumAction({
+  billing,
+  account,
+}: {
+  billing: BillingStatus | null;
+  account: Account | null;
+}) {
   const { status } = useCustomerSession();
-  const [billing, setBilling] = useState<{
-    enabled: boolean;
-    mode: "test" | "live" | null;
-  } | null>(null);
-  const [plan, setPlan] = useState<"free" | "premium" | null>(null);
-  const [trialAvailable, setTrialAvailable] = useState(true);
-  const [paymentProblem, setPaymentProblem] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    void customerRequest<{ enabled: boolean; mode: "test" | "live" | null }>(
-      "/api/billing/status",
-    )
-      .then((res) => {
-        if (active) setBilling(res);
-      })
-      .catch(() => {
-        if (active) setBilling({ enabled: false, mode: null });
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (status !== "authenticated" || !billing?.enabled) return;
-    let active = true;
-    void customerRequest<BillingSummary>("/api/customer/billing")
-      .then((res) => {
-        if (!active) return;
-        setPlan(res.plan);
-        setTrialAvailable(res.trial_available !== false);
-        setPaymentProblem(Boolean(res.subscription?.payment_problem));
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [status, billing?.enabled]);
-
-  const note = (text: string) => (
-    <p className="text-center text-xs text-muted-foreground">{text}</p>
-  );
+  const pay = PREMIUM_PRICE;
 
   let action;
   if (!billing || status === "loading") {
     action = (
-      <Button className="min-h-11 w-full" disabled>
-        Go Premium
+      <Button className="min-h-12 w-full rounded-full" disabled>
+        Pay {pay}
       </Button>
     );
   } else if (!billing.enabled) {
@@ -203,44 +185,46 @@ function PremiumAction() {
         <Button asChild className="min-h-11 w-full">
           <Link to="/signup?next=%2Fexplore">Create a free account</Link>
         </Button>
-        {note(
-          "Premium checkout is coming soon. You’ll upgrade from your account.",
-        )}
+        <p className="text-center text-xs text-muted-foreground">
+          Premium checkout is coming soon. You’ll upgrade from your account.
+        </p>
       </>
     );
   } else if (status !== "authenticated") {
     action = (
-      <>
-        <Button asChild className="min-h-11 w-full">
-          <Link to="/signup">Start your {FREE_TRIAL_DAYS}-day free trial</Link>
-        </Button>
-        {note(
-          `Then ${PREMIUM_PRICE} a month. Cancel before the trial ends and pay nothing.`,
-        )}
-      </>
+      <Button
+        asChild
+        className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
+      >
+        <Link to="/signup">
+          Sign up, then pay {pay}
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </Button>
     );
-  } else if (plan === "premium") {
+  } else if (account?.plan === "premium") {
     action = (
       <Button asChild variant="outline" className="min-h-11 w-full">
         <Link to="/profile#plan">You have Premium · Manage</Link>
       </Button>
     );
-  } else if (paymentProblem) {
+  } else if (account?.paymentProblem) {
     // A renewal failed: paying again would charge twice, so fix the payment.
     action = (
       <>
         <Button asChild className="min-h-11 w-full">
           <Link to="/profile#plan">Update payment method</Link>
         </Button>
-        {note(
-          "Your last payment didn't go through. Update it and Premium turns back on.",
-        )}
+        <p className="text-center text-xs text-muted-foreground">
+          Your last payment didn't go through. Update it and Premium turns back
+          on.
+        </p>
       </>
     );
   } else {
     action = (
       <Button
-        className="min-h-11 w-full"
+        className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
         loading={busy}
         onClick={() => {
           setBusy(true);
@@ -251,29 +235,20 @@ function PremiumAction() {
           });
         }}
       >
-        {trialAvailable
+        {account?.trialAvailable
           ? `Start your ${FREE_TRIAL_DAYS}-day free trial`
-          : "Go Premium"}
+          : `Pay ${pay}`}
+        <ArrowRight className="size-4" aria-hidden="true" />
       </Button>
     );
   }
-  const canBuy =
-    billing?.enabled &&
-    status === "authenticated" &&
-    plan !== "premium" &&
-    !paymentProblem;
 
   return (
-    <div className="mt-auto space-y-2">
+    <div className="mt-auto space-y-3">
       {action}
-      {canBuy &&
-        note(
-          trialAvailable
-            ? `Add a card, or UPI in India. Nothing is charged for ${FREE_TRIAL_DAYS} days, then ${PREMIUM_PRICE} a month. Cancel anytime.`
-            : "Pay by card, or UPI in India. Renews monthly. Cancel anytime.",
-        )}
-      {billing?.mode === "test" &&
-        note("Test mode: no real money is taken. Use a test card.")}
+      {billing?.enabled && (
+        <CheckoutFootnote testMode={billing.mode === "test"} />
+      )}
       {error && (
         <p role="alert" className="text-center text-xs text-destructive">
           {error}
@@ -286,16 +261,49 @@ function PremiumAction() {
 export function PricingPage() {
   useCustomerDocumentMeta({
     title: "Pricing",
-    description: `Browsing jobs on ApplyStraight is free. Premium is free for the first ${FREE_TRIAL_DAYS} days, then ${PREMIUM_PRICE} a month for the company and apply link on every job, early alerts and advanced matching. Cancel anytime.`,
+    description: PRICING_DESCRIPTION,
     canonicalPath: "/pricing",
   });
+  const { status } = useCustomerSession();
+  const [billing, setBilling] = useState<BillingStatus | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  useEffect(() => {
+    let active = true;
+    void customerRequest<BillingStatus>("/api/billing/status")
+      .then((res) => {
+        if (active) setBilling(res);
+      })
+      .catch(() => {
+        if (active) setBilling({ enabled: false, mode: null });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (status !== "authenticated" || !billing?.enabled) return;
+    let active = true;
+    void customerRequest<BillingSummary>("/api/customer/billing")
+      .then((res) => {
+        if (!active) return;
+        setAccount({
+          plan: res.plan,
+          trialAvailable: res.trial_available === true,
+          paymentProblem: Boolean(res.subscription?.payment_problem),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [status, billing?.enabled]);
 
   return (
     <CustomerPageContainer className="max-w-4xl space-y-6">
       <PageHeader
         eyebrow="Pricing"
-        title="Free to browse. Premium when you want more."
-        description="Look through new jobs and get a personalized feed for free. Premium shows the company and apply link for every job, plus early alerts and advanced matching."
+        title="Looking is free. Premium lets you apply first."
+        description="Every job, company name and filter is free, and so is applying once a job is 2 days old. Premium lets you apply on day one."
       />
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -322,49 +330,40 @@ export function PricingPage() {
           <CardHeader className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-lg">Premium</CardTitle>
-              <Badge variant="secondary">Monthly</Badge>
+              <Badge variant="secondary">Tax included</Badge>
             </div>
             <CardDescription>
               For people who want to hear about new jobs first.
             </CardDescription>
-            <p className="text-3xl font-semibold tracking-tight text-foreground">
-              {PREMIUM_PRICE}
-              <span className="ml-1 text-sm font-normal text-muted-foreground">
-                per month, billed monthly
-              </span>
-            </p>
-            <p className="text-sm font-medium text-primary">
-              First {FREE_TRIAL_DAYS} days free. Cancel anytime.
-            </p>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-6">
             <FeatureList items={PREMIUM_FEATURES} />
-            <PremiumAction />
+            <PlanPrice />
+            <PremiumAction billing={billing} account={account} />
           </CardContent>
         </Card>
       </div>
 
       <Section title="How billing works">
         <p>
-          Premium is a single monthly subscription at {PREMIUM_PRICE} (USD) a
-          month, tax included. There is no annual plan.
+          Premium is one plan: {PREMIUM_PRICE_TEXT}, in US dollars with tax
+          included. It renews every month until you cancel.
         </p>
         <p>
-          Your first {FREE_TRIAL_DAYS} days of Premium are free. You add a card,
-          or UPI in India, when you start the trial, and nothing is charged
-          until it ends. Cancel before then and you pay nothing. Otherwise
-          Premium renews at {PREMIUM_PRICE} a month. Without Premium, company
-          names and apply links are hidden.
+          You pay when you start, by card, or UPI in India (the price is shown
+          in rupees at checkout). Without Premium you still see every job and
+          its company. The apply link opens for everyone 2 days after we find a
+          job.
         </p>
         <p>
           Payment is taken through our payment partner’s secure hosted checkout.
-          Premium unlocks as soon as the payment goes through and renews every
-          month until you cancel.
+          Premium starts as soon as the payment goes through and renews at the
+          end of each month until you cancel.
         </p>
         <p>
           You can cancel anytime from Profile → Your plan → Manage billing.
-          Premium stays active until the end of the month you have paid for, and
-          you won’t be charged again. See our{" "}
+          Premium stays active until the end of the period you have paid for,
+          and you won’t be charged again. See our{" "}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
             to="/refund-policy"
@@ -380,7 +379,7 @@ export function PricingPage() {
         </p>
       </Section>
 
-      <LastUpdated date="19 December 2026" />
+      <LastUpdated date="22 December 2026" />
     </CustomerPageContainer>
   );
 }
@@ -389,7 +388,7 @@ export function RefundPolicyPage() {
   useCustomerDocumentMeta({
     title: "Refund and Cancellation Policy",
     description:
-      "Cancellation and refund policy for the ApplyStraight Premium monthly subscription.",
+      "Cancellation and refund policy for the ApplyStraight Premium subscription.",
     canonicalPath: "/refund-policy",
   });
 
@@ -403,11 +402,9 @@ export function RefundPolicyPage() {
       <Section title="What you pay for">
         <p>
           Browsing jobs and your personalized feed are free. The only paid
-          product is ApplyStraight Premium, a monthly subscription at{" "}
-          {PREMIUM_PRICE} (USD) a month that renews automatically until you
-          cancel. There is no annual plan. The first {FREE_TRIAL_DAYS} days are
-          a free trial: cancel before it ends and nothing is charged; otherwise{" "}
-          {PREMIUM_PRICE} is charged when it ends.
+          product is ApplyStraight Premium, a subscription that renews
+          automatically until you cancel: {PREMIUM_PRICE_TEXT}, in US dollars
+          with tax included. You pay when you start the plan.
         </p>
       </Section>
 
@@ -425,7 +422,7 @@ export function RefundPolicyPage() {
         </ol>
         <p>
           Cancelling stops all future charges. Premium stays active until the
-          end of the billing month you have already paid for, then your account
+          end of the billing period you have already paid for, then your account
           moves to the free plan. Nothing is deleted. If you can’t sign in,
           email {BUSINESS.contactEmail} and we will cancel it for you.
         </p>
@@ -437,8 +434,8 @@ export function RefundPolicyPage() {
           within 7 days of a charge and we will refund that charge in full.
         </p>
         <p>
-          After 7 days, the current month is not refunded, but you can cancel so
-          you are not charged again.
+          After 7 days, the current billing period is not refunded, but you can
+          cancel so you are not charged again.
         </p>
         <p>
           If you were charged by mistake, charged twice, or charged after you
@@ -635,23 +632,23 @@ export function TermsPage() {
 
       <Section title="Free and Premium plans">
         <p>
-          Browsing jobs is free. ApplyStraight Premium is an optional monthly
-          subscription at {PREMIUM_PRICE} (USD) a month, tax included. It shows
-          the company and apply link for every job, and adds early alerts for
-          new jobs that match you and advanced matching. There is no annual
-          plan. Your first Premium plan starts with a {FREE_TRIAL_DAYS}-day
-          free trial. You add a payment method to start it, nothing is charged
-          if you cancel before it ends, and {PREMIUM_PRICE} is charged when it
-          ends if you don’t.
+          Browsing jobs is free. ApplyStraight Premium is an optional
+          subscription: {PREMIUM_PRICE_TEXT}, in US dollars with tax included.
+          Every job shows its company for free, and anyone can use the apply
+          link once a job has been on ApplyStraight for 2 days. Premium gives
+          you the apply link right away. You pay when you start, and it renews
+          every month until you cancel. If you started an earlier plan at
+          another price, it keeps that price until you cancel or we tell you
+          about a change.
         </p>
         <p>
           Premium is sold and paid through Dodo Payments, our Merchant of
           Record, on its secure hosted checkout. Dodo Payments processes the
-          payment and handles billing and any applicable taxes. Premium unlocks
-          right away and renews automatically each month until you cancel. You
-          can cancel anytime from Profile → Your plan → Manage billing. Premium
-          stays active until the end of the paid month. Cancellation and refunds
-          follow our{" "}
+          payment and handles billing and any applicable taxes. Premium starts
+          right away and renews automatically at the end of each billing period
+          until you cancel. You can cancel anytime from Profile → Your plan →
+          Manage billing. Premium stays active until the end of the paid period.
+          Cancellation and refunds follow our{" "}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
             to="/refund-policy"

@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import type { CustomerOnboardingData } from "../../shared/customer";
 import type { CustomerSuggestion } from "../../shared/jobs-discovery";
 import { trialDaysLeft, usePlan, usePremiumLock } from "@/lib/customer/plan";
+import { POPULAR_SEARCHES } from "@/shared/seo-text";
 import { Avatar } from "./Feedback";
 import { PremiumUnlockBar } from "./PremiumUnlock";
 import { BUSINESS } from "@/customer/LegalPages";
@@ -458,6 +459,10 @@ export function CustomerLayout({
 }
 
 const footerLinks = [
+  ["/jobs", "All roles"],
+  ["/about", "About"],
+  ["/how-it-works", "How it works"],
+  ["/blog", "Guides"],
   ["/pricing", "Pricing"],
   ["/terms", "Terms of Service"],
   ["/privacy", "Privacy Policy"],
@@ -471,17 +476,36 @@ const footerLinks = [
 export function CustomerFooter() {
   return (
     <footer className="border-t border-border bg-card">
+      <nav
+        aria-label="Popular searches"
+        className="mx-auto w-full max-w-6xl px-4 pt-6 text-sm text-muted-foreground sm:px-6"
+      >
+        <h2 className="font-medium text-foreground">Popular searches</h2>
+        <ul className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
+          {POPULAR_SEARCHES.map(([href, label]) => (
+            <li key={href}>
+              <a
+                href={href}
+                className="hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>© {new Date().getFullYear()} ApplyStraight</p>
         <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
           {footerLinks.map(([to, label]) => (
-            <Link
+            // Some of these are server pages, not app screens.
+            <a
               key={to}
-              to={to}
+              href={to}
               className="hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               {label}
-            </Link>
+            </a>
           ))}
           <a
             href={`mailto:${BUSINESS.contactEmail}`}

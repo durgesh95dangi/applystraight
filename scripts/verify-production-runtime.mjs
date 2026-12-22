@@ -170,6 +170,31 @@ try {
   passed(
     "Built assets, production document/SEO dispatch, host isolation and missing-asset handling",
   );
+  // Public pages, read with the unprivileged runtime login.
+  assert(html.includes('href="/jobs"'));
+  assert(html.includes('"FAQPage"'));
+  for (const [path, type, text] of [
+    ["/jobs", /text\/html/, "All roles"],
+    [
+      "/jobs/product-designer/remote",
+      /text\/html/,
+      "Remote product designer jobs",
+    ],
+    ["/about", /text\/html/, "About ApplyStraight"],
+    ["/alternatives/wellfound", /text\/html/, "Wellfound"],
+    ["/llms.txt", /text\/plain/, "# ApplyStraight"],
+    ["/robots.txt", /text\/plain/, "OAI-SearchBot"],
+    ["/sitemap.xml", /xml/, "<sitemapindex"],
+    ["/sitemaps/static.xml", /xml/, "/how-it-works"],
+  ]) {
+    const response = await fetch(network + path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("content-type"), type, path);
+    assert((await response.text()).includes(text), path);
+  }
+  for (const file of ["/og.png", "/logo.png", "/home/pages.css"])
+    assert.equal((await fetch(network + file)).status, 200, file);
+  passed("Role pages, content pages, llms.txt, robots, sitemaps and images");
   const email = randomUUID() + "@example.test",
     accountPassword = randomBytes(24).toString("hex") + "Aa1!";
   async function post(path, body, cookie, requestOrigin = origin) {
@@ -343,17 +368,18 @@ try {
   const seoJobDoc = await fetch(network + `/jobs/${detailJson.job.slug}`);
   assert.equal(seoJobDoc.status, 200);
   const seoJobHtml = await seoJobDoc.text();
-  assert(seoJobHtml.includes('"@type":"JobPosting"'));
+  // Under 2 days old: no Google for Jobs data yet.
+  assert(!seoJobHtml.includes('"@type":"JobPosting"'));
   assert(!seoJobHtml.includes("STANDALONE_PRIVATE_JOB_NOTE"));
   const outdatedJobRedirect = await fetch(
     network + `/jobs/outdated-${createdJob.job.id}`,
     { redirect: "manual" },
   );
   assert.equal(outdatedJobRedirect.status, 301);
-  const sitemapRes = await fetch(network + "/sitemap.xml");
+  const sitemapRes = await fetch(network + "/sitemaps/jobs-1.xml");
   assert.equal(sitemapRes.status, 200);
   const sitemapXml = await sitemapRes.text();
-  assert(sitemapXml.includes(company.slug));
+  assert(!sitemapXml.includes("/companies/"));
   assert(sitemapXml.includes(detailJson.job.slug));
   assert.equal(
     (

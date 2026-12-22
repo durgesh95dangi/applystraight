@@ -13,7 +13,7 @@ import { homeGate } from "./server/home-gate.ts";
  * Cloudflare runtimes, which apply the same gate (server/home-gate.ts).
  */
 const homeDir = fileURLToPath(new URL("./marketing-site", import.meta.url));
-const homeFiles = ["index.html", "styles.css", "app.js"];
+const homeFiles = ["index.html", "styles.css", "pages.css", "app.js"];
 const homeTypes: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -40,6 +40,12 @@ function marketingHome(): Plugin {
           return res.end();
         }
         let file: string | null = null;
+        // scripts/dev.mjs serves "/" itself, with the live job counts.
+        if (
+          decision === "home" &&
+          server.config.plugins.some((item) => item.name === "directapply-api")
+        )
+          return next();
         if (decision === "home") file = "index.html";
         else if (url.pathname.startsWith("/home/"))
           file = url.pathname.slice("/home/".length) || "index.html";

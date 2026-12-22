@@ -1,5 +1,9 @@
 # Project implementation and release status
 
+## 22 December 2026 · Public role pages, answer pages, 2-day apply rule, one $19 plan
+
+Built and tested locally; not committed or deployed. See [Public pages](SEO-PUBLIC-PAGES.md) and [Payments](PAYMENTS-DODO.md). Waiting for Durga: the Dodo product price change from $9 to $19, and Search Console and Bing setup. The "early alerts" and "advanced matching" lines are removed because no code does either. Not built: the monthly hiring reports (they need real January and February data), the Indexing API (needs credentials) and storing where a sign-up came from (needs a migration).
+
 ## 22 December 2026 · Board status model; Capgemini provider removed
 
 Built, not committed. Boards show one status: Not verified, Verified, Connected or Disconnected; each method row shows one of the same words (disconnected only when every page fetched in 24 hours failed). The `capgemini` provider is removed from code and blocked by checks. Deleting the Capgemini company's own rows from the local database is waiting for Durga's confirmation. See [Extraction methods](EXTRACTION-METHODS.md#board-and-method-status-22-december-2026).
@@ -37,6 +41,8 @@ Snapshot date: 11 December 2026. Git HEAD is unavailable in this checkout; sourc
 ## 14 December 2026 · 100 remote companies and new ATS methods
 
 Workday, Rippling, Gem and Greenhouse EU methods are built and checked locally (not deployed). 80 of the 100 companies from the Notion plan are ready to import from `outputs/remote-100/remote-100-import.csv`, then set to once a day with `outputs/remote-100/remote-100-daily-schedule.sql`. 20 need methods not built yet (iCIMS, Phenom, Manatal, general Oracle, HTML career pages) or have no usable board; see `outputs/remote-100/remote-100-skipped.csv`.
+
+Update 22 December 2026: a live run of the app's own fetcher showed Rippling (Cloudflare challenge) and most Cloudflare-fronted Workday tenants (429) block it, including 6 of the 7 Workday boards and the Rippling board in the remote-100 import. Gem and non-Cloudflare Workday (Salesforce wd12) work. Status of the Rippling method: implemented but not working against live boards from a server client. See the 22 December changelog entry and `outputs/ats-live-check/`.
 
 ## Known issues and debt
 

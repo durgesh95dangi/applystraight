@@ -211,9 +211,7 @@ export function MatchesPage() {
               id="matches-title"
               className="text-2xl font-semibold tracking-tight text-foreground"
             >
-              {failed
-                ? "Your jobs are ready"
-                : `No open ${headline} right now`}
+              {failed ? "Your jobs are ready" : `No open ${headline} right now`}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {failed
@@ -283,7 +281,9 @@ function Scanning({
   const lines = [
     roles ? `Looking for ${roles} jobs` : "Looking at new jobs",
     work ? `Keeping ${WORK_LABEL[work]} jobs` : "Checking how you want to work",
-    level ? `Matching ${level.label.toLowerCase()} roles` : "Matching your level",
+    level
+      ? `Matching ${level.label.toLowerCase()} roles`
+      : "Matching your level",
   ];
   return (
     <div

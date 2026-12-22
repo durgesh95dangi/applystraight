@@ -66,7 +66,7 @@ The /admin/intelligence workspace contains Overview, Job Categories, Role Famili
 
 Administrator lists use LoadingSkeleton, EmptyState and ErrorState; protected loading must not flash restricted content. Customer views use the customer Feedback components and own session provider. Filter URL state is preserved by the relevant page; forms use executable shared validators. Unknown paths return a deliberate not-found state. The API catalog gives operation/query dependencies and the codebase pages give exact imported components.
 
-Explicit routes: 51; wildcard fallbacks are not counted as screens. Operational /robots.txt, /sitemap.xml and /sitemaps/* are server document routes, listed in [SEO/deployment](21-DEPLOYMENT-INFRASTRUCTURE.md), not React screens.
+Explicit routes: 51; wildcard fallbacks are not counted as screens. The role, about, guide, comparison and blog pages are server-rendered, not React ([Public pages](SEO-PUBLIC-PAGES.md)). Operational /robots.txt, /llms.txt, /sitemap.xml and /sitemaps/* are server document routes, listed in [SEO/deployment](21-DEPLOYMENT-INFRASTRUCTURE.md), not React screens.
 
 
 ```mermaid

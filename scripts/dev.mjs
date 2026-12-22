@@ -14,6 +14,7 @@ import { Pool } from "pg";
 import { toNodeHandler } from "better-auth/node";
 import { createApi } from "../server/auth.ts";
 import { isPublicSeoPath } from "../server/customer/seo.ts";
+import { homeGate } from "../server/home-gate.ts";
 import { isAdminPath } from "../server/security.ts";
 import { migrate } from "./migrate.mjs";
 import { openMailbox } from "./local-mail.mjs";
@@ -307,6 +308,13 @@ const handle = toNodeHandler(
       billing: test
         ? (fakeBilling ??= fakeDodo(origin))
         : { config: qa ? null : billingConfiguration(envFileReader()) },
+      serveHomepage: async () =>
+        new Response(
+          await readFile(
+            new URL("../marketing-site/index.html", import.meta.url),
+          ),
+          { headers: { "Content-Type": "text/html; charset=utf-8" } },
+        ),
     },
   ),
 );
@@ -364,7 +372,17 @@ const vite = await createServer({
             return reply(404, { error: "not found" });
           }
           const isSeoSitemap =
-            path === "/sitemap.xml" || path.startsWith("/sitemaps/");
+            path === "/sitemap.xml" ||
+            path === "/llms.txt" ||
+            path.startsWith("/sitemaps/");
+          const isHomepage =
+            path === "/" &&
+            homeGate(
+              new Request(new URL(req.url, origin), {
+                method: req.method,
+                headers: { cookie: String(req.headers.cookie ?? "") },
+              }),
+            ) === "home";
           const isSeoHtmlDoc =
             isPublicSeoPath(path) &&
             !isSeoSitemap &&
@@ -374,6 +392,7 @@ const vite = await createServer({
             path !== "/api" &&
             !isAdminPath(path) &&
             !isSeoSitemap &&
+            !isHomepage &&
             !isSeoHtmlDoc
           )
             return next();

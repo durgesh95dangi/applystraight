@@ -63,8 +63,8 @@ export function RolePrompt() {
         <DialogHeader>
           <DialogTitle>What job are you looking for?</DialogTitle>
           <DialogDescription>
-            Pick your role and we'll show the newest jobs for it first, made
-            for you. It takes 20 seconds.
+            Pick your role and we'll show the newest jobs for it first, made for
+            you. It takes 20 seconds.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

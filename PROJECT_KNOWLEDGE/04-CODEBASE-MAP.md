@@ -152,8 +152,9 @@ playwright.config.ts
 playwright.final-admin.config.ts
 public/_headers
 public/favicon.svg
+public/logo.png
+public/og.png
 public/robots.txt
-public/sitemap.xml
 scripts/admin-role.mjs
 scripts/benchmark-normalization.mjs
 scripts/check-admin-ui.mjs

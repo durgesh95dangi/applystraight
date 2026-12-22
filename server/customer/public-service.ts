@@ -1,7 +1,6 @@
 import type { Pool } from "pg";
 import type { AuthenticatedUser } from "../authorization.ts";
 import { readJson } from "../input.ts";
-import { HIDE_COMPANIES_HEADER } from "./premium-access.ts";
 import { CustomerError } from "../../src/shared/customer.ts";
 import {
   validateApplyClickInput,
@@ -170,15 +169,8 @@ export function createPublicJobsService(
       const url = new URL(request.url);
       const params = url.searchParams;
 
-      // Set by premium-access.ts for viewers who may not see companies.
-      const hideCompanies = request.headers.get(HIDE_COMPANIES_HEADER) === "1";
       if (path === "/api/jobs") {
         const filters = parseCustomerSearchParams(params);
-        if (hideCompanies) {
-          filters.hideCompanies = true;
-          filters.companies = [];
-          if (filters.sort === "company") filters.sort = "discovered";
-        }
         return Response.json(
           await searchPublicJobs(pool, filters, { logAnalytics: true }),
         );
@@ -191,10 +183,6 @@ export function createPublicJobsService(
         });
         // Latest found first, the date the card shows.
         filters.sort = "discovered";
-        if (hideCompanies) {
-          filters.hideCompanies = true;
-          filters.companies = [];
-        }
         return Response.json(await searchPublicJobs(pool, filters));
       }
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Crown, Lock } from "lucide-react";
+import { ArrowRight, Check, Crown } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -23,17 +23,12 @@ import {
   type WeeklyJobs,
   type WeeklyJobsAnswers,
 } from "@/lib/customer/weekly-jobs";
-import { PREMIUM_FEATURES, PREMIUM_PRICE } from "./LegalPages";
+import { CheckoutFootnote, PlanPrice } from "@/components/customer/PlanPrice";
+import { PREMIUM_PRICE, PREMIUM_PRICE_TEXT } from "@/shared/premium-plans";
+import { PREMIUM_FEATURES } from "./LegalPages";
 
 /** How many of the newest matching jobs are shown above the paywall. */
 const LATEST_COUNT = 3;
-/**
- * After the free trial, the first 2 show as locked cards (role, place, date;
- * the server leaves out company and apply link) and the 3rd is blurred with
- * "Unlock all" and the price (Durga, 19 Dec 2026).
- */
-const FREE_PREVIEW = 2;
-
 function formatTrialEnd(iso: string | null | undefined) {
   if (!iso) return "the end of your trial";
   return new Date(iso).toLocaleDateString(undefined, {
@@ -44,9 +39,9 @@ function formatTrialEnd(iso: string | null | undefined) {
 
 /**
  * /welcome, right after onboarding: how many jobs we found this week for the
- * person's roles, work style and places, the newest few, then Premium
- * ($9/month, Dodo checkout). "Not now" goes to the free job list, so a
- * non-payer can still browse everything (browsing stays free).
+ * person's roles, work style and places, the newest few, then Premium ($19 a
+ * month) and Dodo checkout. "Not now" goes to the free job list: jobs over 2
+ * days old are free to apply to.
  */
 export function WelcomePage() {
   useCustomerDocumentMeta({
@@ -111,7 +106,6 @@ export function WelcomePage() {
   // New accounts start a 14-day free trial (no card): everything is open.
   const trialDays = trialDaysLeft(billing);
   const inTrial = Boolean(billing?.enabled) && !premium && trialDays > 0;
-  const locked = Boolean(billing?.enabled) && !premium && !inTrial;
   useEffect(() => {
     if (!jobs || !billing) return;
     capture("paywall_viewed", {
@@ -195,35 +189,9 @@ export function WelcomePage() {
           </h2>
           {jobs ? (
             <div className="space-y-3">
-              {jobs.latest.map((job, index) =>
-                // Free after the trial: the 2 newest as locked cards, the 3rd
-                // blurred with "Unlock all" and the price.
-                locked && index >= FREE_PREVIEW ? (
-                  <div key={job.id} className="relative">
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none blur-[3px] select-none"
-                    >
-                      <JobCard job={job} density="compact" />
-                    </div>
-                    <div className="absolute inset-0 flex items-center justify-center p-3">
-                      <Button
-                        type="button"
-                        className="min-h-11 shadow-md"
-                        loading={busy}
-                        onClick={() => void upgrade()}
-                      >
-                        <Lock className="size-4" aria-hidden="true" />
-                        {jobs.total > FREE_PREVIEW
-                          ? `Unlock all ${jobs.total.toLocaleString()} jobs · ${PREMIUM_PRICE}/month`
-                          : `Unlock all · ${PREMIUM_PRICE}/month`}
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <JobCard key={job.id} job={job} density="compact" />
-                ),
-              )}
+              {jobs.latest.map((job) => (
+                <JobCard key={job.id} job={job} density="compact" />
+              ))}
             </div>
           ) : (
             <div className="space-y-3" aria-label="Loading jobs">
@@ -247,12 +215,11 @@ export function WelcomePage() {
                 )}
               </p>
               <p className="text-sm text-muted-foreground">
-                Every company and apply link is open until{" "}
+                You can apply to new jobs right away until{" "}
                 <span className="font-medium text-foreground">
                   {formatTrialEnd(billing.trial_ends_at)}
                 </span>
-                . No card needed. After that, Premium is {PREMIUM_PRICE} a
-                month.
+                . No card needed. After that, Premium is {PREMIUM_PRICE_TEXT}.
               </p>
             </div>
             <ul className="space-y-2 text-sm text-foreground">
@@ -287,12 +254,6 @@ export function WelcomePage() {
                   <Badge variant="outline">Test mode</Badge>
                 )}
               </p>
-              <p className="text-sm text-muted-foreground">
-                <span className="text-2xl font-semibold text-foreground">
-                  {PREMIUM_PRICE}
-                </span>{" "}
-                a month. Cancel anytime.
-              </p>
             </div>
             <ul className="space-y-2 text-sm text-foreground">
               {PREMIUM_FEATURES.map((feature) => (
@@ -305,20 +266,27 @@ export function WelcomePage() {
                 </li>
               ))}
             </ul>
+            {billing.enabled && <PlanPrice />}
             {error && (
               <Alert variant="destructive" role="alert">
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
             {billing.enabled ? (
-              <Button
-                type="button"
-                className="min-h-11 w-full"
-                loading={busy}
-                onClick={() => void upgrade()}
-              >
-                Get Premium for {PREMIUM_PRICE}/month
-              </Button>
+              <div className="space-y-3">
+                <Button
+                  type="button"
+                  className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
+                  loading={busy}
+                  onClick={() => void upgrade()}
+                >
+                  {billing.trial_available
+                    ? `Start ${billing.trial_days ?? 7}-day free trial`
+                    : `Pay ${PREMIUM_PRICE}`}
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Button>
+                <CheckoutFootnote testMode={billing.mode === "test"} />
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground" role="status">
                 Premium checkout is coming soon.

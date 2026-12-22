@@ -1,157 +1,89 @@
-// Company and apply link are Premium (Durga, 19-20 Dec 2026).
+// The apply link is Premium for a job's first 2 days (Durga, 22 Dec 2026).
 //
-// While payments are on, guests and Free accounts whose 14-day trial has
-// ended get every job without its company (name, logo, slug, website,
-// careers page, "About" details, other jobs at that company) and without the
-// apply link. The job's own slug contains the company name, so the job id is
-// used in its place. Premium, the free trial, admins and everyone while
-// payments are off get the full data (billing/dodo.ts hasFullAccess).
+// While payments are on, guests and Free accounts get every job with its
+// company, and without the apply link while the job is under 2 days old
+// (src/shared/apply-access.ts). From then on everyone gets the link, signed
+// in or not. Premium, a running free trial, admins and everyone while
+// payments are off always get it (billing/dodo.ts hasFullAccess).
 //
-// Also (Durga, 20 Dec 2026, "finish the last step"): the company's name and
-// web address are blanked out of the job description, a search by company
-// name finds nothing (search.ts hideCompanies, told by HIDE_COMPANIES_HEADER),
-// and company suggestions and the company filter list are left out.
-//
-// Left as it is: the server-rendered page for search engines (seo.ts) keeps
-// the company so job listings stay valid for Google. A description can still
-// name the company in a form other than its listed name (e.g. a brand name).
+// This replaces the rule of 19-20 Dec 2026, which hid the company and the
+// apply link of every job.
 import type { AuthenticatedUser } from "../authorization.ts";
+import { applyOpensAt, isEarlyJob } from "../../src/shared/apply-access.ts";
 
 type Api = (request: Request, path: string) => Promise<Response>;
+type Json = Record<string, unknown>;
 
-/** Request header the wrapper sets so search leaves company names out. */
-export const HIDE_COMPANIES_HEADER = "x-applystraight-hide-companies";
-
-const DESCRIPTION_FIELDS = ["description_html", "description_text"];
-const COMPANY_WORD = "the company";
-const LEGAL_SUFFIX =
-  /[,\s]+(inc\.?|llc|ltd\.?|limited|corp\.?|corporation|co\.|gmbh|plc|pvt\.? ltd\.?|private limited)\s*$/i;
-
-function escapeRegExp(text: string) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/**
- * The company's name (also without "Inc", "LLC" and the like) and its web
- * domain, as whole words in any case.
- */
-function companyPattern(job: Json): RegExp | null {
-  const names = new Set<string>();
-  const name =
-    typeof job.company_name === "string" ? job.company_name.trim() : "";
-  if (name.length >= 2) {
-    names.add(name);
-    const short = name.replace(LEGAL_SUFFIX, "").trim();
-    if (short.length >= 3) names.add(short);
-  }
-  const domain =
-    typeof job.company_website_domain === "string"
-      ? job.company_website_domain.replace(/^www\./i, "").trim()
-      : "";
-  if (domain.length >= 4) names.add(domain);
-  if (names.size === 0) return null;
-  const alternatives = [...names]
-    .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp)
-    .join("|");
-  return new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:${alternatives})(?![\\p{L}\\p{N}])`,
-    "giu",
+function isJob(value: Json) {
+  return (
+    typeof value.title === "string" &&
+    "company_name" in value &&
+    "discovered_at" in value
   );
 }
 
-function hideCompanyInText(job: Json, out: Json) {
-  const pattern = companyPattern(job);
-  if (!pattern) return;
-  for (const field of DESCRIPTION_FIELDS) {
-    const value = job[field];
-    if (typeof value === "string")
-      out[field] = value.replace(pattern, COMPANY_WORD);
-  }
-}
-type Json = Record<string, unknown>;
-
-const HIDDEN_COMPANY: Json = {
-  company_id: "",
-  company_name: "",
-  company_slug: "",
-  company_logo_url: null,
-  apply_url: "",
-  description_excerpt: null,
-};
-
-const HIDDEN_DETAIL: Json = {
-  company_website_url: null,
-  company_website_domain: "",
-  company_careers_url: null,
-  company_description: null,
-  company_industry: null,
-  company_size: null,
-  company_headquarters_city: null,
-  company_headquarters_country: null,
-};
-
-function isJob(value: Json) {
-  return typeof value.title === "string" && "company_name" in value;
-}
-
-function maskJob(job: Json): Json {
-  const masked: Json = { ...job, ...HIDDEN_COMPANY, slug: String(job.id) };
-  hideCompanyInText(job, masked);
-  if ("company_website_domain" in job) Object.assign(masked, HIDDEN_DETAIL);
-  if (typeof job.canonical_url === "string") {
-    try {
-      masked.canonical_url = `${new URL(job.canonical_url).origin}/jobs/${String(job.id)}`;
-    } catch {
-      masked.canonical_url = `/jobs/${String(job.id)}`;
+/** Takes the apply link out of a job that is under 2 days old. */
+function lockJob(job: Json): Json {
+  const found = job.discovered_at as string | null;
+  if (!isEarlyJob(found)) return job;
+  const locked: Json = { ...job, apply_url: "", apply_locked: true };
+  if (found) locked.apply_opens_at = applyOpensAt(found).toISOString();
+  // The careers page lists the same job, so it waits too.
+  if ("company_careers_url" in job) locked.company_careers_url = null;
+  // The link can also be written inside the job text, with or without its
+  // query string. The excerpt is cut short, so any link in it goes.
+  if (typeof job.apply_url === "string" && job.apply_url) {
+    const links = [job.apply_url, job.apply_url.split(/[?#]/)[0]];
+    for (const field of ["description_html", "description_text"]) {
+      const text = job[field];
+      if (typeof text !== "string") continue;
+      locked[field] = links.reduce(
+        (out, link) =>
+          out
+            .replaceAll(link, "")
+            .replaceAll(link.replaceAll("&", "&amp;"), ""),
+        text,
+      );
     }
   }
-  return masked;
+  if (typeof job.description_excerpt === "string")
+    locked.description_excerpt = job.description_excerpt
+      .replace(/https?:\/\/\S*/gi, "")
+      .replace(/ {2,}/g, " ");
+  return locked;
 }
 
-/** Hides the company and apply link of every job anywhere in a response. */
-export function maskJobsDeep(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(maskJobsDeep);
+/** Locks every job under 2 days old anywhere in a response. */
+export function lockEarlyJobs(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(lockEarlyJobs);
   if (!value || typeof value !== "object") return value;
-  const object = value as Json;
   const out: Json = {};
-  for (const [key, child] of Object.entries(object))
-    out[key] = maskJobsDeep(child);
-  return isJob(out) ? maskJob(out) : out;
-}
-
-/** Job detail: also no "more jobs at this company" and no slug redirect. */
-function maskDetail(body: Json): Json {
-  const masked = maskJobsDeep(body) as Json;
-  const job = masked.job as Json | undefined;
-  if (job) {
-    masked.canonical_slug = String(job.id);
-    masked.redirect_recommended = false;
-  }
-  if ("more_company_jobs" in masked) masked.more_company_jobs = [];
-  if ("company_open_job_count" in masked) masked.company_open_job_count = 0;
-  return masked;
+  for (const [key, child] of Object.entries(value as Json))
+    out[key] = lockEarlyJobs(child);
+  return isJob(out) ? lockJob(out) : out;
 }
 
 export const PREMIUM_REQUIRED = {
   error:
-    "The apply link is part of Premium. Start your free trial or go Premium.",
+    "The apply link on this job is for Premium in its first 2 days. After that anyone can apply.",
   code: "PREMIUM_REQUIRED",
 };
 
 /**
- * Wraps the public jobs API and the customer API: when the viewer may not
- * see companies, job data in the response is masked, company filters and
- * company job lists are dropped, and apply clicks are refused (403).
+ * Wraps the public jobs API and the customer API: for a viewer without full
+ * access, jobs under 2 days old lose their apply link, and an apply click on
+ * one is refused (403).
  */
-export function withPremiumMasking(
+export function withEarlyApplyLock(
   api: Api,
   options: {
     resolveUser: (request: Request) => Promise<AuthenticatedUser | null>;
     hasFullAccess: (user: AuthenticatedUser | null) => Promise<boolean>;
+    /** When we first found the job; null when there is no such job. */
+    firstSeen: (idOrSlug: string) => Promise<Date | null>;
   },
 ): Api {
-  return async function maskedApi(request, path) {
+  return async function lockedApi(request, path) {
     const touchesJobs =
       path === "/api/jobs" ||
       path.startsWith("/api/jobs/") ||
@@ -161,19 +93,19 @@ export function withPremiumMasking(
     const user = await options.resolveUser(request).catch(() => null);
     if (await options.hasFullAccess(user)) return api(request, path);
 
-    if (/^\/api\/jobs\/[^/]+\/apply-click$/.test(path))
-      return Response.json(PREMIUM_REQUIRED, {
-        status: 403,
-        headers: { "Cache-Control": "no-store" },
-      });
+    const click = /^\/api\/jobs\/([^/]+)\/apply-click$/.exec(path);
+    if (click) {
+      const found = await options.firstSeen(click[1]);
+      // An unknown job gets the API's own answer (404).
+      if (found && isEarlyJob(found))
+        return Response.json(PREMIUM_REQUIRED, {
+          status: 403,
+          headers: { "Cache-Control": "no-store" },
+        });
+      return api(request, path);
+    }
 
-    // A company filter would tell whose jobs these are, and search must not
-    // match a company's name (public-service.ts reads the header).
-    const url = new URL(request.url);
-    url.searchParams.delete("company");
-    const forwarded = new Request(url, request);
-    forwarded.headers.set(HIDE_COMPANIES_HEADER, "1");
-    const response = await api(forwarded, path);
+    const response = await api(request, path);
     if (
       !(response.headers.get("content-type") ?? "").includes("application/json")
     )
@@ -181,26 +113,10 @@ export function withPremiumMasking(
     // Errors carry no job data (a closed job answers 410 with its summary).
     if (!response.ok && response.status !== 410) return response;
 
-    const body = (await response.json()) as Json;
-    let masked: unknown;
-    if (path === "/api/jobs/suggestions")
-      masked = {
-        ...body,
-        suggestions: Array.isArray(body.suggestions)
-          ? (body.suggestions as Json[]).filter((s) => s.type !== "company")
-          : body.suggestions,
-      };
-    else if (path === "/api/jobs/filters") masked = { ...body, companies: [] };
-    else if (/^\/api\/companies\/[^/]+\/jobs$/.test(path))
-      masked = { ...body, items: [], next_cursor: null, has_more: false };
-    else if (/^\/api\/jobs\/[^/]+$/.test(path) && path !== "/api/jobs/recent")
-      masked = maskDetail(body);
-    else masked = maskJobsDeep(body);
-
     const headers = new Headers(response.headers);
     headers.delete("content-length");
     headers.set("Cache-Control", "private, no-store");
-    return new Response(JSON.stringify(masked), {
+    return new Response(JSON.stringify(lockEarlyJobs(await response.json())), {
       status: response.status,
       headers,
     });

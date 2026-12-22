@@ -379,6 +379,8 @@ export type CustomerJobDetailResponse =
       related_jobs: CustomerJobCardItem[];
       more_company_jobs: CustomerJobCardItem[];
       company_open_job_count: number;
+      /** The public page for this job's role, with how many jobs are on it. */
+      role_page: { path: string; label: string; count: number } | null;
     }
   | {
       availability: "closed";

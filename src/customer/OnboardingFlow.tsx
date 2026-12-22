@@ -184,7 +184,7 @@ function StepShell({
   // Each question slides in from the right (keyed per screen by the caller).
   return (
     <CustomerPageContainer className="max-w-xl">
-      <Card className="animate-in fill-mode-both duration-500 ease-out fade-in slide-in-from-right-6">
+      <Card className="animate-in duration-500 ease-out fill-mode-both fade-in slide-in-from-right-6">
         <CardHeader divided className="space-y-4 pb-5">
           <OnboardingProgress
             currentStep={step}

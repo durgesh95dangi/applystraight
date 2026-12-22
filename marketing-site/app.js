@@ -16,17 +16,6 @@
   var y = document.getElementById("year");
   if (y) y.textContent = new Date().getFullYear();
 
-  /* The hero has no product preview (removed Dec 20, founder request).
-     Only the hero chip's open-job total is read from /api/jobs/recent. */
-  var countEl = document.getElementById("liveCount");
-  if (countEl) {
-    // Same number as Explore's default view (this week), so home and Explore agree.
-    fetch(appOrigin + "/api/jobs/recent?limit=1&discovered=7d", { headers: { accept: "application/json" }, credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { if (d && typeof d.total === "number") countEl.innerHTML = "<strong>" + d.total.toLocaleString("en-US") + "</strong> open jobs this week"; })
-      .catch(function () {});
-  }
-
   /* Tabs (For your search) with arrow-key support */
   var tabs = [].slice.call(document.querySelectorAll('[role="tab"]'));
   function selectTab(t, focus) {

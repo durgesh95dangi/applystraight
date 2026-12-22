@@ -17,6 +17,38 @@ export function testDb() {
   });
 }
 
+/** Moves a date on a job, past the admin-only write guard. */
+async function moveJobDate(
+  db: Pool,
+  column: "first_seen_at" | "closed_at",
+  jobId: string,
+  days: number,
+) {
+  const client = await db.connect();
+  try {
+    await client.query("begin");
+    await client.query("set local session_replication_role = replica");
+    await client.query(
+      `update public.jobs
+          set ${column} = now() - make_interval(days => $2)
+        where id = $1`,
+      [jobId, days],
+    );
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export const setFoundDaysAgo = (db: Pool, jobId: string, days: number) =>
+  moveJobDate(db, "first_seen_at", jobId, days);
+
+export const setClosedDaysAgo = (db: Pool, jobId: string, days: number) =>
+  moveJobDate(db, "closed_at", jobId, days);
+
 /** Clears every send and request limit so tests don't trip each other. */
 export async function clearLimits(db: Pool) {
   await db.query('delete from directapply_auth."rateLimit"');

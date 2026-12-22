@@ -114,14 +114,13 @@ export function CompaniesDirectoryPage() {
     () => parseCompanyUrlFilters(searchParams),
     [searchParams],
   );
-  const hasQueryFilter = searchParams.size > 0;
 
   useCustomerDocumentMeta({
     title: "Companies",
     description:
       "Browse verified employers whose public job openings are collected directly from official career pages.",
     canonicalPath: "/companies",
-    robots: hasQueryFilter ? "noindex, follow" : "index, follow",
+    robots: "noindex, follow",
   });
 
   const { draftQ, setDraftQ, markCommitted } = useUrlSyncedQuery(
@@ -684,10 +683,6 @@ export function CompanyProfilePage() {
     return () => controller.abort();
   }, [slug, queryKey, parsedFilters, reloadNonce, navigate]);
 
-  const origin =
-    typeof window !== "undefined"
-      ? window.location.origin
-      : "https://applystraight.com";
   useCustomerDocumentMeta({
     title: company ? company.name : notFound ? "Company not found" : "Company",
     description: company
@@ -699,19 +694,8 @@ export function CompanyProfilePage() {
           .trim()
       : "Public company profile on ApplyStraight.",
     canonicalPath: company ? `/companies/${company.slug}` : undefined,
-    noindex: notFound || searchParams.size > 0,
-    jsonLd: company
-      ? {
-          "@context": "https://schema.org/",
-          "@type": "Organization",
-          name: company.name,
-          url: company.website_url,
-          mainEntityOfPage: `${origin}/companies/${company.slug}`,
-          ...(company.logo_url ? { logo: company.logo_url } : {}),
-          ...(company.description ? { description: company.description } : {}),
-          ...(company.linkedin_url ? { sameAs: [company.linkedin_url] } : {}),
-        }
-      : null,
+    // Company pages are for people using the app, not for search engines.
+    robots: notFound ? "noindex, nofollow" : "noindex, follow",
   });
 
   function updateJobParams(mutator: (next: URLSearchParams) => void) {

@@ -1,45 +1,88 @@
 import type { Pool } from "pg";
 import { CustomerError } from "../../src/shared/customer.ts";
+import { isEarlyJob } from "../../src/shared/apply-access.ts";
 import {
   buildJobSlug,
-  type CustomerCompanyProfile,
   type CustomerJobDetail,
+  type CustomerJobDetailResponse,
 } from "../../src/shared/customer-completion.ts";
+import {
+  cleanJobTitle,
+  daysAgo,
+  jobPageDescription,
+  jobPageTitle,
+  jobPlaceText,
+  POPULAR_SEARCHES,
+  PRICING_DESCRIPTION,
+} from "../../src/shared/seo-text.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
 import { getPublicCompanyProfile } from "./companies-directory.ts";
 import { countryNameFromCode, CUSTOMER_ELIGIBLE_SQL } from "./eligibility.ts";
 import { getPublicJobDetail } from "./job-detail.ts";
+import { lockEarlyJobs } from "./premium-access.ts";
+import { getSeoCatalogue, indexedRolePages } from "./seo-catalogue.ts";
+import { CONTENT_UPDATED } from "./seo-content.ts";
+import {
+  breadcrumbJsonLd,
+  escapeHtmlAttr,
+  escapeXml,
+  organizationJsonLd,
+  pageTitle,
+  safeJsonLd,
+} from "./seo-html.ts";
+import { isSeoPagePath, renderSeoPage, SEO_STATIC_PATHS } from "./seo-pages.ts";
 
 const SITEMAP_CHUNK_SIZE = 5000;
+/** A closed job keeps its page this long, then answers 410. */
+const CLOSED_PAGE_DAYS = 30;
+
+/** App screens search engines may open: their head comes from here. */
+const APP_PAGES: Record<
+  string,
+  { title: string; description: string; index: boolean }
+> = {
+  "/explore": {
+    title: "Explore jobs",
+    description:
+      "Search and filter tech and design jobs from company careers pages, newest first.",
+    index: false,
+  },
+  "/companies": {
+    title: "Companies",
+    description: "Companies with jobs on ApplyStraight.",
+    index: false,
+  },
+  "/pricing": {
+    title: "Pricing",
+    description: PRICING_DESCRIPTION,
+    index: true,
+  },
+  "/privacy": {
+    title: "Privacy Policy",
+    description:
+      "How ApplyStraight handles your account, job preferences, payments and applications on employer sites.",
+    index: true,
+  },
+  "/terms": {
+    title: "Terms of Service",
+    description:
+      "Terms of service for ApplyStraight job discovery and the Premium subscription.",
+    index: true,
+  },
+  "/refund-policy": {
+    title: "Refund and Cancellation Policy",
+    description:
+      "Cancellation and refund policy for the ApplyStraight Premium subscription.",
+    index: true,
+  },
+};
 
 export function isPublicSeoPath(path: string): boolean {
   if (path === "/sitemap.xml") return true;
   if (/^\/sitemaps\/[a-z0-9-]+\.xml$/i.test(path)) return true;
   if (/^\/jobs\/[^/]+$/i.test(path) && !path.includes(".")) return true;
   if (/^\/companies\/[^/]+$/i.test(path) && !path.includes(".")) return true;
-  return false;
-}
-
-function escapeXml(raw: string): string {
-  return raw
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&apos;");
-}
-
-function escapeHtmlAttr(raw: string): string {
-  return raw
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
-function safeJsonLd(payload: unknown): string {
-  return JSON.stringify(payload).replaceAll("<", "\\u003c");
+  return path in APP_PAGES || isSeoPagePath(path);
 }
 
 const EMPLOYMENT_SCHEMA_MAP: Record<string, string> = {
@@ -61,9 +104,10 @@ const SALARY_UNIT_MAP: Record<string, string> = {
 };
 
 /**
- * Generates Google-compliant JobPosting structured data ONLY when all required
- * fields are supported by verified source values. Never fabricates datePosted,
- * validThrough, salaries, directApply, or employer identity.
+ * JobPosting data for Google for Jobs, only when every required field is
+ * known, and only once the job is 2 days old: before that the apply link is
+ * Premium, and Google asks that visitors can apply without paying.
+ * datePosted is the company's own date, or the day we first found the job.
  */
 export function buildJobPostingJsonLd(
   job: CustomerJobDetail,
@@ -73,7 +117,7 @@ export function buildJobPostingJsonLd(
     !job.title.trim() ||
     !job.company_name.trim() ||
     !job.description_text?.trim() ||
-    !job.source_published_at
+    isEarlyJob(job.discovered_at)
   ) {
     return null;
   }
@@ -124,9 +168,14 @@ export function buildJobPostingJsonLd(
   const structured: Record<string, unknown> = {
     "@context": "https://schema.org/",
     "@type": "JobPosting",
-    title: job.title,
+    title: cleanJobTitle(job.title),
     description: job.description_html || job.description_text,
-    datePosted: job.source_published_at,
+    datePosted: job.source_published_at ?? job.discovered_at,
+    // Moves on every time the job is seen again; a closed job loses the page.
+    validThrough: new Date(
+      new Date(job.last_checked_at).getTime() + 30 * 86_400_000,
+    ).toISOString(),
+    directApply: false,
     url: `${origin}/jobs/${job.slug}`,
     identifier: {
       "@type": "PropertyValue",
@@ -180,20 +229,67 @@ export function buildJobPostingJsonLd(
   return structured;
 }
 
-export function buildOrganizationJsonLd(
-  company: CustomerCompanyProfile,
-  origin: string,
-): Record<string, unknown> {
-  return {
-    "@context": "https://schema.org/",
-    "@type": "Organization",
-    name: company.name,
-    url: company.website_url,
-    mainEntityOfPage: `${origin}/companies/${company.slug}`,
-    ...(company.logo_url ? { logo: company.logo_url } : {}),
-    ...(company.description ? { description: company.description } : {}),
-    ...(company.linkedin_url ? { sameAs: [company.linkedin_url] } : {}),
-  };
+const link = (href: string, label: string) =>
+  `<a class="underline" href="${escapeHtmlAttr(href)}">${escapeHtmlAttr(label)}</a>`;
+
+/** Footer links for the server's copy of app pages; the app draws the same. */
+const popularLinks = () =>
+  `<nav aria-label="Popular searches"><h2 class="font-semibold">Popular searches</h2><ul>${POPULAR_SEARCHES.map(([href, label]) => `<li>${link(href, label)}</li>`).join("")}</ul></nav>`;
+
+const shell = (content: string) =>
+  `<main class="mx-auto max-w-6xl space-y-6 px-4 py-6">${content}${popularLinks()}</main>`;
+
+/**
+ * The job page as plain HTML inside the app's root element, for readers that
+ * don't run scripts. The app replaces it with the same facts. The apply link
+ * of a job under 2 days old is never in it.
+ */
+function jobBodyHtml(
+  detail: Extract<CustomerJobDetailResponse, { availability: "available" }>,
+): string {
+  const { job, related_jobs, more_company_jobs, role_page } = lockEarlyJobs(
+    detail,
+  ) as typeof detail;
+  const pay = job.salary_ranges
+    .filter((item) => item.min != null || item.max != null)
+    .map((item) =>
+      [
+        item.currency,
+        [item.min, item.max]
+          .filter((value) => value != null)
+          .map((value) => Number(value).toLocaleString("en-US"))
+          .join(" to "),
+        item.period && item.period !== "unknown" ? `(${item.period})` : null,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  const facts: Array<[string, string]> = [
+    ["Company", job.company_name],
+    ["Place", jobPlaceText(job)],
+    ["Role", job.normalized_role_name ?? ""],
+    ["Level", job.seniority_level === "unknown" ? "" : job.seniority_level],
+    ["Pay", pay.join(", ")],
+    [
+      "Dates",
+      `Found ${daysAgo(job.discovered_at)}, last checked ${daysAgo(job.last_checked_at)}`,
+    ],
+  ];
+  const others = [...related_jobs, ...more_company_jobs];
+  return shell(`
+<nav aria-label="Breadcrumb">${link("/", "Home")} / ${link("/jobs", "Jobs")}${role_page ? ` / ${link(role_page.path, role_page.label)}` : ""}</nav>
+<h1 class="text-2xl font-semibold">${escapeHtmlAttr(job.title)}</h1>
+<dl>${facts
+    .filter(([, value]) => value)
+    .map(
+      ([term, value]) =>
+        `<dt class="font-semibold">${term}</dt><dd>${escapeHtmlAttr(value)}</dd>`,
+    )
+    .join("")}</dl>
+${role_page ? `<p>${link(role_page.path, `${role_page.label}: ${role_page.count.toLocaleString("en-US")} listed`)}</p>` : ""}
+${job.apply_url ? `<p><a class="underline" rel="noopener noreferrer" href="${escapeHtmlAttr(job.apply_url)}">Apply on ${escapeHtmlAttr(job.company_name)}’s site</a></p>` : `<p>The apply link opens for everyone 2 days after we find a job.</p>`}
+<article class="space-y-3"><h2 class="text-lg font-semibold">Job description</h2>${job.description_html ?? `<p>${escapeHtmlAttr(job.description_text ?? "")}</p>`}</article>
+${others.length ? `<section><h2 class="font-semibold">Similar jobs</h2><ul>${others.map((item) => `<li>${link(`/jobs/${item.slug}`, jobPageTitle(item.title, item.company_name))}</li>`).join("")}</ul></section>` : ""}`);
 }
 
 export function injectDocumentSeoHtml(
@@ -204,7 +300,9 @@ export function injectDocumentSeoHtml(
     canonicalUrl?: string;
     ogType?: "website" | "article";
     robots: string;
-    jsonLd?: Record<string, unknown> | null;
+    jsonLd?: Array<Record<string, unknown> | null>;
+    /** Goes inside the app's root element. */
+    body?: string;
   },
 ): string {
   let html = baseHtml.replace(
@@ -217,7 +315,16 @@ export function injectDocumentSeoHtml(
     `<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`,
   );
 
+  const image = meta.canonicalUrl
+    ? `${new URL(meta.canonicalUrl).origin}/og.png`
+    : null;
   const extraTags = [
+    ...(image
+      ? [
+          `<meta property="og:image" content="${escapeHtmlAttr(image)}" />`,
+          '<meta name="twitter:card" content="summary_large_image" />',
+        ]
+      : []),
     `<meta name="robots" content="${escapeHtmlAttr(meta.robots)}" />`,
     `<meta property="og:title" content="${escapeHtmlAttr(meta.title)}" />`,
     `<meta property="og:description" content="${escapeHtmlAttr(meta.description)}" />`,
@@ -229,13 +336,21 @@ export function injectDocumentSeoHtml(
       `<meta property="og:url" content="${escapeHtmlAttr(meta.canonicalUrl)}" />`,
     );
   }
-  if (meta.jsonLd) {
-    extraTags.push(
-      `<script type="application/ld+json">${safeJsonLd(meta.jsonLd)}</script>`,
+  for (const data of meta.jsonLd ?? [])
+    if (data)
+      extraTags.push(
+        `<script type="application/ld+json">${safeJsonLd({ "@context": "https://schema.org", ...data })}</script>`,
+      );
+  if (meta.body)
+    html = html.replace(
+      '<div id="root"></div>',
+      () => `<div id="root">${meta.body}</div>`,
     );
-  }
 
-  return html.replace("</head>", `  ${extraTags.join("\n  ")}\n  </head>`);
+  return html.replace(
+    "</head>",
+    () => `  ${extraTags.join("\n  ")}\n  </head>`,
+  );
 }
 
 export async function renderPublicSeoHtmlResponse(
@@ -245,6 +360,9 @@ export async function renderPublicSeoHtmlResponse(
   origin: string,
   serveBaseHtml: (request: Request) => Promise<Response>,
 ): Promise<Response> {
+  const page = await renderSeoPage(pool, path, origin);
+  if (page) return page;
+
   const baseResponse = await serveBaseHtml(request);
   if (!baseResponse.ok) return baseResponse;
   const baseHtml = await baseResponse.text();
@@ -262,17 +380,23 @@ export async function renderPublicSeoHtmlResponse(
       }
 
       if (detail.availability === "closed") {
+        const { job, alternative_jobs } = detail;
+        const gone =
+          !job.closed_at ||
+          Date.now() - Date.parse(job.closed_at) >
+            CLOSED_PAGE_DAYS * 86_400_000;
         const closedHtml = injectDocumentSeoHtml(baseHtml, {
-          title: "Job no longer available | ApplyStraight",
-          description:
-            "This position is no longer accepting applications through ApplyStraight.",
+          title: pageTitle(jobPageTitle(job.title, job.company_name)),
+          description: `This job has closed. See similar open jobs from company careers pages on ApplyStraight.`,
           canonicalUrl: `${origin}/jobs/${detail.canonical_slug}`,
           ogType: "website",
-          robots: "noindex, nofollow",
-          jsonLd: null,
+          robots: "noindex, follow",
+          body: shell(
+            `<h1 class="text-2xl font-semibold">${escapeHtmlAttr(job.title)}</h1><p>${escapeHtmlAttr(job.company_name)}</p><p>This job has closed.</p>${alternative_jobs.length ? `<h2 class="font-semibold">Similar open jobs</h2><ul>${alternative_jobs.map((item) => `<li>${link(`/jobs/${item.slug}`, jobPageTitle(item.title, item.company_name))}</li>`).join("")}</ul>` : ""}`,
+          ),
         });
         return new Response(closedHtml, {
-          status: 410,
+          status: gone ? 410 : 200,
           headers: {
             "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "no-store",
@@ -281,20 +405,33 @@ export async function renderPublicSeoHtmlResponse(
       }
 
       const job = detail.job;
-      const summaryDesc = (
-        job.description_text?.slice(0, 155) ||
-        `${job.title} at ${job.company_name}. Apply directly on the official company career page.`
-      )
-        .replace(/\s+/g, " ")
-        .trim();
-      const jsonLd = buildJobPostingJsonLd(job, origin);
+      const canonicalPath = `/jobs/${detail.canonical_slug}`;
       const html = injectDocumentSeoHtml(baseHtml, {
-        title: `${job.title} at ${job.company_name} | ApplyStraight`,
-        description: summaryDesc,
-        canonicalUrl: `${origin}/jobs/${detail.canonical_slug}`,
+        title: `${jobPageTitle(job.title, job.company_name)} | ApplyStraight`,
+        description: jobPageDescription(job),
+        canonicalUrl: `${origin}${canonicalPath}`,
         ogType: "article",
         robots: "index, follow",
-        jsonLd,
+        jsonLd: [
+          buildJobPostingJsonLd(job, origin),
+          breadcrumbJsonLd(
+            [
+              { name: "Home", path: "/" },
+              { name: "Jobs", path: "/jobs" },
+              ...(detail.role_page
+                ? [
+                    {
+                      name: detail.role_page.label,
+                      path: detail.role_page.path,
+                    },
+                  ]
+                : []),
+              { name: cleanJobTitle(job.title), path: canonicalPath },
+            ],
+            origin,
+          ),
+        ],
+        body: jobBodyHtml(detail),
       });
 
       return new Response(html, {
@@ -310,7 +447,6 @@ export async function renderPublicSeoHtmlResponse(
           title: "Job not found | ApplyStraight",
           description: "This job listing is unavailable or does not exist.",
           robots: "noindex, nofollow",
-          jsonLd: null,
         });
         return new Response(notFoundHtml, {
           status: 404,
@@ -346,8 +482,9 @@ export async function renderPublicSeoHtmlResponse(
         description: desc,
         canonicalUrl: `${origin}/companies/${company.slug}`,
         ogType: "website",
-        robots: "index, follow",
-        jsonLd: buildOrganizationJsonLd(company, origin),
+        // For people using the app. Company pages stay out of search
+        // engines and the sitemap (Durga, 22 Dec 2026).
+        robots: "noindex, follow",
       });
       return new Response(html, {
         status: 200,
@@ -362,7 +499,6 @@ export async function renderPublicSeoHtmlResponse(
           title: "Company not found | ApplyStraight",
           description: "This company profile is unavailable on ApplyStraight.",
           robots: "noindex, nofollow",
-          jsonLd: null,
         });
         return new Response(notFoundHtml, {
           status: 404,
@@ -375,6 +511,24 @@ export async function renderPublicSeoHtmlResponse(
       throw error;
     }
   }
+
+  const appPage = APP_PAGES[path];
+  if (appPage)
+    return new Response(
+      injectDocumentSeoHtml(baseHtml, {
+        title: `${appPage.title} | ApplyStraight`,
+        description: appPage.description,
+        canonicalUrl: `${origin}${path}`,
+        robots: appPage.index ? "index, follow" : "noindex, follow",
+        jsonLd: appPage.index ? [organizationJsonLd(origin)] : [],
+      }),
+      {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      },
+    );
 
   return new Response(baseHtml, {
     status: baseResponse.status,
@@ -392,22 +546,21 @@ function xmlResponse(xml: string, status = 200): Response {
   });
 }
 
-function buildStaticUrls(origin: string): string[] {
-  const staticPaths = [
-    ["/", "weekly", "1.0"],
-    ["/explore", "daily", "0.9"],
-    ["/companies", "daily", "0.8"],
-    ["/privacy", "monthly", "0.3"],
-    ["/terms", "monthly", "0.3"],
-    ["/pricing", "monthly", "0.5"],
-    ["/refund-policy", "monthly", "0.3"],
-  ] as const;
-  return staticPaths.map(
-    ([loc, freq, prio]) =>
-      `  <url>\n    <loc>${escapeXml(`${origin}${loc}`)}</loc>\n    <changefreq>${freq}</changefreq>\n    <priority>${prio}</priority>\n  </url>`,
-  );
-}
+const sitemapUrl = (origin: string, path: string, lastmod?: Date | string) =>
+  `  <url>\n    <loc>${escapeXml(`${origin}${path}`)}</loc>${
+    lastmod
+      ? `\n    <lastmod>${typeof lastmod === "string" ? lastmod : lastmod.toISOString()}</lastmod>`
+      : ""
+  }\n  </url>`;
 
+const urlset = (urls: string[]) =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+
+/**
+ * /sitemap.xml lists three kinds of files: static pages, role pages and jobs.
+ * Only open jobs and pages meant for search engines are in them. Company pages
+ * and /explore are left out on purpose.
+ */
 export async function renderDynamicSitemapResponse(
   pool: Pool,
   path: string,
@@ -416,42 +569,36 @@ export async function renderDynamicSitemapResponse(
   const cacheKey = `sitemap:${origin}:${path}`;
   const cached = getPublicDiscoveryCache<string>(cacheKey);
   if (cached) return xmlResponse(cached);
-
-  if (path === "/sitemaps/static.xml") {
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${buildStaticUrls(origin).join("\n")}\n</urlset>\n`;
+  const send = (xml: string) => {
     setPublicDiscoveryCache(cacheKey, xml);
     return xmlResponse(xml);
-  }
+  };
 
-  if (path === "/sitemaps/companies.xml") {
-    const { rows } = await pool.query(`
-      select
-        c.slug,
-        greatest(
-          c.updated_at,
-          coalesce(
-            (
-              select max(greatest(j.published_at, j.last_content_change_at, e.updated_at))
-              from public.jobs j
-              join public.job_effective_values e on e.job_id = j.id
-              where j.company_id = c.id and ${CUSTOMER_ELIGIBLE_SQL}
-            ),
-            c.updated_at
-          )
-        ) as lastmod
-      from public.companies c
-      where c.status = 'active'
-      order by c.created_at asc, c.id asc
-      limit 10000
-    `);
-    const entries = rows.map(
-      (r) =>
-        `  <url>\n    <loc>${escapeXml(`${origin}/companies/${r.slug}`)}</loc>\n    <lastmod>${(r.lastmod as Date).toISOString()}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.7</priority>\n  </url>`,
+  if (path === "/sitemaps/static.xml")
+    return send(
+      urlset([
+        sitemapUrl(origin, "/"),
+        ...SEO_STATIC_PATHS.map((item) =>
+          sitemapUrl(
+            origin,
+            item,
+            item === "/jobs" ? undefined : CONTENT_UPDATED,
+          ),
+        ),
+        ...Object.entries(APP_PAGES)
+          .filter(([, page]) => page.index)
+          .map(([item]) => sitemapUrl(origin, item)),
+      ]),
     );
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join("\n")}\n</urlset>\n`;
-    setPublicDiscoveryCache(cacheKey, xml);
-    return xmlResponse(xml);
-  }
+
+  if (path === "/sitemaps/roles.xml")
+    return send(
+      urlset(
+        indexedRolePages(await getSeoCatalogue(pool)).map((page) =>
+          sitemapUrl(origin, page.path, page.jobs[0].first_seen_at),
+        ),
+      ),
+    );
 
   const jobsShardMatch = /^\/sitemaps\/jobs-(\d+)\.xml$/i.exec(path);
   if (jobsShardMatch) {
@@ -459,14 +606,13 @@ export async function renderDynamicSitemapResponse(
     if (!Number.isSafeInteger(pageNum) || pageNum < 1 || pageNum > 1000) {
       return new Response("Sitemap not found", { status: 404 });
     }
-    const offset = (pageNum - 1) * SITEMAP_CHUNK_SIZE;
     const { rows } = await pool.query(
       `
       select
         j.id,
         e.title_normalized as title,
         c.name as company_name,
-        greatest(j.published_at, j.last_content_change_at, e.updated_at, c.updated_at) as lastmod
+        greatest(j.published_at, j.last_content_change_at, e.updated_at) as lastmod
       from public.jobs j
       join public.companies c on c.id = j.company_id
       join public.job_effective_values e on e.job_id = j.id
@@ -474,105 +620,47 @@ export async function renderDynamicSitemapResponse(
       order by j.first_seen_at asc, j.id asc
       limit $1 offset $2
       `,
-      [SITEMAP_CHUNK_SIZE, offset],
+      [SITEMAP_CHUNK_SIZE, (pageNum - 1) * SITEMAP_CHUNK_SIZE],
     );
     if (pageNum > 1 && rows.length === 0) {
       return new Response("Sitemap shard not found", { status: 404 });
     }
-    const entries = rows.map((r) => {
-      const slug = buildJobSlug(
-        String(r.title),
-        String(r.company_name),
-        String(r.id),
-      );
-      return `  <url>\n    <loc>${escapeXml(`${origin}/jobs/${slug}`)}</loc>\n    <lastmod>${(r.lastmod as Date).toISOString()}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>`;
-    });
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join("\n")}\n</urlset>\n`;
-    setPublicDiscoveryCache(cacheKey, xml);
-    return xmlResponse(xml);
+    return send(
+      urlset(
+        rows.map((row) =>
+          sitemapUrl(
+            origin,
+            `/jobs/${buildJobSlug(String(row.title), String(row.company_name), String(row.id))}`,
+            row.lastmod as Date,
+          ),
+        ),
+      ),
+    );
   }
 
   if (path !== "/sitemap.xml") {
     return new Response("Sitemap not found", { status: 404 });
   }
 
-  const [jobCountRes, compCountRes] = await Promise.all([
-    pool.query(
-      `
-      select count(*)::int as total
-      from public.jobs j
-      join public.companies c on c.id = j.company_id
-      join public.job_effective_values e on e.job_id = j.id
-      where ${CUSTOMER_ELIGIBLE_SQL}
-      `,
-    ),
-    pool.query(
-      "select count(*)::int as total from public.companies where status = 'active'",
-    ),
-  ]);
-
-  const jobCount = Number(jobCountRes.rows[0]?.total ?? 0);
-  const compCount = Number(compCountRes.rows[0]?.total ?? 0);
-
-  if (jobCount + compCount + 5 <= SITEMAP_CHUNK_SIZE) {
-    const [companiesRes, jobsRes] = await Promise.all([
-      pool.query(
-        `
-        select c.slug, c.updated_at as lastmod
-        from public.companies c
-        where c.status = 'active'
-        order by c.created_at asc, c.id asc
-        `,
-      ),
-      pool.query(
-        `
-        select
-          j.id,
-          e.title_normalized as title,
-          c.name as company_name,
-          greatest(j.published_at, j.last_content_change_at, e.updated_at, c.updated_at) as lastmod
-        from public.jobs j
-        join public.companies c on c.id = j.company_id
-        join public.job_effective_values e on e.job_id = j.id
-        where ${CUSTOMER_ELIGIBLE_SQL}
-        order by j.first_seen_at desc, j.id desc
-        `,
-      ),
-    ]);
-
-    const urls = [
-      ...buildStaticUrls(origin),
-      ...companiesRes.rows.map(
-        (r) =>
-          `  <url>\n    <loc>${escapeXml(`${origin}/companies/${r.slug}`)}</loc>\n    <lastmod>${(r.lastmod as Date).toISOString()}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.7</priority>\n  </url>`,
-      ),
-      ...jobsRes.rows.map((r) => {
-        const slug = buildJobSlug(
-          String(r.title),
-          String(r.company_name),
-          String(r.id),
-        );
-        return `  <url>\n    <loc>${escapeXml(`${origin}/jobs/${slug}`)}</loc>\n    <lastmod>${(r.lastmod as Date).toISOString()}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>`;
-      }),
-    ];
-
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
-    setPublicDiscoveryCache(cacheKey, xml);
-    return xmlResponse(xml);
-  }
-
-  const jobShards = Math.max(1, Math.ceil(jobCount / SITEMAP_CHUNK_SIZE));
-  const indexEntries = [
-    `  <sitemap>\n    <loc>${escapeXml(`${origin}/sitemaps/static.xml`)}</loc>\n  </sitemap>`,
-    `  <sitemap>\n    <loc>${escapeXml(`${origin}/sitemaps/companies.xml`)}</loc>\n  </sitemap>`,
-    ...Array.from(
-      { length: jobShards },
-      (_, idx) =>
-        `  <sitemap>\n    <loc>${escapeXml(`${origin}/sitemaps/jobs-${idx + 1}.xml`)}</loc>\n  </sitemap>`,
-    ),
+  const { rows } = await pool.query(
+    `
+    select count(*)::int as total
+    from public.jobs j
+    join public.companies c on c.id = j.company_id
+    join public.job_effective_values e on e.job_id = j.id
+    where ${CUSTOMER_ELIGIBLE_SQL}
+    `,
+  );
+  const jobFiles = Math.max(
+    1,
+    Math.ceil(Number(rows[0]?.total ?? 0) / SITEMAP_CHUNK_SIZE),
+  );
+  const files = [
+    "static",
+    "roles",
+    ...Array.from({ length: jobFiles }, (_, index) => `jobs-${index + 1}`),
   ];
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexEntries.join("\n")}\n</sitemapindex>\n`;
-  setPublicDiscoveryCache(cacheKey, xml);
-  return xmlResponse(xml);
+  return send(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${files.map((file) => `  <sitemap>\n    <loc>${escapeXml(`${origin}/sitemaps/${file}.xml`)}</loc>\n  </sitemap>`).join("\n")}\n</sitemapindex>\n`,
+  );
 }

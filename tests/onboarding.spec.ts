@@ -842,7 +842,10 @@ test("email sign-up asks no password: the answers are saved and results open", a
   await expect(page.getByRole("status")).toContainText(
     /found in the last 7 days|show up every week/,
   );
-  await page.getByRole("button", { name: /Product Designer/ }).first().click();
+  await page
+    .getByRole("button", { name: /Product Designer/ })
+    .first()
+    .click();
   await page.goto("/onboarding/role");
   await completeOnboarding(page, {
     name: "No Password",

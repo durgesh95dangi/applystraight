@@ -7,9 +7,8 @@ import {
   ThumbsDown,
 } from "lucide-react";
 import { useContext, useState, type MouseEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useOptionalCustomerSession } from "@/lib/customer/session";
-import { usePremiumLock } from "@/lib/customer/plan";
 import {
   markJobNotRelevant,
   undoJobNotRelevant,
@@ -23,6 +22,7 @@ import {
   type ApplicationSourceContext,
 } from "../../shared/customer-completion";
 import type { CustomerJobCardItem } from "../../shared/jobs-discovery";
+import { applyOpensIn } from "../../shared/apply-access";
 import { Avatar } from "./Feedback";
 import { JobDetailsContext } from "./JobDetailsContext";
 import { formatEnumLabel, formatRelativeTime } from "./Formatting";
@@ -34,7 +34,6 @@ export function JobCard({
   job,
   density = "comfortable",
   onApply,
-  unlocked = false,
   preview = false,
 }: {
   job: CustomerPublicJob | CustomerJobCardItem;
@@ -42,9 +41,7 @@ export function JobCard({
   density?: "comfortable" | "compact";
   /** Called when Apply is pressed, before the details open. */
   onApply?: () => void;
-  /** Shown in full even to a Free customer (the /welcome teaser jobs). */
-  unlocked?: boolean;
-  /** Onboarding preview (MatchesPage): no Apply button on a guest card. */
+  /** Onboarding preview (MatchesPage): no button on the card. */
   preview?: boolean;
 }) {
   const [flag, setFlag] = useState<"idle" | "saving" | "flagged" | "error">(
@@ -52,36 +49,6 @@ export function JobCard({
   );
   const openDetails = useContext(JobDetailsContext);
   const session = useOptionalCustomerSession();
-  const routerLocation = useLocation();
-  // Guests (and the brief loading state) see the role but not the company;
-  // every click on the card leads to sign-up and returns them here after.
-  const gated = session !== null && session.status !== "authenticated";
-  // Signed-in Free customers while Premium checkout is on: same hidden
-  // company, and clicks lead to Premium (see lib/customer/plan.ts).
-  const lock = usePremiumLock();
-  if (gated) {
-    const signupHref =
-      "/signup?next=" +
-      encodeURIComponent(routerLocation.pathname + routerLocation.search);
-    return (
-      <GuestJobCard
-        job={job}
-        density={density}
-        signupHref={signupHref}
-        hideAction={preview}
-      />
-    );
-  }
-  if (lock !== "open" && !unlocked)
-    return (
-      <GuestJobCard
-        job={job}
-        density={density}
-        signupHref="/pricing"
-        premium
-        hideAction={preview}
-      />
-    );
   const card = job as Partial<CustomerJobCardItem>;
   const companySlug = card.company_slug;
   const slug = card.slug || buildJobSlug(job.title, job.company_name, job.id);
@@ -127,7 +94,7 @@ export function JobCard({
             </Link>
           </h3>
           <p className="truncate text-sm text-foreground/80">
-            {companySlug ? (
+            {companySlug && session?.status === "authenticated" ? (
               <Link
                 to={`/companies/${companySlug}`}
                 className="hover:underline"
@@ -143,6 +110,7 @@ export function JobCard({
             workplace={workplace}
             employment={employment}
             date={date}
+            opensIn={job.apply_locked ? applyOpensIn(job.discovered_at) : null}
           />
           {SHOW_NOT_RELEVANT && session?.status === "authenticated" && (
             <NotRelevantButton
@@ -175,25 +143,27 @@ export function JobCard({
         </div>
         {/* Apply opens the job details first; the official apply link
             (with click tracking) lives inside the details view. */}
-        <Button
-          asChild
-          size="sm"
-          className="min-h-11 w-full shrink-0 basis-full sm:min-h-9 sm:w-auto sm:basis-auto"
-        >
-          <Link
-            to={jobPath}
-            onClick={(event) => {
-              onApply?.();
-              showDetails(event);
-            }}
-            aria-haspopup={openDetails ? "dialog" : undefined}
-            aria-label={`View job: ${job.title} at ${job.company_name}`}
+        {!preview && (
+          <Button
+            asChild
+            size="sm"
+            className="min-h-11 w-full shrink-0 basis-full sm:min-h-9 sm:w-auto sm:basis-auto"
           >
-            {/* Opens our job page; "Apply directly" there goes to the company. */}
-            View job
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </Button>
+            <Link
+              to={jobPath}
+              onClick={(event) => {
+                onApply?.();
+                showDetails(event);
+              }}
+              aria-haspopup={openDetails ? "dialog" : undefined}
+              aria-label={`View job: ${job.title} at ${job.company_name}`}
+            >
+              {/* Opens our job page; "Apply directly" there goes to the company. */}
+              View job
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
       </CardContent>
     </Card>
   );
@@ -319,11 +289,14 @@ function JobMeta({
   workplace,
   employment,
   date,
+  opensIn,
 }: {
   places: string[];
   workplace: string | null;
   employment: string | null;
   date: string | null;
+  /** "in 5 hours": the apply link is Premium until then. */
+  opensIn: string | null;
 }) {
   const [first, ...rest] = places;
   if (!first && !workplace && !employment && !date) return null;
@@ -368,110 +341,12 @@ function JobMeta({
           {formatRelativeTime(date)}
         </li>
       )}
+      {opensIn && (
+        <li className={metaChip}>
+          <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">Free to apply {opensIn}</span>
+        </li>
+      )}
     </ul>
-  );
-}
-/**
- * Signed-out card: shows the role, never the company. The company name,
- * logo and description excerpt (which often names the company) are left out
- * of the markup entirely; a blurred placeholder stands in. The whole card,
- * the title and both buttons lead to sign-up.
- */
-function GuestJobCard({
-  job,
-  density,
-  signupHref,
-  premium = false,
-  hideAction = false,
-}: {
-  job: CustomerPublicJob | CustomerJobCardItem;
-  density: "comfortable" | "compact";
-  signupHref: string;
-  /** Signed-in Free customer: the same card, leading to Premium. */
-  premium?: boolean;
-  /** No Apply button (onboarding preview). */
-  hideAction?: boolean;
-}) {
-  const date = job.discovered_at;
-  const employment = formatEnumLabel(job.employment_type);
-  const workplace = cardWorkplace(job);
-  const places = cardPlaces(job, workplace === "Remote");
-
-  return (
-    <Card
-      variant="interactive"
-      padding="none"
-      className="relative h-full min-w-0"
-    >
-      {/* Click anywhere on the card -> sign-up. Positioned links below paint above
-          this overlay by DOM order; keyboard users use those links. */}
-      <Link
-        to={signupHref}
-        tabIndex={-1}
-        aria-hidden="true"
-        className="absolute inset-0"
-      />
-      <CardContent
-        className={cn(
-          "flex min-w-0 flex-wrap items-start gap-3 p-4 sm:flex-nowrap",
-          density === "comfortable" && "sm:px-5",
-        )}
-      >
-        <span
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
-          aria-hidden="true"
-        >
-          <Lock className="size-4" />
-        </span>
-        <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="line-clamp-2 text-base leading-snug font-semibold break-words">
-            <Link
-              to={signupHref}
-              className="relative rounded-sm hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              {job.title}
-            </Link>
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none blur-sm select-none"
-            >
-              Hidden company
-            </span>
-            <span className="sr-only">
-              {premium
-                ? "Company hidden. Unlock Premium to see it."
-                : "Company hidden. Create a free account to see it."}
-            </span>
-          </p>
-          <JobMeta
-            places={places}
-            workplace={workplace}
-            employment={employment}
-            date={date}
-          />
-        </div>
-        {!hideAction && (
-          <Button
-            asChild
-            size="sm"
-            className="relative min-h-11 w-full shrink-0 basis-full sm:min-h-9 sm:w-auto sm:basis-auto"
-          >
-            <Link
-              to={signupHref}
-              aria-label={
-                premium
-                  ? `Unlock ${job.title}: get Premium to see the company and apply`
-                  : `Apply for ${job.title}: create a free account to see the company and apply`
-              }
-            >
-              {premium ? "Unlock" : "Apply"}
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
-        )}
-      </CardContent>
-    </Card>
   );
 }

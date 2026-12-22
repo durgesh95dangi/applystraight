@@ -1,0 +1,604 @@
+import type { Pool } from "pg";
+import { companyDisplayName } from "../../src/shared/company-display.ts";
+import { publicDiscoveryEpoch } from "./cache.ts";
+import { countryNameFromCode, CUSTOMER_ELIGIBLE_SQL } from "./eligibility.ts";
+
+/**
+ * Which public role pages exist, and which jobs are on each one.
+ *
+ *   /jobs/{role}                    every role customers can pick
+ *   /jobs/{role}/{place}            design roles only (engineering is phase 2)
+ *   /jobs/{level}-{role}/{place}    design roles only
+ *
+ * One query loads a light row per customer-visible job; pages, sitemap,
+ * homepage and llms.txt are counted from it in memory. It is kept for five
+ * minutes and dropped by any admin change (cache.ts epoch). There are no
+ * company pages here (Durga, 22 Dec 2026).
+ */
+
+const CATALOGUE_TTL_MS = 5 * 60_000;
+
+/** Fewer jobs than this: the page works, with noindex and out of the sitemap. */
+export const MIN_INDEXED_JOBS = 5;
+
+export type CatalogueJob = {
+  id: string;
+  title: string;
+  company_id: string;
+  company_name: string;
+  roles: string[];
+  /** [country code, city] pairs. */
+  places: Array<[string | null, string | null]>;
+  workplace_type: string;
+  seniority_level: string;
+  remote_eligibility: string;
+  remote_countries: string[];
+  remote_regions: string[];
+  salary_ranges: Array<{
+    min: number | null;
+    max: number | null;
+    currency: string | null;
+    period: string | null;
+  }>;
+  first_seen_at: Date;
+};
+
+export type SeoRole = {
+  slug: string;
+  /** Inside a sentence: "product designer", "UX researcher". */
+  noun: string;
+  group: string;
+  /** Design roles have place and level pages. */
+  design: boolean;
+};
+
+export type SeoPlace = {
+  slug: string;
+  kind: "remote" | "city";
+  /** "Remote", "Remote US", "Bengaluru". */
+  name: string;
+  matches: (job: CatalogueJob) => boolean;
+};
+
+export type SeoLevel = { slug: string; levels: string[] };
+
+const country = (code: string) => (job: CatalogueJob) =>
+  job.workplace_type === "remote" &&
+  (job.remote_eligibility === "worldwide" ||
+    job.remote_countries.includes(code) ||
+    (job.remote_eligibility === "unknown" &&
+      job.places.some(([place]) => place === code)));
+
+const EUROPE = new Set(
+  "AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LT LU LV MT NL NO PL PT RO SE SI SK UA RS".split(
+    " ",
+  ),
+);
+
+/** One page per city, however the company spells it. */
+const city = (code: string, ...names: string[]) => {
+  const known = new Set(names);
+  return (job: CatalogueJob) =>
+    job.places.some(
+      ([place, name]) =>
+        place === code &&
+        name !== null &&
+        known.has(
+          name.split(/[,/]/)[0].replace(/\s+/g, " ").trim().toLowerCase(),
+        ),
+    );
+};
+
+export const SEO_PLACES: SeoPlace[] = [
+  {
+    slug: "remote",
+    kind: "remote",
+    name: "Remote",
+    matches: (job) => job.workplace_type === "remote",
+  },
+  {
+    slug: "remote-worldwide",
+    kind: "remote",
+    name: "Remote worldwide",
+    matches: (job) =>
+      job.workplace_type === "remote" && job.remote_eligibility === "worldwide",
+  },
+  {
+    slug: "remote-us",
+    kind: "remote",
+    name: "Remote US",
+    matches: country("US"),
+  },
+  {
+    slug: "remote-europe",
+    kind: "remote",
+    name: "Remote Europe",
+    matches: (job) =>
+      job.workplace_type === "remote" &&
+      (job.remote_eligibility === "worldwide" ||
+        job.remote_regions.some((name) => /europe|^eu$|^emea$/i.test(name)) ||
+        job.remote_countries.some((code) => EUROPE.has(code)) ||
+        (job.remote_eligibility === "unknown" &&
+          job.places.some(([code]) => code !== null && EUROPE.has(code)))),
+  },
+  {
+    slug: "remote-uk",
+    kind: "remote",
+    name: "Remote UK",
+    matches: country("GB"),
+  },
+  {
+    slug: "remote-india",
+    kind: "remote",
+    name: "Remote India",
+    matches: country("IN"),
+  },
+  {
+    slug: "remote-canada",
+    kind: "remote",
+    name: "Remote Canada",
+    matches: country("CA"),
+  },
+  {
+    slug: "bengaluru",
+    kind: "city",
+    name: "Bengaluru",
+    matches: city("IN", "bengaluru", "bangalore"),
+  },
+  {
+    slug: "mumbai",
+    kind: "city",
+    name: "Mumbai",
+    matches: city("IN", "mumbai", "navi mumbai", "bombay"),
+  },
+  {
+    slug: "delhi-ncr",
+    kind: "city",
+    name: "Delhi NCR",
+    matches: city(
+      "IN",
+      "delhi",
+      "new delhi",
+      "delhi ncr",
+      "gurugram",
+      "gurgaon",
+      "noida",
+      "greater noida",
+      "faridabad",
+      "ghaziabad",
+    ),
+  },
+  {
+    slug: "hyderabad",
+    kind: "city",
+    name: "Hyderabad",
+    matches: city("IN", "hyderabad"),
+  },
+  { slug: "pune", kind: "city", name: "Pune", matches: city("IN", "pune") },
+  {
+    slug: "london",
+    kind: "city",
+    name: "London",
+    matches: city("GB", "london", "city of london", "greater london"),
+  },
+  {
+    slug: "new-york",
+    kind: "city",
+    name: "New York",
+    matches: city(
+      "US",
+      "new york",
+      "new york city",
+      "nyc",
+      "manhattan",
+      "brooklyn",
+    ),
+  },
+  {
+    slug: "san-francisco",
+    kind: "city",
+    name: "San Francisco",
+    matches: city(
+      "US",
+      "san francisco",
+      "san francisco bay area",
+      "sf bay area",
+      "south san francisco",
+    ),
+  },
+  {
+    slug: "berlin",
+    kind: "city",
+    name: "Berlin",
+    matches: city("DE", "berlin"),
+  },
+];
+const PLACE_BY_SLUG = new Map(SEO_PLACES.map((place) => [place.slug, place]));
+
+export const SEO_LEVELS: SeoLevel[] = [
+  { slug: "senior", levels: ["senior"] },
+  { slug: "staff", levels: ["staff"] },
+  { slug: "lead", levels: ["lead"] },
+  { slug: "junior", levels: ["junior", "entry"] },
+];
+
+const DESIGN_ROLE_IDS = new Set([
+  "product-designer",
+  "ux-designer",
+  "ui-designer",
+  "ui-ux-designer",
+  "interaction-designer",
+  "service-designer",
+  "ux-researcher",
+]);
+const hasRole =
+  (...ids: string[]) =>
+  (job: CatalogueJob) =>
+    ids.some((id) => job.roles.includes(id));
+
+/** The plan's seven design pages. Two are found by title, not by role tag. */
+const DESIGN_PAGES: Array<{
+  slug: string;
+  noun: string;
+  matches: (job: CatalogueJob) => boolean;
+}> = [
+  {
+    slug: "product-designer",
+    noun: "product designer",
+    matches: hasRole("product-designer"),
+  },
+  {
+    slug: "ux-designer",
+    noun: "UX designer",
+    matches: hasRole("ux-designer", "ui-ux-designer"),
+  },
+  {
+    slug: "ui-designer",
+    noun: "UI designer",
+    matches: hasRole("ui-designer", "ui-ux-designer"),
+  },
+  {
+    slug: "ux-researcher",
+    noun: "UX researcher",
+    matches: hasRole("ux-researcher"),
+  },
+  {
+    slug: "design-lead",
+    noun: "design lead",
+    matches: (job) =>
+      job.roles.some((id) => DESIGN_ROLE_IDS.has(id)) &&
+      (["lead", "manager", "director", "principal"].includes(
+        job.seniority_level,
+      ) ||
+        /\b(lead|head|principal|manager|director)\b/i.test(job.title)),
+  },
+  {
+    slug: "brand-designer",
+    noun: "brand designer",
+    matches: (job) => /\bbrand(ing)? design/i.test(job.title),
+  },
+  {
+    slug: "interaction-designer",
+    noun: "interaction designer",
+    matches: (job) =>
+      job.roles.includes("interaction-designer") ||
+      /\binteraction design/i.test(job.title),
+  },
+];
+
+const GROUPS: Record<string, string> = {
+  Design: "Design",
+  "Design and Creative": "Design",
+  Engineering: "Engineering",
+  "Engineering and Technology": "Engineering",
+  Data: "Data and AI",
+  "Data and AI": "Data and AI",
+  "Science and Research": "Data and AI",
+  "Product and Delivery": "Product",
+  "Product and Project Management": "Product",
+  Cybersecurity: "Security",
+};
+export const GROUP_ORDER = [
+  "Design",
+  "Engineering",
+  "Data and AI",
+  "Product",
+  "Security",
+  "Support and business",
+];
+
+const PROPER_NOUNS = new Set(["Salesforce", "Android"]);
+
+/** "UX Researcher" -> "UX researcher", "Software Engineer" -> "software engineer". */
+export function roleNoun(name: string): string {
+  return name
+    .split(" ")
+    .map((word) =>
+      PROPER_NOUNS.has(word) || /[A-Z].*[A-Z]/.test(word)
+        ? word
+        : word.toLowerCase(),
+    )
+    .join(" ");
+}
+
+export type SeoCatalogue = {
+  jobs: CatalogueJob[];
+  roles: Map<string, SeoRole>;
+  jobsByRole: Map<string, CatalogueJob[]>;
+  jobById: Map<string, CatalogueJob>;
+  companies: number;
+};
+
+/** Builds the indexes from the loaded rows. Exported for tests. */
+export function buildSeoCatalogue(
+  jobs: CatalogueJob[],
+  roleRows: Array<{ id: string; name: string; role_family: string }>,
+): SeoCatalogue {
+  const roles = new Map<string, SeoRole>();
+  const jobsByRole = new Map<string, CatalogueJob[]>();
+  for (const page of DESIGN_PAGES) {
+    roles.set(page.slug, {
+      slug: page.slug,
+      noun: page.noun,
+      group: "Design",
+      design: true,
+    });
+    jobsByRole.set(page.slug, jobs.filter(page.matches));
+  }
+  for (const row of roleRows) {
+    // UI/UX designer jobs are on both the UI and the UX designer page.
+    if (roles.has(row.id) || row.id === "ui-ux-designer") continue;
+    roles.set(row.id, {
+      slug: row.id,
+      noun: roleNoun(row.name),
+      group: GROUPS[row.role_family] ?? "Support and business",
+      design: false,
+    });
+    jobsByRole.set(row.id, []);
+  }
+  for (const job of jobs)
+    for (const id of new Set(job.roles))
+      if (roles.get(id)?.design === false) jobsByRole.get(id)!.push(job);
+  return {
+    jobs,
+    roles,
+    jobsByRole,
+    jobById: new Map(jobs.map((job) => [job.id, job])),
+    companies: new Set(jobs.map((job) => job.company_id)).size,
+  };
+}
+
+export type RolePage = {
+  path: string;
+  role: SeoRole;
+  level: SeoLevel | null;
+  place: SeoPlace | null;
+  jobs: CatalogueJob[];
+};
+
+export function rolePage(
+  catalogue: SeoCatalogue,
+  roleSlug: string,
+  place: SeoPlace | null = null,
+  level: SeoLevel | null = null,
+): RolePage | null {
+  const role = catalogue.roles.get(roleSlug);
+  if (!role || ((place || level) && !role.design)) return null;
+  // Level pages always have a place; a design lead is already a level.
+  if (level && (!place || role.slug === "design-lead")) return null;
+  const jobs = (catalogue.jobsByRole.get(role.slug) ?? []).filter(
+    (job) =>
+      (!place || place.matches(job)) &&
+      (!level || level.levels.includes(job.seniority_level)),
+  );
+  return {
+    path: `/jobs/${level ? `${level.slug}-` : ""}${role.slug}${place ? `/${place.slug}` : ""}`,
+    role,
+    level,
+    place,
+    jobs,
+  };
+}
+
+/** The page behind "/jobs/product-designer/remote", or null. */
+export function findRolePage(
+  catalogue: SeoCatalogue,
+  path: string,
+): RolePage | null {
+  const match = /^\/jobs\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?$/.exec(path);
+  if (!match) return null;
+  const place = match[2] ? PLACE_BY_SLUG.get(match[2]) : null;
+  if (place === undefined) return null;
+  if (catalogue.roles.has(match[1]))
+    return rolePage(catalogue, match[1], place);
+  const level = SEO_LEVELS.find((item) => match[1].startsWith(`${item.slug}-`));
+  return level
+    ? rolePage(catalogue, match[1].slice(level.slug.length + 1), place, level)
+    : null;
+}
+
+export const isIndexed = (page: RolePage) =>
+  page.jobs.length >= MIN_INDEXED_JOBS;
+
+/** Same role, other places. */
+export function placePages(catalogue: SeoCatalogue, page: RolePage) {
+  return SEO_PLACES.map((place) =>
+    rolePage(catalogue, page.role.slug, place, page.level),
+  ).filter(
+    (item): item is RolePage =>
+      item !== null && item.path !== page.path && isIndexed(item),
+  );
+}
+
+/** Same role at other levels, in this place (remote on the role page). */
+export function levelPages(catalogue: SeoCatalogue, page: RolePage) {
+  return SEO_LEVELS.map((level) =>
+    rolePage(
+      catalogue,
+      page.role.slug,
+      page.place ?? PLACE_BY_SLUG.get("remote")!,
+      level,
+    ),
+  ).filter(
+    (item): item is RolePage =>
+      item !== null && item.path !== page.path && isIndexed(item),
+  );
+}
+
+/** Every role page search engines should index, biggest first. */
+export function indexedRolePages(catalogue: SeoCatalogue): RolePage[] {
+  const pages: RolePage[] = [];
+  for (const role of catalogue.roles.values()) {
+    const add = (page: RolePage | null) => {
+      if (page && isIndexed(page)) pages.push(page);
+    };
+    add(rolePage(catalogue, role.slug));
+    if (!role.design) continue;
+    for (const place of SEO_PLACES) {
+      add(rolePage(catalogue, role.slug, place));
+      for (const level of SEO_LEVELS)
+        add(rolePage(catalogue, role.slug, place, level));
+    }
+  }
+  return pages.sort(
+    (a, b) => b.jobs.length - a.jobs.length || (a.path < b.path ? -1 : 1),
+  );
+}
+
+export const plural = (count: number, word: string) =>
+  `${count.toLocaleString("en-US")} ${word}${count === 1 ? "" : "s"}`;
+
+/** "remote product designer", "senior UX designer". No count, no "jobs". */
+export function rolePhrase(page: RolePage): string {
+  const level = page.level ? `${page.level.slug} ` : "";
+  const remote = page.place?.slug === "remote" && !page.level ? "remote " : "";
+  return `${remote}${level}${page.role.noun}`;
+}
+
+/** After "jobs": "", " in London", ", remote US". */
+export function placePhrase(page: RolePage): string {
+  if (!page.place) return "";
+  if (page.place.kind === "city") return ` in ${page.place.name}`;
+  if (page.place.slug === "remote") return page.level ? ", remote" : "";
+  return `, ${page.place.name.replace(/^Remote/, "remote")}`;
+}
+
+export const capitalise = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+
+/** "Remote product designer jobs", "UX designer jobs in London". */
+export const pageLabel = (page: RolePage) =>
+  capitalise(`${rolePhrase(page)} jobs${placePhrase(page)}`);
+
+/** The role page a job belongs to (design pages first). */
+export function rolePageOfJob(
+  catalogue: SeoCatalogue,
+  jobId: string,
+): RolePage | null {
+  const job = catalogue.jobById.get(jobId);
+  if (!job) return null;
+  for (const design of DESIGN_PAGES)
+    if (design.matches(job)) return rolePage(catalogue, design.slug);
+  const id = job.roles.find((role) => catalogue.roles.has(role));
+  return id ? rolePage(catalogue, id) : null;
+}
+
+/** "Remote", "London, United Kingdom +2". */
+export function cataloguePlaceText(job: CatalogueJob): string {
+  const names = [
+    ...new Set(
+      job.places
+        .map(([code, name]) =>
+          [name, code ? countryNameFromCode(code) : null]
+            .filter(Boolean)
+            .join(", "),
+        )
+        .filter(Boolean),
+    ),
+  ];
+  const first = names[0]
+    ? `${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ""}`
+    : "";
+  if (job.workplace_type !== "remote") return first || "Place not given";
+  if (job.remote_eligibility === "worldwide") return "Remote, worldwide";
+  return first ? `Remote, ${first}` : "Remote";
+}
+
+async function loadSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
+  const [jobs, roles] = await Promise.all([
+    pool.query(`
+      select
+        j.id,
+        e.title_normalized as title,
+        j.company_id,
+        c.name as company_name,
+        e.workplace_type,
+        e.seniority_level,
+        coalesce(e.remote_eligibility, j.remote_eligibility) as remote_eligibility,
+        case when jsonb_typeof(e.data->'remote_eligible_countries') = 'array'
+             then e.data->'remote_eligible_countries'
+             else to_jsonb(j.remote_eligible_countries)
+        end as remote_countries,
+        case when jsonb_typeof(e.data->'remote_eligible_regions') = 'array'
+             then e.data->'remote_eligible_regions'
+             else to_jsonb(j.remote_eligible_regions)
+        end as remote_regions,
+        e.data->'salary_ranges' as salary_ranges,
+        j.first_seen_at,
+        coalesce((
+          select array_agg(t.role_id)
+          from public.job_role_tags t
+          where t.job_id = j.id
+        ), '{}') as roles,
+        coalesce((
+          select jsonb_agg(distinct jsonb_build_array(l.country_code, l.city))
+          from public.job_effective_locations l
+          where l.job_id = j.id
+        ), '[]'::jsonb) as places
+      from public.jobs j
+      join public.companies c on c.id = j.company_id
+      join public.job_effective_values e on e.job_id = j.id
+      where ${CUSTOMER_ELIGIBLE_SQL}
+      order by j.first_seen_at desc, j.id desc
+    `),
+    pool.query(
+      "select id, name, role_family from public.job_roles where is_enabled",
+    ),
+  ]);
+  const list = (value: unknown) => (Array.isArray(value) ? value : []);
+  return buildSeoCatalogue(
+    jobs.rows.map((row) => ({
+      ...row,
+      id: String(row.id),
+      title: String(row.title),
+      company_name: companyDisplayName(String(row.company_name), null),
+      seniority_level: String(row.seniority_level ?? "unknown"),
+      remote_eligibility: String(row.remote_eligibility ?? "unknown"),
+      remote_countries: list(row.remote_countries),
+      remote_regions: list(row.remote_regions),
+      salary_ranges: list(row.salary_ranges),
+      places: list(row.places),
+    })) as CatalogueJob[],
+    roles.rows,
+  );
+}
+
+let current: {
+  epoch: number;
+  expiresAt: number;
+  value: Promise<SeoCatalogue>;
+} | null = null;
+
+export function getSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
+  const epoch = publicDiscoveryEpoch();
+  if (current && current.epoch === epoch && Date.now() < current.expiresAt)
+    return current.value;
+  // Shared by every request that arrives while it loads.
+  const value = loadSeoCatalogue(pool);
+  const entry = { epoch, expiresAt: Date.now() + CATALOGUE_TTL_MS, value };
+  current = entry;
+  value.catch(() => {
+    if (current === entry) current = null;
+  });
+  return value;
+}

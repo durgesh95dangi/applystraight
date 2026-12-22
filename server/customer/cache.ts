@@ -37,6 +37,11 @@ export function setPublicDiscoveryCache<T>(
   });
 }
 
+/** Changes on every invalidation, for caches kept outside this store. */
+export function publicDiscoveryEpoch(): number {
+  return cacheEpoch;
+}
+
 export function invalidatePublicDiscoveryCache(): void {
   cacheEpoch += 1;
   store.clear();

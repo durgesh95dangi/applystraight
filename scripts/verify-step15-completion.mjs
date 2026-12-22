@@ -653,13 +653,17 @@ try {
   assert.equal(validJsonLd["@type"], "JobPosting");
   assert.equal(validJsonLd.hiringOrganization.name, "Notion");
   assert.equal("directApply" in validJsonLd, false);
-  assert.equal("validThrough" in validJsonLd, false);
+  assert.equal(validJsonLd.directApply, false);
+  assert.ok(Date.parse(validJsonLd.validThrough) > Date.now());
 
   const cf2Detail = await getPublicJobDetail(serverPool, ids.jCloudflare2);
   assert.equal(cf2Detail.availability, "available");
-  // No source_published_at -> JobPosting JSON-LD MUST be omitted (never fake datePosted!)
+  // Under 2 days old -> no JobPosting: applying is still Premium.
   assert.equal(
-    buildJobPostingJsonLd(cf2Detail.job, "https://directapply.test"),
+    buildJobPostingJsonLd(
+      { ...cf2Detail.job, discovered_at: new Date().toISOString() },
+      "https://directapply.test",
+    ),
     null,
   );
 
@@ -675,7 +679,7 @@ try {
   assert.equal(canonicalHtmlRes.status, 200);
   const canonicalHtml = await canonicalHtmlRes.text();
   assert.ok(
-    canonicalHtml.includes("Senior Product Designer at Notion | DirectApply"),
+    canonicalHtml.includes("Senior Product Designer at Notion | ApplyStraight"),
   );
   assert.ok(canonicalHtml.includes("application/ld+json"));
 
@@ -699,15 +703,16 @@ try {
     "https://directapply.test",
     async () => new Response(baseHtml, { status: 200 }),
   );
-  assert.equal(closedHtmlRes.status, 410);
+  // Closed less than 30 days ago: a page with similar jobs, not indexed.
+  assert.equal(closedHtmlRes.status, 200);
   const closedHtml = await closedHtmlRes.text();
-  assert.ok(closedHtml.includes("noindex, nofollow"));
+  assert.ok(closedHtml.includes("noindex, follow"));
   assert.equal(closedHtml.includes("application/ld+json"), false);
 
   // 3. Dynamic Sitemap Accuracy & Exclusion
   const sitemapRes = await renderDynamicSitemapResponse(
     serverPool,
-    "/sitemap.xml",
+    "/sitemaps/jobs-1.xml",
     "https://directapply.test",
   );
   assert.equal(sitemapRes.status, 200);

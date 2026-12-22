@@ -8,6 +8,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Pool } from "pg";
 import type { AuthenticatedUser } from "../authorization.ts";
+import {
+  isPlanId,
+  PLAN_IDS,
+  PREMIUM_PLAN_ID,
+  type PlanId,
+} from "../../src/shared/premium-plans.ts";
 
 export type BillingMode = "test" | "live";
 
@@ -15,6 +21,7 @@ export type BillingConfig = {
   mode: BillingMode;
   apiKey: string;
   webhookSecret: string;
+  /** The Premium product in Dodo (DODO_PAYMENTS_PRODUCT_ID, $19 a month). */
   productId: string;
 };
 
@@ -30,12 +37,13 @@ export const DODO_BASE_URL: Record<BillingMode, string> = {
 };
 
 /**
- * Free trial (Durga, 21 Dec 2026: "7 days free trial no other option"): the
- * first checkout of an account starts Premium with 7 free days. The card or
- * UPI mandate is added at checkout and the first $9 is taken when the 7 days
- * end, unless they cancel first.
+ * Free trial at checkout. From 21 Dec 2026 (morning) the first checkout gave
+ * 7 free days; since that evening checkout charges right away.
+ * CHECKOUT_TRIAL_DAYS = 7 brings the free week back. FREE_TRIAL_DAYS stays to
+ * recognise subscriptions that started with one.
  */
 export const FREE_TRIAL_DAYS = 7;
+export const CHECKOUT_TRIAL_DAYS: number = 0;
 
 /**
  * The earlier no-card trial (14 days from sign-up, 19 Dec 2026) is kept only
@@ -62,10 +70,10 @@ export const CHECKOUT_PAYMENT_METHODS = [
 
 /**
  * Ceiling of the RBI e-mandate for Indian cards, in paise. Dodo's default is
- * ₹15,000, which the buyer sees as the most we may charge; ₹2,000 still
- * covers $9 in INR with tax and currency movement. UPI Autopay ignores it.
+ * ₹15,000, which the buyer sees as the most we may charge; ₹3,000 covers $19
+ * in INR with room for currency moves. UPI Autopay ignores it.
  */
-export const INR_MANDATE_CEILING_PAISE = 200_000;
+export const INR_MANDATE_CEILING_PAISE = 300_000;
 
 /** Statuses where the last renewal did not go through. */
 const PAYMENT_PROBLEM = new Set(["on_hold", "past_due", "failed"]);
@@ -128,6 +136,11 @@ export function billingConfiguration(
   return { mode, apiKey, webhookSecret, productId };
 }
 
+/** The plans this configuration can sell. */
+export function offeredPlans(config: BillingConfig | null): PlanId[] {
+  return config ? [...PLAN_IDS] : [];
+}
+
 /**
  * Standard Webhooks signature check: HMAC-SHA256 over "id.timestamp.body"
  * with the base64 key after "whsec_"; the header holds space-separated
@@ -183,6 +196,7 @@ type SubscriptionRow = {
   cancel_at_period_end: boolean;
   provider_customer_id: string | null;
   provider_subscription_id: string | null;
+  product_id: string | null;
   created_at: Date;
 };
 
@@ -259,7 +273,7 @@ export function createBillingService(
     return withCustomer(userId, async (client) => {
       const { rows } = await client.query<SubscriptionRow>(
         `select status, current_period_end, cancel_at_period_end, provider_customer_id,
-                provider_subscription_id, created_at
+                provider_subscription_id, product_id, created_at
            from public.customer_subscriptions where user_id = $1 and mode = $2`,
         [userId, config.mode],
       );
@@ -298,10 +312,10 @@ export function createBillingService(
     // later puts it 5 weeks out).
     const trialing = Boolean(
       premium &&
-        row?.status === "active" &&
-        row.current_period_end &&
-        row.current_period_end.getTime() - row.created_at.getTime() <=
-          (FREE_TRIAL_DAYS + 1) * 86_400_000,
+      row?.status === "active" &&
+      row.current_period_end &&
+      row.current_period_end.getTime() - row.created_at.getTime() <=
+        (FREE_TRIAL_DAYS + 1) * 86_400_000,
     );
     return {
       enabled: Boolean(config),
@@ -310,10 +324,18 @@ export function createBillingService(
       trial_days: FREE_TRIAL_DAYS,
       trial_ends_at: trialEnd?.toISOString() ?? null,
       // Never had a plan in this mode: checkout starts the free trial.
-      trial_available: !row,
+      trial_available: !row && CHECKOUT_TRIAL_DAYS > 0,
+      // The plans checkout can sell.
+      plans: offeredPlans(config),
       subscription: row
         ? {
             status: row.status,
+            // null: an earlier product (weekly, 3 months, old price). It
+            // still gives Premium; the screens then show no price.
+            plan:
+              config && row.product_id === config.productId
+                ? PREMIUM_PLAN_ID
+                : null,
             current_period_end: row.current_period_end?.toISOString() ?? null,
             cancel_at_period_end: row.cancel_at_period_end,
             trialing,
@@ -487,6 +509,26 @@ export function createBillingService(
         "Your last payment didn't go through. Open Manage billing to update your card or UPI, and Premium turns back on.",
         "PAYMENT_PROBLEM",
       );
+    // Optional {"plan": "monthly"}. An older open tab may still send a plan
+    // that is no longer sold; it gets an error, not a different price.
+    let body: { plan?: unknown } = {};
+    const text = await request.text();
+    if (text.length > 1024)
+      throw new BillingError(413, "Too large.", "BAD_REQUEST");
+    if (text) {
+      try {
+        body = JSON.parse(text) ?? {};
+      } catch {
+        throw new BillingError(400, "Invalid JSON.", "BAD_REQUEST");
+      }
+    }
+    const plan = body.plan ?? PREMIUM_PLAN_ID;
+    if (!isPlanId(plan))
+      throw new BillingError(
+        400,
+        "This plan is no longer sold. Reload the page to see the current price.",
+        "UNKNOWN_PLAN",
+      );
     const country = countryHint(request);
     const session = await dodo<{
       session_id: string;
@@ -501,16 +543,18 @@ export function createBillingService(
         // Where the buyer seems to be, so the price opens in their currency
         // (INR shows UPI). They can change the country on the checkout page.
         ...(country ? { billing_address: { country } } : {}),
-        // First plan in this mode: 7 days free, then $9 a month.
+        // First plan in this mode: a free trial when CHECKOUT_TRIAL_DAYS is on.
         ...(row
           ? {}
-          : { subscription_data: { trial_period_days: FREE_TRIAL_DAYS } }),
+          : CHECKOUT_TRIAL_DAYS > 0
+            ? { subscription_data: { trial_period_days: CHECKOUT_TRIAL_DAYS } }
+            : {}),
         allowed_payment_method_types: CHECKOUT_PAYMENT_METHODS,
         mandate_min_amount_inr_paise: INR_MANDATE_CEILING_PAISE,
         show_saved_payment_methods: true,
         return_url: `${origin}/profile?billing=done#plan`,
         cancel_url: `${origin}/pricing`,
-        metadata: { user_id: user.id, mode: config.mode },
+        metadata: { user_id: user.id, mode: config.mode, plan },
       }),
     });
     if (!session.checkout_url)
@@ -519,7 +563,7 @@ export function createBillingService(
         "The payment service did not return a checkout page.",
         "BILLING_PROVIDER_ERROR",
       );
-    log("billing.checkout_started", { mode: config.mode });
+    log("billing.checkout_started", { mode: config.mode, plan });
     return Response.json({ checkout_url: session.checkout_url });
   }
 
@@ -634,9 +678,9 @@ export function createBillingService(
   }
 
   /**
-   * Sees the company and apply link of every job: Premium, a running free
-   * trial, admins, or everyone while payments are off. Guests and Free
-   * accounts after the trial do not (server/customer/premium-access.ts).
+   * Gets the apply link of every job, also in its first 2 days: Premium, a
+   * running free trial, admins, or everyone while payments are off. Guests
+   * and Free accounts wait 2 days (server/customer/premium-access.ts).
    */
   async function hasFullAccess(user: AuthenticatedUser | null) {
     if (!config) return true;
@@ -649,6 +693,7 @@ export function createBillingService(
   return {
     enabled: Boolean(config),
     mode: config?.mode ?? null,
+    plans: offeredPlans(config),
     customerRoute,
     webhook,
     hasFullAccess,

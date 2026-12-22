@@ -16,6 +16,7 @@ import {
   companyWebsite,
 } from "../../src/shared/company-display.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
+import { getSeoCatalogue, pageLabel, rolePageOfJob } from "./seo-catalogue.ts";
 import {
   CUSTOMER_ELIGIBLE_SQL,
   formatRemoteLabel,
@@ -29,9 +30,10 @@ type CachedJobDetailPayload = {
   related_jobs: CustomerJobCardItem[];
   more_company_jobs: CustomerJobCardItem[];
   company_open_job_count: number;
+  role_page: { path: string; label: string; count: number } | null;
 };
 
-const CARD_PROJECTION_SQL = `
+export const CARD_PROJECTION_SQL = `
   j.id,
   e.title_normalized as title,
   c.id as company_id,
@@ -85,6 +87,7 @@ export async function getPublicJobDetail(
       related_jobs: cached.related_jobs,
       more_company_jobs: cached.more_company_jobs,
       company_open_job_count: cached.company_open_job_count,
+      role_page: cached.role_page,
     };
   }
 
@@ -367,12 +370,18 @@ export async function getPublicJobDetail(
     .filter((item) => !moreIds.has(item.id));
   const companyOpenJobCount = Number(companyCountRes.rows[0]?.total ?? 0);
 
+  const page = rolePageOfJob(await getSeoCatalogue(pool), jobId);
+  const rolePage = page
+    ? { path: page.path, label: pageLabel(page), count: page.jobs.length }
+    : null;
+
   const cachedPayload: CachedJobDetailPayload = {
     canonical_slug: canonicalSlug,
     job: detail,
     related_jobs: relatedJobs,
     more_company_jobs: moreCompanyJobs,
     company_open_job_count: companyOpenJobCount,
+    role_page: rolePage,
   };
   setPublicDiscoveryCache(cacheKey, cachedPayload);
 
@@ -384,7 +393,22 @@ export async function getPublicJobDetail(
     related_jobs: relatedJobs,
     more_company_jobs: moreCompanyJobs,
     company_open_job_count: companyOpenJobCount,
+    role_page: rolePage,
   };
+}
+
+/** When we first found a job (the apply link is Premium for 2 days). */
+export async function jobFirstSeen(
+  pool: Pool,
+  idOrSlug: string,
+): Promise<Date | null> {
+  const jobId = extractUuidFromSlug(idOrSlug);
+  if (!jobId) return null;
+  const { rows } = await pool.query<{ first_seen_at: Date }>(
+    "select first_seen_at from public.jobs where id = $1",
+    [jobId],
+  );
+  return rows[0]?.first_seen_at ?? null;
 }
 
 export async function recordJobApplyClick(

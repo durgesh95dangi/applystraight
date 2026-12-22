@@ -1,16 +1,18 @@
+# AI assistants and search engines are welcome.
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: PerplexityBot
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: Google-Extended
+User-agent: Bingbot
 User-agent: *
 Allow: /
-Allow: /explore
-Allow: /jobs/
-Allow: /companies
-Allow: /privacy
-Allow: /terms
-Allow: /pricing
-Allow: /refund-policy
 Disallow: /admin/
 Disallow: /api/
 Disallow: /onboarding
-Disallow: /home
 Disallow: /profile
 Disallow: /account
 Disallow: /auth/
@@ -18,4 +20,5 @@ Disallow: /login
 Disallow: /signup
 Disallow: /forgot-password
 Disallow: /reset-password
-Sitemap: /sitemap.xml
+
+Sitemap: https://applystraight.com/sitemap.xml

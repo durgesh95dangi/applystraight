@@ -2,6 +2,7 @@ import { testOrigin, testDatabasePort } from "./qa-env";
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import { setFoundDaysAgo } from "./code-auth";
 
 const origin = testOrigin;
 const dbConfig = {
@@ -203,6 +204,8 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       normalizedRoleId: pdRole.id,
       jobCategoryId: pdRole.category_id,
     });
+    // Found 3 days ago: anyone can apply, and Google for Jobs data is on.
+    await setFoundDaysAgo(db, jMain.job.id, 3);
     await adminCreateJob(adminCtx, {
       companyId: coPeer.id,
       title: peerTitle,
@@ -281,6 +284,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
         `rel="canonical" href="${origin}${canonicalPath}"`,
       );
       expect(htmlBody).toContain('"@type":"JobPosting"');
+      expect(htmlBody).toContain('"@type":"BreadcrumbList"');
       expect(htmlBody).not.toContain('"directApply":true');
       expect(htmlBody).not.toContain("SECRET_JOB_NOTE");
 
@@ -322,7 +326,9 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       expect(clickRes.status()).toBe(202);
 
       // 5. Company Profile & Company Directory checks
-      await page.getByText("View company profile").first().click();
+      // Guests see the company's name as text; its page is for app users.
+      await expect(page.getByText("View company profile")).toHaveCount(0);
+      await page.goto(`/companies/${coActive.slug}`);
       await expect(page).toHaveURL(new RegExp(`/companies/${coActive.slug}`));
       await expect(
         page.getByRole("heading", { name: coActive.name, exact: true }),
@@ -484,7 +490,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
         page.getByRole("heading", { name: titleOverride, exact: true }),
       ).toBeVisible();
 
-      // Admin closes job1 -> disappears from search & sitemap, 410 detail, Saved marks No longer available
+      // Admin closes job1 -> disappears from search & sitemap, a closed page for 30 days, Saved marks No longer available
       const closeRes = await adminCtx.request.post(
         `/api/admin/jobs/${job1.job.id}/actions`,
         {
@@ -502,12 +508,14 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       const closedDoc = await page.request.get(`/jobs/${job1.job.id}`, {
         headers: { accept: "text/html" },
       });
-      expect(closedDoc.status()).toBe(410);
+      expect(closedDoc.status()).toBe(200);
       const closedHtml = await closedDoc.text();
+      expect(closedHtml).toContain('content="noindex, follow"');
+      expect(closedHtml).toContain("This job has closed");
       expect(closedHtml).not.toContain('"@type":"JobPosting"');
 
       const sitemapAfterClose = await (
-        await page.request.get("/sitemap.xml")
+        await page.request.get("/sitemaps/jobs-1.xml")
       ).text();
       expect(sitemapAfterClose).not.toContain(job1.job.id);
 
