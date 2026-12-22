@@ -73,6 +73,14 @@ export function identifyUser(
   userId: string,
   traits: AnalyticsProperties = {},
 ): void {
+  if (traits.role === "admin") {
+    try {
+      // Read by public/google-tag.js: no Google Analytics for staff.
+      localStorage.setItem("as-google-off", "1");
+    } catch {
+      // ignore
+    }
+  }
   if (!started) return;
   try {
     if (traits.role === "admin") {

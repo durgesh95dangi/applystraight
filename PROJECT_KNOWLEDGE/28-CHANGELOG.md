@@ -1,5 +1,10 @@
 # Evidence-based changelog
 
+## 22 December 2026 · Google Analytics and Tag Manager
+
+- `public/google-tag.js` loads container `GTM-W6R6WKFP`, which carries Analytics stream `G-FRMW4Q0909`, on the homepage and customer app, only on applystraight.com (locally with `?ga_test=1`), never on admin. Privacy page and Cloudflare CSP updated. Details: [Google Analytics](ANALYTICS-GOOGLE.md).
+- Deployed on its own, 22 December 2026.
+
 ## 21 December 2026 · Onboarding quiz and matches screen
 
 - Questions: role, then work type (Remote, Hybrid, Office), then experience (Fresher, 1–3, 3–5, 5+ years). The location question is gone. Tapping an answer moves on; a Continue button is there too, for coming back with an answer already picked.

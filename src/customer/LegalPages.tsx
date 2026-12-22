@@ -515,6 +515,11 @@ export function PrivacyPage() {
           forms, plus your name and email, is hidden from these recordings. The
           data is stored in the United States.
         </p>
+        <p>
+          We also use Google Analytics and Google Tag Manager to count visits
+          and see which pages people open and how they found us. We don’t send
+          Google your name or email, and we keep its advertising features off.
+        </p>
       </Section>
 
       <Section title="Payments">
@@ -547,8 +552,8 @@ export function PrivacyPage() {
       <Section title="Cookies">
         <p>
           We use cookies and your browser’s local storage to keep you signed in,
-          save your sign-up progress and run PostHog analytics. We don’t use
-          advertising cookies.
+          save your sign-up progress and run PostHog and Google Analytics. We
+          don’t use advertising cookies.
         </p>
       </Section>
 
