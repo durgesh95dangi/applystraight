@@ -19,10 +19,12 @@ const CHOICE_KEY = "applystraight.plan";
 
 /**
  * The picked plan. Kept for this tab, so a visitor who picks one on /pricing
- * finds it picked on /welcome after signing up.
+ * finds it picked on /welcome after signing up. A plan in the address
+ * (`linked`) wins: the emailed code or Google may open a new tab.
  */
-export function usePlanChoice() {
+export function usePlanChoice(linked?: string | null) {
   const [plan, setPlan] = useState<PlanId>(() => {
+    if (isPlanId(linked)) return linked;
     try {
       const saved = sessionStorage.getItem(CHOICE_KEY);
       return isPlanId(saved) ? saved : DEFAULT_PLAN_ID;

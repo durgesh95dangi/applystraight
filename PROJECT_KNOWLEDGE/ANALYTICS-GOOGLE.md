@@ -7,6 +7,16 @@ Added 22 December 2026. Code: [public/google-tag.js](../public/google-tag.js), l
 - Page views on in-app route changes rely on the stream's Enhanced measurement setting "Page changes based on browser history events". Don't send `page_view` by hand as well.
 - Runs only on `applystraight.com`. On a local server open a page with `?ga_test=1` to turn it on for that tab; those views reach the real Analytics stream (see Reports > Realtime), so use it only for a quick check. Tests never load it.
 - Never loads on `/admin`, on addresses carrying an email `token`, or in a browser where an admin signed in to the customer app (`localStorage` `as-google-off`, set in [src/lib/analytics.ts](../src/lib/analytics.ts)).
-- Consent defaults deny ad storage, ad user data and ad personalisation, and Google signals are off, matching the privacy page. Analytics storage is granted.
+- Consent defaults deny ad storage, ad user data and ad personalisation, and Google signals are off, matching the privacy page. Analytics storage is granted, because the tag only loads after a yes (below).
 - `public/_headers` (Cloudflare path) CSP allows Google's hosts. The Node runtime sends no CSP on pages.
-- No consent banner yet; add one before targeting EU/UK visitors.
+
+## The cookie question (23 December 2026)
+
+Code: [public/consent.js](../public/consent.js), loaded by the app, the homepage and the public pages (`server/customer/seo-html.ts`).
+
+- Neither Google Analytics nor PostHog loads, or saves anything, until the visitor presses "Yes". Both buttons look the same. Expect fewer visitors in both tools from the day this goes live.
+- The answer is in `localStorage` `as-consent` (`yes` or `no`). A yes sends the window event `as-consent`, which starts both tools without a reload.
+- "Change my cookie choice" on `/privacy` opens the question again (event `as-consent-open`). Changing yes to no deletes the `_ga` and `ph_` cookies and reloads the page.
+- Never shown on `/admin`. On a local server it shows only with `?cookies=1` (kept for that tab), so local PostHog stays off until you answer there. To test Google too: `?cookies=1&ga_test=1`.
+- Not covered by the question: the sign-up funnel in our own database, which uses a random id (`applystraight.aid`).
+- Test: `tests/consent.spec.ts`.

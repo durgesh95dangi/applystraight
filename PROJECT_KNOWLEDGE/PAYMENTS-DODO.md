@@ -63,6 +63,10 @@ Dodo reviews every domain against its live site before it can take payments ([Ac
 
 hello@applystraight.com must be a monitored inbox before review.
 
+Dodo's list has no postal address (page read again 23 Dec 2026). The address is on the policy pages only, not on `/pricing`.
+
+A signed-out visitor's pay button goes to `/signup?next=/pricing?plan=<id>` (encoded): after sign-up they are back on `/pricing` with the same plan picked, and skip `/welcome`.
+
 ## India and the US (Durga, 21 Dec 2026)
 
 - Each plan's product serves every country.

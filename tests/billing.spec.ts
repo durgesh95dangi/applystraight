@@ -10,6 +10,7 @@ import {
   chooseWorkStyle,
   clearLimits,
   completeOnboarding,
+  enterCode,
   makeEmail,
   noHorizontalOverflow,
   setClosedDaysAgo,
@@ -17,6 +18,7 @@ import {
   setOnboardingPassword,
   signUpWithCode,
   testDb,
+  waitForCode,
 } from "./code-auth";
 import { FAKE_DODO_WEBHOOK_SECRET } from "../scripts/fake-dodo.mjs";
 
@@ -495,6 +497,40 @@ test("The $1 week survives a failed first payment, not a plan that ran", async (
   await page.getByRole("radio", { name: /^Weekly/ }).click();
   await expect(
     page.getByRole("button", { name: "Get Premium for $5" }),
+  ).toBeVisible();
+});
+
+test("The plan a visitor picks is still picked after sign-up", async ({
+  page,
+}) => {
+  await page.goto("/pricing");
+  await page.getByRole("radio", { name: /^Weekly/ }).click();
+  await page.getByRole("link", { name: "Start for $1" }).click();
+  await completeOnboarding(page, {
+    roleSearch: "Software Engineer",
+    skipPreferences: true,
+    signedOut: true,
+  });
+  await expect(page).toHaveURL(/next=%2Fpricing%3Fplan%3Dweekly/);
+  // The emailed code can be opened in a new tab: only the address carries it.
+  await page.evaluate(() => sessionStorage.removeItem("applystraight.plan"));
+  const email = makeEmail();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page).toHaveURL(/\/verify/);
+  await enterCode(page, await waitForCode(page.request, email));
+
+  await expect(page).toHaveURL(/\/pricing\?plan=weekly$/, { timeout: 20000 });
+  await expect(page.getByRole("radio", { name: /^Weekly/ })).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "Start for $1" }),
+  ).toBeVisible();
+  // Another pick is kept too, also after a reload.
+  await page.getByRole("radio", { name: /^Monthly/ }).click();
+  await expect(page).toHaveURL(/plan=monthly$/);
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Get Premium for $14.99" }),
   ).toBeVisible();
 });
 

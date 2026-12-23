@@ -208,6 +208,7 @@ export function renderPage(page: PublicPage, origin: string): string {
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<script async src="/consent.js"></script>
 <script async src="/google-tag.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${esc(title)}</title>

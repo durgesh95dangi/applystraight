@@ -7,6 +7,9 @@ import posthog from "posthog-js";
  * blank it (scripts/dev.mjs). Admin pages are never tracked, and an admin who
  * signs in to the customer app stops tracking in that browser.
  *
+ * Nothing starts, and nothing is saved in the browser, until the visitor says
+ * yes to the cookie question (public/consent.js).
+ *
  * Privacy: people are identified by their account id only, never by email
  * or name. Session replays mask every input and any element marked
  * `data-private`. Event properties must not carry emails, names or codes.
@@ -18,15 +21,31 @@ const HOST =
   "https://us.i.posthog.com";
 
 let started = false;
+/** Signed in before the visitor said yes: linked once PostHog starts. */
+let signedIn: { userId: string; traits: AnalyticsProperties } | null = null;
+
+function hasConsent() {
+  try {
+    return localStorage.getItem("as-consent") === "yes";
+  } catch {
+    return false;
+  }
+}
 
 function isAdminPath(path: string) {
   return path === "/admin" || path.startsWith("/admin/");
 }
 
-/** Starts PostHog once, outside the admin app. Safe to call repeatedly. */
+/** Starts PostHog now, or as soon as the visitor says yes to cookies. */
 export function startAnalytics(): void {
-  if (started || !KEY || typeof window === "undefined") return;
-  if (isAdminPath(window.location.pathname)) return;
+  if (!KEY || typeof window === "undefined") return;
+  if (hasConsent()) start();
+  else window.addEventListener("as-consent", start, { once: true });
+}
+
+/** Once, and never in the admin app. */
+function start(): void {
+  if (started || !KEY || isAdminPath(window.location.pathname)) return;
   started = true;
   try {
     posthog.init(KEY, {
@@ -51,6 +70,7 @@ export function startAnalytics(): void {
   } catch {
     // Analytics never breaks the app.
   }
+  if (signedIn) identifyUser(signedIn.userId, signedIn.traits);
 }
 
 export type AnalyticsProperties = Record<
@@ -73,6 +93,7 @@ export function identifyUser(
   userId: string,
   traits: AnalyticsProperties = {},
 ): void {
+  signedIn = { userId, traits };
   if (traits.role === "admin") {
     try {
       // Read by public/google-tag.js: no Google Analytics for staff.
@@ -97,6 +118,7 @@ export function identifyUser(
 
 /** Forgets the signed-in account, so a shared computer is not mixed up. */
 export function resetAnalytics(): void {
+  signedIn = null;
   if (!started) return;
   try {
     posthog.reset();

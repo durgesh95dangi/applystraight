@@ -19,7 +19,7 @@ Added 19 December 2026. Code: [src/lib/analytics.ts](../src/lib/analytics.ts), s
 - Page views on every route change (`capture_pageview: "history_change"`), page leave, autocapture of clicks.
 - People: `person_profiles: "identified_only"`. Signed-in customers are identified by `profile.user_id` only (traits: `role`, `onboarding_next`, `roles_saved`); never email or name. Sign-out calls `posthog.reset()`.
 - Session replay: all inputs masked; any element with `data-private` is masked (profile name and email, account menu, verify screen email, home greeting).
-- Storage: `localStorage+cookie` (PostHog's first-party cookie). No consent banner yet; add one before targeting EU/UK visitors.
+- Storage: `localStorage+cookie` (PostHog's first-party cookie). Starts only after a yes to the [cookie question](ANALYTICS-GOOGLE.md); someone who signed in before saying yes is linked at that moment.
 - `public/_headers` (Cloudflare path) CSP allows `us.i.posthog.com` and `us-assets.i.posthog.com`. The Node runtime sends no CSP.
 
 ## Events

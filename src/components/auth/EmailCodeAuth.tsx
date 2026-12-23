@@ -264,7 +264,9 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
         callbackURL: next
           ? `/onboarding?next=${encodeURIComponent(next)}`
           : "/onboarding",
-        errorCallbackURL: "/signup?google=failed",
+        errorCallbackURL:
+          "/signup?google=failed" +
+          (next ? `&next=${encodeURIComponent(next)}` : ""),
       });
       if (error) throw error;
     } catch (err) {
@@ -296,7 +298,14 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
         <div className="auth-links">
           {showCount && (
             <p>
-              <Link to={onboardingPaths.role}>Change my answers</Link>
+              <Link
+                to={
+                  onboardingPaths.role +
+                  (next ? `?next=${encodeURIComponent(next)}` : "")
+                }
+              >
+                Change my answers
+              </Link>
             </p>
           )}
           <p>

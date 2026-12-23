@@ -2,8 +2,10 @@
 
 ## 23 December 2026 · Fixes from the test of the live site
 
-Built, not committed.
+Committed, not live.
 
+- Pricing (approved by Durga): Premium is "for people who want to apply to new jobs first"; the plan a visitor picks is still picked after sign-up; the postal address is on the policy pages only.
+- Cookie question: PostHog and Google Analytics start only after a yes. Details: [Google Analytics](ANALYTICS-GOOGLE.md).
 - One job posted twice is listed once, the search box understands places, and an empty search says so. Filter counts follow the search. Company search no longer matches the middle of a web address. Details: [Search](18-SEARCH-MATCHING.md).
 - Onboarding: Continue moves on, not the pick; design roles are among the popular roles; counts that cover close roles say "and similar". The homepage now names the questions onboarding asks.
 - "Popular searches" has no empty or nearly empty pages (Bengaluru, remote India, remote UX designer); remote Europe, San Francisco and backend developer are new.

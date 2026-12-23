@@ -3,7 +3,8 @@
  * app. Loaded from index.html and marketing-site/index.html.
  * Docs: PROJECT_KNOWLEDGE/ANALYTICS-GOOGLE.md
  *
- * Runs only on applystraight.com. On a local server it stays off unless the
+ * Runs only on applystraight.com, and only after the visitor said yes to the
+ * cookie question (consent.js). On a local server it stays off unless the
  * page is opened with ?ga_test=1 (kept for that browser tab).
  */
 (function () {
@@ -46,30 +47,36 @@
   // Email links carry a one-time token in the address: don't report it.
   if (/[?&#]token=/.test(location.search + location.hash)) return;
 
-  // Google checks this before each send, so it also covers moving to /admin
-  // without a page reload.
-  Object.defineProperty(window, "ga-disable-" + GA_ID, { get: blocked });
+  if (stored("localStorage", "as-consent") === "yes") start();
+  else window.addEventListener("as-consent", start, { once: true });
 
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = function () {
-    window.dataLayer.push(arguments);
-  };
-  // Measurement only: no advertising use, as the privacy page says.
-  window.gtag("consent", "default", {
-    ad_storage: "denied",
-    ad_user_data: "denied",
-    ad_personalization: "denied",
-    analytics_storage: "granted",
-  });
-  window.gtag("js", new Date());
-  // Page views on route changes come from Analytics' own "Page changes based
-  // on browser history events" setting. Don't also send page_view by hand.
-  window.gtag("config", GA_ID, { allow_google_signals: false });
+  function start() {
+    if (blocked()) return;
+    // Google checks this before each send, so it also covers moving to /admin
+    // without a page reload.
+    Object.defineProperty(window, "ga-disable-" + GA_ID, { get: blocked });
 
-  // The container already includes the Analytics stream, so gtag/js is not
-  // loaded as well.
-  var script = document.createElement("script");
-  script.async = true;
-  script.src = "https://www.googletagmanager.com/gtm.js?id=" + GTM_ID;
-  document.head.appendChild(script);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () {
+      window.dataLayer.push(arguments);
+    };
+    // Measurement only: no advertising use, as the privacy page says.
+    window.gtag("consent", "default", {
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
+      analytics_storage: "granted",
+    });
+    window.gtag("js", new Date());
+    // Page views on route changes come from Analytics' own "Page changes based
+    // on browser history events" setting. Don't also send page_view by hand.
+    window.gtag("config", GA_ID, { allow_google_signals: false });
+
+    // The container already includes the Analytics stream, so gtag/js is not
+    // loaded as well.
+    var script = document.createElement("script");
+    script.async = true;
+    script.src = "https://www.googletagmanager.com/gtm.js?id=" + GTM_ID;
+    document.head.appendChild(script);
+  }
 })();

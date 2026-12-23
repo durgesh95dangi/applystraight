@@ -2,7 +2,7 @@
 
 ## 23 December 2026 · Fixes from the test of the live site
 
-Built, not committed or live. See the [changelog](28-CHANGELOG.md). Waiting for Durga: the pricing line about hearing of new jobs first, keeping the picked plan through sign-up, the address on the pricing page, and a cookie banner.
+Committed on `release/seo-gaps`, not pushed or live. See the [changelog](28-CHANGELOG.md). Includes the four changes Durga approved the same day: the pricing line, the picked plan kept through sign-up, no postal address on the pricing page, and the cookie question.
 
 ## 23 December 2026 · SEO gaps and homepage links
 

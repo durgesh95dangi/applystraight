@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Check } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   startPremiumCheckout,
   type BillingSummary,
@@ -117,12 +117,14 @@ function ContactSection() {
   );
 }
 
+/** The postal address is on the policy pages only (Durga, 23 Dec 2026). */
 function LastUpdated({ page }: { page: keyof typeof PAGE_UPDATED }) {
   return (
     <p className="text-xs text-muted-foreground">
       Last updated {longDate(PAGE_UPDATED[page])}. ApplyStraight is operated by{" "}
-      {BUSINESS.legalName}, {BUSINESS.address}. Contact: {BUSINESS.contactEmail}
-      .
+      {BUSINESS.legalName}
+      {page === "/pricing" ? "" : `, ${BUSINESS.address}`}. Contact:{" "}
+      {BUSINESS.contactEmail}.
     </p>
   );
 }
@@ -204,7 +206,10 @@ function PremiumAction({
         asChild
         className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
       >
-        <Link to="/signup">
+        {/* Back here with the same plan picked, once they have an account. */}
+        <Link
+          to={`/signup?next=${encodeURIComponent(`/pricing?plan=${plan}`)}`}
+        >
           {payLabel(plan, intro)}
           <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
@@ -307,7 +312,14 @@ export function PricingPage() {
       active = false;
     };
   }, [status, billing?.enabled]);
-  const [plan, setPlan] = usePlanChoice();
+  const [params, setParams] = useSearchParams();
+  const [plan, setPlan] = usePlanChoice(params.get("plan"));
+  const choosePlan = (next: PlanId) => {
+    setPlan(next);
+    // Keep the address in step, or going back from checkout undoes the pick.
+    if (params.has("plan"))
+      setParams({ plan: next }, { replace: true, preventScrollReset: true });
+  };
   // Visitors can get the $1 week too; an account that had a plan can't.
   const intro = account ? account.introAvailable : status !== "authenticated";
 
@@ -346,12 +358,12 @@ export function PricingPage() {
               <Badge variant="secondary">Tax included</Badge>
             </div>
             <CardDescription>
-              For people who want to hear about new jobs first.
+              For people who want to apply to new jobs first.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-6">
             <FeatureList items={PREMIUM_FEATURES} />
-            <PlanPicker plan={plan} onChange={setPlan} intro={intro} />
+            <PlanPicker plan={plan} onChange={choosePlan} intro={intro} />
             <PremiumAction
               billing={billing}
               account={account}
@@ -533,6 +545,10 @@ export function PrivacyPage() {
 
       <Section title="How we learn what to improve">
         <p>
+          We ask first. PostHog and Google Analytics, described here, only run
+          if you say yes to our cookie question.
+        </p>
+        <p>
           We use PostHog, a product analytics service, to see how people use
           ApplyStraight: which pages they open, what they search for, which jobs
           they view and where they get stuck. Your account is linked by a random
@@ -580,10 +596,18 @@ export function PrivacyPage() {
 
       <Section title="Cookies">
         <p>
-          We use cookies and your browser’s local storage to keep you signed in,
-          save your sign-up progress and run PostHog and Google Analytics. We
-          don’t use advertising cookies.
+          We use cookies and your browser’s local storage to keep you signed in
+          and save your sign-up progress. PostHog and Google Analytics use them
+          too, but only if you said yes. We don’t use advertising cookies.
         </p>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => window.dispatchEvent(new Event("as-consent-open"))}
+        >
+          Change my cookie choice
+        </Button>
       </Section>
 
       <Section title="How long we keep your data">
