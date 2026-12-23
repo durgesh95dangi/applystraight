@@ -36,6 +36,7 @@ Dates are in `src/shared/page-dates.ts`: the "Last updated" line and the sitemap
 - Closed jobs: 200, `noindex`, no JobPosting data, similar jobs for 30 days, then 410. They leave the sitemap at once.
 - Sitemap `lastmod` is a real date: the page's own, or for `/` and `/jobs` when the newest job was found.
 - Every number on a page comes from the database. Facts about other sites come from those sites, linked on the page; check them again before changing `CHECKED_ON` in `seo-content.ts`.
+- Every page in the static sitemap is linked from the homepage and from the footer of the other public pages. A new guide or post goes in `GUIDE_LINKS` (`src/shared/seo-text.ts`) and in the homepage's own footer; `tests/seo-pages.spec.ts` fails when one is missing.
 - The homepage is `marketing-site/index.html`. Its live count and role links are filled in by the server; if the database doesn't answer in 3 seconds the file's own text is shown.
 
 ## Checks

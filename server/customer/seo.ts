@@ -12,6 +12,7 @@ import {
   jobPageDescription,
   jobPageTitle,
   jobPlaceText,
+  GUIDE_LINKS,
   POPULAR_SEARCHES,
   PRICING_DESCRIPTION,
 } from "../../src/shared/seo-text.ts";
@@ -268,8 +269,14 @@ const link = (href: string, label: string) =>
   `<a class="underline" href="${escapeHtmlAttr(href)}">${escapeHtmlAttr(label)}</a>`;
 
 /** Footer links for the server's copy of app pages; the app draws the same. */
+const linkGroup = (
+  heading: string,
+  links: ReadonlyArray<readonly [string, string]>,
+) =>
+  `<nav aria-label="${heading}"><h2 class="font-semibold">${heading}</h2><ul>${links.map(([href, label]) => `<li>${link(href, label)}</li>`).join("")}</ul></nav>`;
 const popularLinks = () =>
-  `<nav aria-label="Popular searches"><h2 class="font-semibold">Popular searches</h2><ul>${POPULAR_SEARCHES.map(([href, label]) => `<li>${link(href, label)}</li>`).join("")}</ul></nav>`;
+  linkGroup("Popular searches", POPULAR_SEARCHES) +
+  linkGroup("Guides", GUIDE_LINKS);
 
 const shell = (content: string) =>
   `<main class="mx-auto max-w-6xl space-y-6 px-4 py-6">${content}${popularLinks()}</main>`;

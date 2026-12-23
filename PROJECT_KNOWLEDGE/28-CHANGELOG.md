@@ -1,5 +1,9 @@
 # Evidence-based changelog
 
+## 23 December 2026 · Links from the homepage to every page (local only, not live)
+
+- The homepage's footer now links the India post, the 3 guides and the 2 comparisons, which it didn't before. Every public page has the same links. No address redirects to the homepage.
+
 ## 23 December 2026 · SEO gaps (local only, not live)
 
 - Unknown addresses answer a real 404 with links, not the empty app page with 200. Private screens and `/admin` carry `X-Robots-Tag: noindex`; `robots.txt` lets search engines open the sign-in pages so they can read it.

@@ -20,6 +20,32 @@ type JobText = {
 
 export const PRICING_DESCRIPTION = `Premium is ${PREMIUM_OFFER_TEXT}. Apply to new jobs on day one. Looking through jobs is free.`;
 
+/**
+ * The guides, comparisons and blog posts, by their own headings. Linked from
+ * the footer of every public page; marketing-site/index.html has the same ones
+ * and tests/seo-pages.spec.ts fails when they differ.
+ */
+export const GUIDE_LINKS: ReadonlyArray<readonly [string, string]> = [
+  [
+    "/blog/remote-design-jobs-open-to-india",
+    "Remote design jobs you can get from India",
+  ],
+  [
+    "/guides/why-am-i-not-seeing-enough-jobs",
+    "Why you’re not seeing enough jobs",
+  ],
+  [
+    "/guides/best-job-sites-for-designers",
+    "Best job sites for designers in 2027",
+  ],
+  [
+    "/guides/find-jobs-before-linkedin",
+    "How to find jobs before they hit LinkedIn",
+  ],
+  ["/alternatives/hiring-cafe", "ApplyStraight vs Hiring Cafe"],
+  ["/alternatives/wellfound", "ApplyStraight vs Wellfound"],
+];
+
 /** Role pages linked from the footer of every public page. */
 export const POPULAR_SEARCHES: ReadonlyArray<readonly [string, string]> = [
   ["/jobs/product-designer", "Product designer jobs"],

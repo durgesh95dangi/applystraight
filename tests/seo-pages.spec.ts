@@ -4,6 +4,7 @@ import { buildJobPostingJsonLd } from "../server/customer/seo";
 import { ACCOUNT_ROUTES, CUSTOMER_ROUTES } from "../src/shared/app-routes";
 import { onboardingPaths } from "../src/shared/customer";
 import { longDate, PAGE_UPDATED } from "../src/shared/page-dates";
+import { GUIDE_LINKS } from "../src/shared/seo-text";
 import { noHorizontalOverflow } from "./code-auth";
 import { testOrigin } from "./qa-env";
 import {
@@ -174,6 +175,45 @@ const words = (html: string) =>
     .replaceAll("&amp;", "&")
     .replace(/\s+/g, " ")
     .trim();
+
+test("the homepage links every page in the static sitemap, and they all link back", async ({
+  request,
+}) => {
+  const hrefs = (html: string) =>
+    new Set(
+      [...html.matchAll(/<a\b[^>]*? href="([^"]+)"/g)].map((match) => match[1]),
+    );
+  const sitemap = await (await request.get("/sitemaps/static.xml")).text();
+  const paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
+    .map((match) => new URL(match[1]).pathname)
+    .filter((path) => path !== "/");
+  expect(new Set(paths)).toEqual(
+    new Set([...CONTENT_PAGES, ...Object.keys(POLICY_PAGES)]),
+  );
+  const home = await (await get(request, "/")).text();
+  const links = hrefs(home);
+  for (const path of paths) expect([...links], path).toContain(path);
+
+  // The footer calls each guide by the guide's own heading.
+  const footer = home.slice(home.indexOf("<footer"));
+  for (const [path, label] of GUIDE_LINKS) {
+    expect(footer).toContain(`<a href="${path}">${label}</a>`);
+    expect(await (await get(request, path)).text()).toContain(
+      `<h1>${label}</h1>`,
+    );
+  }
+  for (const path of paths) {
+    const response = await get(request, path);
+    expect(response.status(), path).toBe(200);
+    const found = [...hrefs(await response.text())];
+    expect(found, path).toContain("/");
+    for (const other of paths) expect(found, path).toContain(other);
+  }
+  // Nothing in the homepage's footer is a dead end.
+  for (const path of hrefs(footer))
+    if (path.startsWith("/"))
+      expect((await get(request, path)).status(), path).toBe(200);
+});
 
 test("unknown addresses are a real 404; every screen in the router still opens", async ({
   page,

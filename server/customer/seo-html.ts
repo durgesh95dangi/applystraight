@@ -3,7 +3,7 @@
  * escaping, structured data, and the page frame with the homepage's header,
  * footer and styles (marketing-site/styles.css + pages.css).
  */
-import { POPULAR_SEARCHES } from "../../src/shared/seo-text.ts";
+import { GUIDE_LINKS, POPULAR_SEARCHES } from "../../src/shared/seo-text.ts";
 
 export function escapeXml(raw: string): string {
   return raw
@@ -124,10 +124,10 @@ const FOOTER = `<footer class="footer">
       <a class="brand" href="/" aria-label="ApplyStraight home">${LOGO(28)}<span>ApplyStraight</span></a>
       <p>Tech and design jobs, read straight from company careers pages. You apply on the company’s own site.</p>
     </div>
-    <nav class="foot-col" aria-label="Jobs"><h4>Jobs</h4><a href="/jobs">All roles</a><a href="/explore?pick=role">Find jobs</a><a href="/pricing">Pricing</a></nav>
-    <nav class="foot-col" aria-label="Guides"><h4>Guides</h4><a href="/guides/why-am-i-not-seeing-enough-jobs">Not seeing enough jobs</a><a href="/guides/best-job-sites-for-designers">Job sites for designers</a><a href="/guides/find-jobs-before-linkedin">Before LinkedIn</a><a href="/alternatives/hiring-cafe">vs HiringCafe</a><a href="/alternatives/wellfound">vs Wellfound</a></nav>
-    <nav class="foot-col" aria-label="Company"><h4>ApplyStraight</h4><a href="/about">About</a><a href="/how-it-works">How it works</a><a href="/blog">Blog</a><a href="mailto:${CONTACT_EMAIL}">Contact</a></nav>
-    <nav class="foot-col" aria-label="Legal"><h4>Legal</h4><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/refund-policy">Refund Policy</a></nav>
+    <nav class="foot-col" aria-label="Jobs"><h4>Jobs</h4><a href="/jobs">All roles</a><a href="/explore?pick=role">Find jobs</a><a href="/pricing">Pricing</a><a href="/login?next=%2Fexplore">Sign in</a><a href="/signup?next=%2Fexplore">Create account</a></nav>
+    <nav class="foot-col" aria-label="Company"><h4>Company</h4><a href="/about">About</a><a href="/how-it-works">How it works</a><a href="/blog">Blog</a><a href="mailto:${CONTACT_EMAIL}">hello@<wbr>applystraight.com</a></nav>
+    <nav class="foot-col foot-guides" aria-label="Guides"><h4>Guides</h4>${GUIDE_LINKS.map(([href, label]) => `<a href="${esc(href)}">${esc(label)}</a>`).join("")}</nav>
+    <nav class="foot-col" aria-label="Legal"><h4>Legal</h4><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/refund-policy">Refund and Cancellation Policy</a></nav>
   </div>
   <div class="wrap foot-bottom"><span>© <span id="year">2026</span> ApplyStraight. All rights reserved.</span></div>
 </footer>`;
@@ -196,7 +196,7 @@ export function renderPage(page: PublicPage, origin: string): string {
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="/home/styles.css?v=14" />
+<link rel="stylesheet" href="/home/styles.css?v=15" />
 <link rel="stylesheet" href="/home/pages.css?v=1" />
 <script type="application/ld+json">${safeJsonLd(graph)}</script>
 </head>
