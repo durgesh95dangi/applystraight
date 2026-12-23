@@ -5,7 +5,7 @@
 - Cause, measured on the live server (read-only): the related jobs query built the full card, with each job's large stored text, for about 2,900 candidates to show 6 (6.3 s on one frontend job). Since 28124eb the job page also waited for the role page catalogue (8.0 s) after every 5 minutes or admin change.
 - `getPublicJobDetail` now ranks on ids and builds the card for the 6 winners only. Same jobs, order and content.
 - The role page catalogue loads in the background and at startup; job pages never wait for it. Details: [Public pages](SEO-PUBLIC-PAGES.md). Trade-off: after a quiet spell, the first visitor to a role page sees the last loaded list.
-- Tests: `npm run test:fast-jobs` (new) compares the old and new query on seeded jobs and checks the catalogue rules. Not deployed.
+- Tests: `npm run test:fast-jobs` (new) compares the old and new query on seeded jobs and checks the catalogue rules. Live 23 December 2026 06:37 UTC, release `20261223062415-88fa03a905da`. The same 15 jobs, opened one at a time: median 2.3 s before, 0.8 s after; slowest 6.3 s before, 1.3 s after.
 ## 23 December 2026 · Two plans: monthly and weekly
 
 - Premium is $14.99 a month (picked first, "Best value") or $1 for the first week, then $5 a week (Durga). The one $19 plan and the 7-day free trial, below, never went live. `PREMIUM_PLANS` in `src/shared/premium-plans.ts` has every number; the homepage has them as plain text and `tests/seo-pages.spec.ts` fails when the two differ.
