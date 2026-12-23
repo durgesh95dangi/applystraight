@@ -384,20 +384,118 @@ test("Only the two plans give Premium: another product, or none, never does", as
        from directapply_auth."user" where email = $1`,
     [email],
   );
-  expect(await billing()).toMatchObject(free);
+  // It was active once, so the $1 week is used.
+  expect(await billing()).toMatchObject({ ...free, intro_available: false });
   await page.goto("/profile#plan");
   await expect(
     page.locator("#plan").getByText("Your plan: Free"),
   ).toBeVisible();
 
-  // It doesn't stand in the way of a real plan, $1 week included.
+  // It doesn't stand in the way of a real plan.
   await deliver("pdt_test_weekly");
+  expect(await billing()).toMatchObject({
+    plan: "premium",
+    intro_available: false,
+    subscription: { plan: "weekly" },
+  });
+  expect(await rows()).toEqual([{ product_id: "pdt_test_weekly" }]);
+});
+
+test("The $1 week survives a failed first payment, not a plan that ran", async ({
+  page,
+}, testInfo) => {
+  const email = `billing-failed-${testInfo.project.name}-${Date.now()}@example.com`;
+  await signUpWithCode(page, email);
+  await completeOnboarding(page, {
+    name: "Failed First",
+    roleSearch: "Software Engineer",
+    skipPreferences: true,
+  });
+  const billing = async () =>
+    (await page.request.get("/api/customer/billing")).json();
+  /** Starts a weekly checkout; returns its id and what we sent to Dodo. */
+  const checkout = async () => {
+    const res = await page.request.post("/api/customer/billing/checkout", {
+      headers: { origin: new URL(testOrigin).origin },
+      data: { plan: "weekly" },
+    });
+    expect(res.status(), await res.text()).toBe(200);
+    const sent = await (
+      await page.request.get("/__fake-dodo/last-checkout")
+    ).json();
+    const id = new URL((await res.json()).checkout_url).searchParams.get(
+      "fake_checkout",
+    )!;
+    return { id, sent };
+  };
+  const deliver = async (id: string, status: string) => {
+    await page.request.post(`/__fake-dodo/subscriptions/${id}`, {
+      data: { status },
+    });
+    const sent = await sendWebhook(page.request, {
+      type: `subscription.${status}`,
+      timestamp: new Date().toISOString(),
+      data: { payload_type: "Subscription", subscription_id: id },
+    });
+    expect(sent.status()).toBe(200);
+  };
+
+  // The first payment fails: still Free, still $1, and free to try again.
+  const first = await checkout();
+  expect(first.sent.subscription_data).toBeUndefined();
+  await deliver(first.id, "failed");
+  expect(await billing()).toMatchObject({
+    plan: "free",
+    intro_available: true,
+    subscription: { status: "failed", payment_problem: false },
+  });
+  await page.goto("/profile#plan");
+  const plan = page.locator("#plan");
+  await expect(plan.getByText("Your plan: Free")).toBeVisible();
+  await expect(plan.getByText(/\$1 for the first week/)).toBeVisible();
+  await expect(plan.getByRole("link", { name: "Get Premium" })).toBeVisible();
+  await page.goto("/pricing");
+  await page.getByRole("radio", { name: /^Weekly/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Start for $1" }),
+  ).toBeVisible();
+
+  // The second try works, days after the first: a normal $1 week.
+  await db.query(
+    `update public.customer_subscriptions
+        set created_at = now() - interval '30 days'
+      where user_id = (select id from directapply_auth."user" where email = $1)`,
+    [email],
+  );
+  const second = await checkout();
+  expect(second.sent.subscription_data).toBeUndefined();
+  await deliver(second.id, "active");
   expect(await billing()).toMatchObject({
     plan: "premium",
     intro_available: false,
     subscription: { plan: "weekly", first_period: true },
   });
-  expect(await rows()).toEqual([{ product_id: "pdt_test_weekly" }]);
+
+  // That plan ends, then a new payment fails. The status is "failed" again,
+  // but a plan did run, so weekly is $5 now.
+  await deliver(second.id, "expired");
+  expect((await billing()).intro_available).toBe(false);
+  const third = await checkout();
+  expect(third.sent.subscription_data).toEqual({ trial_period_days: 0 });
+  await deliver(third.id, "failed");
+  expect(await billing()).toMatchObject({
+    plan: "free",
+    intro_available: false,
+    subscription: { status: "failed" },
+  });
+  expect((await checkout()).sent.subscription_data).toEqual({
+    trial_period_days: 0,
+  });
+  await page.goto("/pricing");
+  await page.getByRole("radio", { name: /^Weekly/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Get Premium for $5" }),
+  ).toBeVisible();
 });
 
 test("Monthly plan: UPI for India, cancel and keep from the profile, failed renewal and recovery", async ({

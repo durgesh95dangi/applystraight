@@ -9,6 +9,7 @@
 - `/api/customer/billing`: `trial_days` and `trial_available` are gone, `intro_available` is new, `subscription.trialing` is now `subscription.first_period`.
 - Tests: `billing`, `seo-pages` and `customer` on desktop and phone sizes. Not deployed.
 - The old single plan is gone from the code (Durga). A Dodo product that isn't one of the two plans never gives Premium: its webhook is not saved, and an old record of one counts as no plan.
+- A first payment that fails no longer uses up the $1 week, and the account can try again (it said "update your payment method" before). New column `customer_subscriptions.started_at`, migration `subscription_started_at_v1`.
 
 ## 23 December 2026 · Free trial kept
 

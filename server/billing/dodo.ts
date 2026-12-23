@@ -68,7 +68,14 @@ export const CHECKOUT_PAYMENT_METHODS = [
 export const INR_MANDATE_CEILING_PAISE = 300_000;
 
 /** Statuses where the last renewal did not go through. */
-const PAYMENT_PROBLEM = new Set(["on_hold", "past_due", "failed"]);
+const PAYMENT_PROBLEM = new Set(["on_hold", "past_due"]);
+
+/**
+ * Statuses of a subscription that never started. Dodo uses "failed" only when
+ * a subscription could not be created (a declined first payment, a refused
+ * mandate); a failed renewal is on_hold or past_due.
+ */
+const NEVER_STARTED = ["failed", "pending"];
 
 /** Seconds a webhook timestamp may differ from now (Standard Webhooks). */
 export const WEBHOOK_TOLERANCE_SECONDS = 300;
@@ -204,6 +211,8 @@ type SubscriptionRow = {
   provider_subscription_id: string | null;
   product_id: string | null;
   created_at: Date;
+  /** When the account's first plan started; null: none ever did. */
+  started_at: Date | null;
 };
 
 /** Two-letter country from the CDN (Cloudflare), if the request came that way. */
@@ -275,24 +284,32 @@ export function createBillingService(
   }
 
   /**
-   * The account's subscription to one of our two plans, or null. A record of
-   * any other product counts as no plan: no Premium, nothing to manage.
+   * `row`: the account's subscription to one of our two plans, or null. A
+   * record of any other product counts as no plan: no Premium, nothing to
+   * manage. `intro`: no plan ever started, so the weekly plan's first week is
+   * $1. A first checkout that failed leaves it open; a plan that ran closes
+   * it, also after a later checkout fails and overwrites the status.
    */
-  async function currentRow(
-    userId: string,
-  ): Promise<(SubscriptionRow & { plan: PlanId }) | null> {
-    if (!config) return null;
+  async function currentPlan(userId: string): Promise<{
+    row: (SubscriptionRow & { plan: PlanId }) | null;
+    intro: boolean;
+  }> {
+    if (!config) return { row: null, intro: true };
     const row = await withCustomer(userId, async (client) => {
       const { rows } = await client.query<SubscriptionRow>(
         `select status, current_period_end, cancel_at_period_end, provider_customer_id,
-                provider_subscription_id, product_id, created_at
+                provider_subscription_id, product_id, created_at, started_at
            from public.customer_subscriptions where user_id = $1 and mode = $2`,
         [userId, config.mode],
       );
       return rows[0] ?? null;
     });
     const plan = row && planOfProduct(config, row.product_id);
-    return row && plan ? { ...row, plan } : null;
+    return {
+      row: row && plan ? { ...row, plan } : null,
+      intro:
+        !row || (row.started_at === null && NEVER_STARTED.includes(row.status)),
+    };
   }
 
   /**
@@ -316,21 +333,21 @@ export function createBillingService(
   }
 
   async function summary(user: AuthenticatedUser) {
-    const row = await currentRow(user.id);
+    const { row, intro: introAvailable } = await currentPlan(user.id);
     const premium = row
       ? hasPremium(row.status, row.current_period_end)
       : false;
     const trialEnd = premium ? null : await trialEndsAt(user.id);
-    // The $1 week, before the first full charge. created_at is when the
-    // account's first plan started, so only that week's billing date is within
-    // a day of the intro's length.
+    // The $1 week, before the first full charge: only that week's billing
+    // date is within a day of the intro's length from the first start.
     const intro = row ? PREMIUM_PLANS[row.plan].intro : null;
     const firstPeriod = Boolean(
       premium &&
       intro &&
       row?.status === "active" &&
       row.current_period_end &&
-      row.current_period_end.getTime() - row.created_at.getTime() <=
+      row.current_period_end.getTime() -
+        (row.started_at ?? row.created_at).getTime() <=
         (intro.days + 1) * 86_400_000,
     );
     return {
@@ -338,8 +355,8 @@ export function createBillingService(
       mode: config?.mode ?? null,
       plan: premium ? "premium" : "free",
       trial_ends_at: trialEnd?.toISOString() ?? null,
-      // Never had a plan in this mode: the weekly plan's first week is $1.
-      intro_available: !row,
+      // No plan ever started in this mode: the weekly plan's first week is $1.
+      intro_available: introAvailable,
       // The plans checkout can sell.
       plans: offeredPlans(config),
       subscription: row
@@ -413,8 +430,9 @@ export function createBillingService(
       await client.query(
         `insert into public.customer_subscriptions as s
            (user_id, mode, provider_customer_id, provider_subscription_id, product_id,
-            status, current_period_end, cancel_at_period_end, last_event_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            status, current_period_end, cancel_at_period_end, last_event_at, started_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+                 case when $6 = any($10::text[]) then null else now() end)
          on conflict (user_id, mode) do update set
            provider_customer_id = coalesce(excluded.provider_customer_id, s.provider_customer_id),
            provider_subscription_id = excluded.provider_subscription_id,
@@ -423,9 +441,12 @@ export function createBillingService(
            current_period_end = excluded.current_period_end,
            cancel_at_period_end = excluded.cancel_at_period_end,
            last_event_at = excluded.last_event_at,
-           -- A record of another product was not the first plan.
-           created_at = case when s.product_id = any($10::text[])
-                             then s.created_at else now() end,
+           -- Set once, at the first start. A record written without it that
+           -- did start counts from when it was made.
+           started_at = coalesce(
+             s.started_at,
+             case when s.status = any($10::text[]) then null else s.created_at end,
+             excluded.started_at),
            updated_at = now()
          where s.last_event_at is null or s.last_event_at <= excluded.last_event_at`,
         [
@@ -438,7 +459,7 @@ export function createBillingService(
           periodEnd,
           Boolean(sub.cancel_at_next_billing_date),
           eventAt,
-          Object.values(config.productIds),
+          NEVER_STARTED,
         ],
       );
     });
@@ -524,7 +545,7 @@ export function createBillingService(
         "Premium checkout is not open yet.",
         "BILLING_OFF",
       );
-    const row = await currentRow(user.id);
+    const { row, intro } = await currentPlan(user.id);
     if (row && hasPremium(row.status, row.current_period_end))
       throw new BillingError(
         409,
@@ -575,10 +596,10 @@ export function createBillingService(
         // (INR shows UPI). They can change the country on the checkout page.
         ...(country ? { billing_address: { country } } : {}),
         // The $1 first week is a paid trial set on the weekly product. An
-        // account's first weekly plan sends nothing, so the product's own
+        // account that never had a plan sends nothing, so the product's own
         // days and amount apply. Everything else sends 0, which turns off any
         // trial on the product: no second $1 week, and none on monthly.
-        ...(!row && PREMIUM_PLANS[plan].intro
+        ...(intro && PREMIUM_PLANS[plan].intro
           ? {}
           : { subscription_data: { trial_period_days: 0 } }),
         allowed_payment_method_types: CHECKOUT_PAYMENT_METHODS,
@@ -600,7 +621,7 @@ export function createBillingService(
   }
 
   async function portal(user: AuthenticatedUser): Promise<Response> {
-    const row = await currentRow(user.id);
+    const { row } = await currentPlan(user.id);
     if (!row?.provider_customer_id)
       throw new BillingError(
         404,
@@ -632,7 +653,7 @@ export function createBillingService(
     user: AuthenticatedUser,
     cancel: boolean,
   ): Promise<Response> {
-    const row = await currentRow(user.id);
+    const { row } = await currentPlan(user.id);
     if (
       !row?.provider_subscription_id ||
       !hasPremium(row.status, row.current_period_end) ||

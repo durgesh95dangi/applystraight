@@ -155,6 +155,10 @@ export async function migrate(pool) {
       "html_page_method_v1",
       "20261222040000_html_page_method.sql",
     ]);
+    migrations.push([
+      "subscription_started_at_v1",
+      "20261223010000_subscription_started_at.sql",
+    ]);
     for (const [version, file] of migrations) {
       if (result.rows[0].history || version !== "better_auth_v1") {
         const applied = await client.query(
