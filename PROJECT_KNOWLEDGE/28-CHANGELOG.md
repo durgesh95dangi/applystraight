@@ -1,16 +1,16 @@
 # Evidence-based changelog
 
-## 23 December 2026 · Links from the homepage to every page (local only, not live)
+## 23 December 2026 · Links from the homepage to every page
 
-- The homepage's footer now links the India post, the 3 guides and the 2 comparisons, which it didn't before. Every public page has the same links. No address redirects to the homepage.
+- The homepage's footer now links the India post, the 3 guides and the 2 comparisons, which it didn't before. Every public page has the same links. No address redirects to the homepage. Live 23 December 2026 09:29 UTC, release `20261223091858-6570f4d409bb`.
 
-## 23 December 2026 · SEO gaps (local only, not live)
+## 23 December 2026 · SEO gaps
 
 - Unknown addresses answer a real 404 with links, not the empty app page with 200. Private screens and `/admin` carry `X-Robots-Tag: noindex`; `robots.txt` lets search engines open the sign-in pages so they can read it.
 - `/pricing`, `/terms`, `/privacy` and `/refund-policy` have their H1 and full text in the HTML, rendered from the React pages at build time (`scripts/prerender.mjs`). `/pricing` has Product data for the two plans.
 - `/favicon.ico` (16, 32 and 48 px, from `favicon.svg`). Every URL in the static sitemap has a real `lastmod`.
 - JobPosting: `validThrough` is gone (it was the last check plus 30 days, not a date from the company); a place without a country, and a remote job with no country at all, are no longer sent.
-- Live check, read-only: `http` and `www` redirect to `https://applystraight.com` (308 and 301). Details: [Public pages](SEO-PUBLIC-PAGES.md).
+- Live 23 December 2026 09:29 UTC, release `20261223091858-6570f4d409bb`. `http` and `www` redirect to `https://applystraight.com` (308 and 301). Details: [Public pages](SEO-PUBLIC-PAGES.md).
 
 ## 23 December 2026 · Faster job pages
 

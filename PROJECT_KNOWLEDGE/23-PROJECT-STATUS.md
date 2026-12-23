@@ -1,8 +1,8 @@
 # Project implementation and release status
 
-## 23 December 2026 · SEO gaps
+## 23 December 2026 · SEO gaps and homepage links
 
-Built and tested locally on `release/seo-gaps`, not live. See [Public pages](SEO-PUBLIC-PAGES.md).
+Live 23 December 2026 09:29 UTC, release `20261223091858-6570f4d409bb`. See [Public pages](SEO-PUBLIC-PAGES.md).
 
 ## 23 December 2026 · Two plans, public role pages, answer pages, 2-day apply rule
 
