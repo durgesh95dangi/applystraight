@@ -1,5 +1,13 @@
 # Evidence-based changelog
 
+## 23 December 2026 · SEO gaps (local only, not live)
+
+- Unknown addresses answer a real 404 with links, not the empty app page with 200. Private screens and `/admin` carry `X-Robots-Tag: noindex`; `robots.txt` lets search engines open the sign-in pages so they can read it.
+- `/pricing`, `/terms`, `/privacy` and `/refund-policy` have their H1 and full text in the HTML, rendered from the React pages at build time (`scripts/prerender.mjs`). `/pricing` has Product data for the two plans.
+- `/favicon.ico` (16, 32 and 48 px, from `favicon.svg`). Every URL in the static sitemap has a real `lastmod`.
+- JobPosting: `validThrough` is gone (it was the last check plus 30 days, not a date from the company); a place without a country, and a remote job with no country at all, are no longer sent.
+- Live check, read-only: `http` and `www` redirect to `https://applystraight.com` (308 and 301). Details: [Public pages](SEO-PUBLIC-PAGES.md).
+
 ## 23 December 2026 · Faster job pages
 
 - Cause, measured on the live server (read-only): the related jobs query built the full card, with each job's large stored text, for about 2,900 candidates to show 6 (6.3 s on one frontend job). Since 28124eb the job page also waited for the role page catalogue (8.0 s) after every 5 minutes or admin change.

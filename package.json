@@ -10,7 +10,7 @@
     "dev": "node --experimental-strip-types scripts/dev.mjs",
     "start": "node --env-file-if-exists=.env --experimental-strip-types scripts/start-web.mjs",
     "health": "node --env-file-if-exists=.env scripts/web-health.mjs",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/prerender.mjs",
     "preview": "npm run worker:preview",
     "typecheck": "tsc -b --pretty false",
     "lint": "npm run ui:check && eslint src && node scripts/check-design-tokens.mjs && tsc --noEmit --noUnusedLocals --noUnusedParameters && prettier --check src server scripts tests playwright.config.ts tsconfig.json wrangler.jsonc package.json eslint.config.js .prettierrc.json",

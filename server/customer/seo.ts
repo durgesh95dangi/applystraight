@@ -19,6 +19,12 @@ import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
 import { getPublicCompanyProfile } from "./companies-directory.ts";
 import { countryNameFromCode, CUSTOMER_ELIGIBLE_SQL } from "./eligibility.ts";
 import { getPublicJobDetail } from "./job-detail.ts";
+import { PAGE_UPDATED } from "../../src/shared/page-dates.ts";
+import {
+  PLAN_IDS,
+  planOfferText,
+  PREMIUM_PLANS,
+} from "../../src/shared/premium-plans.ts";
 import { lockEarlyJobs } from "./premium-access.ts";
 import { getSeoCatalogue, indexedRolePages } from "./seo-catalogue.ts";
 import { CONTENT_UPDATED } from "./seo-content.ts";
@@ -108,6 +114,8 @@ const SALARY_UNIT_MAP: Record<string, string> = {
  * known, and only once the job is 2 days old: before that the apply link is
  * Premium, and Google asks that visitors can apply without paying.
  * datePosted is the company's own date, or the day we first found the job.
+ * There is no validThrough: companies don't tell us when a job ends, and
+ * Google asks to leave it out then. A closed job loses this data instead.
  */
 export function buildJobPostingJsonLd(
   job: CustomerJobDetail,
@@ -123,16 +131,15 @@ export function buildJobPostingJsonLd(
   }
 
   const physicalPlaces = (job.locations ?? [])
-    .filter((loc) => loc.country_code || loc.country || loc.city)
+    // Google needs the country of every place.
+    .filter((loc) => loc.country_code || loc.country)
     .map((loc) => ({
       "@type": "Place",
       address: {
         "@type": "PostalAddress",
         ...(loc.city ? { addressLocality: loc.city } : {}),
         ...(loc.state_or_region ? { addressRegion: loc.state_or_region } : {}),
-        ...(loc.country_code || loc.country
-          ? { addressCountry: loc.country_code ?? loc.country }
-          : {}),
+        addressCountry: loc.country_code || loc.country,
       },
     }));
 
@@ -156,14 +163,12 @@ export function buildJobPostingJsonLd(
         "@type": "AdministrativeArea",
         name: region,
       }));
-    } else if (job.remote_eligibility !== "worldwide") {
-      // If remote geography is unknown and no physical countries exist, omit
-      // JobPosting JSON-LD rather than claiming Worldwide eligibility.
-      if (!physicalPlaces.length) return null;
     }
-  } else if (!physicalPlaces.length) {
-    return null;
   }
+  // Google needs at least one country: where people may live, or a place. A
+  // remote job that names none (worldwide, "EMEA", unknown) gets no data.
+  const hasCountry = applicantReqs?.some((item) => item["@type"] === "Country");
+  if (!physicalPlaces.length && !hasCountry) return null;
 
   const structured: Record<string, unknown> = {
     "@context": "https://schema.org/",
@@ -171,10 +176,6 @@ export function buildJobPostingJsonLd(
     title: cleanJobTitle(job.title),
     description: job.description_html || job.description_text,
     datePosted: job.source_published_at ?? job.discovered_at,
-    // Moves on every time the job is seen again; a closed job loses the page.
-    validThrough: new Date(
-      new Date(job.last_checked_at).getTime() + 30 * 86_400_000,
-    ).toISOString(),
     directApply: false,
     url: `${origin}/jobs/${job.slug}`,
     identifier: {
@@ -185,7 +186,7 @@ export function buildJobPostingJsonLd(
     hiringOrganization: {
       "@type": "Organization",
       name: job.company_name,
-      sameAs: job.company_website_url,
+      ...(job.company_website_url ? { sameAs: job.company_website_url } : {}),
       ...(job.company_logo_url ? { logo: job.company_logo_url } : {}),
     },
   };
@@ -227,6 +228,40 @@ export function buildJobPostingJsonLd(
   }
 
   return structured;
+}
+
+/** The two Premium plans, with the prices from premium-plans.ts. */
+function premiumJsonLd(origin: string) {
+  return {
+    "@type": "Product",
+    name: "ApplyStraight Premium",
+    description: PRICING_DESCRIPTION,
+    image: `${origin}/og.png`,
+    brand: { "@id": `${origin}/#organization` },
+    offers: PLAN_IDS.map((id) => {
+      const { name, usd, period } = PREMIUM_PLANS[id];
+      return {
+        "@type": "Offer",
+        name,
+        description: planOfferText(id, true),
+        url: `${origin}/pricing`,
+        price: usd,
+        priceCurrency: "USD",
+        availability: "https://schema.org/InStock",
+        priceSpecification: {
+          "@type": "UnitPriceSpecification",
+          price: usd,
+          priceCurrency: "USD",
+          valueAddedTaxIncluded: true,
+          referenceQuantity: {
+            "@type": "QuantitativeValue",
+            value: 1,
+            unitCode: period === "month" ? "MON" : "WEE",
+          },
+        },
+      };
+    }),
+  };
 }
 
 const link = (href: string, label: string) =>
@@ -359,6 +394,8 @@ export async function renderPublicSeoHtmlResponse(
   path: string,
   origin: string,
   serveBaseHtml: (request: Request) => Promise<Response>,
+  /** The React page as HTML (src/prerender.tsx), for pricing and policies. */
+  prerendered?: (path: string) => Promise<string | null | undefined>,
 ): Promise<Response> {
   const page = await renderSeoPage(pool, path, origin);
   if (page) return page;
@@ -520,7 +557,13 @@ export async function renderPublicSeoHtmlResponse(
         description: appPage.description,
         canonicalUrl: `${origin}${path}`,
         robots: appPage.index ? "index, follow" : "noindex, follow",
-        jsonLd: appPage.index ? [organizationJsonLd(origin)] : [],
+        jsonLd: appPage.index
+          ? [
+              organizationJsonLd(origin),
+              path === "/pricing" ? premiumJsonLd(origin) : null,
+            ]
+          : [],
+        body: (await prerendered?.(path)) ?? undefined,
       }),
       {
         headers: {
@@ -574,22 +617,32 @@ export async function renderDynamicSitemapResponse(
     return xmlResponse(xml);
   };
 
-  if (path === "/sitemaps/static.xml")
+  if (path === "/sitemaps/static.xml") {
+    // The homepage and /jobs show the newest jobs and live counts, so they
+    // last changed when the newest job was found.
+    const newestJob = (await getSeoCatalogue(pool)).jobs[0]?.first_seen_at;
     return send(
       urlset([
-        sitemapUrl(origin, "/"),
+        sitemapUrl(origin, "/", newestJob),
         ...SEO_STATIC_PATHS.map((item) =>
           sitemapUrl(
             origin,
             item,
-            item === "/jobs" ? undefined : CONTENT_UPDATED,
+            item === "/jobs" ? newestJob : CONTENT_UPDATED,
           ),
         ),
         ...Object.entries(APP_PAGES)
           .filter(([, page]) => page.index)
-          .map(([item]) => sitemapUrl(origin, item)),
+          .map(([item]) =>
+            sitemapUrl(
+              origin,
+              item,
+              PAGE_UPDATED[item as keyof typeof PAGE_UPDATED],
+            ),
+          ),
       ]),
     );
+  }
 
   if (path === "/sitemaps/roles.xml")
     return send(

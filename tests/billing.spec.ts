@@ -857,8 +857,9 @@ async function publishJob(
         },
         selections: {
           workplace_type: "remote",
-          remote_eligibility: "worldwide",
-          remote_eligible_countries: [],
+          // Google for Jobs data needs a country.
+          remote_eligibility: "country_restricted",
+          remote_eligible_countries: ["US"],
           remote_eligible_regions: [],
           employment_type: "full_time",
           seniority_level: "senior",

@@ -41,6 +41,7 @@ import {
   AccessError,
   createAudit,
   isAdminPath,
+  noindexResponse,
   requestPath,
   secureResponse,
 } from "./security.ts";
@@ -65,6 +66,8 @@ export type ApiOptions = {
   billing?: BillingOptions;
   /** The homepage file; its live job counts are filled in here. */
   serveHomepage?: (request: Request) => Promise<Response>;
+  /** Pricing and policy pages as HTML, by path (src/prerender.tsx). */
+  prerendered?: (path: string) => Promise<string | null | undefined>;
 };
 export type SendMail = (message: AuthMail) => Promise<void>;
 
@@ -599,6 +602,7 @@ export function createApi(
         path,
         origin,
         serveAdminDocument,
+        options.prerendered,
       );
     }
     if (isAdminPath(path)) {
@@ -613,7 +617,7 @@ export function createApi(
         });
       if (path === "/admin")
         return Response.redirect(new URL("/admin/dashboard", origin), 302);
-      return serveAdminDocument(request);
+      return noindexResponse(await serveAdminDocument(request));
     }
     if (path === "/api/admin" || path.startsWith("/api/admin/")) {
       if (

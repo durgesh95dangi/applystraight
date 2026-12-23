@@ -654,7 +654,8 @@ try {
   assert.equal(validJsonLd.hiringOrganization.name, "Notion");
   assert.equal("directApply" in validJsonLd, false);
   assert.equal(validJsonLd.directApply, false);
-  assert.ok(Date.parse(validJsonLd.validThrough) > Date.now());
+  // The company gave no end date, so none is claimed.
+  assert.equal("validThrough" in validJsonLd, false);
 
   const cf2Detail = await getPublicJobDetail(serverPool, ids.jCloudflare2);
   assert.equal(cf2Detail.availability, "available");

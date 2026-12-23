@@ -21,6 +21,7 @@ import {
   type PlanId,
 } from "@/shared/premium-plans";
 import { useCustomerSession } from "@/lib/customer/session";
+import { longDate, PAGE_UPDATED } from "@/shared/page-dates";
 import { PRICING_DESCRIPTION } from "@/shared/seo-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,6 @@ export const BUSINESS = {
   /** Public "contact us" address on every page (Durga, 21 Dec 2026). */
   contactEmail: "hello@applystraight.com",
   jurisdiction: "India",
-  lastUpdated: "13 December 2026",
 } as const;
 
 const FREE_FEATURES = [
@@ -117,12 +117,12 @@ function ContactSection() {
   );
 }
 
-/** `date` overrides the shared date for a page revised on its own. */
-function LastUpdated({ date = BUSINESS.lastUpdated }: { date?: string }) {
+function LastUpdated({ page }: { page: keyof typeof PAGE_UPDATED }) {
   return (
     <p className="text-xs text-muted-foreground">
-      Last updated {date}. ApplyStraight is operated by {BUSINESS.legalName},{" "}
-      {BUSINESS.address}. Contact: {BUSINESS.contactEmail}.
+      Last updated {longDate(PAGE_UPDATED[page])}. ApplyStraight is operated by{" "}
+      {BUSINESS.legalName}, {BUSINESS.address}. Contact: {BUSINESS.contactEmail}
+      .
     </p>
   );
 }
@@ -398,7 +398,7 @@ export function PricingPage() {
         </p>
       </Section>
 
-      <LastUpdated date="23 December 2026" />
+      <LastUpdated page="/pricing" />
     </CustomerPageContainer>
   );
 }
@@ -490,7 +490,7 @@ export function RefundPolicyPage() {
 
       <ContactSection />
 
-      <LastUpdated date="23 December 2026" />
+      <LastUpdated page="/refund-policy" />
     </CustomerPageContainer>
   );
 }
@@ -605,7 +605,7 @@ export function PrivacyPage() {
 
       <ContactSection />
 
-      <LastUpdated date="21 December 2026" />
+      <LastUpdated page="/privacy" />
     </CustomerPageContainer>
   );
 }
@@ -727,7 +727,7 @@ export function TermsPage() {
 
       <ContactSection />
 
-      <LastUpdated date="23 December 2026" />
+      <LastUpdated page="/terms" />
     </CustomerPageContainer>
   );
 }

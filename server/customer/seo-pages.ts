@@ -505,7 +505,8 @@ export function isSeoPagePath(path: string): boolean {
 
 export const SEO_STATIC_PATHS = [...STATIC_PATHS];
 
-function notFound(origin: string, path: string): Response {
+/** The 404 page. Needs no database. */
+export function notFound(origin: string, path: string): Response {
   return htmlResponse(
     renderPage(
       {
@@ -516,8 +517,10 @@ function notFound(origin: string, path: string): Response {
         h1: "This page isn’t here",
         lead: "The address may have a typing mistake. Start from the list of roles instead.",
         body: linkList("Try these", [
+          { href: "/", label: "Home" },
           { href: "/jobs", label: "All roles" },
           { href: "/blog", label: "Guides" },
+          { href: "/pricing", label: "Pricing" },
         ]),
         index: false,
       },

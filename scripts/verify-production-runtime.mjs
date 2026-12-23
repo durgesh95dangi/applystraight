@@ -195,6 +195,25 @@ try {
   for (const file of ["/og.png", "/logo.png", "/home/pages.css"])
     assert.equal((await fetch(network + file)).status, 200, file);
   passed("Role pages, content pages, llms.txt, robots, sitemaps and images");
+  const missing = await fetch(network + "/no-such-page-xyz");
+  assert.equal(missing.status, 404);
+  assert((await missing.text()).includes("This page isn’t here"));
+  assert.equal((await fetch(network + "/prerender.json")).status, 404);
+  for (const path of ["/pricing", "/terms", "/privacy", "/refund-policy"]) {
+    const response = await fetch(network + path);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("x-robots-tag"), null, path);
+    assert.match(await response.text(), /<h1[ >]/, path);
+  }
+  for (const path of ["/login", "/welcome", "/onboarding", "/admin/login"]) {
+    const response = await fetch(network + path);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("x-robots-tag"), "noindex", path);
+  }
+  const favicon = await fetch(network + "/favicon.ico");
+  assert.equal(favicon.status, 200);
+  assert.equal(favicon.headers.get("content-type"), "image/x-icon");
+  passed("Real 404, prerendered pages, noindex private screens and favicon");
   const email = randomUUID() + "@example.test",
     accountPassword = randomBytes(24).toString("hex") + "Aa1!";
   async function post(path, body, cookie, requestOrigin = origin) {

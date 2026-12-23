@@ -4,6 +4,7 @@ import {
   Suspense,
   useEffect,
   useState,
+  type ComponentType,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -40,7 +41,17 @@ import { EmailCodeSignUp, VerifyCode } from "./components/auth/EmailCodeAuth";
 import { SetPassword } from "./components/auth/SetPassword";
 
 const AdminApp = lazy(() => import("./admin/AdminApp"));
-const CustomerApp = lazy(() => import("./customer/CustomerApp"));
+const loadCustomerApp = () => import("./customer/CustomerApp");
+const LazyCustomerApp = lazy(loadCustomerApp);
+let ReadyCustomerApp: ComponentType | null = null;
+
+/**
+ * Loads the customer app before the first render, so a page the server
+ * already sent as HTML is replaced by the same page and not by a skeleton.
+ */
+export async function preloadCustomerApp() {
+  ReadyCustomerApp = (await loadCustomerApp()).default;
+}
 const DesignSystem = lazy(() => import("./DesignSystem"));
 
 function Brand() {
@@ -773,6 +784,7 @@ const customerAppPrefixes = [
 
 export default function App() {
   const { pathname } = useLocation();
+  const CustomerApp = ReadyCustomerApp ?? LazyCustomerApp;
   const isAuthPage =
     pathname.startsWith("/auth/") ||
     pathname === "/login" ||

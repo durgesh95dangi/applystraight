@@ -9,9 +9,16 @@ import { isIP } from "node:net";
 import { Pool } from "pg";
 import { createApi } from "./auth.ts";
 import { renderAuthEmail } from "./auth-email.ts";
-import { isAdminPath, requestPath, secureResponse } from "./security.ts";
+import {
+  isAdminPath,
+  noindexResponse,
+  requestPath,
+  secureResponse,
+} from "./security.ts";
 import { isPublicSeoPath } from "./customer/seo.ts";
 import { peekSeoCatalogue } from "./customer/seo-catalogue.ts";
+import { notFound } from "./customer/seo-pages.ts";
+import { isPrivateAppPath } from "../src/shared/app-routes.ts";
 import { HOME_DOCUMENT_PATH, exploreRedirect, homeGate } from "./home-gate.ts";
 import {
   environmentValue,
@@ -44,6 +51,10 @@ export async function startWebRuntime({
 } = {}) {
   const config = webConfiguration(env);
   const index = await readFile(resolve(dist, "index.html"));
+  // Written by scripts/prerender.mjs, the last step of npm run build.
+  const prerendered = JSON.parse(
+    await readFile(resolve(dist, "prerender.json"), "utf8"),
+  );
   const pool = new Pool({
     connectionString: config.DATABASE_URL,
     options: "-c role=directapply_server",
@@ -129,6 +140,7 @@ export async function startWebRuntime({
           : null,
       // Dodo Payments; test or live is set by DODO_PAYMENTS_MODE alone.
       billing: { config: billingConfig },
+      prerendered: async (path) => prerendered[path],
       serveHomepage: async () =>
         new Response(await readFile(resolve(dist, "." + HOME_DOCUMENT_PATH)), {
           headers: { "Content-Type": contentTypes[".html"] },
@@ -210,7 +222,11 @@ export async function startWebRuntime({
       );
     const target = resolve(dist, "." + path),
       child = relative(dist, target);
-    if (child.startsWith("..") || child.includes("\0"))
+    if (
+      child.startsWith("..") ||
+      child.includes("\0") ||
+      child === "prerender.json"
+    )
       return secureResponse(new Response("Not found", { status: 404 }));
     try {
       if ((await stat(target)).isFile()) {
@@ -234,7 +250,9 @@ export async function startWebRuntime({
     }
     if (path.startsWith("/assets/") || extname(path))
       return secureResponse(new Response("Not found", { status: 404 }));
-    return secureResponse(await document());
+    if (!isPrivateAppPath(path))
+      return secureResponse(notFound(config.origin, path));
+    return secureResponse(noindexResponse(await document()));
   }
 
   const server = createServer(async (incoming, outgoing) => {

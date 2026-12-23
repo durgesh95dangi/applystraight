@@ -14,7 +14,9 @@ import { Pool } from "pg";
 import { toNodeHandler } from "better-auth/node";
 import { createApi } from "../server/auth.ts";
 import { isPublicSeoPath } from "../server/customer/seo.ts";
+import { notFound } from "../server/customer/seo-pages.ts";
 import { homeGate } from "../server/home-gate.ts";
+import { isPrivateAppPath } from "../src/shared/app-routes.ts";
 import { isAdminPath } from "../server/security.ts";
 import { migrate } from "./migrate.mjs";
 import { openMailbox } from "./local-mail.mjs";
@@ -308,6 +310,11 @@ const handle = toNodeHandler(
       billing: test
         ? (fakeBilling ??= fakeDodo(origin))
         : { config: qa ? null : billingConfiguration(envFileReader()) },
+      prerendered: async (path) => {
+        const { PRERENDERED_PATHS, renderAppPage } =
+          await vite.ssrLoadModule("/src/prerender.tsx");
+        return PRERENDERED_PATHS.includes(path) ? renderAppPage(path) : null;
+      },
       serveHomepage: async () =>
         new Response(
           await readFile(
@@ -394,8 +401,27 @@ const vite = await createServer({
             !isSeoSitemap &&
             !isHomepage &&
             !isSeoHtmlDoc
-          )
+          ) {
+            // As server/web-runtime.mjs does: a real 404 for an address with no
+            // screen, noindex for private ones. Files and Vite's own go on.
+            const page = path.replace(/\/$/, "") || "/";
+            if (
+              (req.headers.accept ?? "").includes("text/html") &&
+              !/\.[^/]+$/.test(page) &&
+              !page.startsWith("/@")
+            ) {
+              if (!isPrivateAppPath(page)) {
+                const missing = notFound(origin, page);
+                void missing.text().then((html) => {
+                  res.writeHead(404, Object.fromEntries(missing.headers));
+                  res.end(html);
+                });
+                return;
+              }
+              res.setHeader("X-Robots-Tag", "noindex");
+            }
             return next();
+          }
           if (req.headers.host !== new URL(origin).host) {
             res.writeHead(403).end();
             return;

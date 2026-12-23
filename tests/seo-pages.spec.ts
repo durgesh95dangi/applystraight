@@ -1,10 +1,16 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { buildJobPostingJsonLd } from "../server/customer/seo";
+import { ACCOUNT_ROUTES, CUSTOMER_ROUTES } from "../src/shared/app-routes";
+import { onboardingPaths } from "../src/shared/customer";
+import { longDate, PAGE_UPDATED } from "../src/shared/page-dates";
 import { noHorizontalOverflow } from "./code-auth";
 import { testOrigin } from "./qa-env";
 import {
   planOfferText,
   planPriceText,
   PREMIUM_OFFER_TEXT,
+  PREMIUM_PLANS,
 } from "../src/shared/premium-plans";
 
 // The server-rendered public pages (server/customer/seo-pages.ts).
@@ -150,4 +156,210 @@ test("homepage: FAQ data equals the visible answers, role links and live count a
     await page.goto(path);
     expect(await noHorizontalOverflow(page), path).toBe(true);
   }
+});
+
+const POLICY_PAGES = {
+  "/pricing": "Looking is free. Premium lets you apply first.",
+  "/terms": "Terms of Service",
+  "/privacy": "Privacy Policy",
+  "/refund-policy": "Refund and Cancellation Policy",
+} as const;
+
+/** Visible words of some HTML, for comparing two copies of a page. */
+const words = (html: string) =>
+  html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&amp;", "&")
+    .replace(/\s+/g, " ")
+    .trim();
+
+test("unknown addresses are a real 404; every screen in the router still opens", async ({
+  page,
+  request,
+}) => {
+  for (const path of [
+    "/no-such-page-xyz",
+    "/no-such-page-xyz/deeper",
+    "/profile/nothing",
+    "/onboarding/nothing",
+    "/Pricing",
+  ]) {
+    const response = await get(request, path);
+    expect(response.status(), path).toBe(404);
+    const html = await response.text();
+    expect(html).toContain("<h1>This page isn’t here</h1>");
+    expect(html).toContain('content="noindex, follow"');
+    expect(html).toContain('href="/jobs"');
+  }
+
+  // The routes as written in the two routers.
+  const app = await readFile("src/App.tsx", "utf8");
+  const customer = await readFile("src/customer/CustomerApp.tsx", "utf8");
+  const written = [...(app + customer).matchAll(/path="(\/[^"*:]*)"/g)].map(
+    (match) => match[1],
+  );
+  expect(written.length).toBeGreaterThan(20);
+  const known = [...ACCOUNT_ROUTES, ...CUSTOMER_ROUTES];
+  const routes = new Set([
+    ...known,
+    ...written,
+    ...Object.values(onboardingPaths),
+    "/jobs",
+  ]);
+  const forSearch = new Set(["/", "/jobs", ...Object.keys(POLICY_PAGES)]);
+  const appOnly = ["/explore", "/companies"];
+  for (const path of routes) {
+    const response = await get(request, path);
+    expect(response.status(), path).toBe(200);
+    const robots = response.headers()["x-robots-tag"];
+    if (forSearch.has(path)) expect(robots, path).toBeUndefined();
+    else if (appOnly.includes(path))
+      expect(await response.text(), path).toContain("noindex, follow");
+    else {
+      expect(robots, path).toBe("noindex");
+      expect(known, path).toContain(path);
+    }
+  }
+  expect((await get(request, "/admin/login")).headers()["x-robots-tag"]).toBe(
+    "noindex",
+  );
+
+  await page.goto("/no-such-page-xyz");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(await noHorizontalOverflow(page)).toBe(true);
+});
+
+test("pricing and policy pages: the HTML has the same words the app shows", async ({
+  browser,
+  page,
+  request,
+}) => {
+  // The app without its first answers, as the server draws it.
+  await page.route("**/api/**", () => {});
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  const reader = await plain.newPage();
+  for (const [path, heading] of Object.entries(POLICY_PAGES)) {
+    const html = await (await get(request, path)).text();
+    expect(html.match(/<h1[\s>]/g), path).toHaveLength(1);
+    // Controls that need the app take no clicks before it is there.
+    expect(html).not.toMatch(/<input(?! inert)/);
+    expect(html).not.toMatch(/<button(?! inert)[^>]* role="radio"/);
+    const body = /<div id="root">([\s\S]*)<\/div>\s*<script/.exec(html)![1];
+    expect(body).toContain(
+      longDate(PAGE_UPDATED[path as keyof typeof PAGE_UPDATED]),
+    );
+    await page.goto(path);
+    await expect(page.locator(".customer-shell h1")).toHaveText(heading);
+    // Wait until React owns the page, not the server's copy.
+    await page.waitForFunction(() =>
+      Object.keys(document.querySelector(".customer-shell")!).some((key) =>
+        key.startsWith("__react"),
+      ),
+    );
+    expect(words(await page.locator("#root").innerHTML()), path).toBe(
+      words(body),
+    );
+    await reader.goto(testOrigin + path);
+    await expect(reader.locator("h1")).toHaveText(heading);
+  }
+  await plain.close();
+
+  const pricing = await (await get(request, "/pricing")).text();
+  const text = words(pricing);
+  for (const id of ["monthly", "weekly"] as const)
+    expect(text).toContain(planOfferText(id, true));
+  const product = jsonLd(pricing).find((item) => item["@type"] === "Product")!;
+  expect(
+    (product.offers as Array<{ name: string; price: number }>).map((offer) => [
+      offer.name,
+      offer.price,
+    ]),
+  ).toEqual([
+    ["Monthly", PREMIUM_PLANS.monthly.usd],
+    ["Weekly", PREMIUM_PLANS.weekly.usd],
+  ]);
+});
+
+test("favicon.ico is there, and sitemap dates are the pages' own", async ({
+  request,
+}) => {
+  const icon = await request.get("/favicon.ico");
+  expect(icon.status()).toBe(200);
+  expect([...(await icon.body()).subarray(0, 4)]).toEqual([0, 0, 1, 0]);
+  const sitemap = await (await request.get("/sitemaps/static.xml")).text();
+  for (const [path, day] of Object.entries(PAGE_UPDATED))
+    expect(sitemap).toContain(
+      `<loc>${testOrigin}${path}</loc>\n    <lastmod>${day}</lastmod>`,
+    );
+});
+
+test("JobPosting data: every place has a country, and no end date is made up", () => {
+  type Job = Parameters<typeof buildJobPostingJsonLd>[0];
+  const place = (city: string | null, country_code: string | null) => ({
+    original_location: "",
+    city,
+    state_or_region: null,
+    country: null,
+    country_code,
+    location_type: "city",
+  });
+  const build = (changes: Record<string, unknown>, days = 5) =>
+    buildJobPostingJsonLd(
+      {
+        id: "00000000-0000-4000-8000-000000000001",
+        slug: "designer",
+        title: "Designer",
+        company_name: "Example",
+        company_website_url: null,
+        company_logo_url: null,
+        description_text: "Design things.",
+        description_html: null,
+        discovered_at: new Date(Date.now() - days * 86_400_000).toISOString(),
+        last_checked_at: new Date().toISOString(),
+        source_published_at: "2026-12-01T00:00:00.000Z",
+        workplace_type: "onsite",
+        employment_type: "full_time",
+        remote_eligibility: "unknown",
+        remote_eligible_countries: [],
+        remote_eligible_regions: [],
+        salary_ranges: [],
+        locations: [place("London", "GB")],
+        ...changes,
+      } as unknown as Job,
+      "https://example.test",
+    );
+  const office = build({})!;
+  for (const field of [
+    "title",
+    "description",
+    "datePosted",
+    "hiringOrganization",
+    "jobLocation",
+  ])
+    expect(office[field], field).toBeTruthy();
+  expect(office).not.toHaveProperty("validThrough");
+  expect(build({}, 1)).toBeNull();
+  expect(build({ locations: [place("London", null)] })).toBeNull();
+
+  const remote = { workplace_type: "remote", locations: [] };
+  expect(build({ ...remote, remote_eligibility: "worldwide" })).toBeNull();
+  expect(
+    build({
+      ...remote,
+      remote_eligibility: "region_restricted",
+      remote_eligible_regions: ["EMEA"],
+    }),
+  ).toBeNull();
+  expect(
+    build({
+      ...remote,
+      remote_eligibility: "country_restricted",
+      remote_eligible_countries: ["IN"],
+    }),
+  ).toMatchObject({
+    jobLocationType: "TELECOMMUTE",
+    applicantLocationRequirements: [{ "@type": "Country", name: "India" }],
+  });
 });

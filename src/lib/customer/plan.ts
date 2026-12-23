@@ -19,6 +19,7 @@ import { useOptionalCustomerSession } from "./session";
 let value: BillingSummary | null = null;
 let pending: Promise<void> | null = null;
 const listeners = new Set<() => void>();
+const current = () => value;
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -54,7 +55,7 @@ export function hasFullAccess(plan: BillingSummary | null | undefined) {
 
 /** The plan as last loaded on this page (null before it loads). */
 export function usePlan() {
-  return useSyncExternalStore(subscribe, () => value);
+  return useSyncExternalStore(subscribe, current, current);
 }
 
 export type PremiumLock = "locked" | "open" | "loading";
@@ -63,7 +64,7 @@ export type PremiumLock = "locked" | "open" | "loading";
 export function usePremiumLock(): PremiumLock {
   const session = useOptionalCustomerSession();
   const signedIn = session?.status === "authenticated";
-  const plan = useSyncExternalStore(subscribe, () => value);
+  const plan = useSyncExternalStore(subscribe, current, current);
   useEffect(() => {
     if (signedIn) void loadPlan();
   }, [signedIn]);

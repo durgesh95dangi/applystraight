@@ -55,6 +55,13 @@ export function isAdminPath(path: string) {
   return path === "/admin" || path.startsWith("/admin/");
 }
 
+/** For screens that open but must stay out of search engines. */
+export function noindexResponse(response: Response) {
+  const result = new Response(response.body, response);
+  result.headers.set("X-Robots-Tag", "noindex");
+  return result;
+}
+
 export function secureResponse(response: Response) {
   const result = new Response(response.body, response);
   result.headers.set("Cache-Control", "no-store");
