@@ -11,12 +11,14 @@ import { countryNameFromCode, CUSTOMER_ELIGIBLE_SQL } from "./eligibility.ts";
  *   /jobs/{level}-{role}/{place}    design roles only
  *
  * One query loads a light row per customer-visible job; pages, sitemap,
- * homepage and llms.txt are counted from it in memory. It is kept for five
- * minutes and dropped by any admin change (cache.ts epoch). There are no
- * company pages here (Durga, 22 Dec 2026).
+ * homepage and llms.txt are counted from it in memory. After five minutes, or
+ * any admin change (cache.ts epoch), the next visit starts a new load and
+ * still gets the last one. There are no company pages here (Durga, 22 Dec 2026).
  */
 
 const CATALOGUE_TTL_MS = 5 * 60_000;
+/** After a failed load, page views leave the database alone for this long. */
+const RETRY_MS = 30_000;
 
 /** Fewer jobs than this: the page works, with noindex and out of the sitemap. */
 export const MIN_INDEXED_JOBS = 5;
@@ -583,22 +585,58 @@ async function loadSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
   );
 }
 
-let current: {
-  epoch: number;
-  expiresAt: number;
-  value: Promise<SeoCatalogue>;
-} | null = null;
+let ready: { epoch: number; expiresAt: number; value: SeoCatalogue } | null =
+  null;
+let loading: Promise<SeoCatalogue> | null = null;
+let retryAt = 0;
 
-export function getSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
+/** One load at a time. A failed one is logged and keeps the last catalogue. */
+function reload(pool: Pool): Promise<SeoCatalogue> {
+  if (loading) return loading;
+  // Read before the query: an admin change during the load makes this stale.
   const epoch = publicDiscoveryEpoch();
-  if (current && current.epoch === epoch && Date.now() < current.expiresAt)
-    return current.value;
-  // Shared by every request that arrives while it loads.
-  const value = loadSeoCatalogue(pool);
-  const entry = { epoch, expiresAt: Date.now() + CATALOGUE_TTL_MS, value };
-  current = entry;
-  value.catch(() => {
-    if (current === entry) current = null;
-  });
-  return value;
+  const load = loadSeoCatalogue(pool)
+    .then((value) => {
+      ready = { epoch, expiresAt: Date.now() + CATALOGUE_TTL_MS, value };
+      retryAt = 0;
+      return value;
+    })
+    .catch((error: unknown) => {
+      retryAt = Date.now() + RETRY_MS;
+      console.error(
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          level: "error",
+          service: "web",
+          event: "seo.catalogue_failed",
+          code: (error as { code?: string } | null)?.code ?? "UNKNOWN",
+          kept_previous: ready !== null,
+        }),
+      );
+      throw error;
+    })
+    .finally(() => {
+      loading = null;
+    });
+  loading = load;
+  return load;
+}
+
+/**
+ * The last loaded catalogue, or null before the first load. Never waits: when
+ * it is missing, over five minutes old or older than an admin change, a new
+ * one loads in the background.
+ */
+export function peekSeoCatalogue(pool: Pool): SeoCatalogue | null {
+  const fresh =
+    ready !== null &&
+    ready.epoch === publicDiscoveryEpoch() &&
+    Date.now() < ready.expiresAt;
+  if (!fresh && Date.now() >= retryAt) reload(pool).catch(() => {});
+  return ready?.value ?? null;
+}
+
+/** For pages made from the catalogue: waits only when there is none yet. */
+export async function getSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
+  return peekSeoCatalogue(pool) ?? reload(pool);
 }

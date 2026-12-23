@@ -16,7 +16,7 @@ import {
   companyWebsite,
 } from "../../src/shared/company-display.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
-import { getSeoCatalogue, pageLabel, rolePageOfJob } from "./seo-catalogue.ts";
+import { pageLabel, peekSeoCatalogue, rolePageOfJob } from "./seo-catalogue.ts";
 import {
   CUSTOMER_ELIGIBLE_SQL,
   formatRemoteLabel,
@@ -263,11 +263,14 @@ export async function getPublicJobDetail(
       `,
       [baseCard.company_id, jobId, row.normalized_role_id ?? null],
     ),
+    // Ranks on ids first: a role can have thousands of candidates, and the card
+    // fields read each job's large stored text. Only the 6 winners need them.
     pool.query(
       `
-      with candidates as (
+      with candidates as materialized (
         select
-          ${CARD_PROJECTION_SQL},
+          j.id,
+          j.first_seen_at,
           (
             (case when $2::text is not null and e.normalized_role_id = $2::text then 50 else 0 end)
             + (case when $3::text is not null and r.role_family = $3::text then 28 else 0 end)
@@ -296,12 +299,22 @@ export async function getPublicJobDetail(
             or ($3::text is not null and r.role_family = $3::text)
             or e.job_category_id = $4
           )
+      ),
+      ranked as (
+        select id, rel_score
+        from candidates
+        where rel_score >= 18
+        order by rel_score desc, first_seen_at desc, id desc
+        limit 6
       )
-      select *
-      from candidates
-      where rel_score >= 18
-      order by rel_score desc, discovered_at desc, id desc
-      limit 6
+      select ${CARD_PROJECTION_SQL}
+      from ranked
+      join public.jobs j on j.id = ranked.id
+      join public.companies c on c.id = j.company_id
+      join public.job_effective_values e on e.job_id = j.id
+      join public.job_categories cat on cat.id = e.job_category_id
+      left join public.job_roles r on r.id = e.normalized_role_id
+      order by ranked.rel_score desc, j.first_seen_at desc, j.id desc
       `,
       [
         jobId,
@@ -370,7 +383,9 @@ export async function getPublicJobDetail(
     .filter((item) => !moreIds.has(item.id));
   const companyOpenJobCount = Number(companyCountRes.rows[0]?.total ?? 0);
 
-  const page = rolePageOfJob(await getSeoCatalogue(pool), jobId);
+  // Never waits: until a catalogue has loaded, the role link is left out.
+  const catalogue = peekSeoCatalogue(pool);
+  const page = catalogue ? rolePageOfJob(catalogue, jobId) : null;
   const rolePage = page
     ? { path: page.path, label: pageLabel(page), count: page.jobs.length }
     : null;

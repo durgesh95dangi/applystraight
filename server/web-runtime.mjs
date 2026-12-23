@@ -11,6 +11,7 @@ import { createApi } from "./auth.ts";
 import { renderAuthEmail } from "./auth-email.ts";
 import { isAdminPath, requestPath, secureResponse } from "./security.ts";
 import { isPublicSeoPath } from "./customer/seo.ts";
+import { peekSeoCatalogue } from "./customer/seo-catalogue.ts";
 import { HOME_DOCUMENT_PATH, exploreRedirect, homeGate } from "./home-gate.ts";
 import {
   environmentValue,
@@ -353,6 +354,8 @@ export async function startWebRuntime({
     server.listen(config.port, config.host, done);
   });
   log("web", "started", { port: config.port });
+  // Loads the role page catalogue in the background; health checks don't wait.
+  peekSeoCatalogue(pool);
   let closing = false;
   return {
     server,

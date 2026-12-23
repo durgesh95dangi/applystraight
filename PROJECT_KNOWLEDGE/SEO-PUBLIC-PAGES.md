@@ -15,7 +15,7 @@ Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durg
 | `/blog`, `/blog/remote-design-jobs-open-to-india` | Index, and a post with live numbers | `seo-pages.ts` |
 | `/llms.txt` | Summary for AI assistants | `renderLlmsTxt` |
 
-`seo-catalogue.ts` groups the eligible jobs by role, place and level, cached for 5 minutes. `seo-html.ts` is the shared head, header and footer.
+`seo-catalogue.ts` groups the eligible jobs by role, place and level. It loads in the background at startup, and again on the first visit after 5 minutes or an admin change; that visit still gets the last one. Only one load runs at a time. A failed load keeps the last one, logs `seo.catalogue_failed` and waits 30 seconds before the next try. Role pages wait only when there is no catalogue at all; job pages never wait and leave the role link out instead. `seo-html.ts` is the shared head, header and footer.
 
 ## Rules
 
