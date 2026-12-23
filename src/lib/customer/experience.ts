@@ -20,13 +20,13 @@ export const EXPERIENCE_OPTIONS: {
   },
   {
     value: "1-3",
-    label: "1–3 years",
+    label: "1 to 3 years",
     description: "A few years in, ready for the next step.",
     stored: "junior",
   },
   {
     value: "3-5",
-    label: "3–5 years",
+    label: "3 to 5 years",
     description: "Solid experience, working on your own.",
     stored: "mid",
   },

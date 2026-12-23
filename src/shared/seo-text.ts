@@ -77,9 +77,7 @@ export function jobPlaceText(
 ): string {
   if (job.workplace_type === "remote") {
     const label = job.remote_label ?? "Remote";
-    return /unknown|restricted$/i.test(label)
-      ? "Remote"
-      : label.replace(" — ", ", ");
+    return /not given|restricted$/i.test(label) ? "Remote" : label;
   }
   const first = job.locations[0];
   if (!first) return "";

@@ -593,24 +593,37 @@ export function topRolePages(catalogue: SeoCatalogue, limit = 20): RolePage[] {
 
 /**
  * The small job lists in the homepage pictures are real jobs from the
- * database, one per company. Too few jobs: the file's own text stays.
+ * database, one per company, and new ones in each picture while there are
+ * enough. Too few jobs: the file's own text stays.
  */
 function fillSampleJobs(
   catalogue: SeoCatalogue,
   fill: (name: string, value: string) => void,
 ) {
   const short = (job: CatalogueJob) => cleanJobTitle(job.title).length <= 34;
-  const pick = (count: number, matches: (job: CatalogueJob) => boolean) => {
+  const shown = new Set<CatalogueJob>();
+  const collect = (
+    count: number,
+    matches: (job: CatalogueJob) => boolean,
+    repeats: boolean,
+  ) => {
     const companies = new Set<string>();
     const found: CatalogueJob[] = [];
     for (const job of catalogue.jobs) {
       if (found.length === count) break;
       if (companies.has(job.company_id) || !short(job) || !matches(job))
         continue;
+      if (!repeats && shown.has(job)) continue;
       companies.add(job.company_id);
       found.push(job);
     }
     return found.length === count ? found : null;
+  };
+  const pick = (count: number, matches: (job: CatalogueJob) => boolean) => {
+    const found =
+      collect(count, matches, false) ?? collect(count, matches, true);
+    for (const job of found ?? []) shown.add(job);
+    return found;
   };
   const put = (
     name: string,
@@ -638,6 +651,12 @@ function fillSampleJobs(
     (job: CatalogueJob) =>
       levels.includes(job.seniority_level);
   put(
+    "newest",
+    pick(3, () => true),
+    "cl-row",
+    found,
+  );
+  put(
     "source",
     pick(2, () => true),
     "src-item",
@@ -649,12 +668,6 @@ function fillSampleJobs(
       "apply",
       `<div><strong>${esc(cleanJobTitle(first.title))}</strong><small>${esc(cataloguePlaceText(first))}</small></div>`,
     );
-  put(
-    "newest",
-    pick(3, () => true),
-    "cl-row",
-    found,
-  );
   put("names", pick(2, named), "n-row on", company, "n-shown");
   put(
     "senior",

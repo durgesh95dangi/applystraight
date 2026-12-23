@@ -232,7 +232,7 @@ export async function completeOnboarding(
   return password;
 }
 
-/** Remote, Hybrid or Office, then "3–5 years", then on from the matches screen. */
+/** Remote, Hybrid or Office, then "3 to 5 years", then on from the matches screen. */
 export async function chooseWorkStyle(
   page: Page,
   mode: "Remote" | "Hybrid" | "Office",
@@ -244,7 +244,7 @@ export async function chooseWorkStyle(
   await expect(
     page.getByRole("heading", { name: "How much experience do you have?" }),
   ).toBeVisible();
-  await page.getByRole("radio", { name: /^3–5 years/ }).click();
+  await page.getByRole("radio", { name: /^3 to 5 years/ }).click();
   await expect(page).toHaveURL(/\/onboarding\/matches/, { timeout: 20000 });
   await page
     .getByRole("link", { name: /^(Sign up to see my jobs|Continue)$/ })

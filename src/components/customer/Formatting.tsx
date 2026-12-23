@@ -38,26 +38,26 @@ export function formatJobLocationHeadline(
   const locs = job.locations ?? [];
   if (job.workplace_type === "remote") {
     if (job.remote_label) return job.remote_label;
-    if (locs.length === 1) return `Remote — ${formatSingleLocation(locs[0])}`;
+    if (locs.length === 1) return `Remote, ${formatSingleLocation(locs[0])}`;
     if (locs.length > 1) {
-      return `Remote — ${formatSingleLocation(locs[0])} (+${locs.length - 1} more)`;
+      return `Remote, ${formatSingleLocation(locs[0])} (+${locs.length - 1} more)`;
     }
-    return "Remote — Location restrictions unknown";
+    return "Remote, location limits not given";
   }
 
   const prefix =
     job.workplace_type === "hybrid"
-      ? "Hybrid — "
+      ? "Hybrid, "
       : job.workplace_type === "onsite"
-        ? "Onsite — "
+        ? "Onsite, "
         : "";
 
   if (!locs.length) return "Location not specified";
   if (locs.length === 1) return `${prefix}${formatSingleLocation(locs[0])}`;
   if (locs.length === 2) {
-    return `Multiple locations — ${formatSingleLocation(locs[0])} and ${formatSingleLocation(locs[1])}`;
+    return `Multiple locations: ${formatSingleLocation(locs[0])} and ${formatSingleLocation(locs[1])}`;
   }
-  return `Multiple locations — ${formatSingleLocation(locs[0])} (+${locs.length - 1} more)`;
+  return `Multiple locations: ${formatSingleLocation(locs[0])} (+${locs.length - 1} more)`;
 }
 
 export function formatJobCardLocation(
@@ -109,7 +109,7 @@ export function formatSalaryRange(
     minText && maxText
       ? minText === maxText
         ? `${prefix}${minText}`
-        : `${prefix}${minText}–${maxText}`
+        : `${prefix}${minText} to ${maxText}`
       : `${prefix}${minText ?? maxText}`;
   const period =
     salary.period && salary.period !== "unknown"

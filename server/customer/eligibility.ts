@@ -67,25 +67,25 @@ export function formatRemoteLabel(params: {
   if (params.workplace_type !== "remote") return null;
   switch (params.remote_eligibility) {
     case "worldwide":
-      return "Remote — Worldwide";
+      return "Remote, worldwide";
     case "country_restricted": {
       const names = params.remote_eligible_countries
         .filter(Boolean)
         .map(countryNameFromCode);
-      if (!names.length) return "Remote — Country restricted";
-      if (names.length <= 2) return `Remote — ${names.join(", ")}`;
-      return `Remote — ${names.slice(0, 2).join(", ")} (+${names.length - 2})`;
+      if (!names.length) return "Remote, country restricted";
+      if (names.length <= 2) return `Remote, ${names.join(", ")}`;
+      return `Remote, ${names.slice(0, 2).join(", ")} (+${names.length - 2})`;
     }
     case "region_restricted": {
       const regions = params.remote_eligible_regions.filter(Boolean);
-      if (!regions.length) return "Remote — Region restricted";
-      if (regions.length <= 2) return `Remote — ${regions.join(", ")}`;
-      return `Remote — ${regions.slice(0, 2).join(", ")} (+${regions.length - 2})`;
+      if (!regions.length) return "Remote, region restricted";
+      if (regions.length <= 2) return `Remote, ${regions.join(", ")}`;
+      return `Remote, ${regions.slice(0, 2).join(", ")} (+${regions.length - 2})`;
     }
     case "location_restricted":
-      return "Remote — Location restricted";
+      return "Remote, location restricted";
     default:
-      return "Remote — Location restrictions unknown";
+      return "Remote, location limits not given";
   }
 }
 

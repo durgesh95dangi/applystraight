@@ -85,9 +85,9 @@ function preferredLocationLabel(l: {
 }
 
 function monthYear(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "not available";
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "not available";
   return date.toLocaleDateString(undefined, {
     month: "short",
     year: "numeric",

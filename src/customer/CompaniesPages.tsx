@@ -442,7 +442,9 @@ export function CompaniesDirectoryPage() {
               }
             >
               <SelectOption value="jobs_desc">Most open roles</SelectOption>
-              <SelectOption value="name_asc">Company name (A–Z)</SelectOption>
+              <SelectOption value="name_asc">
+                Company name (A to Z)
+              </SelectOption>
               <SelectOption value="recent">Recently added</SelectOption>
             </SelectField>
           </div>
