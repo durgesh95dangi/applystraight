@@ -2,7 +2,7 @@
 
 ## 23 December 2026 · Two plans, public role pages, answer pages, 2-day apply rule
 
-Built and tested locally on `release/plans`; not pushed or deployed. Premium is $14.99 a month, or $1 for the first week, then $5 a week. The server needs two new settings before the deploy; the order is in [Payments](PAYMENTS-DODO.md). See [Public pages](SEO-PUBLIC-PAGES.md) and [Payments](PAYMENTS-DODO.md). Waiting for Durga: the go-ahead to deploy, a real India checkout of the weekly plan, and Search Console and Bing setup. The "early alerts" and "advanced matching" lines are removed because no code does either. Not built: the monthly hiring reports (they need real January and February data), the Indexing API (needs credentials) and storing where a sign-up came from (needs a migration).
+Live since 23 December 2026 05:29 UTC, release `20261223051608-28124eb10120`. Premium is $14.99 a month, or $1 for the first week, then $5 a week. See [Payments](PAYMENTS-DODO.md). See [Public pages](SEO-PUBLIC-PAGES.md) and [Payments](PAYMENTS-DODO.md). Waiting for Durga: a real India checkout of the weekly plan, and Search Console and Bing setup. The "early alerts" and "advanced matching" lines are removed because no code does either. Not built: the monthly hiring reports (they need real January and February data), the Indexing API (needs credentials) and storing where a sign-up came from (needs a migration).
 
 ## 22 December 2026 · Board status model; Capgemini provider removed
 

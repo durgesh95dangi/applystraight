@@ -18,7 +18,7 @@ Premium is sold through Dodo Payments' hosted checkout as two plans: $14.99 a mo
 - A customer can't switch between weekly and monthly in the app while a plan is active (409 `ALREADY_PREMIUM`): cancel, then buy the other one when the paid time ends.
 - Card e-mandate ceiling (`INR_MANDATE_CEILING_PAISE`): ₹3,000.
 
-**Order for the deploy** (not done yet):
+**Order for the deploy** (steps 1 and 2 done 23 December 2026; step 3 is open):
 
 1. Add `DODO_PAYMENTS_PRODUCT_ID_MONTHLY` and `DODO_PAYMENTS_PRODUCT_ID_WEEKLY` to `/etc/directapply/web.env`. Change nothing else there: the release live before this one still needs its single product setting, also after a rollback. Add the two lines to `dodo-live.env` on Durga's PC as well, because `push-dodo-live.ps1` replaces every `DODO_PAYMENTS_*` line on the server with the ones in that file.
 2. Deploy. `release.sh` restarts the web service, which reads the new settings. If one is missing, the new release refuses to start and `release.sh` goes back to the old one.
