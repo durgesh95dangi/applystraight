@@ -1,4 +1,7 @@
-import { PREMIUM_PRICE_TEXT } from "../../src/shared/premium-plans.ts";
+import {
+  PREMIUM_PRICE_TEXT,
+  PREMIUM_TRIAL_TEXT,
+} from "../../src/shared/premium-plans.ts";
 import type { Faq } from "./seo-html.ts";
 
 /**
@@ -39,7 +42,7 @@ export const CHECKED_ON = "22 December 2026";
 export const USP =
   "ApplyStraight shows tech and design jobs taken straight from company careers pages, newest first. It doesn’t copy jobs from agencies or other job sites. You apply on the company’s own site.";
 
-export const FREE_VS_PREMIUM = `Every job and every company name is free to see. Once a job has been on ApplyStraight for 2 days, anyone can use the apply link. Premium, ${PREMIUM_PRICE_TEXT}, gives you the apply link from the first minute.`;
+export const FREE_VS_PREMIUM = `Every job and every company name is free to see. Once a job has been on ApplyStraight for 2 days, anyone can use the apply link. Premium gives you the apply link from the first minute. It’s ${PREMIUM_TRIAL_TEXT}.`;
 
 export const SCAN_TEXT =
   "Every company I follow is checked at least once a day. The ones that post most are checked every 4 hours.";

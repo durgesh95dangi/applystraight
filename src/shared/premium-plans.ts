@@ -26,6 +26,11 @@ export const PREMIUM_PRICE = `$${PREMIUM.usd}`;
 /** "$19 a month" */
 export const PREMIUM_PRICE_TEXT = `${PREMIUM_PRICE} ${PREMIUM.per}`;
 
+/** Free days before the first charge, once per account (Durga, 23 Dec 2026). */
+export const PREMIUM_TRIAL_DAYS = 7;
+/** "free for 7 days, then $19 a month" */
+export const PREMIUM_TRIAL_TEXT = `free for ${PREMIUM_TRIAL_DAYS} days, then ${PREMIUM_PRICE_TEXT}`;
+
 export function isPlanId(value: unknown): value is PlanId {
   return (
     typeof value === "string" && (PLAN_IDS as readonly string[]).includes(value)

@@ -266,7 +266,9 @@ export function WelcomePage() {
                 </li>
               ))}
             </ul>
-            {billing.enabled && <PlanPrice />}
+            {billing.enabled && (
+              <PlanPrice trial={billing.trial_available === true} />
+            )}
             {error && (
               <Alert variant="destructive" role="alert">
                 <AlertDescription>{error}</AlertDescription>
@@ -285,7 +287,10 @@ export function WelcomePage() {
                     : `Pay ${PREMIUM_PRICE}`}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Button>
-                <CheckoutFootnote testMode={billing.mode === "test"} />
+                <CheckoutFootnote
+                  testMode={billing.mode === "test"}
+                  trial={billing.trial_available === true}
+                />
               </div>
             ) : (
               <p className="text-sm text-muted-foreground" role="status">

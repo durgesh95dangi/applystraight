@@ -6,7 +6,7 @@ import { startPremiumCheckout } from "@/components/customer/PlanCard";
 import { usePlan } from "@/lib/customer/plan";
 import { cn } from "@/lib/utils";
 import { applyOpensIn, EARLY_APPLY_DAYS } from "@/shared/apply-access";
-import { PREMIUM_PRICE_TEXT } from "@/shared/premium-plans";
+import { PREMIUM_PRICE_TEXT, PREMIUM_TRIAL_TEXT } from "@/shared/premium-plans";
 
 /** Free days a first checkout starts with (server/billing/dodo.ts). */
 function useTrialOffer() {
@@ -121,7 +121,7 @@ export function UnlockApplyButton({
           </Link>
         </Button>
         <p className="text-xs text-muted-foreground">
-          {opens} Premium is {PREMIUM_PRICE_TEXT}.
+          {opens} Premium is {PREMIUM_TRIAL_TEXT}.
         </p>
       </div>
     );

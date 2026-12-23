@@ -1,5 +1,9 @@
 # Evidence-based changelog
 
+## 23 December 2026 · Free trial kept
+
+- The first checkout of an account starts with 7 free days, then $19 a month (Durga). `PREMIUM_TRIAL_DAYS` in `src/shared/premium-plans.ts` drives checkout, pricing, terms and refund copy.
+
 ## 22 December 2026 · Public role pages, answer pages, 2-day apply rule, one $19 plan
 
 - New server-rendered pages (`server/customer/seo-pages.ts`, `seo-catalogue.ts`, `seo-content.ts`, `seo-html.ts`): `/jobs`, role, place and level pages, `/about`, `/how-it-works`, `/blog` and the India post, 3 guides, 2 comparisons, `/llms.txt`. Details: [Public pages](SEO-PUBLIC-PAGES.md).

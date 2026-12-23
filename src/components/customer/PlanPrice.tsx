@@ -1,8 +1,12 @@
 import { ChevronDown, Lock } from "lucide-react";
-import { PREMIUM, PREMIUM_PRICE } from "@/shared/premium-plans";
+import {
+  PREMIUM,
+  PREMIUM_PRICE,
+  PREMIUM_TRIAL_DAYS,
+} from "@/shared/premium-plans";
 
 /** The one Premium price: "$19 a month", tax included, cancel anytime. */
-export function PlanPrice() {
+export function PlanPrice({ trial }: { trial: boolean }) {
   return (
     <div>
       <p className="text-3xl font-semibold tracking-tight text-foreground">
@@ -12,6 +16,7 @@ export function PlanPrice() {
         </span>
       </p>
       <p className="mt-1 text-sm text-muted-foreground">
+        {trial && `First ${PREMIUM_TRIAL_DAYS} days free. `}
         Tax included. Cancel anytime.
       </p>
     </div>
@@ -19,7 +24,13 @@ export function PlanPrice() {
 }
 
 /** Under the pay button: the secure checkout line and the billing details. */
-export function CheckoutFootnote({ testMode }: { testMode?: boolean }) {
+export function CheckoutFootnote({
+  testMode,
+  trial,
+}: {
+  testMode?: boolean;
+  trial: boolean;
+}) {
   return (
     <div className="space-y-2 text-center text-sm text-muted-foreground">
       <p className="flex items-center justify-center gap-1.5">
@@ -35,6 +46,12 @@ export function CheckoutFootnote({ testMode }: { testMode?: boolean }) {
           />
         </summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
+          {trial && (
+            <li>
+              Nothing is charged for the first {PREMIUM_TRIAL_DAYS} days. Cancel
+              before they end and you pay nothing.
+            </li>
+          )}
           <li>The price is in US dollars and includes tax.</li>
           <li>
             Pay by card, or UPI in India (the price is shown in rupees at

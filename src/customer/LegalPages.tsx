@@ -10,6 +10,7 @@ import { CheckoutFootnote, PlanPrice } from "@/components/customer/PlanPrice";
 import {
   PREMIUM_PRICE,
   PREMIUM_PRICE_TEXT,
+  PREMIUM_TRIAL_DAYS,
   type PlanId,
 } from "@/shared/premium-plans";
 import { useCustomerSession } from "@/lib/customer/session";
@@ -42,13 +43,6 @@ export const BUSINESS = {
   jurisdiction: "India",
   lastUpdated: "13 December 2026",
 } as const;
-
-/**
- * Free trial (Durga, 21 Dec 2026): the first checkout starts Premium with 7
- * free days; the card or UPI is added there and the plan's price is charged
- * when the trial ends unless they cancel (server/billing/dodo.ts).
- */
-export const FREE_TRIAL_DAYS = 7;
 
 const FREE_FEATURES = [
   "Every job with the company name, where it is and when we found it",
@@ -171,12 +165,14 @@ function PremiumAction({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pay = PREMIUM_PRICE;
+  // Visitors get the trial too; an account that had a plan before doesn't.
+  const trial = account ? account.trialAvailable : status !== "authenticated";
 
   let action;
   if (!billing || status === "loading") {
     action = (
       <Button className="min-h-12 w-full rounded-full" disabled>
-        Pay {pay}
+        Get Premium
       </Button>
     );
   } else if (!billing.enabled) {
@@ -197,7 +193,7 @@ function PremiumAction({
         className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
       >
         <Link to="/signup">
-          Sign up, then pay {pay}
+          Start your {PREMIUM_TRIAL_DAYS}-day free trial
           <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </Button>
@@ -235,8 +231,8 @@ function PremiumAction({
           });
         }}
       >
-        {account?.trialAvailable
-          ? `Start your ${FREE_TRIAL_DAYS}-day free trial`
+        {trial
+          ? `Start your ${PREMIUM_TRIAL_DAYS}-day free trial`
           : `Pay ${pay}`}
         <ArrowRight className="size-4" aria-hidden="true" />
       </Button>
@@ -247,7 +243,7 @@ function PremiumAction({
     <div className="mt-auto space-y-3">
       {action}
       {billing?.enabled && (
-        <CheckoutFootnote testMode={billing.mode === "test"} />
+        <CheckoutFootnote testMode={billing.mode === "test"} trial={trial} />
       )}
       {error && (
         <p role="alert" className="text-center text-xs text-destructive">
@@ -338,7 +334,11 @@ export function PricingPage() {
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-6">
             <FeatureList items={PREMIUM_FEATURES} />
-            <PlanPrice />
+            <PlanPrice
+              trial={
+                account ? account.trialAvailable : status !== "authenticated"
+              }
+            />
             <PremiumAction billing={billing} account={account} />
           </CardContent>
         </Card>
@@ -347,23 +347,24 @@ export function PricingPage() {
       <Section title="How billing works">
         <p>
           Premium is one plan: {PREMIUM_PRICE_TEXT}, in US dollars with tax
-          included. It renews every month until you cancel.
+          included. Your first {PREMIUM_TRIAL_DAYS} days are free, once per
+          account. After that it renews every month until you cancel.
         </p>
         <p>
-          You pay when you start, by card, or UPI in India (the price is shown
-          in rupees at checkout). Without Premium you still see every job and
-          its company. The apply link opens for everyone 2 days after we find a
-          job.
+          You add a card, or UPI in India, when you start the free trial (the
+          price is shown in rupees at checkout in India). The first charge is on
+          the day the trial ends. Cancel before that and you pay nothing.
+          Without Premium you still see every job and its company. The apply
+          link opens for everyone 2 days after we find a job.
         </p>
         <p>
           Payment is taken through our payment partner’s secure hosted checkout.
-          Premium starts as soon as the payment goes through and renews at the
-          end of each month until you cancel.
+          Premium starts as soon as checkout is done.
         </p>
         <p>
           You can cancel anytime from Profile → Your plan → Manage billing.
-          Premium stays active until the end of the period you have paid for,
-          and you won’t be charged again. See our{" "}
+          Premium stays active until the end of the free trial or the month you
+          have paid for, and you won’t be charged again. See our{" "}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
             to="/refund-policy"
@@ -379,7 +380,7 @@ export function PricingPage() {
         </p>
       </Section>
 
-      <LastUpdated date="22 December 2026" />
+      <LastUpdated date="23 December 2026" />
     </CustomerPageContainer>
   );
 }
@@ -404,7 +405,8 @@ export function RefundPolicyPage() {
           Browsing jobs and your personalized feed are free. The only paid
           product is ApplyStraight Premium, a subscription that renews
           automatically until you cancel: {PREMIUM_PRICE_TEXT}, in US dollars
-          with tax included. You pay when you start the plan.
+          with tax included. The first {PREMIUM_TRIAL_DAYS} days are free, once
+          per account, and the first charge is on the day the trial ends.
         </p>
       </Section>
 
@@ -421,10 +423,11 @@ export function RefundPolicyPage() {
           <li>Choose cancel subscription and confirm.</li>
         </ol>
         <p>
-          Cancelling stops all future charges. Premium stays active until the
-          end of the billing period you have already paid for, then your account
-          moves to the free plan. Nothing is deleted. If you can’t sign in,
-          email {BUSINESS.contactEmail} and we will cancel it for you.
+          Cancelling stops all future charges. If you cancel during the free
+          trial, you are not charged at all. Premium stays active until the end
+          of the trial or the billing period you have already paid for, then
+          your account moves to the free plan. Nothing is deleted. If you can’t
+          sign in, email {BUSINESS.contactEmail} and we will cancel it for you.
         </p>
       </Section>
 
@@ -458,7 +461,7 @@ export function RefundPolicyPage() {
 
       <ContactSection />
 
-      <LastUpdated date="21 December 2026" />
+      <LastUpdated date="23 December 2026" />
     </CustomerPageContainer>
   );
 }
@@ -636,10 +639,12 @@ export function TermsPage() {
           subscription: {PREMIUM_PRICE_TEXT}, in US dollars with tax included.
           Every job shows its company for free, and anyone can use the apply
           link once a job has been on ApplyStraight for 2 days. Premium gives
-          you the apply link right away. You pay when you start, and it renews
-          every month until you cancel. If you started an earlier plan at
-          another price, it keeps that price until you cancel or we tell you
-          about a change.
+          you the apply link right away. Your first {PREMIUM_TRIAL_DAYS} days
+          are free, once per account. You add a payment method when you start
+          the trial, and the first charge is on the day it ends, unless you
+          cancel before then. After that it renews every month until you cancel.
+          If you started an earlier plan at another price, it keeps that price
+          until you cancel or we tell you about a change.
         </p>
         <p>
           Premium is sold and paid through Dodo Payments, our Merchant of
@@ -647,8 +652,8 @@ export function TermsPage() {
           payment and handles billing and any applicable taxes. Premium starts
           right away and renews automatically at the end of each billing period
           until you cancel. You can cancel anytime from Profile → Your plan →
-          Manage billing. Premium stays active until the end of the paid period.
-          Cancellation and refunds follow our{" "}
+          Manage billing. Premium stays active until the end of the trial or
+          paid period. Cancellation and refunds follow our{" "}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
             to="/refund-policy"
@@ -692,7 +697,7 @@ export function TermsPage() {
 
       <ContactSection />
 
-      <LastUpdated date="21 December 2026" />
+      <LastUpdated date="23 December 2026" />
     </CustomerPageContainer>
   );
 }

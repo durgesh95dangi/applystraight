@@ -12,6 +12,7 @@ import {
   isPlanId,
   PLAN_IDS,
   PREMIUM_PLAN_ID,
+  PREMIUM_TRIAL_DAYS,
   type PlanId,
 } from "../../src/shared/premium-plans.ts";
 
@@ -37,13 +38,13 @@ export const DODO_BASE_URL: Record<BillingMode, string> = {
 };
 
 /**
- * Free trial at checkout. From 21 Dec 2026 (morning) the first checkout gave
- * 7 free days; since that evening checkout charges right away.
- * CHECKOUT_TRIAL_DAYS = 7 brings the free week back. FREE_TRIAL_DAYS stays to
- * recognise subscriptions that started with one.
+ * Free trial at checkout: an account's first plan starts with 7 free days
+ * (Durga, 23 Dec 2026). The site's copy uses the same number.
+ * CHECKOUT_TRIAL_DAYS = 0 charges right away. FREE_TRIAL_DAYS recognises
+ * subscriptions that started with a trial.
  */
 export const FREE_TRIAL_DAYS = 7;
-export const CHECKOUT_TRIAL_DAYS: number = 0;
+export const CHECKOUT_TRIAL_DAYS: number = PREMIUM_TRIAL_DAYS;
 
 /**
  * The earlier no-card trial (14 days from sign-up, 19 Dec 2026) is kept only
@@ -543,12 +544,9 @@ export function createBillingService(
         // Where the buyer seems to be, so the price opens in their currency
         // (INR shows UPI). They can change the country on the checkout page.
         ...(country ? { billing_address: { country } } : {}),
-        // First plan in this mode: a free trial when CHECKOUT_TRIAL_DAYS is on.
-        ...(row
-          ? {}
-          : CHECKOUT_TRIAL_DAYS > 0
-            ? { subscription_data: { trial_period_days: CHECKOUT_TRIAL_DAYS } }
-            : {}),
+        // Free days on the first plan only. Always sent, 0 included, so a trial
+        // set on the Dodo product can't give a returning customer more free days.
+        subscription_data: { trial_period_days: row ? 0 : CHECKOUT_TRIAL_DAYS },
         allowed_payment_method_types: CHECKOUT_PAYMENT_METHODS,
         mandate_min_amount_inr_paise: INR_MANDATE_CEILING_PAISE,
         show_saved_payment_methods: true,
