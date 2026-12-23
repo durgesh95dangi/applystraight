@@ -23,7 +23,7 @@ promise: jobs from careers pages, apply direct, no middlemen.
   7b. browse by role (20 links with live counts, filled by `server/customer/seo-pages.ts` between the `<!--seo:…-->` marks)
   8. big job sites vs ApplyStraight
   9. three rules
-  10. pricing (two cards: Free $0 and Premium $19 a month; full details on /pricing)
+  10. pricing (two cards: Free $0 and Premium $14.99 a month, with the weekly plan in the small line; full details on /pricing)
   11. FAQ (7) with side card; the FAQPage data in the head must equal the visible answers (tested)
   12. blue final CTA
   13. footer with Popular searches, the same as `server/customer/seo-html.ts`

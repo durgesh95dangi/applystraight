@@ -10,8 +10,11 @@ import { StatusIndicator } from "@/components/customer/Feedback";
 import { capture } from "@/lib/analytics";
 import { customerRequest } from "@/lib/customer/api";
 import {
-  PREMIUM_PLAN_ID,
-  PREMIUM_PRICE_TEXT,
+  firstPayment,
+  money,
+  planPriceText,
+  PREMIUM_PLANS,
+  premiumOfferText,
   type PlanId,
 } from "@/shared/premium-plans";
 
@@ -19,24 +22,21 @@ export type BillingSummary = {
   enabled: boolean;
   mode: "test" | "live" | null;
   plan: "free" | "premium";
-  /** Free trial length in days, started at checkout (card or UPI added). */
-  trial_days?: number;
   /** Older accounts' no-card trial: when it ends. Null otherwise. */
   trial_ends_at?: string | null;
-  /** No plan yet: checkout starts the free trial. */
-  trial_available?: boolean;
+  /** No plan yet: the weekly plan's first week is $1. */
+  intro_available?: boolean;
   /** Plans checkout can sell (src/shared/premium-plans.ts). */
   plans?: PlanId[];
   subscription: {
     status: string;
-    /** Null: an earlier plan (weekly, 3 months, old price), still Premium. */
-    plan?: PlanId | null;
+    plan: PlanId;
     current_period_end: string | null;
     cancel_at_period_end: boolean;
-    /** In the free days of a checkout trial; the first charge is current_period_end. */
-    trialing?: boolean;
+    /** The $1 week: full price from current_period_end. */
+    first_period?: boolean;
     can_manage: boolean;
-    /** Premium and renewing: can cancel at the end of the paid month. */
+    /** Premium and renewing: can cancel at the end of the paid period. */
     can_cancel?: boolean;
     /** Cancellation scheduled: can keep Premium instead. */
     can_resume?: boolean;
@@ -66,15 +66,16 @@ function formatDate(iso: string) {
 
 /** Sends the signed-in customer to Dodo's hosted checkout. */
 export async function startPremiumCheckout(
-  from: "pricing" | "profile" | "onboarding" | "unlock_bar" | "job_detail",
+  from: "pricing" | "onboarding",
+  plan: PlanId,
 ) {
-  capture("premium_checkout_started", { from, plan: PREMIUM_PLAN_ID });
+  capture("premium_checkout_started", { from, plan });
   const res = await customerRequest<{ checkout_url: string }>(
     "/api/customer/billing/checkout",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plan: PREMIUM_PLAN_ID }),
+      body: JSON.stringify({ plan }),
     },
   );
   window.location.assign(res.checkout_url);
@@ -92,7 +93,7 @@ export function PlanCard() {
   // Back from checkout and still waiting for Dodo's confirmation.
   const [confirming, setConfirming] = useState(returned);
   // Email-code accounts have no password (none is asked at sign-up, 21 Dec
-  // 2026); once they have paid or started the trial, offer one, optional.
+  // 2026); once they have paid, offer one, optional.
   const [noPassword, setNoPassword] = useState(false);
   useEffect(() => {
     if (!returned) return;
@@ -156,6 +157,7 @@ export function PlanCard() {
   const sub = summary.subscription;
   const premium = summary.plan === "premium";
   const problem = Boolean(sub?.payment_problem);
+  const intro = summary.intro_available === true;
   const trialEnd =
     !premium && !problem && summary.enabled ? summary.trial_ends_at : null;
 
@@ -194,7 +196,7 @@ export function PlanCard() {
       const end = res.subscription?.current_period_end;
       setNotice(
         cancel
-          ? `Your plan is cancelled. Premium stays on until ${end ? formatDate(end) : "the end of this month"}, and you won't be charged again.`
+          ? `Your plan is cancelled. Premium stays on until ${end ? formatDate(end) : "the end of the time you paid for"}, and you won't be charged again.`
           : "Premium will keep renewing.",
       );
     }, false);
@@ -207,10 +209,8 @@ export function PlanCard() {
             <p className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
               <Crown className="size-4 text-primary" aria-hidden="true" />
               Your plan:{" "}
-              {premium
-                ? sub?.trialing
-                  ? "Premium free trial"
-                  : "Premium"
+              {premium && sub
+                ? `Premium, ${PREMIUM_PLANS[sub.plan].name.toLowerCase()}`
                 : problem
                   ? "Premium (paused)"
                   : trialEnd
@@ -229,15 +229,15 @@ export function PlanCard() {
                 {sub.current_period_end &&
                   (sub.cancel_at_period_end || sub.status === "cancelled"
                     ? `Premium ends on ${formatDate(sub.current_period_end)}.`
-                    : sub.trialing
-                      ? `Free until ${formatDate(sub.current_period_end)}, then ${PREMIUM_PRICE_TEXT}.`
+                    : sub.first_period
+                      ? `You paid ${money(firstPayment(sub.plan, true))} for the first ${PREMIUM_PLANS[sub.plan].period}. The next payment is ${money(PREMIUM_PLANS[sub.plan].usd)} on ${formatDate(sub.current_period_end)}.`
                       : `Renews on ${formatDate(sub.current_period_end)}.`)}
               </p>
             ) : trialEnd ? (
               <p className="text-caption">
                 You can apply to new jobs right away until{" "}
                 {formatDate(trialEnd)}. After that, Premium is{" "}
-                {PREMIUM_PRICE_TEXT}.
+                {premiumOfferText(intro)}.
               </p>
             ) : problem ? (
               <p className="text-caption">
@@ -250,13 +250,7 @@ export function PlanCard() {
                   ? `${statusText[sub.status] ?? sub.status}. `
                   : ""}
                 Premium gives you the apply link on new jobs right away, without
-                the 2-day wait: {PREMIUM_PRICE_TEXT}
-                {summary.trial_available
-                  ? `, and the first ${summary.trial_days ?? 7} days are free.`
-                  : "."}{" "}
-                <Link className="text-link" to="/pricing">
-                  See pricing
-                </Link>
+                the 2-day wait. It’s {premiumOfferText(intro)}.
               </p>
             )}
           </div>
@@ -282,21 +276,21 @@ export function PlanCard() {
             </Button>
           )}
           {!premium && !problem && !confirming && summary.enabled && (
-            <Button
-              type="button"
-              className="min-h-11"
-              loading={busy}
-              onClick={() => void run(() => startPremiumCheckout("profile"))}
-            >
-              {summary.trial_available ? "Start free trial" : "Get Premium"}
+            <Button asChild className="min-h-11">
+              <Link
+                to="/pricing"
+                onClick={() =>
+                  capture("premium_plans_opened", { from: "profile" })
+                }
+              >
+                Get Premium
+              </Link>
             </Button>
           )}
         </div>
         {sub?.can_cancel && (
           <p className="text-caption">
-            {sub.plan
-              ? `${PREMIUM_PRICE_TEXT}, renews until you cancel.`
-              : "Renews until you cancel."}{" "}
+            {planPriceText(sub.plan)}, renews until you cancel.{" "}
             <button
               type="button"
               className="text-link underline-offset-4 hover:underline"
@@ -322,9 +316,8 @@ export function PlanCard() {
         {returned && premium && sub?.can_cancel && !notice && (
           <Alert variant="success" role="status">
             <AlertDescription>
-              {sub.trialing
-                ? "Your free trial has started. You can apply to every job now, and nothing is charged until the trial ends."
-                : "Payment received. You're on Premium: you can apply to every job now, new ones too."}
+              Payment received. You're on Premium: you can apply to every job
+              now, new ones too.
             </AlertDescription>
           </Alert>
         )}
@@ -366,7 +359,7 @@ export function PlanCard() {
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
         title="Cancel Premium?"
-        description={`You won't be charged again. Premium stays on until ${sub?.current_period_end ? formatDate(sub.current_period_end) : "the end of the month you paid for"}, then the apply link on new jobs opens after 2 days again. You can keep Premium any time before then.`}
+        description={`You won't be charged again. Premium stays on until ${sub?.current_period_end ? formatDate(sub.current_period_end) : "the end of the time you paid for"}, then the apply link on new jobs opens after 2 days again. You can keep Premium any time before then.`}
         confirmLabel="Cancel Premium"
         cancelLabel="Keep Premium"
         destructive

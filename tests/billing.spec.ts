@@ -33,7 +33,7 @@ test.afterAll(async () => {
   await db.end();
 });
 
-/** The plan ends (trial cancelled or plan over): the account is Free again. */
+/** The plan ends (plan over, record removed): the account is Free again. */
 async function endPlan(email: string) {
   await db.query(
     `delete from public.customer_subscriptions
@@ -42,8 +42,8 @@ async function endPlan(email: string) {
   );
 }
 
-/** Starts the 7-day free trial through the (stand-in) checkout. */
-async function startTrial(request: APIRequestContext) {
+/** Buys Premium (monthly) through the (stand-in) checkout. */
+async function buyPremium(request: APIRequestContext) {
   const res = await request.post("/api/customer/billing/checkout", {
     headers: { origin: new URL(testOrigin).origin },
   });
@@ -103,7 +103,7 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
   expect(await status.json()).toMatchObject({
     enabled: true,
     mode: "test",
-    plans: ["monthly"],
+    plans: ["monthly", "weekly"],
   });
 
   // Signed-out customers cannot use billing routes.
@@ -112,12 +112,20 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
     (await request.post("/api/customer/billing/checkout")).status(),
   ).toBeGreaterThanOrEqual(401);
 
-  // One plan, one price. A visitor signs up first.
+  // Two plans, monthly picked first. A visitor signs up first.
   await page.goto("/pricing");
-  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await expect(page.getByRole("radio", { name: /^Monthly/ })).toBeChecked();
+  await expect(page.getByText("Best value")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Start your 7-day free trial" }),
+    page.getByText("About 30% cheaper than paying weekly"),
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Get Premium for $14.99" }),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: /^Weekly/ }).click();
+  await expect(page.getByText("Then $5 a week", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start for $1" })).toBeVisible();
   await expect(
     page.getByText("Secure checkout by Dodo Payments"),
   ).toBeVisible();
@@ -137,38 +145,36 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
     enabled: true,
     mode: "test",
     plan: "free",
-    // The first checkout starts with 7 free days.
+    // No plan yet: the first week of the weekly plan is $1.
     trial_ends_at: null,
-    trial_available: true,
-    plans: ["monthly"],
+    intro_available: true,
+    plans: ["monthly", "weekly"],
     subscription: null,
   });
 
-  // Profile shows the Free plan and offers the trial.
+  // Profile shows the Free plan and leads to the plans.
   await page.goto("/profile");
   const plan = page.locator("#plan");
   await expect(plan.getByText("Your plan: Free")).toBeVisible();
   await expect(plan.getByText("Test mode")).toBeVisible();
-  await expect(
-    plan.getByRole("button", { name: "Start free trial" }),
-  ).toBeVisible();
+  await expect(plan.getByRole("link", { name: "Get Premium" })).toBeVisible();
 
+  // The plan picked before signing up is still picked.
   await page.goto("/pricing");
-  await page
-    .getByRole("button", { name: "Start your 7-day free trial" })
-    .click();
+  await expect(page.getByRole("radio", { name: /^Weekly/ })).toBeChecked();
+  await page.getByRole("button", { name: "Start for $1" }).click();
   await expect(page).toHaveURL(/fake_checkout=sub_fake_\d+/);
   const subscriptionId = new URL(page.url()).searchParams.get("fake_checkout")!;
   const sent = await (
     await page.request.get("/__fake-dodo/last-checkout")
   ).json();
-  // 7 free days, no discount code.
-  expect(sent.subscription_data).toEqual({ trial_period_days: 7 });
+  // The $1 week is set on the weekly product: checkout must not replace it.
+  expect(sent.subscription_data).toBeUndefined();
   expect(sent.discount_codes).toBeUndefined();
   expect(sent.product_cart).toEqual([
-    { product_id: "pdt_test_premium", quantity: 1 },
+    { product_id: "pdt_test_weekly", quantity: 1 },
   ]);
-  expect(sent.metadata.plan).toBe("monthly");
+  expect(sent.metadata.plan).toBe("weekly");
 
   // A webhook without a valid signature changes nothing.
   const forged = await sendWebhook(
@@ -209,10 +215,10 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
     status: "active",
     cancel_at_period_end: false,
     can_manage: true,
-    trialing: true,
-    plan: "monthly",
+    first_period: true,
+    plan: "weekly",
   });
-  expect(after.trial_available).toBe(false);
+  expect(after.intro_available).toBe(false);
 
   const { rows } = await db.query(
     `select s.mode, s.status, s.provider_subscription_id
@@ -231,9 +237,16 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
 
   // Back from checkout, the profile shows Premium and Manage billing.
   await page.goto("/profile?billing=done#plan");
-  await expect(plan.getByText("Your plan: Premium")).toBeVisible();
-  await expect(plan.getByText(/Free until /)).toBeVisible();
-  await expect(plan.getByText(/Your free trial has started/)).toBeVisible();
+  await expect(plan.getByText("Your plan: Premium, weekly")).toBeVisible();
+  await expect(
+    plan.getByText(
+      /You paid \$1 for the first week\. The next payment is \$5 on /,
+    ),
+  ).toBeVisible();
+  await expect(
+    plan.getByText(/^\$5 a week, renews until you cancel\./),
+  ).toBeVisible();
+  await expect(plan.getByText(/Payment received/)).toBeVisible();
   // This account already has a password: none is offered.
   await expect(plan.getByRole("link", { name: "Set a password" })).toHaveCount(
     0,
@@ -276,6 +289,115 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
     id: retryId,
   });
   expect(retried.status()).toBe(502);
+
+  // The first $5 is paid: a normal week from here on.
+  const change = async (data: Record<string, unknown>) => {
+    await page.request.post(`/__fake-dodo/subscriptions/${subscriptionId}`, {
+      data,
+    });
+    const sentEvent = await sendWebhook(page.request, {
+      ...event,
+      type: "subscription.renewed",
+      timestamp: new Date().toISOString(),
+    });
+    expect(sentEvent.status()).toBe(200);
+    return (await page.request.get("/api/customer/billing")).json();
+  };
+  const renewed = await change({
+    next_billing_date: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+  });
+  expect(renewed.plan).toBe("premium");
+  expect(renewed.subscription).toMatchObject({
+    first_period: false,
+    plan: "weekly",
+  });
+  await page.goto("/profile");
+  await expect(plan.getByText(/Renews on /)).toBeVisible();
+
+  // Moved to a product that isn't one of the two plans: Premium stops, the
+  // profile still opens, and the account can buy a plan.
+  const other = await change({ product_id: "pdt_something_else" });
+  expect(other).toMatchObject({ plan: "free", subscription: null });
+  await page.reload();
+  await expect(plan.getByText("Your plan: Free")).toBeVisible();
+  await expect(plan.getByRole("link", { name: "Get Premium" })).toBeVisible();
+  // Back on the weekly product, Premium is back.
+  expect((await change({ product_id: "pdt_test_weekly" })).plan).toBe(
+    "premium",
+  );
+});
+
+test("Only the two plans give Premium: another product, or none, never does", async ({
+  page,
+}, testInfo) => {
+  const email = `billing-other-${testInfo.project.name}-${Date.now()}@example.com`;
+  await signUpWithCode(page, email);
+  await completeOnboarding(page, {
+    name: "Other Product",
+    roleSearch: "Software Engineer",
+    skipPreferences: true,
+  });
+  const billing = async () =>
+    (await page.request.get("/api/customer/billing")).json();
+  const free = { plan: "free", subscription: null, intro_available: true };
+  const checkout = await page.request.post("/api/customer/billing/checkout", {
+    headers: { origin: new URL(testOrigin).origin },
+    data: { plan: "weekly" },
+  });
+  const id = new URL((await checkout.json()).checkout_url).searchParams.get(
+    "fake_checkout",
+  )!;
+  const deliver = async (product: string | null) => {
+    await page.request.post(`/__fake-dodo/subscriptions/${id}`, {
+      data: { product_id: product },
+    });
+    const sent = await sendWebhook(page.request, {
+      type: "subscription.active",
+      timestamp: new Date().toISOString(),
+      data: { payload_type: "Subscription", subscription_id: id },
+    });
+    expect(sent.status()).toBe(200);
+  };
+  const rows = async () =>
+    (
+      await db.query(
+        `select s.product_id from public.customer_subscriptions s
+           join directapply_auth."user" u on u.id = s.user_id
+          where u.email = $1`,
+        [email],
+      )
+    ).rows;
+  // A correctly signed, active subscription to something else: nothing saved.
+  for (const product of ["pdt_something_else", null]) {
+    await deliver(product);
+    expect(await billing()).toMatchObject(free);
+    expect(await rows()).toEqual([]);
+  }
+
+  // An old record of another product: Free, and every page still works.
+  await db.query(
+    `insert into public.customer_subscriptions
+       (user_id, mode, provider_customer_id, provider_subscription_id,
+        product_id, status, current_period_end, created_at)
+     select id, 'test', 'cus_old_' || id, 'sub_old_' || id, 'pdt_something_else',
+            'active', now() + interval '20 days', now() - interval '40 days'
+       from directapply_auth."user" where email = $1`,
+    [email],
+  );
+  expect(await billing()).toMatchObject(free);
+  await page.goto("/profile#plan");
+  await expect(
+    page.locator("#plan").getByText("Your plan: Free"),
+  ).toBeVisible();
+
+  // It doesn't stand in the way of a real plan, $1 week included.
+  await deliver("pdt_test_weekly");
+  expect(await billing()).toMatchObject({
+    plan: "premium",
+    intro_available: false,
+    subscription: { plan: "weekly", first_period: true },
+  });
+  expect(await rows()).toEqual([{ product_id: "pdt_test_weekly" }]);
 });
 
 test("Monthly plan: UPI for India, cancel and keep from the profile, failed renewal and recovery", async ({
@@ -294,9 +416,7 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
   // offered next to cards, and a small card-mandate ceiling.
   await page.setExtraHTTPHeaders({ "cf-ipcountry": "IN" });
   await page.goto("/pricing");
-  await page
-    .getByRole("button", { name: "Start your 7-day free trial" })
-    .click();
+  await page.getByRole("button", { name: "Get Premium for $14.99" }).click();
   await expect(page).toHaveURL(/fake_checkout=sub_fake_\d+/);
   await page.setExtraHTTPHeaders({});
   const subscriptionId = new URL(page.url()).searchParams.get("fake_checkout")!;
@@ -306,11 +426,12 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
   expect(sent).toMatchObject({
     billing_address: { country: "IN" },
     mandate_min_amount_inr_paise: 300000,
-    product_cart: [{ product_id: "pdt_test_premium", quantity: 1 }],
+    product_cart: [{ product_id: "pdt_test_monthly", quantity: 1 }],
     return_url: `${origin}/profile?billing=done#plan`,
   });
   expect(sent.discount_codes).toBeUndefined();
-  expect(sent.subscription_data).toEqual({ trial_period_days: 7 });
+  // Monthly never starts with a trial.
+  expect(sent.subscription_data).toEqual({ trial_period_days: 0 });
   expect(sent.allowed_payment_method_types).toEqual(
     expect.arrayContaining(["upi_intent", "credit", "debit"]),
   );
@@ -321,27 +442,25 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
       timestamp: new Date().toISOString(),
       data: { payload_type: "Subscription", subscription_id: subscriptionId },
     });
-  // Back from checkout before Dodo confirms: no second Go Premium, and the
+  // Back from checkout before Dodo confirms: no second Get Premium, and the
   // card switches to Premium by itself once the webhook lands.
   await page.goto("/profile?billing=done#plan");
   await expect(page.getByText(/We're confirming your payment/)).toBeVisible();
   await expect(
-    page.locator("#plan").getByRole("button", { name: "Get Premium" }),
+    page.locator("#plan").getByRole("link", { name: "Get Premium" }),
   ).toHaveCount(0);
   expect((await webhook("subscription.active")).status()).toBe(200);
-  await expect(page.getByText(/Your free trial has started/)).toBeVisible({
+  await expect(page.getByText(/Payment received/)).toBeVisible({
     timeout: 10_000,
   });
 
   // Cancel from the profile: asks first, keeps Premium to the end of the month.
   await page.goto("/profile#plan");
   const plan = page.locator("#plan");
-  await expect(plan.getByText("Your plan: Premium free trial")).toBeVisible();
+  await expect(plan.getByText("Your plan: Premium, monthly")).toBeVisible();
+  await expect(plan.getByText(/Renews on /)).toBeVisible();
   await expect(
-    plan.getByText(/Free until .+, then \$19 a month/),
-  ).toBeVisible();
-  await expect(
-    plan.getByText(/^\$19 a month, renews until you cancel\./),
+    plan.getByText(/^\$14\.99 a month, renews until you cancel\./),
   ).toBeVisible();
   await plan.getByRole("button", { name: "Cancel Premium" }).click();
   const dialog = page.getByRole("alertdialog");
@@ -364,7 +483,7 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
   // Changed their mind: keep Premium.
   await plan.getByRole("button", { name: "Keep Premium" }).click();
   await expect(plan.getByText("Premium will keep renewing.")).toBeVisible();
-  await expect(plan.getByText(/Free until /)).toBeVisible();
+  await expect(plan.getByText(/Renews on /)).toBeVisible();
   billing = await (await page.request.get("/api/customer/billing")).json();
   expect(billing.subscription.cancel_at_period_end).toBe(false);
 
@@ -390,9 +509,7 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
   await expect(
     plan.getByRole("button", { name: "Update payment method" }),
   ).toBeVisible();
-  await expect(
-    plan.getByRole("button", { name: /Get Premium|Pay \$19/ }),
-  ).toHaveCount(0);
+  await expect(plan.getByRole("link", { name: "Get Premium" })).toHaveCount(0);
   // Buying again would charge twice; the server sends them to billing instead.
   const second = await page.request.post("/api/customer/billing/checkout", {
     headers: { origin },
@@ -405,7 +522,7 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
     page.getByRole("link", { name: "Update payment method" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /Get Premium|Pay \$19/ }),
+    page.getByRole("button", { name: /Get Premium|Start for/ }),
   ).toHaveCount(0);
   await page.goto("/profile#plan");
   await plan.getByRole("button", { name: "Update payment method" }).click();
@@ -433,27 +550,36 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
   expect((await webhook("subscription.cancelled")).status()).toBe(200);
   billing = await (await page.request.get("/api/customer/billing")).json();
   expect(billing.plan).toBe("free");
-  // ...and they can buy Premium again, without a second free trial.
+  // ...and they can buy Premium again, without the $1 week: weekly sends 0
+  // trial days, so it is $5 from the start.
   const again = await page.request.post("/api/customer/billing/checkout", {
     headers: { origin },
+    data: { plan: "weekly" },
   });
   expect(again.status()).toBe(200);
   const resent = await (
     await page.request.get("/__fake-dodo/last-checkout")
   ).json();
   expect(resent.subscription_data).toEqual({ trial_period_days: 0 });
+  expect(resent.product_cart[0].product_id).toBe("pdt_test_weekly");
   expect(resent.discount_codes).toBeUndefined();
-  expect(billing.trial_available).toBe(false);
+  expect(billing.intro_available).toBe(false);
   await page.goto("/pricing");
-  await expect(page.getByRole("button", { name: "Pay $19" })).toBeVisible();
+  await page.getByRole("radio", { name: /^Weekly/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Get Premium for $5" }),
+  ).toBeVisible();
+  await expect(page.getByText("Renews every week")).toBeVisible();
+  await expect(
+    page.getByText("for the first week", { exact: true }),
+  ).toHaveCount(0);
 });
 
-test("Free customers: open jobs on /welcome, the $19 plan, then every job with companies shown", async ({
+test("Free customers: open jobs on /welcome, the two plans, then every job with companies shown", async ({
   page,
 }) => {
   const email = makeEmail();
   await signUpWithCode(page, email);
-  // No plan yet: the 7-day trial only starts at checkout.
   // Onboarding without leaving /welcome: role, Remote, then the password.
   await expect(page).toHaveURL(/\/onboarding\/role/);
   await page.getByLabel("Search roles").fill("Software Engineer");
@@ -467,31 +593,41 @@ test("Free customers: open jobs on /welcome, the $19 plan, then every job with c
   await chooseWorkStyle(page, "Remote");
   await expect(page).toHaveURL(/\/welcome$/, { timeout: 20000 });
 
-  // The one plan with its price; nothing to pick.
+  // Both plans with their prices, monthly picked first.
   await expect(page.getByText("Be first to apply with Premium")).toBeVisible();
-  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: /^Monthly/ })).toBeChecked();
   await expect(
-    page.getByRole("button", { name: "Start 7-day free trial" }),
+    page.getByRole("button", { name: "Get Premium for $14.99" }),
   ).toBeVisible();
-  await expect(page.getByText(/First 7 days free/)).toBeVisible();
+  await page.getByRole("radio", { name: /^Weekly/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Start for $1" }),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: /^Monthly/ }).click();
   await expect(
     page.getByText("Secure checkout by Dodo Payments"),
   ).toBeVisible();
   expect(await noHorizontalOverflow(page)).toBe(true);
 
-  // The job list opens in full; the bar at the bottom starts checkout.
+  // The job list opens in full; the bar at the bottom leads to the plans.
   await page.getByRole("link", { name: "Not now, show me my jobs" }).click();
   await expect(page).toHaveURL(/\/explore/);
   const bar = page.getByRole("region", { name: "Get Premium" });
   await expect(bar).toBeVisible();
-  await expect(bar.getByText(/\$19 a month/)).toBeVisible();
+  await expect(
+    bar.getByText(
+      /\$14\.99 a month, or \$1 for the first week, then \$5 a week/,
+    ),
+  ).toBeVisible();
   const results = page.getByRole("region", { name: "Job search results" });
   if ((await results.getByRole("heading").count()) > 0)
     await expect(
       results.getByRole("link", { name: /^View job:/ }).first(),
     ).toBeVisible();
   expect(await noHorizontalOverflow(page)).toBe(true);
-  await bar.getByRole("button", { name: "Start 7-day free trial" }).click();
+  await bar.getByRole("link", { name: "Get Premium" }).click();
+  await expect(page).toHaveURL(/\/pricing$/);
+  await page.getByRole("button", { name: "Get Premium for $14.99" }).click();
   await expect(page).toHaveURL(/fake_checkout=sub_fake_\d+/);
   const subscriptionId = new URL(page.url()).searchParams.get("fake_checkout")!;
 
@@ -509,7 +645,7 @@ test("Free customers: open jobs on /welcome, the $19 plan, then every job with c
   await expect(bar).toHaveCount(0);
 });
 
-test("Free trial: the Premium bar before it, gone after, back when the plan ends", async ({
+test("The Premium bar: there before paying, gone after, back when the plan ends", async ({
   page,
 }) => {
   const email = makeEmail();
@@ -519,37 +655,35 @@ test("Free trial: the Premium bar before it, gone after, back when the plan ends
     data: { open_to_any_role: true, open_to_any_location: true },
   });
 
-  // Signed up, no plan yet: the bar offers the trial.
+  // Signed up, no plan yet: the bar leads to the plans.
   await page.goto("/explore");
   const bar = page.getByRole("region", { name: "Get Premium" });
-  await expect(
-    bar.getByRole("button", { name: "Start 7-day free trial" }),
-  ).toBeVisible();
+  await expect(bar.getByRole("link", { name: "Get Premium" })).toBeVisible();
   expect(await noHorizontalOverflow(page)).toBe(true);
   let billing = await (await page.request.get("/api/customer/billing")).json();
   expect(billing).toMatchObject({
     plan: "free",
     trial_ends_at: null,
-    trial_available: true,
+    intro_available: true,
   });
 
-  // Plans no longer sold are refused; no plan means the monthly one.
+  // A plan we don't sell is refused; no plan means the monthly one.
   const bogus = await page.request.post("/api/customer/billing/checkout", {
     headers: { origin: new URL(testOrigin).origin },
-    data: { plan: "weekly" },
+    data: { plan: "quarterly" },
   });
   expect(bogus.status()).toBe(400);
   expect((await bogus.json()).code).toBe("UNKNOWN_PLAN");
 
   // Paying (card or UPI at checkout) opens everything.
-  await startTrial(page.request);
-  const trialCheckout = await (
+  await buyPremium(page.request);
+  const monthlyCheckout = await (
     await page.request.get("/__fake-dodo/last-checkout")
   ).json();
-  expect(trialCheckout.product_cart[0].product_id).toBe("pdt_test_premium");
+  expect(monthlyCheckout.product_cart[0].product_id).toBe("pdt_test_monthly");
   billing = await (await page.request.get("/api/customer/billing")).json();
   expect(billing.plan).toBe("premium");
-  expect(billing.subscription.trialing).toBe(true);
+  expect(billing.subscription.first_period).toBe(false);
   await page.goto("/explore");
   await expect(
     page.getByRole("region", { name: "Job search results" }),
@@ -568,9 +702,7 @@ test("Free trial: the Premium bar before it, gone after, back when the plan ends
   // The plan ends: the paywall is back.
   await endPlan(email);
   await page.goto("/explore");
-  await expect(
-    bar.getByRole("button", { name: "Start 7-day free trial" }),
-  ).toBeVisible();
+  await expect(bar.getByRole("link", { name: "Get Premium" })).toBeVisible();
 });
 
 /** foundDaysAgo sets the day we first found the job, before it goes public. */
@@ -756,7 +888,7 @@ test("Company names are public; the apply link is Premium for 2 days, then free 
   // Premium gets the new job's link right away, and loses it with the plan.
   const email = makeEmail();
   await signUpWithCode(page, email);
-  await startTrial(page.request);
+  await buyPremium(page.request);
   const paid = await (await page.request.get(`/api/jobs/${fresh.id}`)).json();
   expect(paid.job.apply_url).toBe(fresh.applyUrl);
   await endPlan(email);

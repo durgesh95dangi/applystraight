@@ -23,8 +23,13 @@ import {
   type WeeklyJobs,
   type WeeklyJobsAnswers,
 } from "@/lib/customer/weekly-jobs";
-import { CheckoutFootnote, PlanPrice } from "@/components/customer/PlanPrice";
-import { PREMIUM_PRICE, PREMIUM_PRICE_TEXT } from "@/shared/premium-plans";
+import {
+  CheckoutFootnote,
+  payLabel,
+  PlanPicker,
+  usePlanChoice,
+} from "@/components/customer/PlanPicker";
+import { premiumOfferText } from "@/shared/premium-plans";
 import { PREMIUM_FEATURES } from "./LegalPages";
 
 /** How many of the newest matching jobs are shown above the paywall. */
@@ -39,8 +44,8 @@ function formatTrialEnd(iso: string | null | undefined) {
 
 /**
  * /welcome, right after onboarding: how many jobs we found this week for the
- * person's roles, work style and places, the newest few, then Premium ($19 a
- * month) and Dodo checkout. "Not now" goes to the free job list: jobs over 2
+ * person's roles, work style and places, the newest few, then Premium
+ * (monthly or weekly) and Dodo checkout. "Not now" goes to the free job list: jobs over 2
  * days old are free to apply to.
  */
 export function WelcomePage() {
@@ -69,6 +74,7 @@ export function WelcomePage() {
   const [jobs, setJobs] = useState<WeeklyJobs | null>(null);
   const [jobsFailed, setJobsFailed] = useState(false);
   const [billing, setBilling] = useState<BillingSummary | null>(null);
+  const [plan, setPlan] = usePlanChoice();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -103,7 +109,8 @@ export function WelcomePage() {
   }, []);
 
   const premium = billing?.plan === "premium";
-  // New accounts start a 14-day free trial (no card): everything is open.
+  const intro = billing?.intro_available === true;
+  // Accounts from before 21 Dec 2026 may still be in their no-card trial.
   const trialDays = trialDaysLeft(billing);
   const inTrial = Boolean(billing?.enabled) && !premium && trialDays > 0;
   useEffect(() => {
@@ -121,7 +128,7 @@ export function WelcomePage() {
     setBusy(true);
     setError("");
     try {
-      await startPremiumCheckout("onboarding");
+      await startPremiumCheckout("onboarding", plan);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -209,7 +216,7 @@ export function WelcomePage() {
             <div className="space-y-1">
               <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
                 <Crown className="size-5 text-primary" aria-hidden="true" />
-                Your {billing.trial_days ?? 14}-day free trial has started
+                Your free trial is on
                 {billing.mode === "test" && (
                   <Badge variant="outline">Test mode</Badge>
                 )}
@@ -219,7 +226,8 @@ export function WelcomePage() {
                 <span className="font-medium text-foreground">
                   {formatTrialEnd(billing.trial_ends_at)}
                 </span>
-                . No card needed. After that, Premium is {PREMIUM_PRICE_TEXT}.
+                . No card needed. After that, Premium is{" "}
+                {premiumOfferText(intro)}.
               </p>
             </div>
             <ul className="space-y-2 text-sm text-foreground">
@@ -267,7 +275,7 @@ export function WelcomePage() {
               ))}
             </ul>
             {billing.enabled && (
-              <PlanPrice trial={billing.trial_available === true} />
+              <PlanPicker plan={plan} onChange={setPlan} intro={intro} />
             )}
             {error && (
               <Alert variant="destructive" role="alert">
@@ -282,14 +290,13 @@ export function WelcomePage() {
                   loading={busy}
                   onClick={() => void upgrade()}
                 >
-                  {billing.trial_available
-                    ? `Start ${billing.trial_days ?? 7}-day free trial`
-                    : `Pay ${PREMIUM_PRICE}`}
+                  {payLabel(plan, intro)}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Button>
                 <CheckoutFootnote
                   testMode={billing.mode === "test"}
-                  trial={billing.trial_available === true}
+                  plan={plan}
+                  intro={intro}
                 />
               </div>
             ) : (

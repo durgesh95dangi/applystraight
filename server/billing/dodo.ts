@@ -1,18 +1,18 @@
 // Premium payments through Dodo Payments (hosted checkout + signed webhooks).
 //
 // Switching from test to live mode is configuration only: set
-// DODO_PAYMENTS_MODE=live and the live API key, webhook secret and product
-// id. Subscriptions are stored per mode, so test purchases never count as
-// Premium in live mode. Without the four settings, payments are off and the
+// DODO_PAYMENTS_MODE=live and the live API key, webhook secret and the two
+// product ids. Subscriptions are stored per mode, so test purchases never count as
+// Premium in live mode. Without the settings, payments are off and the
 // pricing page says checkout is coming soon.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Pool } from "pg";
 import type { AuthenticatedUser } from "../authorization.ts";
 import {
+  DEFAULT_PLAN_ID,
   isPlanId,
   PLAN_IDS,
-  PREMIUM_PLAN_ID,
-  PREMIUM_TRIAL_DAYS,
+  PREMIUM_PLANS,
   type PlanId,
 } from "../../src/shared/premium-plans.ts";
 
@@ -22,8 +22,8 @@ export type BillingConfig = {
   mode: BillingMode;
   apiKey: string;
   webhookSecret: string;
-  /** The Premium product in Dodo (DODO_PAYMENTS_PRODUCT_ID, $19 a month). */
-  productId: string;
+  /** Each plan's Dodo product (DODO_PAYMENTS_PRODUCT_ID_MONTHLY, _WEEKLY). */
+  productIds: Record<PlanId, string>;
 };
 
 export type BillingOptions = {
@@ -38,25 +38,16 @@ export const DODO_BASE_URL: Record<BillingMode, string> = {
 };
 
 /**
- * Free trial at checkout: an account's first plan starts with 7 free days
- * (Durga, 23 Dec 2026). The site's copy uses the same number.
- * CHECKOUT_TRIAL_DAYS = 0 charges right away. FREE_TRIAL_DAYS recognises
- * subscriptions that started with a trial.
- */
-export const FREE_TRIAL_DAYS = 7;
-export const CHECKOUT_TRIAL_DAYS: number = PREMIUM_TRIAL_DAYS;
-
-/**
  * The earlier no-card trial (14 days from sign-up, 19 Dec 2026) is kept only
  * for accounts created before this moment, so nobody loses days they were
- * promised. Later accounts start their trial at checkout.
+ * promised. Later accounts have no free trial.
  */
 export const NO_CARD_TRIAL_DAYS = 14;
 export const NO_CARD_TRIAL_CUTOFF = new Date("2026-12-21T13:00:00Z");
 
 /**
  * Payment methods offered at checkout (21 Dec 2026). Dodo shows each one only
- * where it works: UPI (`upi_intent`, with UPI Autopay for the monthly renewal)
+ * where it works: UPI (`upi_intent`, with UPI Autopay for the renewals)
  * appears when the buyer's billing country is India and the price is shown in
  * INR, which needs "Adaptive Currency" turned on in the Dodo dashboard.
  * Cards stay as the fallback everywhere.
@@ -71,8 +62,8 @@ export const CHECKOUT_PAYMENT_METHODS = [
 
 /**
  * Ceiling of the RBI e-mandate for Indian cards, in paise. Dodo's default is
- * ₹15,000, which the buyer sees as the most we may charge; ₹3,000 covers $19
- * in INR with room for currency moves. UPI Autopay ignores it.
+ * ₹15,000, which the buyer sees as the most we may charge; ₹3,000 covers
+ * every plan in INR with room for currency moves. UPI Autopay ignores it.
  */
 export const INR_MANDATE_CEILING_PAISE = 300_000;
 
@@ -106,7 +97,7 @@ function isPlaceholder(value: string | undefined) {
 }
 
 /**
- * Reads the four DODO_PAYMENTS_* settings. Returns null (payments off) when
+ * Reads the DODO_PAYMENTS_* settings. Returns null (payments off) when
  * none are set, and throws when only some are, so a half-finished setup
  * never reaches customers.
  */
@@ -117,7 +108,8 @@ export function billingConfiguration(
     "DODO_PAYMENTS_MODE",
     "DODO_PAYMENTS_API_KEY",
     "DODO_PAYMENTS_WEBHOOK_SECRET",
-    "DODO_PAYMENTS_PRODUCT_ID",
+    "DODO_PAYMENTS_PRODUCT_ID_MONTHLY",
+    "DODO_PAYMENTS_PRODUCT_ID_WEEKLY",
   ] as const;
   const values = names.map((name) => read(name)?.trim());
   const set = values.filter((value) => !isPlaceholder(value));
@@ -125,21 +117,34 @@ export function billingConfiguration(
   if (values.slice(1).every(isPlaceholder)) return null;
   if (set.length !== names.length)
     throw new Error(
-      `Set all of ${names.join(", ")} to turn on payments, or none of them.`,
+      `Set all of ${names.join(", ")} to turn on payments, or none of them. Missing: ${names.filter((_, i) => isPlaceholder(values[i])).join(", ")}.`,
     );
-  const [mode, apiKey, webhookSecret, productId] = values as string[];
+  const [mode, apiKey, webhookSecret, monthly, weekly] = values as string[];
   if (mode !== "test" && mode !== "live")
     throw new Error('DODO_PAYMENTS_MODE must be "test" or "live".');
   if (!/^whsec_[A-Za-z0-9+/=]+$/.test(webhookSecret))
     throw new Error(
       "DODO_PAYMENTS_WEBHOOK_SECRET must be the whsec_… signing secret from Dodo's Webhooks page.",
     );
-  return { mode, apiKey, webhookSecret, productId };
+  // One product for both plans would charge one price for two.
+  if (monthly === weekly)
+    throw new Error(
+      "DODO_PAYMENTS_PRODUCT_ID_MONTHLY and DODO_PAYMENTS_PRODUCT_ID_WEEKLY must be two different products.",
+    );
+  return { mode, apiKey, webhookSecret, productIds: { monthly, weekly } };
 }
 
 /** The plans this configuration can sell. */
 export function offeredPlans(config: BillingConfig | null): PlanId[] {
   return config ? [...PLAN_IDS] : [];
+}
+
+/** The plan a Dodo product is, or null: not ours, so it never gives Premium. */
+export function planOfProduct(
+  config: BillingConfig,
+  productId: string | null,
+): PlanId | null {
+  return PLAN_IDS.find((id) => config.productIds[id] === productId) ?? null;
 }
 
 /**
@@ -269,9 +274,15 @@ export function createBillingService(
     }
   }
 
-  async function currentRow(userId: string) {
+  /**
+   * The account's subscription to one of our two plans, or null. A record of
+   * any other product counts as no plan: no Premium, nothing to manage.
+   */
+  async function currentRow(
+    userId: string,
+  ): Promise<(SubscriptionRow & { plan: PlanId }) | null> {
     if (!config) return null;
-    return withCustomer(userId, async (client) => {
+    const row = await withCustomer(userId, async (client) => {
       const { rows } = await client.query<SubscriptionRow>(
         `select status, current_period_end, cancel_at_period_end, provider_customer_id,
                 provider_subscription_id, product_id, created_at
@@ -280,6 +291,8 @@ export function createBillingService(
       );
       return rows[0] ?? null;
     });
+    const plan = row && planOfProduct(config, row.product_id);
+    return row && plan ? { ...row, plan } : null;
   }
 
   /**
@@ -308,38 +321,34 @@ export function createBillingService(
       ? hasPremium(row.status, row.current_period_end)
       : false;
     const trialEnd = premium ? null : await trialEndsAt(user.id);
-    // Inside the 7 free days of a checkout trial: the first charge is the
-    // first billing date, about a week after the plan started (a paid month
-    // later puts it 5 weeks out).
-    const trialing = Boolean(
+    // The $1 week, before the first full charge. created_at is when the
+    // account's first plan started, so only that week's billing date is within
+    // a day of the intro's length.
+    const intro = row ? PREMIUM_PLANS[row.plan].intro : null;
+    const firstPeriod = Boolean(
       premium &&
+      intro &&
       row?.status === "active" &&
       row.current_period_end &&
       row.current_period_end.getTime() - row.created_at.getTime() <=
-        (FREE_TRIAL_DAYS + 1) * 86_400_000,
+        (intro.days + 1) * 86_400_000,
     );
     return {
       enabled: Boolean(config),
       mode: config?.mode ?? null,
       plan: premium ? "premium" : "free",
-      trial_days: FREE_TRIAL_DAYS,
       trial_ends_at: trialEnd?.toISOString() ?? null,
-      // Never had a plan in this mode: checkout starts the free trial.
-      trial_available: !row && CHECKOUT_TRIAL_DAYS > 0,
+      // Never had a plan in this mode: the weekly plan's first week is $1.
+      intro_available: !row,
       // The plans checkout can sell.
       plans: offeredPlans(config),
       subscription: row
         ? {
             status: row.status,
-            // null: an earlier product (weekly, 3 months, old price). It
-            // still gives Premium; the screens then show no price.
-            plan:
-              config && row.product_id === config.productId
-                ? PREMIUM_PLAN_ID
-                : null,
+            plan: row.plan,
             current_period_end: row.current_period_end?.toISOString() ?? null,
             cancel_at_period_end: row.cancel_at_period_end,
-            trialing,
+            first_period: firstPeriod,
             can_manage: Boolean(row.provider_customer_id),
             // Cancel or keep from inside the app (Settings → Your plan).
             can_cancel:
@@ -377,6 +386,14 @@ export function createBillingService(
       sub.next_billing_date && !Number.isNaN(Date.parse(sub.next_billing_date))
         ? new Date(sub.next_billing_date)
         : null;
+    // Only our two plans are saved. Another product never starts a record;
+    // it only updates the record of the same subscription (its product was
+    // changed in Dodo), which then stops giving Premium.
+    const ours = planOfProduct(config, sub.product_id ?? null) !== null;
+    if (!ours)
+      log("billing.webhook_other_product", {
+        subscription: sub.subscription_id,
+      });
     await withCustomer(userId, async (client) => {
       // Skip when the user no longer exists (account removed).
       const exists = await client.query(
@@ -384,6 +401,14 @@ export function createBillingService(
         [userId],
       );
       if (!exists.rowCount) return;
+      if (!ours) {
+        const known = await client.query(
+          `select 1 from public.customer_subscriptions
+            where user_id = $1 and mode = $2 and provider_subscription_id = $3`,
+          [userId, config.mode, sub.subscription_id],
+        );
+        if (!known.rowCount) return;
+      }
       // Older deliveries never overwrite newer state.
       await client.query(
         `insert into public.customer_subscriptions as s
@@ -398,6 +423,9 @@ export function createBillingService(
            current_period_end = excluded.current_period_end,
            cancel_at_period_end = excluded.cancel_at_period_end,
            last_event_at = excluded.last_event_at,
+           -- A record of another product was not the first plan.
+           created_at = case when s.product_id = any($10::text[])
+                             then s.created_at else now() end,
            updated_at = now()
          where s.last_event_at is null or s.last_event_at <= excluded.last_event_at`,
         [
@@ -410,10 +438,11 @@ export function createBillingService(
           periodEnd,
           Boolean(sub.cancel_at_next_billing_date),
           eventAt,
+          Object.values(config.productIds),
         ],
       );
     });
-    return "saved";
+    return ours ? "saved" : "other_product";
   }
 
   async function webhook(request: Request): Promise<Response> {
@@ -510,8 +539,9 @@ export function createBillingService(
         "Your last payment didn't go through. Open Manage billing to update your card or UPI, and Premium turns back on.",
         "PAYMENT_PROBLEM",
       );
-    // Optional {"plan": "monthly"}. An older open tab may still send a plan
-    // that is no longer sold; it gets an error, not a different price.
+    // {"plan": "monthly"} or {"plan": "weekly"}; without one, the plan picked
+    // first on the pricing page. A plan we don't sell gets an error, not a
+    // different price.
     let body: { plan?: unknown } = {};
     const text = await request.text();
     if (text.length > 1024)
@@ -523,11 +553,11 @@ export function createBillingService(
         throw new BillingError(400, "Invalid JSON.", "BAD_REQUEST");
       }
     }
-    const plan = body.plan ?? PREMIUM_PLAN_ID;
+    const plan = body.plan ?? DEFAULT_PLAN_ID;
     if (!isPlanId(plan))
       throw new BillingError(
         400,
-        "This plan is no longer sold. Reload the page to see the current price.",
+        "We don't sell this plan. Reload the page to see the current plans.",
         "UNKNOWN_PLAN",
       );
     const country = countryHint(request);
@@ -537,16 +567,20 @@ export function createBillingService(
     }>("/checkouts", {
       method: "POST",
       body: JSON.stringify({
-        product_cart: [{ product_id: config.productId, quantity: 1 }],
+        product_cart: [{ product_id: config.productIds[plan], quantity: 1 }],
         customer: row?.provider_customer_id
           ? { customer_id: row.provider_customer_id }
           : { email: user.email, name: user.name || user.email },
         // Where the buyer seems to be, so the price opens in their currency
         // (INR shows UPI). They can change the country on the checkout page.
         ...(country ? { billing_address: { country } } : {}),
-        // Free days on the first plan only. Always sent, 0 included, so a trial
-        // set on the Dodo product can't give a returning customer more free days.
-        subscription_data: { trial_period_days: row ? 0 : CHECKOUT_TRIAL_DAYS },
+        // The $1 first week is a paid trial set on the weekly product. An
+        // account's first weekly plan sends nothing, so the product's own
+        // days and amount apply. Everything else sends 0, which turns off any
+        // trial on the product: no second $1 week, and none on monthly.
+        ...(!row && PREMIUM_PLANS[plan].intro
+          ? {}
+          : { subscription_data: { trial_period_days: 0 } }),
         allowed_payment_method_types: CHECKOUT_PAYMENT_METHODS,
         mandate_min_amount_inr_paise: INR_MANDATE_CEILING_PAISE,
         show_saved_payment_methods: true,
@@ -590,7 +624,7 @@ export function createBillingService(
   }
 
   /**
-   * Cancel at the end of the paid month, or keep a plan whose cancellation
+   * Cancel at the end of the paid period, or keep a plan whose cancellation
    * is scheduled. Premium stays on until the period ends either way; Dodo
    * also sends a webhook, which finds the same state.
    */
@@ -624,11 +658,12 @@ export function createBillingService(
           ),
         },
       );
-      // The PATCH answer may omit our metadata; keep the user it belongs to.
+      // The PATCH answer may omit our metadata or the product; keep both.
       await saveSubscription(
         {
           ...sub,
           subscription_id: sub.subscription_id ?? row.provider_subscription_id,
+          product_id: sub.product_id ?? row.product_id,
           metadata: { ...(sub.metadata ?? {}), user_id: user.id },
         },
         new Date(),
@@ -677,7 +712,7 @@ export function createBillingService(
 
   /**
    * Gets the apply link of every job, also in its first 2 days: Premium, a
-   * running free trial, admins, or everyone while payments are off. Guests
+   * running no-card trial, admins, or everyone while payments are off. Guests
    * and Free accounts wait 2 days (server/customer/premium-access.ts).
    */
   async function hasFullAccess(user: AuthenticatedUser | null) {

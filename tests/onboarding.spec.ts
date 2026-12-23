@@ -223,12 +223,12 @@ test("questions first, then email code sign-up, then first results, with every f
   await expect(
     page.getByRole("region", { name: "Newest for you" }).getByText(jobTitle),
   ).toBeVisible();
-  // New accounts see Premium's 7-day free trial; this one starts it, so the
+  // New accounts see the Premium plans; this one has bought one, so the
   // jobs below are open (as after checkout and Dodo's webhook).
   await db.query(
     `insert into public.customer_subscriptions
-       (user_id, mode, provider_subscription_id, status, current_period_end)
-     select id, 'test', 'sub_onboarding_' || id, 'active', now() + interval '7 days'
+       (user_id, mode, provider_subscription_id, product_id, status, current_period_end)
+     select id, 'test', 'sub_onboarding_' || id, 'pdt_test_monthly', 'active', now() + interval '7 days'
        from directapply_auth."user" where email = $1`,
     [email],
   );
@@ -246,7 +246,7 @@ test("questions first, then email code sign-up, then first results, with every f
   // A finished user can't reopen onboarding.
   await page.goto("/onboarding/role");
   await expect(page).toHaveURL(/\/explore$/);
-  // In the free trial the job is open (checkout is on in tests).
+  // With Premium the job is open (checkout is on in tests).
   await forYou
     .getByRole("link", { name: new RegExp(`View job: ${jobTitle}`) })
     .click();

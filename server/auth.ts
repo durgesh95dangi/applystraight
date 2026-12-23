@@ -555,8 +555,8 @@ export function createApi(
         }),
       ),
   );
-  // The apply link of a job under 2 days old is for Premium, the free trial
-  // and admins, or for everyone while payments are off
+  // The apply link of a job under 2 days old is for Premium, admins
+  // and accounts still in the old no-card trial, or for everyone while payments are off
   // (customer/premium-access.ts). Company names are public.
   const earlyApplyLock = {
     resolveUser: (request: Request) =>

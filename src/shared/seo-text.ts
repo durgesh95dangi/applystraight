@@ -2,7 +2,7 @@
  * Titles and descriptions for public pages, shared by the server HTML
  * (server/customer/seo.ts) and the app screens, so both always say the same.
  */
-import { PREMIUM_PRICE_TEXT, PREMIUM_TRIAL_DAYS } from "./premium-plans.ts";
+import { PREMIUM_OFFER_TEXT } from "./premium-plans.ts";
 
 type JobText = {
   title: string;
@@ -18,7 +18,7 @@ type JobText = {
   discovered_at: string;
 };
 
-export const PRICING_DESCRIPTION = `${PREMIUM_PRICE_TEXT}, first ${PREMIUM_TRIAL_DAYS} days free. Apply to new jobs from company careers pages on day one, without the 2-day wait. Looking through jobs is free.`;
+export const PRICING_DESCRIPTION = `Premium is ${PREMIUM_OFFER_TEXT}. Apply to new jobs on day one. Looking through jobs is free.`;
 
 /** Role pages linked from the footer of every public page. */
 export const POPULAR_SEARCHES: ReadonlyArray<readonly [string, string]> = [

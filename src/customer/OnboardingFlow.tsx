@@ -66,7 +66,7 @@ import type { CustomerExperienceBand } from "../shared/jobs-discovery";
  * New-user onboarding as a quiz (21 Dec 2026): Role, then Remote, Hybrid or
  * Office, then Experience, then the aha screen (MatchesPage: how many real
  * jobs match and how many were posted this week), then sign-up (Google or
- * email), then /welcome: the 7-day free trial paywall. Signed-out visitors
+ * email), then /welcome: this week's jobs and Premium. Signed-out visitors
  * answer first: their answers are kept in
  * this browser (lib/customer/onboarding-draft) and saved to the account right
  * after sign-in. Signed-in people who have not finished (older accounts, or

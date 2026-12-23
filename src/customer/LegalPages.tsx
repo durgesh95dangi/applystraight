@@ -6,11 +6,18 @@ import {
   type BillingSummary,
 } from "@/components/customer/PlanCard";
 import { customerRequest } from "@/lib/customer/api";
-import { CheckoutFootnote, PlanPrice } from "@/components/customer/PlanPrice";
 import {
-  PREMIUM_PRICE,
-  PREMIUM_PRICE_TEXT,
-  PREMIUM_TRIAL_DAYS,
+  CheckoutFootnote,
+  payLabel,
+  PlanPicker,
+  usePlanChoice,
+} from "@/components/customer/PlanPicker";
+import {
+  firstPayment,
+  money,
+  planOfferText,
+  planPriceText,
+  PREMIUM_PLANS,
   type PlanId,
 } from "@/shared/premium-plans";
 import { useCustomerSession } from "@/lib/customer/session";
@@ -142,10 +149,14 @@ type BillingStatus = {
   plans?: PlanId[];
 };
 
+const MONTHLY = money(PREMIUM_PLANS.monthly.usd);
+const WEEKLY = money(PREMIUM_PLANS.weekly.usd);
+const FIRST_WEEK = planOfferText("weekly", true);
+
 /** What the signed-in person's account allows on the pricing page. */
 type Account = {
   plan: "free" | "premium";
-  trialAvailable: boolean;
+  introAvailable: boolean;
   paymentProblem: boolean;
 };
 
@@ -157,16 +168,17 @@ type Account = {
 function PremiumAction({
   billing,
   account,
+  plan,
+  intro,
 }: {
   billing: BillingStatus | null;
   account: Account | null;
+  plan: PlanId;
+  intro: boolean;
 }) {
   const { status } = useCustomerSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const pay = PREMIUM_PRICE;
-  // Visitors get the trial too; an account that had a plan before doesn't.
-  const trial = account ? account.trialAvailable : status !== "authenticated";
 
   let action;
   if (!billing || status === "loading") {
@@ -193,7 +205,7 @@ function PremiumAction({
         className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
       >
         <Link to="/signup">
-          Start your {PREMIUM_TRIAL_DAYS}-day free trial
+          {payLabel(plan, intro)}
           <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </Button>
@@ -225,15 +237,13 @@ function PremiumAction({
         onClick={() => {
           setBusy(true);
           setError("");
-          startPremiumCheckout("pricing").catch((err: Error) => {
+          startPremiumCheckout("pricing", plan).catch((err: Error) => {
             setError(err.message);
             setBusy(false);
           });
         }}
       >
-        {trial
-          ? `Start your ${PREMIUM_TRIAL_DAYS}-day free trial`
-          : `Pay ${pay}`}
+        {payLabel(plan, intro)}
         <ArrowRight className="size-4" aria-hidden="true" />
       </Button>
     );
@@ -243,7 +253,11 @@ function PremiumAction({
     <div className="mt-auto space-y-3">
       {action}
       {billing?.enabled && (
-        <CheckoutFootnote testMode={billing.mode === "test"} trial={trial} />
+        <CheckoutFootnote
+          testMode={billing.mode === "test"}
+          plan={plan}
+          intro={intro}
+        />
       )}
       {error && (
         <p role="alert" className="text-center text-xs text-destructive">
@@ -284,7 +298,7 @@ export function PricingPage() {
         if (!active) return;
         setAccount({
           plan: res.plan,
-          trialAvailable: res.trial_available === true,
+          introAvailable: res.intro_available === true,
           paymentProblem: Boolean(res.subscription?.payment_problem),
         });
       })
@@ -293,6 +307,9 @@ export function PricingPage() {
       active = false;
     };
   }, [status, billing?.enabled]);
+  const [plan, setPlan] = usePlanChoice();
+  // Visitors can get the $1 week too; an account that had a plan can't.
+  const intro = account ? account.introAvailable : status !== "authenticated";
 
   return (
     <CustomerPageContainer className="max-w-4xl space-y-6">
@@ -334,28 +351,29 @@ export function PricingPage() {
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-6">
             <FeatureList items={PREMIUM_FEATURES} />
-            <PlanPrice
-              trial={
-                account ? account.trialAvailable : status !== "authenticated"
-              }
+            <PlanPicker plan={plan} onChange={setPlan} intro={intro} />
+            <PremiumAction
+              billing={billing}
+              account={account}
+              plan={plan}
+              intro={intro}
             />
-            <PremiumAction billing={billing} account={account} />
           </CardContent>
         </Card>
       </div>
 
       <Section title="How billing works">
         <p>
-          Premium is one plan: {PREMIUM_PRICE_TEXT}, in US dollars with tax
-          included. Your first {PREMIUM_TRIAL_DAYS} days are free, once per
-          account. After that it renews every month until you cancel.
+          Premium comes as two plans, in US dollars with tax included. Monthly
+          is {planPriceText("monthly")}. Weekly is {FIRST_WEEK}. Both give you
+          the same thing, and both renew until you cancel.
         </p>
         <p>
-          You add a card, or UPI in India, when you start the free trial (the
-          price is shown in rupees at checkout in India). The first charge is on
-          the day the trial ends. Cancel before that and you pay nothing.
-          Without Premium you still see every job and its company. The apply
-          link opens for everyone 2 days after we find a job.
+          The {money(firstPayment("weekly", true))} first week is for your first
+          plan, once per account. Cancel during that week and you won’t be
+          charged again. You pay by card, or UPI in India (the price is shown in
+          rupees at checkout). Without Premium you still see every job and its
+          company. The apply link opens for everyone 2 days after we find a job.
         </p>
         <p>
           Payment is taken through our payment partner’s secure hosted checkout.
@@ -363,8 +381,8 @@ export function PricingPage() {
         </p>
         <p>
           You can cancel anytime from Profile → Your plan → Manage billing.
-          Premium stays active until the end of the free trial or the month you
-          have paid for, and you won’t be charged again. See our{" "}
+          Premium stays active until the end of the week or month you have paid
+          for, and you won’t be charged again. See our{" "}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
             to="/refund-policy"
@@ -404,10 +422,20 @@ export function RefundPolicyPage() {
         <p>
           Browsing jobs and your personalized feed are free. The only paid
           product is ApplyStraight Premium, a subscription that renews
-          automatically until you cancel: {PREMIUM_PRICE_TEXT}, in US dollars
-          with tax included. The first {PREMIUM_TRIAL_DAYS} days are free, once
-          per account, and the first charge is on the day the trial ends.
+          automatically until you cancel. The prices are in US dollars with tax
+          included.
         </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            Monthly: {MONTHLY} when you start, then {MONTHLY} every month.
+          </li>
+          <li>
+            Weekly: {money(firstPayment("weekly", true))} for the first week,
+            then {WEEKLY} every week. The lower first week is once per account.
+            Without it, the first week is {WEEKLY} too.
+          </li>
+        </ul>
+        <p>You pay the first amount on the day you start.</p>
       </Section>
 
       <Section title="How to cancel">
@@ -423,11 +451,12 @@ export function RefundPolicyPage() {
           <li>Choose cancel subscription and confirm.</li>
         </ol>
         <p>
-          Cancelling stops all future charges. If you cancel during the free
-          trial, you are not charged at all. Premium stays active until the end
-          of the trial or the billing period you have already paid for, then
-          your account moves to the free plan. Nothing is deleted. If you can’t
-          sign in, email {BUSINESS.contactEmail} and we will cancel it for you.
+          Cancelling stops all future charges. If you cancel during the first
+          week of the weekly plan, the {WEEKLY} payment is never taken. Premium
+          stays active until the end of the week or month you have already paid
+          for, then your account moves to the free plan. Nothing is deleted. If
+          you can’t sign in, email {BUSINESS.contactEmail} and we will cancel it
+          for you.
         </p>
       </Section>
 
@@ -636,15 +665,16 @@ export function TermsPage() {
       <Section title="Free and Premium plans">
         <p>
           Browsing jobs is free. ApplyStraight Premium is an optional
-          subscription: {PREMIUM_PRICE_TEXT}, in US dollars with tax included.
-          Every job shows its company for free, and anyone can use the apply
-          link once a job has been on ApplyStraight for 2 days. Premium gives
-          you the apply link right away. Your first {PREMIUM_TRIAL_DAYS} days
-          are free, once per account. You add a payment method when you start
-          the trial, and the first charge is on the day it ends, unless you
-          cancel before then. After that it renews every month until you cancel.
-          If you started an earlier plan at another price, it keeps that price
-          until you cancel or we tell you about a change.
+          subscription, in US dollars with tax included. Every job shows its
+          company for free, and anyone can use the apply link once a job has
+          been on ApplyStraight for 2 days. Premium gives you the apply link
+          right away.
+        </p>
+        <p>
+          There are two plans. Monthly is {MONTHLY} when you start, then{" "}
+          {MONTHLY} every month until you cancel. Weekly is {FIRST_WEEK} until
+          you cancel. The lower first week is for an account’s first plan only;
+          after that, weekly is {WEEKLY} from the start.
         </p>
         <p>
           Premium is sold and paid through Dodo Payments, our Merchant of
@@ -652,8 +682,8 @@ export function TermsPage() {
           payment and handles billing and any applicable taxes. Premium starts
           right away and renews automatically at the end of each billing period
           until you cancel. You can cancel anytime from Profile → Your plan →
-          Manage billing. Premium stays active until the end of the trial or
-          paid period. Cancellation and refunds follow our{" "}
+          Manage billing. Premium stays active until the end of the paid period.
+          Cancellation and refunds follow our{" "}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
             to="/refund-policy"

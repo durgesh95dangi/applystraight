@@ -174,7 +174,7 @@ export async function applyOnboardingDraft(): Promise<CustomerOnboardingData | n
 }
 
 /**
- * After sign-up: the 7-day free trial paywall with the newest jobs (see
+ * After sign-up: the newest jobs and the Premium plans (see
  * WelcomePage), unless they were on their way somewhere.
  */
 export const WELCOME_PATH = "/welcome";

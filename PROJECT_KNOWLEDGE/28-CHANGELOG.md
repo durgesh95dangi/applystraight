@@ -1,5 +1,15 @@
 # Evidence-based changelog
 
+## 23 December 2026 · Two plans: monthly and weekly
+
+- Premium is $14.99 a month (picked first, "Best value") or $1 for the first week, then $5 a week (Durga). The one $19 plan and the 7-day free trial, below, never went live. `PREMIUM_PLANS` in `src/shared/premium-plans.ts` has every number; the homepage has them as plain text and `tests/seo-pages.spec.ts` fails when the two differ.
+- Each plan is its own Dodo product: `DODO_PAYMENTS_PRODUCT_ID_MONTHLY` and `DODO_PAYMENTS_PRODUCT_ID_WEEKLY` replace `DODO_PAYMENTS_PRODUCT_ID`. The server refuses to start with only some of the settings.
+- The $1 week is for an account's first plan only; other checkouts send `trial_period_days: 0`.
+- `PlanPicker` on `/pricing` and `/welcome` replaces `PlanPrice`. The bottom bar, the job page and the profile now open `/pricing` to pick a plan instead of starting checkout.
+- `/api/customer/billing`: `trial_days` and `trial_available` are gone, `intro_available` is new, `subscription.trialing` is now `subscription.first_period`.
+- Tests: `billing`, `seo-pages` and `customer` on desktop and phone sizes. Not deployed.
+- The old single plan is gone from the code (Durga). A Dodo product that isn't one of the two plans never gives Premium: its webhook is not saved, and an old record of one counts as no plan.
+
 ## 23 December 2026 · Free trial kept
 
 - The first checkout of an account starts with 7 free days, then $19 a month (Durga). `PREMIUM_TRIAL_DAYS` in `src/shared/premium-plans.ts` drives checkout, pricing, terms and refund copy.

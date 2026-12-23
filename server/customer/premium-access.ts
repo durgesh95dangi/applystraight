@@ -3,7 +3,7 @@
 // While payments are on, guests and Free accounts get every job with its
 // company, and without the apply link while the job is under 2 days old
 // (src/shared/apply-access.ts). From then on everyone gets the link, signed
-// in or not. Premium, a running free trial, admins and everyone while
+// in or not. Premium, a running no-card trial, admins and everyone while
 // payments are off always get it (billing/dodo.ts hasFullAccess).
 //
 // This replaces the rule of 19-20 Dec 2026, which hid the company and the

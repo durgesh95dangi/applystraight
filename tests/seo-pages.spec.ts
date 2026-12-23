@@ -1,6 +1,11 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { noHorizontalOverflow } from "./code-auth";
 import { testOrigin } from "./qa-env";
+import {
+  planOfferText,
+  planPriceText,
+  PREMIUM_OFFER_TEXT,
+} from "../src/shared/premium-plans";
 
 // The server-rendered public pages (server/customer/seo-pages.ts).
 
@@ -98,7 +103,8 @@ test("llms.txt, and app pages that stay out of search engines", async ({
     );
   const pricing = await (await get(request, "/pricing")).text();
   expect(pricing).toContain('content="index, follow"');
-  expect(pricing).toContain("$19 a month");
+  expect(pricing).toContain(PREMIUM_OFFER_TEXT);
+  expect(text).toContain(PREMIUM_OFFER_TEXT);
 });
 
 test("homepage: FAQ data equals the visible answers, role links and live count are in the HTML", async ({
@@ -114,6 +120,14 @@ test("homepage: FAQ data equals the visible answers, role links and live count a
   ]);
   expect(html).toContain('href="/jobs"');
   expect(html).not.toMatch(/\$15|\$20|\$25|coming soon/i);
+  // The homepage has the prices as plain text; they must equal the ones in
+  // src/shared/premium-plans.ts. Twice: the FAQ data and the visible answer.
+  expect(html.split(PREMIUM_OFFER_TEXT)).toHaveLength(3);
+  expect(html).toContain(`Premium is ${planPriceText("monthly")}.`);
+  expect(html).toContain(`Or pay weekly: ${planOfferText("weekly", true)}.`);
+  const known = ["$0", "$1", "$5", planPriceText("monthly").split(" ")[0]];
+  for (const [price] of html.matchAll(/\$\d+(?:\.\d\d)?/g))
+    expect(known).toContain(price);
 
   await page.goto("/");
   const visible = await page
