@@ -235,7 +235,7 @@ ul,ol{list-style:none}
 .vs-card{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:32px;box-shadow:var(--sh-sm)}
 .vs-card h3{display:flex;align-items:center;gap:10px;font-size:20px;margin-bottom:20px}
 .vs-us{border:2px solid var(--blue);box-shadow:0 30px 60px -30px rgba(35,71,232,.35)}
-.logo-xs{width:22px;height:22px;border-radius:6px;background:var(--blue)}
+.logo-xs{display:flex;flex-shrink:0;width:22px;height:22px}
 .xs li,.ys li{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:16px}
 .xs li{color:var(--muted)}
 .ys li{color:var(--ink);font-weight:500}
@@ -396,7 +396,10 @@ details[open] .pm::after{transform:translate(-50%,-50%) scaleY(0)}
   .faq-list p{padding:0 18px 18px;font-size:13px}
   .faq-card .btn{width:100%}
   .final-card{padding:56px 20px;border-radius:var(--r-lg)}
-  .foot-grid{grid-template-columns:1fr 1fr}
+  /* .wrap above resets the footer's own top and bottom padding */
+  .foot-popular{padding-bottom:28px;margin-bottom:32px}
+  .foot-grid{grid-template-columns:1fr 1fr;padding-bottom:32px}
+  .foot-bottom{padding-top:20px}
   .mbar{display:flex;position:fixed;left:12px;right:12px;bottom:12px;z-index:60;padding:8px;border-radius:14px;background:rgba(255,255,255,.95);border:1px solid var(--line);box-shadow:var(--sh-lg);transform:translateY(160%);transition:transform .3s var(--ease)}
   .mbar.show{transform:none}
   .mbar .btn{flex:1;padding:14px}

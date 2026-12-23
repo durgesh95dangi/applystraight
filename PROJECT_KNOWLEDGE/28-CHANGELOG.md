@@ -10,6 +10,7 @@
 - Company names are public; the apply link is Premium for a job's first 2 days (`src/shared/apply-access.ts`). One plan, $19 a month; `PlanPicker`, the week and 3-month plans and the discount codes are removed.
 - Fixed while testing: the apply link of an early job was still readable in `description_excerpt`.
 - Public copy rewritten in Durga's voice ("I", short plain lines, no dashes). The homepage's sample job cards are now filled with real open jobs (`fillSampleJobs` in `seo-pages.ts`), with neutral text when the database can't be read. "Early alerts" and "advanced matching" removed from the homepage, pricing and terms because no code does either.
+- No dashes in our own job locations, pay and filters ("Remote, India", "USD 130,000 to 225,000"); the homepage's job pictures no longer repeat a job while there are enough.
 - Tests: `billing`, `seo-pages` (new) and `customer` pass on desktop and phone sizes. These fail the same way on commit 15337ef: `customer-discovery` (4), `customer-completion` admin lifecycle, `auth-design`, `companies:81`, `onboarding:796` on phone, `verify-step15-completion`, and the later parts of `verify-production-runtime` and `test-worker` (their new public page checks pass). `customer-completion:170` now stops at a sign-in step that expects the old onboarding. `companies:717` failed on `.ins-nav` in the admin insights work, 15 px too wide at 320 px; the period label now shrinks and the test passes.
 - Not committed or deployed.
 
