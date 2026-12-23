@@ -16,6 +16,7 @@ import {
   companyWebsite,
 } from "../../src/shared/company-display.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
+import { customerListedSql } from "./duplicates.ts";
 import { pageLabel, peekSeoCatalogue, rolePageOfJob } from "./seo-catalogue.ts";
 import {
   CUSTOMER_ELIGIBLE_SQL,
@@ -91,6 +92,7 @@ export async function getPublicJobDetail(
     };
   }
 
+  const listedSql = await customerListedSql(pool);
   const { rows } = await pool.query(
     `
     select
@@ -173,7 +175,7 @@ export async function getPublicJobDetail(
       join public.job_categories cat on cat.id = e.job_category_id
       left join public.job_roles r on r.id = e.normalized_role_id
       where j.id <> $1
-        and ${CUSTOMER_ELIGIBLE_SQL}
+        and ${listedSql}
       order by
         (
           (case when $2::text is not null and e.normalized_role_id = $2::text then 40 else 0 end)
@@ -240,7 +242,7 @@ export async function getPublicJobDetail(
       from public.jobs j
       join public.companies c on c.id = j.company_id
       join public.job_effective_values e on e.job_id = j.id
-      where j.company_id = $1 and ${CUSTOMER_ELIGIBLE_SQL}
+      where j.company_id = $1 and ${listedSql}
       `,
       [baseCard.company_id],
     ),
@@ -254,7 +256,7 @@ export async function getPublicJobDetail(
       left join public.job_roles r on r.id = e.normalized_role_id
       where j.company_id = $1
         and j.id <> $2
-        and ${CUSTOMER_ELIGIBLE_SQL}
+        and ${listedSql}
       order by
         (case when e.normalized_role_id = $3 then 10 else 0 end) desc,
         j.first_seen_at desc,
@@ -293,7 +295,7 @@ export async function getPublicJobDetail(
         left join public.job_roles r on r.id = e.normalized_role_id
         where j.id <> $1
           and j.company_id <> $8
-          and ${CUSTOMER_ELIGIBLE_SQL}
+          and ${listedSql}
           and (
             ($2::text is not null and e.normalized_role_id = $2::text)
             or ($3::text is not null and r.role_family = $3::text)

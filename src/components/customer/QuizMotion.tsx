@@ -69,9 +69,3 @@ export function useCountUp(
   }, [target, run, duration]);
   return value;
 }
-
-/** Waits `ms` before going on, so a pick is seen before the next screen. */
-export function pause(ms: number): Promise<void> {
-  if (prefersReducedMotion()) return Promise.resolve();
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}

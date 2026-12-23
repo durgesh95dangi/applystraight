@@ -16,7 +16,7 @@ Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durg
 | `/pricing`, `/terms`, `/privacy`, `/refund-policy` | The React page, also sent as finished HTML | `src/prerender.tsx`, `scripts/prerender.mjs` |
 | `/llms.txt` | Summary for AI assistants | `renderLlmsTxt` |
 
-`seo-catalogue.ts` groups the eligible jobs by role, place and level. It loads in the background at startup, and again on the first visit after 5 minutes or an admin change; that visit still gets the last one. Only one load runs at a time. A failed load keeps the last one, logs `seo.catalogue_failed` and waits 30 seconds before the next try. Role pages wait only when there is no catalogue at all; job pages never wait and leave the role link out instead. `seo-html.ts` is the shared head, header and footer.
+`seo-catalogue.ts` groups the eligible jobs by role, place and level. It loads in the background at startup, and again on the first visit after 5 minutes or an admin change; that visit still gets the last one. Only one load runs at a time. A failed load keeps the last one, logs `seo.catalogue_failed` and waits 30 seconds before the next try. Role pages wait only when there is no catalogue at all; job pages never wait and leave the role link out instead. `seo-html.ts` is the shared head, header and footer. `/jobs` and the role pages have the app's header with the search box (`searchHeader`); it opens `/explore?q=`. The other pages keep the site header.
 
 ## Pricing and policy pages as HTML
 
@@ -37,6 +37,7 @@ Dates are in `src/shared/page-dates.ts`: the "Last updated" line and the sitemap
 - Sitemap `lastmod` is a real date: the page's own, or for `/` and `/jobs` when the newest job was found.
 - Every number on a page comes from the database. Facts about other sites come from those sites, linked on the page; check them again before changing `CHECKED_ON` in `seo-content.ts`.
 - Every page in the static sitemap is linked from the homepage and from the footer of the other public pages. A new guide or post goes in `GUIDE_LINKS` (`src/shared/seo-text.ts`) and in the homepage's own footer; `tests/seo-pages.spec.ts` fails when one is missing.
+- "Popular searches" (`POPULAR_SEARCHES` in `src/shared/seo-text.ts`, and the homepage's own footer) is a fixed list. Add only pages that have plenty of jobs; `tests/public-search.spec.ts` fails when the two lists differ.
 - The homepage is `marketing-site/index.html`. Its live count and role links are filled in by the server; if the database doesn't answer in 3 seconds the file's own text is shown.
 
 ## Checks

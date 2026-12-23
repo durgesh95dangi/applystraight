@@ -49,4 +49,16 @@ Role filters on `/explore` (`server/customer/search.ts`) and "Jobs for you" (`se
 
 ## Short searches match titles (15 December 2026)
 
-A search of up to 3 words matches the job title (`title_normalized`, `title_original`, or title words via `search_document @@ 'word:A'`), the stored role, the category or the company. Description text is searched from 4 words up. `job_effective_values.search_document` weights the title `A` and the description `C` (migration `20261215010000`). Reason: "designer" returned 401 jobs, mostly non-design roles mentioning designers in the description. Suggestion counts come from `countPublicJobs`, the same query the results page counts, with the current Explore filters applied. `/api/jobs/filters?role=` gives role-scoped country counts. Customer lists only include jobs whose stored role is an enabled role.
+A search of up to 3 words matches the job title (`title_normalized`, `title_original`, or title words via `search_document @@ 'word:A'`), the stored role, the category or the company. Description text is searched from 4 words up. `job_effective_values.search_document` weights the title `A` and the description `C` (migration `20261215010000`). Reason: "designer" returned 401 jobs, mostly non-design roles mentioning designers in the description. Suggestion counts come from `countPublicJobs`, the same query the results page counts, with the current Explore filters applied. Customer lists only include jobs whose stored role is an enabled role.
+
+## Places, copies and filter counts (23 December 2026)
+
+**Places in the search box** (`server/customer/place-search.ts`). A country, state or city at the end or start of the search filters by place, and "remote" at either end is the remote filter. Only the other words are searched. "designer bengaluru" is designer jobs in Bengaluru, under either spelling (`CITY_NAMES`). A known city with no jobs gives 0 results, and Explore says "No jobs match …". A word that is in more job titles than places stays a word ("mobile engineer"). The full typed text still matches a title or company with those words. The `city=` filter still treats Bengaluru and Bangalore as two cities.
+
+**Spelling mistakes.** Every word of 3 letters or more must be close to a word in the title or role (`FUZZY_WORD_SIMILARITY`), so one ignored word no longer brings in unrelated jobs. A single misspelled word ("desginer") finds nothing, as before.
+
+**Copies of one job** (`server/customer/duplicates.ts`). Lists and counts use `customerListedSql`: `CUSTOMER_ELIGIBLE_SQL` without near copies. Two postings are one job when the company and cleaned title are equal, one covers every place and fact of the other, and the descriptions are at least 85% alike. The one with the most places stays. Nothing is written to the database, a copy's own page still opens, and pairs an admin dismissed stay apart. The list of copies is reloaded after 5 minutes or an admin change; until it is ready the last one is used. A failed load logs `jobs.duplicates_failed`.
+
+**Filter counts.** `/api/jobs/filters` takes the same parameters as `/api/jobs`. Job type and location counts are for that list, each without its own selection, so a number is what the list shows after picking that option.
+
+**Company search** matches a web address only from its start, so "ALTEN" no longer finds a company with those letters in the middle of its address.

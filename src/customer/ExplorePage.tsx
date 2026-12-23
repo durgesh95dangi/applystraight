@@ -238,7 +238,8 @@ function ChipOptions({
   leading,
 }: {
   title: string;
-  options: CustomerFacetOption[];
+  /** Without a count while it loads. */
+  options: CountedOption[];
   selected: string[];
   onToggle: (value: string) => void;
   /** Show only this many until "Show all" is tapped (chosen ones always show). */
@@ -300,15 +301,19 @@ type DraftCounts = {
   posted: Map<DiscoveredWindow, number>;
   /** Jobs if "Remote" is on (with the other draft choices). */
   remote: number;
+  /** Jobs per job type and per country (with the other draft choices). */
+  employments: CustomerFacetOption[];
+  countries: CustomerFacetOption[];
 };
 
 /**
  * Live counts for the Filters panel, from the panel's draft (not yet applied).
  * While the panel is open it asks the jobs list for one job per "Posted"
- * choice and once for Remote, with every other draft choice (and the profile
- * role) as it is, and reads `total`: each number is what the list will show
- * after Apply. Asks again 250 ms after the draft stops changing. Null while
- * loading.
+ * choice and once for Remote, with every other draft choice (the search and
+ * the profile role too) as it is, and reads `total`; job types and countries
+ * come counted the same way in one request. Each number is what the list will
+ * show after Apply with just that option picked in its group. Asks again
+ * 250 ms after the draft stops changing. Null while loading.
  */
 function useDraftCounts(
   draft: CustomerSearchFilters,
@@ -334,9 +339,15 @@ function useDraftCounts(
           ),
         ),
         count({ workplaces: ["remote"] as DiscoveryWorkplaceFilter[] }),
+        fetchJobFilterFacets(controller.signal, draftRef.current),
       ])
-        .then(([posted, remote]) =>
-          setCounts({ posted: new Map(posted), remote }),
+        .then(([posted, remote, { employments, countries }]) =>
+          setCounts({
+            posted: new Map(posted),
+            remote,
+            employments,
+            countries,
+          }),
         )
         .catch(() => {
           // Counts are a hint: on failure the chips keep their last numbers.
@@ -354,7 +365,13 @@ function useDraftCounts(
 // the rest by job count (the order the server sends).
 const PINNED_COUNTRIES = ["US", "IN"];
 
-function orderCountries(options: CustomerFacetOption[]): CustomerFacetOption[] {
+type CountedOption = Omit<CustomerFacetOption, "count"> & { count?: number };
+
+/** The same chips with no number, until the counts for this list arrive. */
+const withoutCounts = (options: CustomerFacetOption[] = []): CountedOption[] =>
+  options.map((option) => ({ ...option, count: undefined }));
+
+function orderCountries<T extends { value: string }>(options: T[]): T[] {
   const pinned = PINNED_COUNTRIES.flatMap((code) =>
     options.filter((opt) => opt.value === code),
   );
@@ -466,7 +483,7 @@ function ExploreFiltersButton({
           </FilterSection>
           <ChipOptions
             title="Job type"
-            options={facets?.employments ?? []}
+            options={counts?.employments ?? withoutCounts(facets?.employments)}
             selected={draft.employments}
             onToggle={(value) =>
               set({
@@ -476,7 +493,9 @@ function ExploreFiltersButton({
           />
           <ChipOptions
             title="Location"
-            options={orderCountries(facets?.countries ?? [])}
+            options={orderCountries<CountedOption>(
+              counts?.countries ?? withoutCounts(facets?.countries),
+            )}
             selected={draft.countries}
             initialVisible={7}
             leading={
@@ -665,22 +684,17 @@ export function ExplorePage() {
     setSearchParams(new URLSearchParams(), { replace: true });
   }
 
-  // Filter options. Location counts follow the role being shown (picked or
-  // from preferences), so a country's number matches what you would see.
-  const roleKey = filters.roles.join(",");
-  const adjacentOn = Boolean(filters.adjacent);
+  // Names of the filter options. Their counts are loaded by the Filters panel,
+  // for the search and filters in use (useDraftCounts).
   useEffect(() => {
     const controller = new AbortController();
-    fetchJobFilterFacets(controller.signal, {
-      roles: roleKey ? roleKey.split(",") : [],
-      adjacent: adjacentOn,
-    })
+    fetchJobFilterFacets(controller.signal)
       .then((res) => setFacets(res))
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
       });
     return () => controller.abort();
-  }, [reloadNonce, roleKey, adjacentOn]);
+  }, [reloadNonce]);
 
   // Search again when the filters really change (queryKey), not when the
   // session finishes loading and rebuilds an equal filters object: that
@@ -1019,13 +1033,17 @@ export function ExplorePage() {
           <EmptyState
             icon={Compass}
             title={
-              activeFilterCount > 0
-                ? "No jobs match these filters"
-                : "No jobs yet"
+              filters.q
+                ? `No jobs match “${filters.q}”`
+                : activeFilterCount > 0
+                  ? "No jobs match these filters"
+                  : "No jobs yet"
             }
             description={
               activeFilterCount > 0
-                ? "Try removing a filter, picking a wider location, or another job title."
+                ? filters.discovered === "any"
+                  ? "Try removing a filter, picking a wider location, or another job title."
+                  : "Try a longer time under Filters, a wider location, or another job title."
                 : "New jobs show up here as soon as they are found on company career pages."
             }
             action={

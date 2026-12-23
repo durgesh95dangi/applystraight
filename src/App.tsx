@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "./auth";
 import { authClient, friendlyError, signedInHome } from "./lib/auth-client";
+import { useCustomerDocumentMeta } from "./lib/customer/seo";
 import { sanitizeCustomerRedirect } from "./shared/customer";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
@@ -768,6 +769,18 @@ function Account() {
   );
 }
 
+/** Tab titles of the account screens; the customer app sets its own. */
+const ACCOUNT_TITLES: Record<string, string> = {
+  "/login": "Sign in",
+  "/signup": "Create your account",
+  "/verify": "Check your email",
+  "/set-password": "Set a password",
+  "/forgot-password": "Reset your password",
+  "/reset-password": "Choose a new password",
+  "/account": "Your account",
+  "/account/change-password": "Change your password",
+};
+
 const customerAppPrefixes = [
   "/onboarding",
   "/home",
@@ -785,6 +798,14 @@ const customerAppPrefixes = [
 export default function App() {
   const { pathname } = useLocation();
   const CustomerApp = ReadyCustomerApp ?? LazyCustomerApp;
+  const accountTitle = ACCOUNT_TITLES[pathname];
+  useCustomerDocumentMeta({
+    enabled: Boolean(accountTitle),
+    title: accountTitle ?? "",
+    description:
+      "ApplyStraight shows tech and design jobs from company careers pages, newest first.",
+    noindex: true,
+  });
   const isAuthPage =
     pathname.startsWith("/auth/") ||
     pathname === "/login" ||

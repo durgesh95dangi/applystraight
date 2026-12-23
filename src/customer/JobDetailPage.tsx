@@ -725,14 +725,14 @@ export function JobDetailContent({
               <dl className="space-y-3 text-sm">
                 <div>
                   <dt className="text-xs font-medium text-muted-foreground">
-                    Category
+                    Field
                   </dt>
                   <dd className="text-foreground">{job.job_category_name}</dd>
                 </div>
                 {job.normalized_role_name && (
                   <div>
                     <dt className="text-xs font-medium text-muted-foreground">
-                      Standardized role
+                      Role
                     </dt>
                     <dd className="text-foreground">
                       {job.normalized_role_name}
@@ -771,22 +771,20 @@ export function JobDetailContent({
                     <dd className="text-foreground">{hoursLabel}</dd>
                   </div>
                 )}
-                <div>
-                  <dt className="text-xs font-medium text-muted-foreground">
-                    Compensation
-                  </dt>
-                  <dd className="text-foreground">
-                    {salaryTexts.length > 0 ? (
+                {salaryTexts.length > 0 && (
+                  <div>
+                    <dt className="text-xs font-medium text-muted-foreground">
+                      Salary
+                    </dt>
+                    <dd className="text-foreground">
                       <ul className="space-y-1">
                         {salaryTexts.map((sal) => (
                           <li key={sal}>{sal}</li>
                         ))}
                       </ul>
-                    ) : (
-                      "Not disclosed"
-                    )}
-                  </dd>
-                </div>
+                    </dd>
+                  </div>
+                )}
               </dl>
             </CardContent>
           </Card>

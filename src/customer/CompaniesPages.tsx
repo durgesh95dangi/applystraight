@@ -604,6 +604,14 @@ export function CompaniesDirectoryPage() {
   );
 }
 
+/** "acme-labs" -> "Acme Labs": the tab title until the company has loaded. */
+const nameFromSlug = (slug: string) =>
+  slug
+    .split("-")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ") || "Company";
+
 export function CompanyProfilePage() {
   const { slug = "" } = useParams();
   const navigate = useNavigate();
@@ -686,7 +694,11 @@ export function CompanyProfilePage() {
   }, [slug, queryKey, parsedFilters, reloadNonce, navigate]);
 
   useCustomerDocumentMeta({
-    title: company ? company.name : notFound ? "Company not found" : "Company",
+    title: company
+      ? company.name
+      : notFound
+        ? "Company not found"
+        : nameFromSlug(slug),
     description: company
       ? (
           company.description?.slice(0, 155) ||

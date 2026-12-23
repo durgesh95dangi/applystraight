@@ -135,8 +135,7 @@ export function WelcomePage() {
     }
   }
 
-  const headline =
-    answers && jobs ? weeklyJobsHeadline(answers, jobs.total) : "";
+  const headline = answers && jobs ? weeklyJobsHeadline(answers, jobs) : "";
 
   return (
     <CustomerPageContainer className="max-w-2xl space-y-6">

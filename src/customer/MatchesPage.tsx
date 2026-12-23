@@ -147,7 +147,7 @@ export function MatchesPage() {
     );
 
   const headline =
-    answers && counts ? weeklyJobsHeadline(answers, counts.total) : "jobs";
+    answers && counts ? weeklyJobsHeadline(answers, counts) : "jobs";
 
   return (
     <CustomerPageContainer className="max-w-xl space-y-6">
@@ -172,8 +172,12 @@ export function MatchesPage() {
                 >
                   {total.toLocaleString()}
                 </span>
-                <span className="block text-lg font-semibold text-foreground sm:text-xl">
-                  {headline} open right now
+                <span
+                  className="block text-lg font-semibold text-foreground sm:text-xl"
+                  aria-hidden="true"
+                >
+                  {headline.charAt(0).toUpperCase() + headline.slice(1)} open
+                  right now
                 </span>
                 <span className="sr-only">
                   {counts.total.toLocaleString()} {headline} open right now

@@ -22,7 +22,7 @@ All paths above use the actual source tree under src/customer except the shared 
 
 This replaces the screen order described in the older sections below; the draft, guard and sign-up mechanics are unchanged.
 
-1. **Role** (`/onboarding/role`, step 1 of 4): popular roles first (most open jobs), search, free text, several roles allowed. The Name screen is no longer asked: `onboardingNextStep` (src/shared/customer.ts) never returns `name`, and `PATCH /api/customer/onboarding/step` no longer refuses a role with `NAME_FIRST`. `/onboarding/name` still works for old links. The name can be set on the profile page.
+1. **Role** (`/onboarding/role`, step 1 of 4): 10 popular roles (the 3 biggest design roles, then the roles with the most open jobs), search, free text, several roles allowed. The Name screen is no longer asked: `onboardingNextStep` (src/shared/customer.ts) never returns `name`, and `PATCH /api/customer/onboarding/step` no longer refuses a role with `NAME_FIRST`. `/onboarding/name` still works for old links. The name can be set on the profile page.
 2. **Work style** (`/onboarding/preferences`, step 2): one choice of Remote, Hybrid or Office. Remote saves straight away (no location, `workplace_types: ["remote"]`). There is no "Skip for now" any more.
 3. **Location** (same route, step 3): only for Hybrid and Office. Popular cities plus search; one to five places required.
 4. **Count + sign-up** (`/signup`): for a visitor whose answers are complete, the title is "We found N new … jobs this week" and the subtitle "Where should we send them?", with Google first and the email code below. N is `total` from `GET /api/jobs` with the answers as filters and `discovered=7d` (customer-eligible jobs first found in the last 7 days, `jobs.first_seen_at`). Built by `src/lib/customer/weekly-jobs.ts`. "Change my answers" goes back to the role.
@@ -43,6 +43,8 @@ Analytics added (PostHog only, not the funnel table): `weekly_count_viewed`, `pa
 Decided (Durga, 21 December 2026, replacing the 20 December decision): no password during sign-up; offer one later (after payment). Still open: rupee pricing for India (Dodo supports UPI and adaptive currency; no ₹ price is set).
 
 Status: implemented; checked in a local browser (guest Remote, Hybrid and Office paths to the count screen, phone width, and `/welcome` signed in). See the changelog for the automated test result.
+
+**Changed 23 December 2026.** Picking a work type or experience no longer moves on by itself; Continue does. When a count also covers close roles (Product Designer also shows UX and UI designer jobs), the text says "Product Designer and similar jobs", because the Product Designer page counts that one role only.
 
 ## Sign-up and onboarding (13 December 2026)
 

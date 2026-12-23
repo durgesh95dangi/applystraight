@@ -217,7 +217,7 @@ test("questions first, then email code sign-up, then first results, with every f
   await expect(page).toHaveURL(/\/welcome$/, { timeout: 20000 });
   await expect(
     page.getByRole("heading", {
-      name: /^We found [\d,]+ new remote Product Designer jobs? this week$/,
+      name: /^We found [\d,]+ new remote Product Designer and similar jobs? this week$/,
     }),
   ).toBeVisible({ timeout: 20000 });
   await expect(
@@ -593,7 +593,14 @@ test("every onboarding screen works on a 360px phone, and Remote lands on result
     expect(box!.height, String(name)).toBeGreaterThanOrEqual(44);
   }
   // Any work type leads to the experience question; Back returns.
+  // A pick stays on the question; only Continue moves on.
   await page.getByRole("radio", { name: /^Office/ }).click();
+  await expect(page.getByRole("radio", { name: /^Office/ })).toBeChecked();
+  await page.waitForTimeout(600);
+  await expect(
+    page.getByRole("heading", { name: "How do you want to work?" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(
     page.getByRole("heading", { name: "How much experience do you have?" }),
   ).toBeVisible();
@@ -602,8 +609,7 @@ test("every onboarding screen works on a 360px phone, and Remote lands on result
   await expect(
     page.getByRole("heading", { name: "How do you want to work?" }),
   ).toBeVisible();
-  // Office is still picked: tapping it again does nothing, so Continue
-  // moves on (and Back again).
+  // Office is still picked, so Continue moves on (and Back again).
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(
     page.getByRole("heading", { name: "How much experience do you have?" }),

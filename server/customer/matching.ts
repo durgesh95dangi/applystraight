@@ -7,11 +7,8 @@ import {
   type CustomerMatchingWeights,
   type CustomerRecommendationsResponse,
 } from "../../src/shared/jobs-discovery.ts";
-import {
-  countryNameFromCode,
-  CUSTOMER_ELIGIBLE_SQL,
-  mapRowToCustomerJobCard,
-} from "./eligibility.ts";
+import { customerListedSql } from "./duplicates.ts";
+import { countryNameFromCode, mapRowToCustomerJobCard } from "./eligibility.ts";
 import { createCustomerRepository } from "./repository.ts";
 import { recordCustomerSearchEvent, searchPublicJobs } from "./search.ts";
 import { loadRoleRules } from "../roles/repository.ts";
@@ -328,7 +325,7 @@ export async function getPersonalizedRecommendations(
       return `$${sqlValues.length}`;
     };
 
-    const conditions: string[] = [CUSTOMER_ELIGIBLE_SQL];
+    const conditions: string[] = [await customerListedSql(pool)];
 
     if (wpStrict) {
       const allowedWp = [

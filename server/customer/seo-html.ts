@@ -153,7 +153,42 @@ export type PublicPage = {
   ogType?: "website" | "article";
   index?: boolean;
   cta?: { href: string; label: string };
+  /** Job lists: the app's header with the search box, as on /explore. */
+  searchHeader?: boolean;
 };
+
+const SITE_HEADER = `<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/" aria-label="ApplyStraight home">${LOGO(30)}<span>ApplyStraight</span></a>
+    <nav class="nav-links" id="navLinks" aria-label="Primary">
+      <a href="/jobs">Jobs</a>
+      <a href="/how-it-works">How it works</a>
+      <a href="/blog">Guides</a>
+      <a href="/pricing">Pricing</a>
+      <a class="nav-signin-m" href="/login?next=%2Fexplore">Sign in</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="link" href="/login?next=%2Fexplore">Sign in</a>
+      <a class="btn btn-blue" href="/explore?pick=role">Find jobs ${CHEVRON}</a>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
+    </div>
+  </div>
+</header>`;
+
+/** Looks and works like CustomerHeader in the app (CustomerNavigation.tsx). */
+const SEARCH_HEADER = `<header class="pg-top">
+  <div class="wrap pg-top-in">
+    <a class="brand" href="/" aria-label="ApplyStraight home">${LOGO(32)}<span>Apply<span class="pg-top-light">Straight</span><span class="pg-top-dot">.</span></span></a>
+    <form class="pg-search" role="search" action="/explore" method="get">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+      <input type="search" name="q" maxlength="120" autocomplete="off" required aria-label="Search jobs" placeholder="Search jobs, companies, or skills…" />
+    </form>
+    <div class="pg-top-cta">
+      <a class="pg-top-signin" href="/login?next=%2Fexplore">Sign in</a>
+      <a class="btn btn-blue" href="/signup?next=%2Fexplore">Create account</a>
+    </div>
+  </div>
+</header>`;
 
 export function renderPage(page: PublicPage, origin: string): string {
   const title = pageTitle(page.title);
@@ -197,28 +232,12 @@ export function renderPage(page: PublicPage, origin: string): string {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/home/styles.css?v=15" />
-<link rel="stylesheet" href="/home/pages.css?v=1" />
+<link rel="stylesheet" href="/home/pages.css?v=2" />
 <script type="application/ld+json">${safeJsonLd(graph)}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="nav" id="nav">
-  <div class="wrap nav-in">
-    <a class="brand" href="/" aria-label="ApplyStraight home">${LOGO(30)}<span>ApplyStraight</span></a>
-    <nav class="nav-links" id="navLinks" aria-label="Primary">
-      <a href="/jobs">Jobs</a>
-      <a href="/how-it-works">How it works</a>
-      <a href="/blog">Guides</a>
-      <a href="/pricing">Pricing</a>
-      <a class="nav-signin-m" href="/login?next=%2Fexplore">Sign in</a>
-    </nav>
-    <div class="nav-cta">
-      <a class="link" href="/login?next=%2Fexplore">Sign in</a>
-      <a class="btn btn-blue" href="/explore?pick=role">Find jobs ${CHEVRON}</a>
-      <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
-    </div>
-  </div>
-</header>
+${page.searchHeader ? SEARCH_HEADER : SITE_HEADER}
 <main id="main" class="wrap pg">
 <nav class="pg-crumbs" aria-label="Breadcrumb"><ol>${crumbs
     .map((crumb, index) =>

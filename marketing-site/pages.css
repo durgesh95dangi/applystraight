@@ -15,6 +15,22 @@
 .pg-note{margin:-8px 0 20px;color:var(--muted);max-width:70ch}
 .pg-note a,.pg-text a,.pg-src a{color:var(--blue);font-weight:500;text-decoration:underline;text-underline-offset:3px}
 
+/* Header with the search box on job lists, like the app's own */
+.pg-top{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--line);box-shadow:var(--sh-sm)}
+.pg-top-in{display:flex;align-items:center;gap:16px;min-height:64px}
+.pg-top .brand{flex-shrink:0;min-height:48px}
+.pg-top-light{font-weight:400;color:var(--muted)}
+.pg-top-dot{color:var(--blue)}
+.pg-search{position:relative;flex:1;min-width:0;max-width:512px;margin:0 auto}
+.pg-search svg{position:absolute;left:13px;top:50%;width:18px;height:18px;transform:translateY(-50%);fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;pointer-events:none}
+.pg-search input{width:100%;height:44px;padding:0 14px 0 40px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line-2);border-radius:var(--r-sm)}
+.pg-search input::placeholder{color:var(--muted);opacity:1}
+.pg-search input:focus-visible{outline:3px solid var(--blue-soft-2);border-color:var(--blue)}
+.pg-top-cta{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.pg-top-cta .btn{min-height:44px;font-size:14px}
+.pg-top-signin{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-size:14px;font-weight:500;color:var(--ink)}
+.pg-top-signin:hover{color:var(--blue)}
+
 /* Job list */
 .pg-jobs{display:grid;gap:10px}
 .pg-job{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;transition:border-color .2s}
@@ -64,6 +80,9 @@
 .pg-faq p{font-size:17px}
 
 @media (max-width:640px){
+  .pg-top-in{flex-wrap:wrap;gap:8px 12px;padding-top:8px;padding-bottom:8px}
+  .pg-top-cta{margin-left:auto}
+  .pg-search{order:3;flex-basis:100%;max-width:none}
   .pg{padding-top:20px;padding-bottom:64px}
   .pg-head{padding-top:28px}
   .pg-head p{font-size:17px}

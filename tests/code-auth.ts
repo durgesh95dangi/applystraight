@@ -241,10 +241,12 @@ export async function chooseWorkStyle(
   // screen, whose main button leads on (sign-up for visitors, /welcome for
   // signed-in people). There is no location question any more.
   await page.getByRole("radio", { name: new RegExp(`^${mode}`) }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(
     page.getByRole("heading", { name: "How much experience do you have?" }),
   ).toBeVisible();
   await page.getByRole("radio", { name: /^3 to 5 years/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/onboarding\/matches/, { timeout: 20000 });
   await page
     .getByRole("link", { name: /^(Sign up to see my jobs|Continue)$/ })

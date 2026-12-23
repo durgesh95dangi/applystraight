@@ -18,7 +18,8 @@ import {
 } from "../../src/shared/seo-text.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
 import { getPublicCompanyProfile } from "./companies-directory.ts";
-import { countryNameFromCode, CUSTOMER_ELIGIBLE_SQL } from "./eligibility.ts";
+import { customerListedSql } from "./duplicates.ts";
+import { countryNameFromCode } from "./eligibility.ts";
 import { getPublicJobDetail } from "./job-detail.ts";
 import { PAGE_UPDATED } from "../../src/shared/page-dates.ts";
 import {
@@ -676,7 +677,7 @@ export async function renderDynamicSitemapResponse(
       from public.jobs j
       join public.companies c on c.id = j.company_id
       join public.job_effective_values e on e.job_id = j.id
-      where ${CUSTOMER_ELIGIBLE_SQL}
+      where ${await customerListedSql(pool)}
       order by j.first_seen_at asc, j.id asc
       limit $1 offset $2
       `,
@@ -708,7 +709,7 @@ export async function renderDynamicSitemapResponse(
     from public.jobs j
     join public.companies c on c.id = j.company_id
     join public.job_effective_values e on e.job_id = j.id
-    where ${CUSTOMER_ELIGIBLE_SQL}
+    where ${await customerListedSql(pool)}
     `,
   );
   const jobFiles = Math.max(

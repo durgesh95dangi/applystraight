@@ -1,5 +1,9 @@
 # Project implementation and release status
 
+## 23 December 2026 · Fixes from the test of the live site
+
+Built, not committed or live. See the [changelog](28-CHANGELOG.md). Waiting for Durga: the pricing line about hearing of new jobs first, keeping the picked plan through sign-up, the address on the pricing page, and a cookie banner.
+
 ## 23 December 2026 · SEO gaps and homepage links
 
 Live 23 December 2026 09:29 UTC, release `20261223091858-6570f4d409bb`. See [Public pages](SEO-PUBLIC-PAGES.md).

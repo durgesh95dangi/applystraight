@@ -33,7 +33,7 @@ import {
   experienceBandFromLevel,
   experienceLevelFromBand,
 } from "@/lib/customer/experience";
-import { pause, Rise } from "@/components/customer/QuizMotion";
+import { Rise } from "@/components/customer/QuizMotion";
 import {
   fetchWeeklyJobs,
   weeklyJobsHeadline,
@@ -181,9 +181,10 @@ function StepShell({
   footer: ReactNode;
   error: string;
 }) {
-  // Each question slides in from the right (keyed per screen by the caller).
+  // Each question slides in from the right (keyed per screen by the caller);
+  // clipped, or a phone page is wider than its screen during the slide.
   return (
-    <CustomerPageContainer className="max-w-xl">
+    <CustomerPageContainer className="max-w-xl overflow-x-clip">
       <Card className="animate-in duration-500 ease-out fill-mode-both fade-in slide-in-from-right-6">
         <CardHeader divided className="space-y-4 pb-5">
           <OnboardingProgress
@@ -526,15 +527,19 @@ export function RoleStep() {
 
   useEffect(() => trackView("role_viewed"), []);
 
-  // Popular roles = the roles with the most open jobs right now.
+  // Popular roles = the roles with the most open jobs right now. Engineering
+  // has far more jobs, so the three biggest design roles always come first.
   useEffect(() => {
     const controller = new AbortController();
     fetchJobFilterFacets(controller.signal)
       .then((facets) => {
         setRoleCounts(new Map(facets.roles.map((r) => [r.value, r.count])));
+        const byCount = [...facets.roles].sort((a, b) => b.count - a.count);
+        const design = byCount
+          .filter((r) => r.meta === DESIGN_CATEGORY)
+          .slice(0, 3);
         setPopular(
-          [...facets.roles]
-            .sort((a, b) => b.count - a.count)
+          [...design, ...byCount.filter((r) => !design.includes(r))]
             .slice(0, 10)
             .map((r) => ({
               key: `norm:${r.value}`,
@@ -633,6 +638,7 @@ export function RoleStep() {
   const [lastWeek, setLastWeek] = useState<{
     key: string;
     total: number;
+    similar: boolean;
   } | null>(null);
   const selectedKey = selected.map((r) => r.key).join("|");
   const weekRoles = selected.map((r) => ({
@@ -649,7 +655,9 @@ export function RoleStep() {
         1,
         controller.signal,
       )
-        .then((res) => setLastWeek({ key: selectedKey, total: res.total }))
+        .then(({ total, similar }) =>
+          setLastWeek({ key: selectedKey, total, similar }),
+        )
         .catch(() => undefined);
     }, 250);
     return () => {
@@ -657,8 +665,8 @@ export function RoleStep() {
       controller.abort();
     };
   }, [selectedKey]);
-  const weekCount =
-    selected.length && lastWeek?.key === selectedKey ? lastWeek.total : null;
+  const week =
+    selected.length && lastWeek?.key === selectedKey ? lastWeek : null;
 
   const shown = term ? results : (popular ?? []);
   // The search box is focused on arrival, so suggestions start open.
@@ -673,20 +681,20 @@ export function RoleStep() {
       error={error}
       footer={
         <>
-          {weekCount !== null && (
+          {week && (
             <p
               role="status"
               className="rounded-lg bg-primary/10 px-4 py-3 text-sm text-foreground"
             >
-              {weekCount > 0 ? (
+              {week.total > 0 ? (
                 <>
                   <span className="text-lg font-semibold tabular-nums">
-                    {weekCount.toLocaleString()}
+                    {week.total.toLocaleString()}
                   </span>{" "}
                   new{" "}
                   {weeklyJobsHeadline(
                     { roles: weekRoles, workplace_types: [], locations: [] },
-                    weekCount,
+                    week,
                   )}{" "}
                   found in the last 7 days.
                 </>
@@ -695,7 +703,7 @@ export function RoleStep() {
                   New{" "}
                   {weeklyJobsHeadline(
                     { roles: weekRoles, workplace_types: [], locations: [] },
-                    0,
+                    week,
                   )}{" "}
                   show up every week. We'll send them to you.
                 </>
@@ -866,6 +874,9 @@ export function RoleStep() {
   );
 }
 
+/** The job category of the design roles (public.job_categories.name). */
+const DESIGN_CATEGORY = "Design and Creative";
+
 /** Work type choices, one at a time. "onsite" is shown as Office. */
 const WORK_MODES: {
   value: Exclude<CustomerWorkplaceType, "flexible">;
@@ -893,14 +904,11 @@ const WORK_MODES: {
   },
 ];
 
-/** How long a pick stays on screen before the next question slides in. */
-const PICK_PAUSE_MS = 280;
-
 /**
- * Steps 2 and 3 (21 Dec 2026): work type, then experience. One tap each;
- * the pick pops, then the next screen slides in. Saving finishes the
- * questions and opens the aha screen (/onboarding/matches) with the real
- * number of jobs that match.
+ * Steps 2 and 3 (21 Dec 2026): work type, then experience. A tap picks the
+ * answer and Continue moves on (Dec 23: it used to move on by itself while a
+ * Continue button was showing). Saving finishes the questions and opens the
+ * aha screen (/onboarding/matches) with the real number of jobs that match.
  */
 export function PreferencesStep() {
   useCustomerDocumentMeta({
@@ -975,22 +983,6 @@ export function PreferencesStep() {
     }
   }
 
-  async function pickMode(value: CustomerWorkplaceType) {
-    setMode(value);
-    await pause(PICK_PAUSE_MS);
-    setView("experience");
-  }
-
-  async function pickExperience(value: CustomerExperienceBand) {
-    if (!mode) {
-      setView("mode");
-      return;
-    }
-    setExperience(value);
-    await pause(PICK_PAUSE_MS);
-    await finish(mode, value);
-  }
-
   if (view === "mode")
     return (
       <StepShell
@@ -1005,8 +997,6 @@ export function PreferencesStep() {
             <Button asChild variant="ghost" className="min-h-11 sm:mr-auto">
               <Link to={withNext(onboardingPaths.role)}>Back</Link>
             </Button>
-            {/* Tapping an answer moves on by itself; coming back with one
-                already picked, tapping it again does nothing, so Continue. */}
             <Button
               type="button"
               className="min-h-11"
@@ -1025,7 +1015,7 @@ export function PreferencesStep() {
               <QuizOption
                 checked={mode === option.value}
                 disabled={busy}
-                onPick={() => void pickMode(option.value)}
+                onPick={() => setMode(option.value)}
                 title={option.label}
                 description={option.description}
                 icon={option.icon}
@@ -1074,7 +1064,7 @@ export function PreferencesStep() {
             <QuizOption
               checked={experience === option.value}
               disabled={busy}
-              onPick={() => void pickExperience(option.value)}
+              onPick={() => setExperience(option.value)}
               title={option.label}
               description={option.description}
             />
@@ -1087,7 +1077,7 @@ export function PreferencesStep() {
 
 /**
  * One answer card: a radio inside a large tap target. Picking it pops the
- * card (theme.css quiz-pop) before the next screen comes in.
+ * card (theme.css quiz-pop).
  */
 function QuizOption({
   checked,

@@ -34,6 +34,8 @@ export type WeeklyJobsAnswers = {
 
 export type WeeklyJobs = {
   total: number;
+  /** The number also covers roles close to the picked ones (see below). */
+  similar: boolean;
   latest: CustomerJobCardItem[];
 };
 
@@ -75,18 +77,36 @@ export function weeklyJobsFilters(
   };
 }
 
+/**
+ * Picking Product Designer also shows UX, UI and interaction designer jobs
+ * (role groups, server/roles/scope.ts). The headline has to say so, or its
+ * number disagrees with the Product Designer page (43 and 39, Dec 23 test).
+ */
+function coversSimilarRoles(
+  answers: WeeklyJobsAnswers,
+  feed: { role_scope?: { roles: string[] } },
+): boolean {
+  const picked = new Set(answers.roles.map((r) => r.normalized_role_id));
+  return Boolean(feed.role_scope?.roles.some((id) => !picked.has(id)));
+}
+
 export async function fetchWeeklyJobs(
   answers: WeeklyJobsAnswers,
   limit: number,
   signal?: AbortSignal,
 ): Promise<WeeklyJobs> {
   const feed = await fetchPublicJobs(weeklyJobsFilters(answers, limit), signal);
-  return { total: feed.total, latest: feed.items.slice(0, limit) };
+  return {
+    total: feed.total,
+    similar: coversSimilarRoles(answers, feed),
+    latest: feed.items.slice(0, limit),
+  };
 }
 
 export type MatchCounts = {
   /** Open jobs that match the answers, found at any time. */
   total: number;
+  similar: boolean;
   /** Of those, first found in the last 7 days. */
   thisWeek: number;
   /** The newest few matches (this week's when there are any). */
@@ -108,6 +128,7 @@ export async function fetchMatchCounts(
   ]);
   return {
     total: all.total,
+    similar: coversSimilarRoles(answers, all),
     thisWeek: week.total,
     latest: (week.items.length ? week.items : all.items).slice(0, latest),
   };
@@ -122,10 +143,13 @@ export function rolesPhrase(answers: WeeklyJobsAnswers): string {
   return `${labels.length} roles`;
 }
 
-/** The sentence under the big number, such as "remote Product Designer jobs". */
+/**
+ * The sentence under the big number, such as "remote Product Designer jobs",
+ * or "remote Product Designer and similar jobs" when close roles are counted.
+ */
 export function weeklyJobsHeadline(
   answers: WeeklyJobsAnswers,
-  total: number,
+  { total, similar }: { total: number; similar: boolean },
 ): string {
   const remoteOnly =
     answers.workplace_types.length > 0 &&
@@ -133,9 +157,11 @@ export function weeklyJobsHeadline(
   const roles = rolesPhrase(answers);
   const manyRoles = answers.roles.length > 2;
   const noun = total === 1 ? "job" : "jobs";
+  const named =
+    similar && roles ? `${roles.replace(" and ", ", ")} and similar` : roles;
   const what = manyRoles
     ? `${remoteOnly ? "remote " : ""}${noun} for your ${roles}`
-    : `${remoteOnly ? "remote " : ""}${roles} ${noun}`;
+    : `${remoteOnly ? "remote " : ""}${named} ${noun}`;
   const places = remoteOnly ? [] : answers.locations;
   const where =
     places.length === 1

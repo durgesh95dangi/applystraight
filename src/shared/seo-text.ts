@@ -46,29 +46,36 @@ export const GUIDE_LINKS: ReadonlyArray<readonly [string, string]> = [
   ["/alternatives/wellfound", "ApplyStraight vs Wellfound"],
 ];
 
-/** Role pages linked from the footer of every public page. */
+/**
+ * Role pages linked from the footer of every public page. Only pages that had
+ * plenty of jobs when added: "Bengaluru" and "remote India" were empty or
+ * nearly empty (Dec 23 test).
+ */
 export const POPULAR_SEARCHES: ReadonlyArray<readonly [string, string]> = [
   ["/jobs/product-designer", "Product designer jobs"],
   ["/jobs/product-designer/remote", "Remote product designer jobs"],
   ["/jobs/product-designer/remote-us", "Product designer jobs, remote US"],
   [
-    "/jobs/product-designer/remote-india",
-    "Product designer jobs, remote India",
+    "/jobs/product-designer/remote-europe",
+    "Product designer jobs, remote Europe",
   ],
-  ["/jobs/product-designer/bengaluru", "Product designer jobs in Bengaluru"],
   ["/jobs/product-designer/london", "Product designer jobs in London"],
   ["/jobs/product-designer/new-york", "Product designer jobs in New York"],
+  [
+    "/jobs/product-designer/san-francisco",
+    "Product designer jobs in San Francisco",
+  ],
   [
     "/jobs/senior-product-designer/remote",
     "Senior product designer jobs, remote",
   ],
   ["/jobs/ux-designer", "UX designer jobs"],
-  ["/jobs/ux-designer/remote", "Remote UX designer jobs"],
   ["/jobs/ui-designer", "UI designer jobs"],
   ["/jobs/ux-researcher", "UX researcher jobs"],
   ["/jobs/design-lead", "Design lead jobs"],
   ["/jobs/software-engineer", "Software engineer jobs"],
   ["/jobs/frontend-developer", "Frontend developer jobs"],
+  ["/jobs/backend-developer", "Backend developer jobs"],
   ["/jobs/full-stack-developer", "Full stack developer jobs"],
   ["/jobs/product-manager", "Product manager jobs"],
   ["/jobs/data-engineer", "Data engineer jobs"],

@@ -27,8 +27,6 @@ import {
   searchPublicJobs,
 } from "./search.ts";
 
-const ROLE_ID_RE = /^[a-z0-9][a-z0-9_.:-]{0,119}$/i;
-
 export function createPublicJobsService(
   pool: Pool,
   options?: {
@@ -209,16 +207,9 @@ export function createPublicJobsService(
       }
 
       if (path === "/api/jobs/filters") {
-        const roles = (params.get("role") ?? "")
-          .split(",")
-          .map((value) => value.trim())
-          .filter((value) => ROLE_ID_RE.test(value))
-          .slice(0, 20);
+        // The same parameters as /api/jobs, so counts are for that list.
         return Response.json(
-          await getPublicFilterFacets(pool, {
-            roles,
-            adjacent: params.get("adjacent") === "1",
-          }),
+          await getPublicFilterFacets(pool, parseCustomerSearchParams(params)),
         );
       }
 

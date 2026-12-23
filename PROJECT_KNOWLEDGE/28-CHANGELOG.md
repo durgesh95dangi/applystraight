@@ -1,5 +1,18 @@
 # Evidence-based changelog
 
+## 23 December 2026 · Fixes from the test of the live site
+
+Built, not committed.
+
+- One job posted twice is listed once, the search box understands places, and an empty search says so. Filter counts follow the search. Company search no longer matches the middle of a web address. Details: [Search](18-SEARCH-MATCHING.md).
+- Onboarding: Continue moves on, not the pick; design roles are among the popular roles; counts that cover close roles say "and similar". The homepage now names the questions onboarding asks.
+- "Popular searches" has no empty or nearly empty pages (Bengaluru, remote India, remote UX designer); remote Europe, San Francisco and backend developer are new.
+- Tab titles for sign-in, sign-up and password screens; company pages show the company's name while loading. The matches heading starts with a capital.
+- `/jobs` and role pages have the app's header with the search box.
+- Job page labels are "Role", "Field" and "Salary"; no salary row when there is none.
+- Phone: the onboarding slide no longer makes the page wider than the screen for a moment.
+- Tests: `npm run test:listing` (19 passed) and `tests/public-search.spec.ts` (4 passed) are new. SEO, onboarding, billing and sign-in suites pass, except tests that also fail or are outdated without these changes: 7 in customer-discovery, customer-completion and companies, the mobile 'several roles' test, two font checks that expect Inter, and test:worker, which stops at the confirm-email wording. First search after a cache reset, 10,000 jobs: 0.34 s before, 0.51 s now.
+
 ## 23 December 2026 · Links from the homepage to every page
 
 - The homepage's footer now links the India post, the 3 guides and the 2 comparisons, which it didn't before. Every public page has the same links. No address redirects to the homepage. Live 23 December 2026 09:29 UTC, release `20261223091858-6570f4d409bb`.

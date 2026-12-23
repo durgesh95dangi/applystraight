@@ -67,15 +67,14 @@ export function fetchJobSuggestions(
   );
 }
 
-/** With roles, location counts are for those roles' jobs only. */
+/** With filters, job type and location counts are for that list's jobs only. */
 export function fetchJobFilterFacets(
   signal?: AbortSignal,
-  scope?: { roles: string[]; adjacent?: boolean },
+  filters?: Partial<CustomerSearchFilters>,
 ): Promise<CustomerFilterFacets> {
-  const params = new URLSearchParams();
-  if (scope?.roles.length) params.set("role", scope.roles.join(","));
-  if (scope?.adjacent) params.set("adjacent", "1");
-  const qs = params.toString();
+  const qs = filters
+    ? buildSearchQueryString({ ...filters, sort: undefined, limit: undefined })
+    : "";
   return customerRequest<CustomerFilterFacets>(
     `/api/jobs/filters${qs ? `?${qs}` : ""}`,
     { signal },

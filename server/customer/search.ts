@@ -11,11 +11,13 @@ import {
   type CustomerSuggestion,
 } from "../../src/shared/jobs-discovery.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
+import { customerListedSql } from "./duplicates.ts";
+import { countryNameFromCode, mapRowToCustomerJobCard } from "./eligibility.ts";
 import {
-  countryNameFromCode,
-  CUSTOMER_ELIGIBLE_SQL,
-  mapRowToCustomerJobCard,
-} from "./eligibility.ts";
+  getPlaceBook,
+  readPlaceSearch,
+  typedPlaceCondition,
+} from "./place-search.ts";
 
 const ABBREVIATION_MAP: Record<string, string> = {
   sr: "senior",
@@ -216,13 +218,21 @@ export async function recordCustomerSearchEvent(
 /** Up to this many words, a search matches titles, roles and companies only. */
 export const SHORT_QUERY_MAX_WORDS = 3;
 
+/** How close a mistyped word must be to a word in the title, 0 to 1. */
+const FUZZY_WORD_SIMILARITY = 0.4;
+
 /** 'a & (b | c)' -> 'a:A & (b:A | c:A)': match title words only. */
 function titleWeighted(tsQuery: string): string {
   return tsQuery.replace(/([a-z0-9]+)/gi, "$1:A");
 }
 
 async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
-  const prepared = prepareSearchQuery(filters.q);
+  const listedSql = await customerListedSql(pool);
+  // "designer bengaluru": "designer" is searched, Bengaluru is a place.
+  const typed = filters.q.trim()
+    ? readPlaceSearch(filters.q, await getPlaceBook(pool))
+    : null;
+  const prepared = prepareSearchQuery(typed?.words ?? "");
 
   let matchedRoleIds: string[] = [];
   let exactRoleIds: string[] = [];
@@ -305,7 +315,7 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
     return `$${values.length}`;
   };
 
-  const whereClauses: string[] = [CUSTOMER_ELIGIBLE_SQL];
+  const whereClauses: string[] = [listedSql];
 
   let searchSqlRefs: {
     pExp: string;
@@ -315,6 +325,8 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
     fuzzyCond: string;
   } | null = null;
 
+  // Everything the typed words ask for; joined with "and" below.
+  const typedClauses: string[] = [];
   if (prepared) {
     const pExp = push(prepared.expandedPhrase);
     const pLike = push(prepared.phraseLike);
@@ -333,8 +345,19 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
       );
       const pLen = push(prepared.expandedPhrase.length);
       const pMaxDiff = push(maxLenDiff);
-      fuzzyCond = `((lower(e.title_normalized) % ${pExp} and similarity(lower(e.title_normalized), ${pExp}) >= ${fuzzyThreshold} and abs(char_length(e.title_normalized) - ${pLen}) <= ${pMaxDiff})
-          or (r.id is not null and lower(r.name) % ${pExp} and similarity(lower(r.name), ${pExp}) >= ${fuzzyThreshold} and abs(char_length(r.name) - ${pLen}) <= ${pMaxDiff}))`;
+      // For typing mistakes. Every word still has to look like a word of the
+      // title or role, so a similar title never hides that one was ignored.
+      const everyWord = prepared.tokens
+        .filter((token) => token.length >= 3)
+        .map((token) => {
+          const pWord = push(token);
+          return `greatest(word_similarity(${pWord}, lower(e.title_normalized)), word_similarity(${pWord}, lower(coalesce(r.name, '')))) >= ${FUZZY_WORD_SIMILARITY}`;
+        });
+      fuzzyCond = `(${[
+        `((lower(e.title_normalized) % ${pExp} and similarity(lower(e.title_normalized), ${pExp}) >= ${fuzzyThreshold} and abs(char_length(e.title_normalized) - ${pLen}) <= ${pMaxDiff})
+          or (r.id is not null and lower(r.name) % ${pExp} and similarity(lower(r.name), ${pExp}) >= ${fuzzyThreshold} and abs(char_length(r.name) - ${pLen}) <= ${pMaxDiff}))`,
+        ...everyWord,
+      ].join(" and ")})`;
     }
 
     // Index-friendly WHERE branches (no unindexed regexp_replace inside WHERE!)
@@ -377,9 +400,28 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
     if (prepared.fuzzyEligible) {
       indexBranches.push(fuzzyCond);
     }
-    whereClauses.push(`(${indexBranches.join(" or ")})`);
+    typedClauses.push(`(${indexBranches.join(" or ")})`);
     searchSqlRefs = { pExp, pLike, pOrigLike, pTs, fuzzyCond };
   }
+  if (typed?.place)
+    typedClauses.push(typedPlaceCondition(typed.place, typed.remote, push));
+  if (typed?.remote) typedClauses.push("e.workplace_type = 'remote'");
+  if (typed && (typed.place || typed.remote)) {
+    // The same words as a title ("Remote Sensing Engineer") or a company
+    // ("London Stock Exchange") still match as they were typed.
+    const whole = filters.q
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+    const pWhole = push(`% ${whole} %`);
+    const asWords = (column: string) =>
+      `' ' || regexp_replace(lower(${column}), '[^[:alnum:]]+', ' ', 'g') || ' '`;
+    whereClauses.push(
+      `((${typedClauses.join(" and ")})
+        or ${asWords("e.title_normalized")} like ${pWhole}
+        or ${typed.words ? `${asWords("c.name")} like ${pWhole}` : `lower(c.name) = ${push(whole)}`})`,
+    );
+  } else whereClauses.push(...typedClauses);
 
   // Filters: OR within category, AND across categories
   // Role filter: the stored role tag only (job_role_tags), never title text.
@@ -849,19 +891,7 @@ export async function searchPublicJobs(
     });
   }
 
-  const filtersApplied =
-    (filters.q ? 1 : 0) +
-    filters.roles.length +
-    filters.categories.length +
-    filters.countries.length +
-    filters.regions.length +
-    filters.cities.length +
-    filters.workplaces.length +
-    filters.employments.length +
-    filters.seniorities.length +
-    filters.companies.length +
-    (filters.discovered !== "any" ? 1 : 0) +
-    (filters.salaryMin !== null ? 1 : 0);
+  const filtersApplied = (filters.q ? 1 : 0) + countFilters(filters);
 
   if (options?.logAnalytics) {
     const eventType =
@@ -904,52 +934,125 @@ export async function searchPublicJobs(
 }
 
 /**
- * Filter options with counts. With a role (the chosen or preferred role on
- * Explore), the location counts are for that role's jobs only, so "Spain (12)"
- * means 12 jobs you would actually see (Dec 14 review).
+ * Filter options with counts. With a search or filters (Explore), the job type
+ * and location counts are for those jobs only: each number is what the list
+ * shows after picking that option, with the other filters as they are (Dec 23
+ * test: "Full Time (3,634)" next to a search with about 20 jobs).
  */
 export async function getPublicFilterFacets(
   pool: Pool,
-  scope?: { roles: string[]; adjacent: boolean },
+  filters?: CustomerSearchFilters,
 ): Promise<CustomerFilterFacets> {
   const base = await getAllJobFacets(pool);
-  if (!scope?.roles.length) return base;
-  const key = `facets:roles:${[...scope.roles].sort().join(",")}:${scope.adjacent ? 1 : 0}`;
+  const context = filters
+    ? JSON.stringify([filters.q.toLowerCase(), buildContextKey(filters)])
+    : "";
+  if (!filters || (!filters.q && !countFilters(filters))) return base;
+  const key = `facets:${context}`;
   const cached = getPublicDiscoveryCache<CustomerFilterFacets>(key);
   if (cached) return cached;
-  const roleScope = await resolveRoleScope(pool, scope.roles);
-  const ids = [
-    ...roleScope.same,
-    ...(scope.adjacent ? roleScope.adjacent.map((role) => role.id) : []),
-  ];
-  const countriesRes = await pool.query(
-    `select l.country_code as value, count(distinct j.id)::int as count
-       from public.jobs j
-       join public.companies c on c.id = j.company_id
-       join public.job_effective_values e on e.job_id = j.id
-       join public.job_effective_locations l on l.job_id = j.id and l.country_code is not null
-      where ${CUSTOMER_ELIGIBLE_SQL}
-        and ${storedRoleCondition("j", "$1")}
-      group by l.country_code
-      order by count desc, l.country_code asc
-      limit 50`,
-    [ids],
+  const [forTypes, forPlaces] = await Promise.all([
+    buildSearchWhere(pool, { ...filters, employments: [] }),
+    buildSearchWhere(pool, {
+      ...filters,
+      countries: [],
+      regions: [],
+      cities: [],
+    }),
+  ]);
+  const [typesRes, countriesRes] = await Promise.all([
+    pool.query(
+      `select e.employment_type as value, count(*)::int as count
+       ${forTypes.baseFrom} ${forTypes.whereSql}
+       group by e.employment_type`,
+      forTypes.values,
+    ),
+    // Like the location filter: jobs in the country, remote jobs open to it,
+    // and remote jobs open to the whole world (in every country's number).
+    pool.query(
+      `with found as materialized (
+         select j.id,
+           e.workplace_type = 'remote'
+             and coalesce(e.remote_eligibility, j.remote_eligibility) = 'worldwide' as anywhere,
+           case when e.workplace_type = 'remote'
+                 and coalesce(e.remote_eligibility, j.remote_eligibility) = 'country_restricted'
+                then case when jsonb_typeof(e.data->'remote_eligible_countries') = 'array'
+                          then e.data->'remote_eligible_countries'
+                          else to_jsonb(j.remote_eligible_countries) end
+           end as open_to
+         ${forPlaces.baseFrom} ${forPlaces.whereSql}
+       ),
+       places as (
+         select f.id, f.anywhere, l.country_code as code
+         from found f
+         join public.job_effective_locations l on l.job_id = f.id
+         where l.country_code is not null
+         union
+         select f.id, f.anywhere, code
+         from found f
+         cross join lateral jsonb_array_elements_text(coalesce(f.open_to, '[]'::jsonb)) code
+       )
+       select code as value,
+         (count(distinct id) filter (where not coalesce(anywhere, false))
+           + (select count(*) from found where anywhere))::int as count
+       from places
+       group by code
+       order by count desc, code asc`,
+      forPlaces.values,
+    ),
+  ]);
+  const typeCounts = new Map(
+    typesRes.rows.map((row) => [String(row.value), Number(row.count)]),
+  );
+  const countryCounts = countriesRes.rows.map((row) => ({
+    value: String(row.value),
+    label: countryNameFromCode(String(row.value)),
+    count: Number(row.count),
+  }));
+  // A picked country stays in the list, so it can be taken off again.
+  const picked = filters.countries.filter(
+    (code) => !countryCounts.some((option) => option.value === code),
   );
   const facets: CustomerFilterFacets = {
     ...base,
-    countries: countriesRes.rows.map((row) => ({
-      value: String(row.value),
-      label: countryNameFromCode(String(row.value)),
-      count: Number(row.count),
+    employments: base.employments.map((option) => ({
+      ...option,
+      count: typeCounts.get(option.value) ?? 0,
     })),
+    countries: [
+      ...countryCounts.slice(0, 50),
+      ...countryCounts
+        .slice(50)
+        .filter((option) => filters.countries.includes(option.value)),
+      ...picked.map((code) => ({
+        value: code,
+        label: countryNameFromCode(code),
+        count: 0,
+      })),
+    ],
   };
   setPublicDiscoveryCache(key, facets);
   return facets;
 }
 
+/** How many filters are set, without the search words. */
+const countFilters = (filters: CustomerSearchFilters) =>
+  filters.roles.length +
+  filters.categories.length +
+  filters.countries.length +
+  filters.regions.length +
+  filters.cities.length +
+  filters.workplaces.length +
+  filters.employments.length +
+  filters.seniorities.length +
+  filters.companies.length +
+  (filters.discovered !== "any" ? 1 : 0) +
+  (filters.salaryMin !== null ? 1 : 0);
+
 async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
   const cached = getPublicDiscoveryCache<CustomerFilterFacets>("facets");
   if (cached) return cached;
+  const listedSql = await customerListedSql(pool);
 
   const [
     groupingRes,
@@ -981,7 +1084,7 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
         join public.companies c on c.id = j.company_id
         join public.job_effective_values e on e.job_id = j.id
         left join public.job_role_tags rt on rt.job_id = j.id
-        where ${CUSTOMER_ELIGIBLE_SQL}
+        where ${listedSql}
         group by grouping sets (
           (),
           (e.job_category_id),
@@ -1010,7 +1113,7 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
         join public.companies c on c.id = j.company_id
         join public.job_effective_values e on e.job_id = j.id
         join public.job_effective_locations l on l.job_id = j.id and l.country_code is not null
-        where ${CUSTOMER_ELIGIBLE_SQL}
+        where ${listedSql}
         group by l.country_code
         order by count desc, l.country_code asc
         limit 50
@@ -1023,7 +1126,7 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
         join public.job_effective_locations l on l.job_id = j.id
           and l.city is not null
           and l.country_code is not null
-        where ${CUSTOMER_ELIGIBLE_SQL}
+        where ${listedSql}
         group by l.city, l.country_code
         order by count desc, l.city asc
         limit 40
@@ -1034,7 +1137,7 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
         join public.companies c on c.id = j.company_id
         join public.job_effective_values e on e.job_id = j.id
         join public.job_salary_ranges sr on sr.job_id = j.id
-        where ${CUSTOMER_ELIGIBLE_SQL}
+        where ${listedSql}
           and sr.currency is not null
           and sr.period <> 'unknown'
           and coalesce(sr.maximum_amount, sr.minimum_amount) is not null
@@ -1193,6 +1296,7 @@ export async function getPublicSuggestions(
   if (cached) return cached;
 
   const pattern = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : "%";
+  const listedSql = await customerListedSql(pool);
 
   const [rolesRes, aliasesRes, companiesRes, locsRes] = await Promise.all([
     pool.query(
@@ -1230,7 +1334,7 @@ export async function getPublicSuggestions(
        from public.companies c
        join public.jobs j on j.company_id = c.id
        join public.job_effective_values e on e.job_id = j.id
-       where ${CUSTOMER_ELIGIBLE_SQL}
+       where ${listedSql}
          and ($1 = '%' or c.name ilike $1)
        group by c.id, c.name, c.slug
        order by job_count desc, c.name asc
@@ -1244,7 +1348,7 @@ export async function getPublicSuggestions(
            join public.jobs j on j.id = l.job_id
            join public.companies c on c.id = j.company_id
            join public.job_effective_values e on e.job_id = j.id
-           where ${CUSTOMER_ELIGIBLE_SQL}
+           where ${listedSql}
              and l.country_code is not null
              and (l.city ilike $1 or l.country ilike $1)
            group by l.country_code, l.city

@@ -1,7 +1,9 @@
 import type { Pool } from "pg";
 import { companyDisplayName } from "../../src/shared/company-display.ts";
 import { publicDiscoveryEpoch } from "./cache.ts";
-import { countryNameFromCode, CUSTOMER_ELIGIBLE_SQL } from "./eligibility.ts";
+import { customerListedSql } from "./duplicates.ts";
+import { countryNameFromCode } from "./eligibility.ts";
+import { CITY_NAMES } from "./place-search.ts";
 
 /**
  * Which public role pages exist, and which jobs are on each one.
@@ -77,9 +79,11 @@ const EUROPE = new Set(
   ),
 );
 
-/** One page per city, however the company spells it. */
-const city = (code: string, ...names: string[]) => {
-  const known = new Set(names);
+/** One page per city, however the company spells it (names in CITY_NAMES). */
+const city = (code: string, name: string) => {
+  const known = new Set(
+    CITY_NAMES.find((names) => names[0] === name) ?? [name],
+  );
   return (job: CatalogueJob) =>
     job.places.some(
       ([place, name]) =>
@@ -145,30 +149,19 @@ export const SEO_PLACES: SeoPlace[] = [
     slug: "bengaluru",
     kind: "city",
     name: "Bengaluru",
-    matches: city("IN", "bengaluru", "bangalore"),
+    matches: city("IN", "bengaluru"),
   },
   {
     slug: "mumbai",
     kind: "city",
     name: "Mumbai",
-    matches: city("IN", "mumbai", "navi mumbai", "bombay"),
+    matches: city("IN", "mumbai"),
   },
   {
     slug: "delhi-ncr",
     kind: "city",
     name: "Delhi NCR",
-    matches: city(
-      "IN",
-      "delhi",
-      "new delhi",
-      "delhi ncr",
-      "gurugram",
-      "gurgaon",
-      "noida",
-      "greater noida",
-      "faridabad",
-      "ghaziabad",
-    ),
+    matches: city("IN", "delhi"),
   },
   {
     slug: "hyderabad",
@@ -181,32 +174,19 @@ export const SEO_PLACES: SeoPlace[] = [
     slug: "london",
     kind: "city",
     name: "London",
-    matches: city("GB", "london", "city of london", "greater london"),
+    matches: city("GB", "london"),
   },
   {
     slug: "new-york",
     kind: "city",
     name: "New York",
-    matches: city(
-      "US",
-      "new york",
-      "new york city",
-      "nyc",
-      "manhattan",
-      "brooklyn",
-    ),
+    matches: city("US", "new york"),
   },
   {
     slug: "san-francisco",
     kind: "city",
     name: "San Francisco",
-    matches: city(
-      "US",
-      "san francisco",
-      "san francisco bay area",
-      "sf bay area",
-      "south san francisco",
-    ),
+    matches: city("US", "san francisco"),
   },
   {
     slug: "berlin",
@@ -527,6 +507,7 @@ export function cataloguePlaceText(job: CatalogueJob): string {
 }
 
 async function loadSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
+  const listedSql = await customerListedSql(pool);
   const [jobs, roles] = await Promise.all([
     pool.query(`
       select
@@ -560,7 +541,7 @@ async function loadSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
       from public.jobs j
       join public.companies c on c.id = j.company_id
       join public.job_effective_values e on e.job_id = j.id
-      where ${CUSTOMER_ELIGIBLE_SQL}
+      where ${listedSql}
       order by j.first_seen_at desc, j.id desc
     `),
     pool.query(

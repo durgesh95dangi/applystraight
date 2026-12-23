@@ -163,13 +163,13 @@ function roleFaqs(page: RolePage): Faq[] {
   ];
 }
 
-/** The app's job list with this role (and remote) already picked. */
+/** The app's job list with this role (and remote) already picked, any date. */
 function exploreLink(page: RolePage) {
   // These two are found by title; the app has no such role to pick.
   if (["design-lead", "brand-designer"].includes(page.role.slug))
     return "/explore?pick=role";
   const remote = page.place?.kind === "remote" ? "&workplace=remote" : "";
-  return `/explore?role=${page.role.slug}${remote}`;
+  return `/explore?role=${page.role.slug}${remote}&discovered=any`;
 }
 
 function renderRolePage(
@@ -261,6 +261,7 @@ ${linkList(place ? `Other roles, ${place.name}` : `Other ${role.group.toLowerCas
         body,
         faqs: roleFaqs(page),
         index: isIndexed(page),
+        searchHeader: true,
       },
       origin,
     ),
@@ -294,6 +295,7 @@ function renderJobsHub(catalogue: SeoCatalogue, origin: string): Response {
           "Pick a role and see open jobs straight from company careers pages, newest first. Design, engineering and more.",
         crumbs: [{ name: "Jobs", path: "/jobs" }],
         h1: "All roles",
+        searchHeader: true,
         lead: `${plural(facts.jobs, "job")} from ${facts.companies.toLocaleString("en-US")} companies, read from their own careers pages. Pick a role and start with the newest.`,
         body: `${GROUP_ORDER.map((group) =>
           linkList(
