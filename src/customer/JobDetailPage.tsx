@@ -321,7 +321,7 @@ export function JobDetailContent({
           </Button>
         </div>
 
-        <Card>
+        <Card className="job-head">
           <CardContent className="space-y-5 p-6">
             <div className="flex flex-wrap items-center gap-3">
               <StatusIndicator tone="warning" label="No longer available" />
@@ -346,9 +346,7 @@ export function JobDetailContent({
             )}
 
             <div className="space-y-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                {closed.title}
-              </h1>
+              <h1 className="page-title">{closed.title}</h1>
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 {closed.locations.length > 0 && (
                   <span className="inline-flex items-center gap-1">
@@ -500,7 +498,7 @@ export function JobDetailContent({
       >
         <div className={cn("min-w-0 space-y-6", !embedded && "lg:col-span-8")}>
           {/* Job Header Card */}
-          <Card>
+          <Card className="job-head">
             <CardContent className="space-y-5 p-5 sm:p-6">
               {guest ? (
                 <div className="flex items-center gap-3">
@@ -516,7 +514,7 @@ export function JobDetailContent({
               ) : (
                 <Link
                   to={`/companies/${job.company_slug}`}
-                  className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  className="flex items-center gap-3 rounded-md border border-input p-3 transition-colors hover:border-line hover:bg-accent active:bg-press"
                 >
                   <Avatar
                     name={job.company_name}
@@ -595,10 +593,7 @@ export function JobDetailContent({
                 </div>
                 {detail.role_page && (
                   <p className="text-sm">
-                    <a
-                      href={detail.role_page.path}
-                      className="font-medium text-primary underline underline-offset-2"
-                    >
+                    <a href={detail.role_page.path} className="link">
                       {detail.role_page.label}: {detail.role_page.count} listed
                     </a>
                   </p>
@@ -608,9 +603,11 @@ export function JobDetailContent({
           </Card>
 
           {/* Complete Sanitized Job Description */}
-          <Card>
+          <Card className="job-section">
             <CardHeader divided>
-              <CardTitle className="text-lg">Job description</CardTitle>
+              <CardTitle className="text-lg">
+                <h2>Job description</h2>
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6 p-5 sm:p-6">
               {job.description_html ? (
@@ -648,7 +645,7 @@ export function JobDetailContent({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="h-11 min-h-11 gap-2 px-2 text-muted-foreground hover:text-foreground"
+                  className="h-auto max-w-full gap-2 px-2 whitespace-normal"
                   onClick={() => {
                     setReportError(null);
                     setReportOpen(true);
@@ -669,7 +666,7 @@ export function JobDetailContent({
             !embedded && "lg:sticky lg:top-24 lg:col-span-4",
           )}
         >
-          <Card className={cn("hidden", !embedded && "lg:block")}>
+          <Card className={cn("job-section hidden", !embedded && "lg:block")}>
             <CardContent className="space-y-4 p-5">
               {applyLocked ? (
                 <div className="space-y-4">
@@ -717,9 +714,11 @@ export function JobDetailContent({
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="job-section">
             <CardHeader divided className="pb-3">
-              <CardTitle className="text-base">Role details</CardTitle>
+              <CardTitle className="text-base">
+                <h2>Role details</h2>
+              </CardTitle>
             </CardHeader>
             <CardContent className="pt-4">
               <dl className="space-y-3 text-sm">
@@ -790,14 +789,14 @@ export function JobDetailContent({
           </Card>
 
           {
-            <Card>
+            <Card className="job-section">
               <CardHeader divided className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Building2
                     className="size-4 text-muted-foreground"
                     aria-hidden="true"
                   />
-                  About {job.company_name}
+                  <h2>About {job.company_name}</h2>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 pt-4 text-sm">
@@ -853,7 +852,7 @@ export function JobDetailContent({
                         href={companyWebsite}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                        className="inline-flex items-center gap-1 link"
                       >
                         <Globe className="size-3.5" aria-hidden="true" />
                         Company website
@@ -865,7 +864,7 @@ export function JobDetailContent({
                         href={companyCareers}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                        className="inline-flex items-center gap-1 link"
                       >
                         Official career page
                         <ExternalLink className="size-3" aria-hidden="true" />
@@ -890,12 +889,7 @@ export function JobDetailContent({
             description="Also on its careers page right now."
             action={
               guest ? undefined : (
-                <Button
-                  asChild
-                  variant="outline"
-                  size="sm"
-                  className="min-h-10"
-                >
+                <Button asChild variant="outline" size="sm">
                   <Link to={`/companies/${job.company_slug}`}>
                     View all company jobs
                   </Link>
@@ -936,7 +930,7 @@ export function JobDetailContent({
       {/* Sticky Mobile Apply Action Bar: Apply + Share (locked: no apply link is sent) */}
       <div
         className={cn(
-          "bottom-0 border-t border-border bg-card px-4 py-3",
+          "bottom-0 border-t border-line bg-popover px-4 py-3",
           embedded ? "sticky" : "fixed inset-x-0 z-dropdown lg:hidden",
         )}
         role="region"
@@ -948,7 +942,7 @@ export function JobDetailContent({
             {shareButton}
             <div className="min-w-0">
               <UnlockApplyButton
-                className="rounded-xl px-3 text-sm"
+                className="px-3"
                 signupHref={unlockHref}
                 foundAt={job.discovered_at}
               />
@@ -960,11 +954,7 @@ export function JobDetailContent({
           <div className="flex items-start justify-between gap-4">
             {shareButton}
             <div className="flex min-w-0 flex-col items-center gap-1">
-              <Button
-                asChild
-                size="lg"
-                className="h-12 min-h-12 gap-2 rounded-xl px-6 text-base"
-              >
+              <Button asChild size="lg" className="h-12 px-6 text-base">
                 <a
                   href={applyHref ?? undefined}
                   target="_blank"

@@ -279,7 +279,9 @@ export function ProfilePage() {
       .then((roles) => {
         if (active) setAllRoles(roles);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setAllRoles([]);
+      });
     return () => {
       active = false;
     };
@@ -420,6 +422,8 @@ export function ProfilePage() {
   function closePanel() {
     discardPrefs();
     setError("");
+    setRoleQuery("");
+    setLocationQuery("");
     setPanel(null);
   }
 
@@ -562,7 +566,7 @@ export function ProfilePage() {
   }
 
   const iconBox =
-    "flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground";
+    "flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-foreground";
 
   return (
     <CustomerPageContainer className="max-w-3xl space-y-6">
@@ -571,7 +575,7 @@ export function ProfilePage() {
           asChild
           variant="outline"
           size="icon"
-          className="size-11 shrink-0 rounded-full"
+          className="size-11 shrink-0 rounded-md"
         >
           <Link to="/explore" aria-label="Back to jobs">
             <ArrowLeft className="size-4" aria-hidden="true" />
@@ -773,7 +777,14 @@ export function ProfilePage() {
           if (!open) closePanel();
         }}
       >
-        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
+        <SheetContent
+          side="right"
+          className="w-full gap-0 p-0 sm:max-w-md"
+          // A stray click outside must not throw away unsaved picks.
+          onInteractOutside={(event) => {
+            if (prefsDirty) event.preventDefault();
+          }}
+        >
           <SheetHeader className="border-b border-border px-5 py-4">
             <SheetTitle>{panel ? PANEL_TEXT[panel].title : ""}</SheetTitle>
             <SheetDescription>
@@ -812,6 +823,7 @@ export function ProfilePage() {
                   }))}
                   selectedKeys={new Set(roles.map((r) => r.key))}
                   onSelect={toggleRole}
+                  loading={allRoles === null}
                   allowCustomLabel="Add custom role"
                   onAddCustom={addCustomRole}
                   aside={
@@ -1030,7 +1042,7 @@ export function ProfilePage() {
             type="button"
             variant="outline"
             onClick={() => setConfirmDelete(true)}
-            className="min-h-11 gap-2 text-destructive hover:text-destructive"
+            className="gap-2 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
           >
             <Trash2 className="size-4" aria-hidden="true" />
             Delete account

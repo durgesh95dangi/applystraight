@@ -256,7 +256,7 @@ export function MultiSelectField({
           <div className="max-h-64 space-y-0.5 overflow-x-hidden overflow-y-auto">
             {onClear && (
               <>
-                <Label className="flex min-h-9 cursor-pointer flex-row items-center gap-2 rounded-md px-2 py-1.5 text-sm font-normal text-popover-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
+                <Label className="flex min-h-9 cursor-pointer flex-row items-center gap-2 rounded-md px-2 py-1.5 text-sm font-normal text-popover-foreground transition-colors hover:bg-accent hover:text-accent-foreground active:bg-press pointer-coarse:min-h-11">
                   <Checkbox
                     checked={selected.length === 0}
                     onCheckedChange={() => {
@@ -274,7 +274,7 @@ export function MultiSelectField({
               return (
                 <Label
                   key={opt.value}
-                  className="flex min-h-9 cursor-pointer flex-row items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm font-normal text-popover-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                  className="flex min-h-9 cursor-pointer flex-row items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm font-normal text-popover-foreground transition-colors hover:bg-accent hover:text-accent-foreground active:bg-press pointer-coarse:min-h-11"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <Checkbox

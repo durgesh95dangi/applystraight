@@ -17,6 +17,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { FilterChip } from "@/components/customer/Controls";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import {
   EmptyState,
   ErrorState,
@@ -112,11 +113,6 @@ function toUrlParams(filters: CustomerSearchFilters): URLSearchParams {
   return new URLSearchParams(buildSearchQueryString(clean));
 }
 
-// Shared box for the two controls beside the title (Remote only, Filters),
-// so the toggle and the button look the same.
-const controlBox =
-  "h-9 shrink-0 rounded-md border border-border bg-card px-3 text-sm font-medium shadow-none";
-
 /** "Remote only" switch in a box; sits on the right of the page title. */
 function RemoteOnlySwitch({
   filters,
@@ -128,12 +124,7 @@ function RemoteOnlySwitch({
   const remoteOnly =
     filters.workplaces.length === 1 && filters.workplaces[0] === "remote";
   return (
-    <Label
-      className={cn(
-        controlBox,
-        "flex cursor-pointer items-center gap-2 transition-colors hover:bg-accent",
-      )}
-    >
+    <Label className="flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-line bg-popover px-3 text-sm font-semibold transition-colors hover:bg-accent active:bg-press">
       <Switch
         checked={remoteOnly}
         onCheckedChange={(on) =>
@@ -182,7 +173,7 @@ function FilterSection({
 
 /**
  * A tappable chip. Several sit on one row when there is room. Chosen chips
- * get a check mark and the primary outline.
+ * get a check mark and turn light green.
  */
 function OptionChip({
   label,
@@ -200,26 +191,16 @@ function OptionChip({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="choice"
       role={kind}
       aria-checked={checked}
       onClick={onClick}
-      className={cn(
-        "h-10 min-h-10 max-w-full gap-1.5 rounded-full px-4 font-normal shadow-none",
-        checked
-          ? "border-primary bg-accent font-medium text-primary hover:bg-accent hover:text-primary"
-          : "border-border bg-card text-foreground hover:bg-accent",
-      )}
+      className="max-w-full gap-1.5"
     >
       {checked && <Check className="size-4 shrink-0" aria-hidden="true" />}
       <span className="truncate">{label}</span>
       {count !== undefined && (
-        <span
-          className={cn(
-            "shrink-0 text-xs tabular-nums",
-            checked ? "text-primary" : "text-muted-foreground",
-          )}
-        >
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           ({count.toLocaleString()})
         </span>
       )}
@@ -278,20 +259,22 @@ function ChipOptions({
       }
     >
       {leading}
-      {options.length ? (
-        visible.map((opt) => (
-          <OptionChip
-            key={opt.value}
-            kind="checkbox"
-            label={opt.label}
-            count={opt.count}
-            checked={selected.includes(opt.value)}
-            onClick={() => onToggle(opt.value)}
-          />
-        ))
-      ) : (
-        <p className="text-sm text-muted-foreground">Nothing to pick yet.</p>
-      )}
+      {options.length
+        ? visible.map((opt) => (
+            <OptionChip
+              key={opt.value}
+              kind="checkbox"
+              label={opt.label}
+              count={opt.count}
+              checked={selected.includes(opt.value)}
+              onClick={() => onToggle(opt.value)}
+            />
+          ))
+        : !leading && (
+            <p className="text-sm text-muted-foreground">
+              Nothing to pick yet.
+            </p>
+          )}
     </FilterSection>
   );
 }
@@ -419,139 +402,82 @@ function ExploreFiltersButton({
   const set = (patch: Partial<CustomerSearchFilters>) =>
     setDraft((current) => ({ ...current, ...patch, cursor: null }));
   const applied = countPanelFilters(filters);
-  const isMobile = useIsMobile();
   const counts = useDraftCounts(draft, open);
   const remoteOnly = isRemoteOnly(draft);
   const draftHasChoices = countPanelFilters(draft) > 0;
 
   return (
-    <Sheet
+    <FilterPanel
+      count={applied}
       open={open}
       onOpenChange={(next) => {
         if (next) setDraft(filters);
         setOpen(next);
       }}
+      clearLabel="Clear"
+      clearDisabled={!draftHasChoices}
+      onClear={() =>
+        set({
+          countries: [],
+          employments: [],
+          discovered: DEFAULT_WINDOW,
+          workplaces: [],
+        })
+      }
+      applyLabel="Apply"
+      onApply={() => onChange({ ...draft, cursor: null })}
     >
-      <SheetTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          aria-label={applied ? `Filters, ${applied} applied` : "Filters"}
-          className={cn(controlBox, "gap-2 has-[>svg]:px-3")}
-        >
-          <SlidersHorizontal aria-hidden="true" />
-          Filters
-          {applied > 0 && (
-            <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
-              {applied}
-            </span>
-          )}
-        </Button>
-      </SheetTrigger>
-      <SheetContent
-        side={isMobile ? "bottom" : "right"}
-        // No description line under the title (tells Radix there isn't one).
-        aria-describedby={undefined}
-        className={cn(
-          "gap-0",
-          isMobile
-            ? "max-h-[85dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]"
-            : "w-full sm:max-w-sm",
+      <FilterSection title="Posted" role="radiogroup">
+        {DISCOVERED_WINDOW_LABELS.map((opt) => (
+          <OptionChip
+            key={opt.value}
+            kind="radio"
+            label={opt.label}
+            count={counts?.posted.get(opt.value)}
+            checked={draft.discovered === opt.value}
+            onClick={() => set({ discovered: opt.value })}
+          />
+        ))}
+      </FilterSection>
+      <ChipOptions
+        title="Job type"
+        options={counts?.employments ?? withoutCounts(facets?.employments)}
+        selected={draft.employments}
+        onToggle={(value) =>
+          set({
+            employments: toggleStringValue(draft.employments, value),
+          })
+        }
+      />
+      <ChipOptions
+        title="Location"
+        options={orderCountries<CountedOption>(
+          counts?.countries ?? withoutCounts(facets?.countries),
         )}
-      >
-        {isMobile && (
-          <div
-            aria-hidden="true"
-            className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-border"
-          />
-        )}
-        <SheetHeader className="border-b border-border px-5 py-4">
-          <SheetTitle className="text-lg">Filters</SheetTitle>
-        </SheetHeader>
-        <div className="flex flex-1 flex-col gap-7 overflow-y-auto px-5 py-6">
-          <FilterSection title="Posted" role="radiogroup">
-            {DISCOVERED_WINDOW_LABELS.map((opt) => (
-              <OptionChip
-                key={opt.value}
-                kind="radio"
-                label={opt.label}
-                count={counts?.posted.get(opt.value)}
-                checked={draft.discovered === opt.value}
-                onClick={() => set({ discovered: opt.value })}
-              />
-            ))}
-          </FilterSection>
-          <ChipOptions
-            title="Job type"
-            options={counts?.employments ?? withoutCounts(facets?.employments)}
-            selected={draft.employments}
-            onToggle={(value) =>
-              set({
-                employments: toggleStringValue(draft.employments, value),
-              })
-            }
-          />
-          <ChipOptions
-            title="Location"
-            options={orderCountries<CountedOption>(
-              counts?.countries ?? withoutCounts(facets?.countries),
-            )}
-            selected={draft.countries}
-            initialVisible={7}
-            leading={
-              // Same filter as the "Remote only" switch (applied with Apply).
-              <OptionChip
-                kind="checkbox"
-                label="Remote"
-                count={counts?.remote}
-                checked={remoteOnly}
-                onClick={() =>
-                  set({
-                    workplaces: (remoteOnly
-                      ? []
-                      : ["remote"]) as DiscoveryWorkplaceFilter[],
-                  })
-                }
-              />
-            }
-            moreLabel={(total) => `Show all ${total} countries`}
-            onToggle={(value) =>
-              set({ countries: toggleStringValue(draft.countries, value) })
-            }
-          />
-        </div>
-        <SheetFooter className="flex-row gap-3 border-t border-border px-5 py-4">
-          <Button
-            type="button"
-            variant="outline"
-            className="flex-1"
-            disabled={!draftHasChoices}
+        selected={draft.countries}
+        initialVisible={7}
+        leading={
+          // Same filter as the "Remote only" switch (applied with Apply).
+          <OptionChip
+            kind="checkbox"
+            label="Remote"
+            count={counts?.remote}
+            checked={remoteOnly}
             onClick={() =>
               set({
-                countries: [],
-                employments: [],
-                discovered: DEFAULT_WINDOW,
-                workplaces: [],
+                workplaces: (remoteOnly
+                  ? []
+                  : ["remote"]) as DiscoveryWorkplaceFilter[],
               })
             }
-          >
-            Clear
-          </Button>
-          {/* Soft blue-grey, so Apply is clear but not loud. */}
-          <Button
-            type="button"
-            variant="secondary"
-            className="flex-1 bg-accent text-accent-foreground hover:bg-accent/70"
-            onClick={() => {
-              onChange({ ...draft, cursor: null });
-              setOpen(false);
-            }}
-          >
-            Apply
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+          />
+        }
+        moreLabel={(total) => `Show all ${total} countries`}
+        onToggle={(value) =>
+          set({ countries: toggleStringValue(draft.countries, value) })
+        }
+      />
+    </FilterPanel>
   );
 }
 export function ExplorePage() {
@@ -964,7 +890,7 @@ export function ExplorePage() {
       <RolePrompt />
       <section aria-label="Job filters" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
-          <h1 className="min-w-0 text-xl font-semibold tracking-tight sm:text-2xl">
+          <h1 className="page-title">
             {signedIn ? "Your jobs" : "Find a job"}
           </h1>
           <div className="flex shrink-0 items-center gap-2">
@@ -1037,26 +963,47 @@ export function ExplorePage() {
                 ? `No jobs match “${filters.q}”`
                 : activeFilterCount > 0
                   ? "No jobs match these filters"
-                  : "No jobs yet"
+                  : filters.discovered === "any"
+                    ? "No jobs yet"
+                    : "No new jobs this week"
             }
             description={
               activeFilterCount > 0
                 ? filters.discovered === "any"
                   ? "Try removing a filter, picking a wider location, or another job title."
                   : "Try a longer time under Filters, a wider location, or another job title."
-                : "New jobs show up here as soon as they are found on company career pages."
+                : filters.discovered === "any"
+                  ? "New jobs show up here as soon as they are found on company career pages."
+                  : "Older jobs may still be open. New ones show up here as soon as we find them."
             }
             action={
-              activeFilterCount > 0 ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={clearAllFilters}
-                >
-                  Clear filters
-                </Button>
-              ) : undefined
+              <div className="flex flex-wrap justify-center gap-3">
+                {filters.discovered !== "any" && (
+                  <Button
+                    type="button"
+                    className="min-h-11"
+                    onClick={() =>
+                      commitFilters({
+                        ...filters,
+                        discovered: "any",
+                        cursor: null,
+                      })
+                    }
+                  >
+                    Show older jobs
+                  </Button>
+                )}
+                {activeFilterCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={clearAllFilters}
+                  >
+                    Clear filters
+                  </Button>
+                )}
+              </div>
             }
           />
         ) : (

@@ -100,30 +100,17 @@ for (const file of ["src/theme.css", "src/styles.css"]) {
   for (const match of source.matchAll(
     /(?:font-family|--font-(?:sans|serif|mono))\s*:\s*([^;]+);/g,
   )) {
+    const family = match[1].trim().replaceAll(/["']/g, "");
+    const brand = ["Instrument Sans", "Familjen Grotesk", "Space Mono"];
     if (
-      ![
-        "Satoshi",
-        "var(--font-family-sans)",
-        "var(--font-sans)",
-        "var(--font-serif)",
-        "var(--font-mono)",
-        "ui-monospace, SFMono-Regular, Menlo, monospace",
-      ].includes(
-        match[1]
-          .trim()
-          .replaceAll('"', "")
-          .replaceAll("'", "")
-          .split(",")[0]
-          .startsWith("Satoshi")
-          ? "Satoshi"
-          : match[1].trim().replaceAll('"', "").replaceAll("'", ""),
-      )
+      !family.startsWith("var(--font-") &&
+      !brand.some((name) => family.startsWith(name))
     )
       violations.push({
         file,
         line: source.slice(0, match.index).split("\n").length,
         message:
-          "Satoshi (Fontshare CDN, via --font-family-sans) is the project's only font family.",
+          "Use the three brand fonts from src/theme.css: Instrument Sans, Familjen Grotesk (headings) and Space Mono (small labels).",
       });
   }
 }

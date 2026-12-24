@@ -285,7 +285,7 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
         mode === "sign-in"
           ? "Welcome back"
           : matched
-            ? `Sign up to see your ${matched.toLocaleString()} jobs`
+            ? `Sign up to see your ${matched.toLocaleString()} ${matched === 1 ? "job" : "jobs"}`
             : "Create your account"
       }
       subtitle={
@@ -331,7 +331,9 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
             disabled={busy !== null}
             onClick={() => void continueWithGoogle()}
             label={
-              mode === "sign-up" ? "Sign up with Google" : "Continue with Google"
+              mode === "sign-up"
+                ? "Sign up with Google"
+                : "Continue with Google"
             }
           />
           {mode === "sign-in" && (
@@ -354,90 +356,90 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
           variant="outline"
           disabled={busy !== null}
           onClick={() => setEmailOpen(true)}
-          className="mt-3 h-13 w-full gap-2.5 rounded-xl border-foreground/20 bg-card text-base font-semibold text-foreground shadow-none hover:bg-muted hover:text-foreground"
+          className="mt-3 h-12 w-full gap-2.5 text-base"
         >
           <Mail className="size-5" aria-hidden="true" />
           Sign up with email
         </Button>
       )}
       {showEmailForm && (
-      <form
-        onSubmit={sendCode}
-        noValidate
-        className={
-          mode === "sign-up"
-            ? "animate-in duration-panel-close fade-in slide-in-from-top-2"
-            : undefined
-        }
-      >
-        <Label>
-          Email address
-          <Input
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoFocus
-            required
-            maxLength={254}
-            placeholder="you@example.com"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={Boolean(error) || undefined}
-          />
-        </Label>
-        {mode === "sign-in" && (
-          <>
-            <PasswordInput
-              label="Password"
-              name="password"
-              autoComplete="current-password"
+        <form
+          onSubmit={sendCode}
+          noValidate
+          className={
+            mode === "sign-up"
+              ? "animate-in duration-panel-close fade-in slide-in-from-top-2"
+              : undefined
+          }
+        >
+          <Label>
+            Email address
+            <Input
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoFocus
               required
-              maxLength={128}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              maxLength={254}
+              placeholder="you@example.com"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               aria-invalid={Boolean(error) || undefined}
             />
-            <Link
-              className="forgot-link"
-              to={
-                "/forgot-password" +
-                (next ? `?next=${encodeURIComponent(next)}` : "")
-              }
-            >
-              Forgot password?
-            </Link>
-          </>
-        )}
-        <Button type="submit" disabled={busy !== null}>
-          {mode === "sign-in"
-            ? busy === "email"
-              ? "Signing in…"
-              : "Sign in"
-            : busy === "email"
-              ? "Sending code…"
-              : "Send code"}
-          <ArrowRight size={17} />
-        </Button>
-      </form>
+          </Label>
+          {mode === "sign-in" && (
+            <>
+              <PasswordInput
+                label="Password"
+                name="password"
+                autoComplete="current-password"
+                required
+                maxLength={128}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                aria-invalid={Boolean(error) || undefined}
+              />
+              <Link
+                className="forgot-link"
+                to={
+                  "/forgot-password" +
+                  (next ? `?next=${encodeURIComponent(next)}` : "")
+                }
+              >
+                Forgot password?
+              </Link>
+            </>
+          )}
+          <Button type="submit" disabled={busy !== null}>
+            {mode === "sign-in"
+              ? busy === "email"
+                ? "Signing in…"
+                : "Sign in"
+              : busy === "email"
+                ? "Sending code…"
+                : "Send code"}
+            <ArrowRight size={17} />
+          </Button>
+        </form>
       )}
       {mode === "sign-up" && (
         // .field-hint pulls itself up (negative margin) to sit under a form
         // field; under the sign-up buttons it needs room, or it overlaps.
         <div className="pt-7">
-        <p className="field-hint">
-          {showEmailForm &&
-            "We’ll email you a 6-digit code to confirm your address. "}
-          By continuing, you agree to our{" "}
-          <Link className="text-link" to="/terms">
-            Terms
-          </Link>{" "}
-          and{" "}
-          <Link className="text-link" to="/privacy">
-            Privacy Policy
-          </Link>
-          .
-        </p>
+          <p className="field-hint">
+            {showEmailForm &&
+              "We’ll email you a 6-digit code to confirm your address. "}
+            By continuing, you agree to our{" "}
+            <Link className="text-link" to="/terms">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link className="text-link" to="/privacy">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </div>
       )}
     </AuthCard>

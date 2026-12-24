@@ -1,5 +1,6 @@
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
+import { FilterPanel } from "@/components/ui/filter-panel";
+import { SearchField } from "@/components/ui/search-field";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import {
   Table,
@@ -21,6 +22,14 @@ import type {
   NormalizedPreviewJob,
 } from "../../shared/normalization";
 
+const noFilters = {
+  category: "",
+  role: "",
+  country: "",
+  workplace: "",
+  status: "",
+};
+
 export default function NormalizedPreview({
   batch,
   reviewOnly = false,
@@ -29,13 +38,15 @@ export default function NormalizedPreview({
   reviewOnly?: boolean;
 }) {
   const [query, setQuery] = useState(""),
-    [category, setCategory] = useState(""),
-    [role, setRole] = useState(""),
-    [country, setCountry] = useState(""),
-    [workplace, setWorkplace] = useState(""),
-    [status, setStatus] = useState(reviewOnly ? "unclassified" : ""),
+    [filters, setFilters] = useState({
+      ...noFilters,
+      status: reviewOnly ? "unclassified" : "",
+    }),
+    [draft, setDraft] = useState(filters),
+    [filtersOpen, setFiltersOpen] = useState(false),
     [page, setPage] = useState(1),
     [detail, setDetail] = useState<NormalizedPreviewJob | null>(null);
+  const { category, role, country, workplace, status } = filters;
   const rows = batch.jobs.filter(
     (job) =>
       (!query ||
@@ -71,75 +82,89 @@ export default function NormalizedPreview({
           {batch.source_extracted} extracted postings.
         </p>
       )}
-      <div className="norm-filters">
-        <Label>
-          Search normalized titles
-          <Input
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
-          />
-        </Label>
-        {[
-          [
-            "Job category",
-            category,
-            setCategory,
-            options(batch.jobs.map((j) => j.job_category_id)),
-          ],
-          [
-            "Role",
-            role,
-            setRole,
-            options(batch.jobs.map((j) => j.normalized_role_id)),
-          ],
-          [
-            "Country",
-            country,
-            setCountry,
-            options(
-              batch.jobs.flatMap((j) => j.locations.map((l) => l.country_code)),
-            ),
-          ],
-          [
-            "Workplace",
-            workplace,
-            setWorkplace,
-            ["remote", "hybrid", "onsite", "unknown"],
-          ],
-          [
-            "Normalization status",
-            status,
-            setStatus,
-            ["normalized", "needs_review", "invalid", "unclassified"],
-          ],
-        ].map(([label, value, setter, values]) => (
-          <Label key={String(label)}>
-            <span>{String(label)}</span>
-            <SelectField
-              aria-label={String(label)}
-              value={value as string}
-              onValueChange={(value) => {
-                (setter as (value: string) => void)(value);
-                setPage(1);
-              }}
-            >
-              <SelectOption value="">All</SelectOption>
-              {(values as string[]).map((item) => (
-                <SelectOption key={item} value={item}>
-                  {item.replaceAll("_", " ")}
-                </SelectOption>
-              ))}
-            </SelectField>
-          </Label>
-        ))}
+      <div className="adm-list-toolbar">
+        <SearchField
+          label="Search normalized titles"
+          placeholder="Search normalized titles"
+          value={query}
+          onValueChange={(value) => {
+            setQuery(value);
+            setPage(1);
+          }}
+          className="min-w-0 flex-1"
+        />
+        <FilterPanel
+          className="adm-theme"
+          title="Filter normalized jobs"
+          count={Object.values(filters).filter(Boolean).length}
+          open={filtersOpen}
+          onOpenChange={(value) => {
+            if (value) setDraft(filters);
+            setFiltersOpen(value);
+          }}
+          onClear={() => setDraft(noFilters)}
+          onApply={() => {
+            setFilters(draft);
+            setPage(1);
+          }}
+        >
+          {(
+            [
+              [
+                "Job category",
+                "category",
+                options(batch.jobs.map((j) => j.job_category_id)),
+              ],
+              [
+                "Role",
+                "role",
+                options(batch.jobs.map((j) => j.normalized_role_id)),
+              ],
+              [
+                "Country",
+                "country",
+                options(
+                  batch.jobs.flatMap((j) =>
+                    j.locations.map((l) => l.country_code),
+                  ),
+                ),
+              ],
+              [
+                "Workplace",
+                "workplace",
+                ["remote", "hybrid", "onsite", "unknown"],
+              ],
+              [
+                "Normalization status",
+                "status",
+                ["normalized", "needs_review", "invalid", "unclassified"],
+              ],
+            ] as [string, keyof typeof noFilters, string[]][]
+          ).map(([label, field, values]) => (
+            <Label key={field}>
+              <span>{label}</span>
+              <SelectField
+                aria-label={label}
+                value={draft[field]}
+                onValueChange={(value) =>
+                  setDraft({ ...draft, [field]: value })
+                }
+              >
+                <SelectOption value="">All</SelectOption>
+                {values.map((item) => (
+                  <SelectOption key={item} value={item}>
+                    {item.replaceAll("_", " ")}
+                  </SelectOption>
+                ))}
+              </SelectField>
+            </Label>
+          ))}
+        </FilterPanel>
       </div>
       <Button
         variant="outline"
         onClick={() => {
-          setStatus("unclassified");
+          setFilters({ ...filters, status: "unclassified" });
           setPage(1);
         }}
       >

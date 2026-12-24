@@ -813,7 +813,11 @@ export function AdministrationSettings() {
               Export failed synchronizations
             </a>
           </Button>
-          <Button variant="outline" asChild>
+          <Button
+            variant="outline"
+            className="h-auto max-w-full whitespace-normal"
+            asChild
+          >
             <a href="/api/admin/exports/quality" download>
               Export jobs requiring quality review
             </a>
@@ -890,6 +894,18 @@ export function AdministrationSettings() {
     </>
   );
 }
+const monitoringFilterLabels: Record<string, string> = {
+  from: "From (UTC)",
+  to: "Through (UTC)",
+  task_type: "Task type",
+  company_id: "Company ID",
+  board_id: "ATS board ID",
+  source_provider: "Provider",
+  job_category_id: "Category ID",
+  normalization_status: "Normalization status",
+  severity: "Severity",
+  status: "Alert status",
+};
 export function MonitoringPage() {
   const [params, setParams] = useSearchParams(),
     tab = params.get("tab") ?? "Overview",
@@ -941,6 +957,10 @@ export function MonitoringPage() {
     }
   }
   const data = resource.data;
+  const monitoringFilters = Object.entries(monitoringFilterLabels).flatMap(
+    ([key, label]) =>
+      params.get(key) ? [{ key, label, value: params.get(key)! }] : [],
+  );
   let content: ReactNode = null;
   if (data) {
     if (tab === "Overview")
@@ -1248,119 +1268,168 @@ export function MonitoringPage() {
           onRetry={resource.reload}
         />
       )}
-      <form
-        className="cmp-filters adm-table-filters"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const next = new URLSearchParams({ tab });
-          for (const [key, value] of new FormData(event.currentTarget))
-            if (String(value)) next.set(key, String(value));
+      <div className="adm-list-toolbar">
+        <FilterDrawer
+          key={tab}
+          title={"Filter " + tab.toLowerCase()}
+          params={params}
+          count={monitoringFilters.length}
+          onApply={(form) => {
+            const next = new URLSearchParams({ tab });
+            for (const [key, value] of form)
+              if (String(value)) next.set(key, String(value));
+            setParams(next);
+          }}
+        >
+          {(values) => (
+            <>
+              <Label>
+                From (UTC)
+                <Input
+                  type="date"
+                  name="from"
+                  defaultValue={values.get("from") ?? ""}
+                />
+              </Label>
+              <Label>
+                Through (UTC)
+                <Input
+                  type="date"
+                  name="to"
+                  defaultValue={values.get("to") ?? ""}
+                />
+              </Label>
+              {tab === "Queue" && (
+                <Label>
+                  Task type
+                  <SelectField
+                    name="task_type"
+                    defaultValue={values.get("task_type") ?? ""}
+                  >
+                    <SelectOption value="">All task types</SelectOption>
+                    {[
+                      "company_validate",
+                      "company_import",
+                      "connection_verify",
+                      "initial_sync",
+                      "scheduled",
+                      "manual_sync",
+                      "classification",
+                    ].map((kind) => (
+                      <SelectOption key={kind}>{kind}</SelectOption>
+                    ))}
+                  </SelectField>
+                </Label>
+              )}
+              {tab === "Quality" && (
+                <>
+                  <Label>
+                    Company ID
+                    <Input
+                      name="company_id"
+                      defaultValue={values.get("company_id") ?? ""}
+                    />
+                  </Label>
+                  <Label>
+                    ATS board ID
+                    <Input
+                      name="board_id"
+                      defaultValue={values.get("board_id") ?? ""}
+                    />
+                  </Label>
+                  <Label>
+                    Provider
+                    <SelectField
+                      name="source_provider"
+                      defaultValue={values.get("source_provider") ?? ""}
+                    >
+                      <SelectOption value="">All providers</SelectOption>
+                      {[...atsProviderIds, "manual"].map((p) => (
+                        <SelectOption key={p}>{p}</SelectOption>
+                      ))}
+                    </SelectField>
+                  </Label>
+                  <Label>
+                    Category ID
+                    <Input
+                      name="job_category_id"
+                      defaultValue={values.get("job_category_id") ?? ""}
+                    />
+                  </Label>
+                  <Label>
+                    Normalization status
+                    <SelectField
+                      name="normalization_status"
+                      defaultValue={values.get("normalization_status") ?? ""}
+                    >
+                      <SelectOption value="">All statuses</SelectOption>
+                      {["normalized", "needs_review", "invalid"].map((p) => (
+                        <SelectOption key={p}>{p}</SelectOption>
+                      ))}
+                    </SelectField>
+                  </Label>
+                  <Label>
+                    Breakdown
+                    <SelectField
+                      name="breakdown"
+                      defaultValue={
+                        values.get("breakdown") ?? "source_provider"
+                      }
+                    >
+                      {[
+                        "source_provider",
+                        "company_id",
+                        "board_id",
+                        "job_category_id",
+                        "normalization_status",
+                      ].map((p) => (
+                        <SelectOption key={p}>{p}</SelectOption>
+                      ))}
+                    </SelectField>
+                  </Label>
+                </>
+              )}
+              {tab === "Alerts" && (
+                <>
+                  <Label>
+                    Severity
+                    <SelectField
+                      name="severity"
+                      defaultValue={values.get("severity") ?? ""}
+                    >
+                      <SelectOption value="">All severities</SelectOption>
+                      {["information", "warning", "critical"].map((p) => (
+                        <SelectOption key={p}>{p}</SelectOption>
+                      ))}
+                    </SelectField>
+                  </Label>
+                  <Label>
+                    Alert status
+                    <SelectField
+                      name="status"
+                      defaultValue={values.get("status") ?? ""}
+                    >
+                      <SelectOption value="">All statuses</SelectOption>
+                      {["open", "acknowledged", "resolved"].map((p) => (
+                        <SelectOption key={p}>{p}</SelectOption>
+                      ))}
+                    </SelectField>
+                  </Label>
+                </>
+              )}
+            </>
+          )}
+        </FilterDrawer>
+      </div>
+      <ActiveFilters
+        items={monitoringFilters}
+        onRemove={(key) => {
+          const next = new URLSearchParams(params);
+          next.delete(key);
           setParams(next);
         }}
-      >
-        <Label>
-          From (UTC)
-          <Input
-            type="date"
-            name="from"
-            defaultValue={params.get("from") ?? ""}
-          />
-        </Label>
-        <Label>
-          Through (UTC)
-          <Input type="date" name="to" defaultValue={params.get("to") ?? ""} />
-        </Label>
-        {tab === "Queue" && (
-          <Label>
-            Task type
-            <SelectField name="task_type">
-              <SelectOption value="">All task types</SelectOption>
-              {[
-                "company_validate",
-                "company_import",
-                "connection_verify",
-                "initial_sync",
-                "scheduled",
-                "manual_sync",
-                "classification",
-              ].map((kind) => (
-                <SelectOption key={kind}>{kind}</SelectOption>
-              ))}
-            </SelectField>
-          </Label>
-        )}
-        {tab === "Quality" && (
-          <>
-            <Label>
-              Company ID
-              <Input name="company_id" />
-            </Label>
-            <Label>
-              ATS board ID
-              <Input name="board_id" />
-            </Label>
-            <Label>
-              Provider
-              <SelectField name="source_provider">
-                <SelectOption value="">All providers</SelectOption>
-                {[...atsProviderIds, "manual"].map((p) => (
-                  <SelectOption key={p}>{p}</SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-            <Label>
-              Category ID
-              <Input name="job_category_id" />
-            </Label>
-            <Label>
-              Normalization status
-              <SelectField name="normalization_status">
-                <SelectOption value="">All statuses</SelectOption>
-                {["normalized", "needs_review", "invalid"].map((p) => (
-                  <SelectOption key={p}>{p}</SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-            <Label>
-              Breakdown
-              <SelectField name="breakdown">
-                {[
-                  "source_provider",
-                  "company_id",
-                  "board_id",
-                  "job_category_id",
-                  "normalization_status",
-                ].map((p) => (
-                  <SelectOption key={p}>{p}</SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-          </>
-        )}
-        {tab === "Alerts" && (
-          <>
-            <Label>
-              Severity
-              <SelectField name="severity">
-                <SelectOption value="">All severities</SelectOption>
-                {["information", "warning", "critical"].map((p) => (
-                  <SelectOption key={p}>{p}</SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-            <Label>
-              Alert status
-              <SelectField name="status">
-                <SelectOption value="">All statuses</SelectOption>
-                {["open", "acknowledged", "resolved"].map((p) => (
-                  <SelectOption key={p}>{p}</SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-          </>
-        )}
-        <Button>Apply monitoring filters</Button>
-      </form>
+        onClear={() => setParams(new URLSearchParams({ tab }))}
+      />
       {!data && !resource.error && <p>Loading monitoring information…</p>}
       {!selected && content}
       {selected && (

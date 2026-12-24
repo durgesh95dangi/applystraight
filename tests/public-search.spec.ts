@@ -229,7 +229,10 @@ test("tab titles of the account screens", async ({ page }) => {
   // From the job list to another screen and back.
   await page.goto("/explore?discovered=any");
   await expect(page).toHaveTitle("Explore jobs | ApplyStraight");
-  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: "Sign in", exact: true })
+    .click();
   await expect(page).toHaveTitle("Sign in | ApplyStraight");
   await page.goBack();
   await expect(page).toHaveTitle("Explore jobs | ApplyStraight");

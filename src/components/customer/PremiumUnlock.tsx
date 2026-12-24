@@ -28,7 +28,7 @@ export function PremiumUnlockBar({
     <div
       role="region"
       aria-label="Get Premium"
-      className="fixed inset-x-0 bottom-0 z-dropdown border-t border-border bg-card px-4 py-3 shadow-lg"
+      className="fixed inset-x-0 bottom-0 z-dropdown border-t border-line bg-popover px-4 py-3"
     >
       <div className="mx-auto flex max-w-feed flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-center gap-2 text-sm text-foreground">

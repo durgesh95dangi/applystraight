@@ -276,12 +276,7 @@ export function CustomerHomePage() {
                 title="For you"
                 description="Ranked deterministically from your saved roles, locations, and workplace preferences."
                 action={
-                  <Button
-                    asChild
-                    variant="ghost"
-                    size="sm"
-                    className="min-h-10"
-                  >
+                  <Button asChild variant="ghost" size="sm">
                     <Link to="/profile/preferences">Edit preferences</Link>
                   </Button>
                 }
@@ -472,7 +467,7 @@ export function CustomerHomePage() {
                           <Link
                             key={r.id}
                             to={shortcutHref}
-                            className="inline-flex min-h-8 items-center rounded-md border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                            className="inline-flex min-h-8 items-center rounded-md border border-input bg-popover px-2.5 py-1 text-sm font-medium transition-colors hover:border-line hover:bg-accent active:bg-press pointer-coarse:min-h-11"
                           >
                             {r.role_name ?? r.custom_role_text}
                           </Link>
@@ -548,7 +543,7 @@ export function CustomerHomePage() {
                     <Link
                       key={cat.value}
                       to={`/explore?category=${encodeURIComponent(cat.value)}`}
-                      className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-border px-3 py-2 transition-colors hover:bg-accent hover:text-accent-foreground"
+                      className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-input px-3 py-2 transition-colors hover:border-line hover:bg-accent active:bg-press"
                     >
                       <span className="truncate font-medium">{cat.label}</span>
                       <Badge

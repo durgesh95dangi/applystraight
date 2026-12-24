@@ -16,6 +16,8 @@
 }
 .ins-switch {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: var(--space-1);
   padding: var(--space-1);
   border: var(--dimension-3) solid var(--adm-border);

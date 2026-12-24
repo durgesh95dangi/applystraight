@@ -25,7 +25,7 @@ export function GoogleButton({
       type="button"
       variant="outline"
       className={cn(
-        "h-13 w-full gap-2.5 rounded-xl border-foreground/20 bg-card text-base font-semibold text-foreground shadow-none hover:bg-muted hover:text-foreground",
+        "h-12 w-full gap-2.5 text-base hover:bg-accent hover:text-foreground active:border-line active:bg-press active:text-foreground",
         className,
       )}
       loading={loading}

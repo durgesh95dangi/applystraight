@@ -300,7 +300,7 @@ test("Job Intelligence follows shared table, token, disclosure and settings rule
   );
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await expect(coverage).not.toHaveCSS("color", light);
-  await expect(coverage).toHaveCSS("font-family", /^Satoshi,/);
+  await expect(coverage).toHaveCSS("font-family", /^"?Instrument Sans/);
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement)
       document.activeElement.blur();

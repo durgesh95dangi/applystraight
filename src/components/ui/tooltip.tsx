@@ -45,7 +45,7 @@ function TooltipContent({
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            "z-popover w-fit origin-(--transform-origin) rounded-md bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-sm transition data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
+            "z-popover w-fit origin-(--transform-origin) rounded-md bg-info-tooltip-background px-3 py-1.5 text-xs text-info-tooltip-foreground transition data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
             className,
           )}
           {...props}
@@ -53,7 +53,7 @@ function TooltipContent({
           {children}
           <TooltipPrimitive.Arrow
             data-slot="tooltip-arrow"
-            className="z-popover size-2.5 rotate-45 rounded-xs bg-foreground fill-popover data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5"
+            className="z-popover size-2.5 rotate-45 rounded-xs bg-info-tooltip-background fill-info-tooltip-background data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5"
           />
         </TooltipPrimitive.Popup>
       </TooltipPrimitive.Positioner>

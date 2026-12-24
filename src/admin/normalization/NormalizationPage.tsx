@@ -6,6 +6,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { SearchField } from "@/components/ui/search-field";
+import { FilterDrawer } from "../components/FilterDrawer";
 import { RecordDetails } from "../components/RecordDetails";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -203,27 +205,36 @@ function RuleEditor({
                 : null;
   return (
     <SectionCard title="Normalization rules">
-      <div className="norm-filters">
-        <Label>
-          Search rules
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </Label>
-        <Label>
-          Filter rule category
-          <SelectField
-            aria-label="Filter rule category"
-            value={filter}
-            onValueChange={(value) => setFilter(value)}
-          >
-            <SelectOption value="">All categories</SelectOption>
-            {choices.map((c) => (
-              <SelectOption key={c}>{c}</SelectOption>
-            ))}
-          </SelectField>
-        </Label>
+      <div className="adm-list-toolbar">
+        <SearchField
+          label="Search rules"
+          placeholder="Search rules"
+          value={search}
+          onValueChange={setSearch}
+          className="min-w-0 flex-1"
+        />
+        <FilterDrawer
+          title="Filter rules"
+          params={new URLSearchParams(filter ? { category: filter } : {})}
+          count={filter ? 1 : 0}
+          onApply={(form) => setFilter(String(form.get("category") ?? ""))}
+        >
+          {(values) => (
+            <Label>
+              Filter rule category
+              <SelectField
+                aria-label="Filter rule category"
+                name="category"
+                defaultValue={values.get("category") ?? ""}
+              >
+                <SelectOption value="">All categories</SelectOption>
+                {choices.map((c) => (
+                  <SelectOption key={c}>{c}</SelectOption>
+                ))}
+              </SelectField>
+            </Label>
+          )}
+        </FilterDrawer>
       </div>
       <p>
         {rows.length} matching rules. Showing up to 100; refine search for

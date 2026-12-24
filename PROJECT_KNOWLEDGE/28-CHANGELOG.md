@@ -1,5 +1,50 @@
 # Evidence-based changelog
 
+## 24 December 2026 · One design system for the whole app
+
+Committed on `release/seo-gaps`, not live.
+
+- The look of the public pages is now the design system of the whole product: sign-in, quiz, job list, job details, profile, settings, payment and all admin pages. Colors, fonts and states are set once in `src/theme.css` and `src/components/ui`. Rules in the admin css that fought the shared components are gone. Wording and features stay the same, except what is listed here.
+- `/design-system` shows every control at rest, on hover, pressed, focused, chosen, off, loading and with an error (`src/DesignStates.tsx`), read from the app's own styles.
+- Filters work the same on every page (`filter-panel.tsx`). Changed: the Companies page had its filters in a side column, and Job reports, Company import, Monitoring and Normalization had their own rows of fields; all now use the Filters button and panel.
+- Filter buttons are white and search boxes very light grey (Durga).
+- Phones: table rows become blocks with the column name beside each value, so admin lists need no sideways scrolling. Admin number cards sit two in a row.
+- Footer (Durga): one design on every page, lined up on one left edge. All links stay. New: a one-line description, Find jobs, Sign in and Create account when signed out, and "All rights reserved".
+- Homepage hero (Durga: more promising, conversion ready, readable): the background lines stay at the sides, the headline is in normal case with room around the two highlights. New words: "We check company careers pages every day and show you the newest jobs for your role.", button "See jobs for my role", ticks "Only 3 quick questions", "Free to look", "No agency ads".
+- Every public page speaks as "we", the ApplyStraight team, and doesn't name Durga (Durga). The name stays on Terms, Privacy and Refund. About, the rules section, FAQ, How it works, guides and comparisons are reworded, and the hidden author of blog posts is ApplyStraight.
+- Checked: 21 automated tests still fail, and the same 21 fail on the last commit.
+- Share image, `logo.png`, `favicon.svg` and `favicon.ico` use the new look.
+- Fixed: Job reports in admin never went past page 1. The Location filter no longer says "Nothing to pick yet." when Remote can be picked. "Fetch Methods" stays marked in the admin menu on "How each method works".
+
+## 24 December 2026 · Less text, all-time role numbers, and fixes from using the site like a visitor
+
+Committed on `release/seo-gaps`, not live.
+
+- Homepage (Durga): the headline highlights "fresh jobs" and "Apply straight" in lime; intros, cards, steps and rules are one line on a computer. The Free plan card is gone from the homepage and pricing page, so Premium's list starts with "Every open job, your matches and all filters". What people can do without paying is unchanged. `/jobs`, role pages, blog, About, How it works, pricing's intro and the quiz are shorter too. Articles, FAQ answers and policies keep their text.
+- Quiz role step (Durga): the number on a role is every published job found so far, open and closed (`role_totals` in `/api/jobs/filters`, `server/customer/search.ts`), without drafts and repeats. The popular roles are still the ones with the most open jobs.
+- Quiz: a refresh or Back keeps picked roles and the work type; Back from experience goes one question back; picked roles stay in sight while searching.
+- Job panel over a list (`JobDetailsOverlay.tsx`): the browser's Back closes it and stays on the list (it left the list before); a refresh keeps it open.
+- Header search: after Escape, a click in the box shows the suggestions again.
+- Profile panels: the role and place lists stay open; a click outside no longer drops unsaved picks.
+- Explore: when only this week is empty it says "No new jobs this week" with "Show older jobs" (it said "No jobs yet").
+
+## 23 December 2026 · New design for the pages before sign-in
+
+Committed on `release/seo-gaps`, not live.
+
+- Homepage, `/jobs` and role pages, job pages, About, How it works, blog, guides, comparisons, pricing, policies and the 404 page share one look, measured from the reference Durga picked (uxpilot.ai) and drawn in green: warm grey paper, dark green ink, a lime button, dashed frame lines, square white panels, uppercase Familjen Grotesk headings, Instrument Sans text and Space Mono labels (all open source, from Google Fonts). The words, jobs and mark are ApplyStraight's own. Spec: [DESIGN.md](../marketing-site/DESIGN.md) v13. An earlier version from the same day (v11) was never live.
+- Content stays Durga's: the homepage keeps its text, lists and sections in the new look. New on it: the 10 newest jobs beside "Browse jobs by role" (moved up under the search box), one intro line above the rules, and weekly and monthly shown side by side with the pricing page's words. `scripts/check-homepage-text.mjs` lists every text a change adds or removes.
+- The homepage headline is "Get fresh jobs. Apply straight to the company." (Durga; it was "Find fresh jobs"). The share image says the same.
+- One main button on the homepage (Durga): "Find jobs" opens the quiz at `/onboarding/role` (role, work type, experience, then matching jobs). The search box with role suggestions made earlier the same day is gone. Other pages still use `/explore?pick=role`.
+- "For your search" is off the homepage (Durga). In "Why direct" the ApplyStraight card stands out with a lime title bar and a green shadow.
+- Claims that don't fit the product are gone (Durga): every "no card needed" (there is no free trial), "Takes about a minute", and pricing's "location and job type", which the quiz doesn't ask. The check times (every 4 hours, once a day) were compared with the scan schedule and stay.
+- Pricing, policies and job pages change only while nobody is signed in (`.public-site`). The signed-in app, admin, sign-in and `/explore` are unchanged.
+- The quiz, its results, sign-up, the emailed code and the plan screen (`/onboarding/*`, `/signup`, `/verify`, `/welcome`) have the same look, signed in or not (`.public-flow`). The quiz header has one link, "Sign in"; each screen opens at its top.
+- Fixed: popular roles no longer disappear when you click or Tab outside the role card. The "Selected roles" view that replaced them is gone; picked roles stay marked in the list.
+- Wording in that flow that didn't fit the product: "We'll send them to you" (there are no job emails) is "You'll see them at the top of your list"; "posted this week" is "found this week" (that is what is counted); "Checking thousands of company careers pages" is "Looking through jobs from company careers pages"; "as soon as companies post them" is "as soon as we find them"; "No card needed" is off the plan screen; "1 jobs" is "1 job".
+- Pricing, policies and job pages keep their text.
+- Addresses, titles, descriptions, structured data and the sitemap are unchanged.
+
 ## 23 December 2026 · Fixes from the test of the live site
 
 Committed, not live.

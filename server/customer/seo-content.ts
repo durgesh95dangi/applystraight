@@ -7,7 +7,8 @@ import type { Faq } from "./seo-html.ts";
 /**
  * Words for the public About, How it works, Guides and Alternatives pages.
  *
- * Copy rules: plain and specific, written as Durga; no invented numbers (live
+ * Copy rules: plain and specific, written as the ApplyStraight team ("we", never
+ * one person's name; Durga, 24 Dec 2026); no invented numbers (live
  * counts are passed in); never say we apply for people, or that every listed
  * job is still open. What is said about another site is limited to what that
  * site says itself, linked under "Sources". Check those pages again, and
@@ -45,7 +46,7 @@ export const USP =
 export const FREE_VS_PREMIUM = `Every job and every company name is free to see. Once a job has been on ApplyStraight for 2 days, anyone can use the apply link. Premium gives you the apply link from the first minute. It’s ${PREMIUM_OFFER_TEXT}.`;
 
 export const SCAN_TEXT =
-  "Every company I follow is checked at least once a day. The ones that post most are checked every 4 hours.";
+  "Every company we follow is checked at least once a day. The ones that post most are checked every 4 hours.";
 
 const n = (value: number) => value.toLocaleString("en-US");
 
@@ -55,7 +56,7 @@ const priceFaq: Faq = {
 };
 const applyFaq: Faq = {
   q: "Does ApplyStraight apply for me?",
-  a: "No. You read the job, you decide, and you apply on the company’s own site. I never send an application for you.",
+  a: "No. You read the job, you decide, and you apply on the company’s own site. We never send an application for you.",
 };
 
 const LINKEDIN_SOURCES = [
@@ -104,26 +105,25 @@ export function siteArticles(facts: SiteFacts): Article[] {
       kind: "page",
       title: "About ApplyStraight",
       description:
-        "ApplyStraight is a job site built by a product designer. Every job comes from a company’s own careers page, newest first.",
+        "ApplyStraight is a job site for tech and design. Every job comes from a company’s own careers page, newest first.",
       crumb: "About",
       h1: "About ApplyStraight",
-      lead: "I’m Durga, a product designer. I built ApplyStraight so you can see a job soon after the company posts it, and apply on the company’s own site.",
+      lead: "We’re the ApplyStraight team. We built this so you can see new jobs early.",
       quote: USP,
       blocks: [
         {
-          h: "Why I built it",
+          h: "Why we built it",
           p: [
-            "Think of a shop with a hiring sign in the window. If you walk past on the first day, you go in and talk to the owner. If you hear about it a month later from a friend of a friend, the job is probably gone.",
-            "Many job sites work like the friend of a friend. The job is on the company’s own careers page the whole time, but nobody can check hundreds of careers pages every day. So I made something that does.",
+            "The job is on the company’s own careers page the whole time, but nobody can check hundreds of them every day. So we made something that does.",
           ],
         },
         {
           h: "What it does",
           list: [
             "Every job comes from the company’s own careers page.",
-            "The newest job is at the top. Each job shows how many days ago I found it, and no company can pay to move up.",
+            "The newest job is at the top, and no company can pay to move up.",
             "You apply on the company’s own site.",
-            "A job is marked remote only when the company says so, with the countries it accepts when the company gives them.",
+            "A job is marked remote only when the company says so.",
           ],
         },
         {
@@ -133,15 +133,15 @@ export function siteArticles(facts: SiteFacts): Article[] {
         {
           h: "What it doesn’t do",
           p: [
-            "It covers tech and design roles. If you want sales, finance or healthcare jobs, another site will serve you better.",
-            "It doesn’t follow every company in the world, and it never applies for you.",
+            "It covers tech and design roles, not sales, finance or healthcare.",
+            "It never applies for you.",
           ],
         },
       ],
       faqs: [
         {
           q: "Who runs ApplyStraight?",
-          a: "Durga, a product designer. You can write to hello@applystraight.com.",
+          a: "The ApplyStraight team. You can write to hello@applystraight.com.",
         },
         applyFaq,
         priceFaq,
@@ -156,35 +156,34 @@ export function siteArticles(facts: SiteFacts): Article[] {
       kind: "page",
       title: "How ApplyStraight finds jobs",
       description:
-        "I read careers pages on Greenhouse, Lever, Ashby, Workday and more, check them every day, and mark jobs closed when they’re gone.",
+        "We read careers pages on Greenhouse, Lever, Ashby, Workday and more, check them every day, and mark jobs closed when they’re gone.",
       crumb: "How it works",
       h1: "How ApplyStraight finds jobs",
-      lead: "ApplyStraight reads company careers pages, checks them again through the day, and puts the newest jobs at the top. When a job is gone from the company’s page in repeated checks, I mark it closed.",
+      lead: "We read company careers pages every day and put the newest jobs at the top.",
       blocks: [
         {
           h: "1. Read the careers page",
           p: [
-            "Most companies run their careers page on a hiring system such as Greenhouse, Lever, Ashby or Workday. I read the jobs from there: title, place, pay when it’s given, and the full description.",
+            "We read the jobs from hiring systems such as Greenhouse, Lever, Ashby and Workday.",
           ],
         },
         { h: "2. Check it again", p: [SCAN_TEXT] },
         {
-          h: "3. Show the day I found it",
+          h: "3. Show the day we found it",
           p: [
-            "Each job shows when I first found it. A company can move its own “posted” date, so I show the day the job first appeared to me.",
+            "A company can move its own “posted” date, so we show the day we first found the job.",
           ],
         },
         {
           h: "4. Take closed jobs down",
           p: [
-            "One missed check can be a slow website. So a job has to be missing from several full checks, over some hours, before I mark it closed. The page then says the job has closed and shows similar ones.",
-            "That also means a job can be filled a few hours before I notice. The company’s own page is always right.",
+            "We mark a job closed when it’s missing from several full checks, over some hours. It can be filled a little before we notice.",
           ],
         },
         {
           h: "5. Send you to the company",
           p: [
-            `The apply button opens the company’s own page. ${FREE_VS_PREMIUM}`,
+            "The apply button opens the company’s own page. It’s open to everyone once a job has been here for 2 days, and from the first minute with Premium.",
           ],
         },
       ],
@@ -286,7 +285,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
         {
           h: "Before you read on",
           p: [
-            "I make ApplyStraight, so I’m not neutral. I’ve written where the others are better.",
+            "We make ApplyStraight, so we’re not neutral. We’ve written where the others are better.",
           ],
         },
         {
@@ -334,7 +333,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
         {
           h: "And one more",
           p: [
-            "If you have five dream companies, save their careers pages and open them every Monday. It’s free, and it’s the same page I read.",
+            "If you have five dream companies, save their careers pages and open them every Monday. It’s free, and it’s the same page we read.",
           ],
         },
       ],
@@ -452,7 +451,11 @@ export function siteArticles(facts: SiteFacts): Article[] {
                 "It says it has over 5 million open jobs",
               ],
               ["Fields", "Tech and design", "Every field"],
-              ["Order", "Newest first", "Sorted by relevance when I opened it"],
+              [
+                "Order",
+                "Newest first",
+                "Sorted by relevance when we opened it",
+              ],
               [
                 "Remote jobs",
                 "Remote when the company says so, with its countries when given",

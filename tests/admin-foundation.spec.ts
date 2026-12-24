@@ -218,6 +218,8 @@ test("sidebar preference, tooltips, mobile drawer and account menu support keybo
     .getByRole("navigation", { name: "Admin navigation", exact: true })
     .getByRole("link", { name: "Dashboard", exact: true })
     .focus();
+  // Insights sits between Dashboard and Companies.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(companies).toBeFocused();
   await expect(
@@ -521,6 +523,10 @@ test("admin text contrast and named controls remain accessible in light and dark
     await page.evaluate(
       (enabled) => document.documentElement.classList.toggle("dark", enabled),
       dark,
+    );
+    // Linked cards fade to their new colour; measure once that is done.
+    await page.evaluate(() =>
+      Promise.all(document.getAnimations().map((a) => a.finished)),
     );
     const contrasts = await page.evaluate(() => {
       const luminance = (values: number[]) =>

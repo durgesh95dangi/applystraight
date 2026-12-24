@@ -77,10 +77,10 @@ export function PlanPicker({
               key={option}
               htmlFor={`${id}-${option}`}
               className={cn(
-                "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors",
+                "flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors active:bg-press",
                 plan === option
-                  ? "border-primary bg-accent"
-                  : "border-border bg-card hover:border-ring/50",
+                  ? "border-line bg-accent"
+                  : "border-input bg-popover hover:border-line hover:bg-muted",
               )}
             >
               <RadioGroupItem
@@ -94,7 +94,7 @@ export function PlanPicker({
                   {option === "monthly" && <Badge>Best value</Badge>}
                 </span>
                 <span className="block text-foreground">
-                  <span className="text-2xl font-semibold tracking-tight">
+                  <span className="font-display text-2xl font-bold tracking-tight">
                     {money(firstPayment(option, intro))}
                   </span>{" "}
                   <span className="text-sm text-muted-foreground">
@@ -138,7 +138,7 @@ export function CheckoutFootnote({
         Secure checkout by Dodo Payments
       </p>
       <details className="group text-left">
-        <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-1 font-medium text-foreground/80 hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-1 link [&::-webkit-details-marker]:hidden">
           Billing details
           <ChevronDown
             className="size-4 transition-transform group-open:rotate-180"

@@ -280,7 +280,7 @@ const popularLinks = () =>
   linkGroup("Guides", GUIDE_LINKS);
 
 const shell = (content: string) =>
-  `<main class="mx-auto max-w-6xl space-y-6 px-4 py-6">${content}${popularLinks()}</main>`;
+  `<div class="public-site min-h-screen bg-background text-foreground"><main class="mx-auto max-w-6xl space-y-6 px-4 py-6">${content}${popularLinks()}</main></div>`;
 
 /**
  * The job page as plain HTML inside the app's root element, for readers that

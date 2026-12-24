@@ -76,8 +76,9 @@ export const jobPath = (
   job: Pick<CatalogueJob, "id" | "title" | "company_name">,
 ) => `/jobs/${buildJobSlug(job.title, job.company_name, job.id)}`;
 
+/** One row of a job list: title, company and place, and when it was found. */
 const jobItem = (job: CatalogueJob) =>
-  `<article class="pg-job"><h3><a href="${esc(jobPath(job))}">${esc(cleanJobTitle(job.title))}</a></h3><time datetime="${job.first_seen_at.toISOString()}">Found ${daysAgo(job.first_seen_at)}</time><p>${esc(job.company_name)} · ${esc(cataloguePlaceText(job))}</p></article>`;
+  `<li><a href="${esc(jobPath(job))}"><strong>${esc(cleanJobTitle(job.title))}</strong><span>${esc(`${job.company_name} · ${cataloguePlaceText(job)}`)}</span><time datetime="${job.first_seen_at.toISOString()}">Found ${daysAgo(job.first_seen_at)}</time></a></li>`;
 
 function topCompanies(jobs: CatalogueJob[], limit = 5) {
   const counts = new Map<string, number>();
@@ -188,16 +189,13 @@ function renderRolePage(
   const companies = topCompanies(jobs);
 
   const lead = !jobs.length
-    ? `There are no ${rolePhrase(page)} jobs${placePhrase(page)} on the careers pages I read today. New ones show up here as soon as I find them.`
+    ? `There are no ${rolePhrase(page)} jobs${placePhrase(page)} on the careers pages we read today. New ones show up here as soon as we find them.`
     : [
-        `${count} ${phrase}, read from company careers pages.`,
+        `${count} ${phrase}.`,
         week
           ? `${week.toLocaleString("en-US")} were found in the last 7 days${threeDays ? `, ${threeDays.toLocaleString("en-US")} of them in the last 3` : ""}.`
           : `The newest was found ${daysAgo(jobs[0].first_seen_at)}.`,
-        !page.level && senior >= 50 ? "Most are senior roles." : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
+      ].join(" ");
 
   const facts: Array<[string, string]> = [
     ["Found this week", week.toLocaleString("en-US")],
@@ -229,10 +227,10 @@ function renderRolePage(
 
   const body = `${
     jobs.length
-      ? `<dl class="pg-facts">${facts.map(([term, value]) => `<div><dt>${esc(term)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>
-<section class="pg-sec"><h2>Newest ${esc(rolePhrase(page))} jobs${esc(placePhrase(page))}</h2>
-<div class="pg-jobs">${jobs.slice(0, PAGE_JOBS).map(jobItem).join("")}</div>
-${jobs.length > PAGE_JOBS ? `<p class="pg-more">Showing the newest ${PAGE_JOBS} of ${count}. <a href="${esc(exploreLink(page))}">See the rest and filter them</a>.</p>` : ""}</section>`
+      ? `<div class="pg-role"><section><h2>Newest ${esc(rolePhrase(page))} jobs${esc(placePhrase(page))}</h2>
+<ul class="led">${jobs.slice(0, PAGE_JOBS).map(jobItem).join("")}</ul>
+${jobs.length > PAGE_JOBS ? `<p class="pg-more">Showing the newest ${PAGE_JOBS} of ${count}. <a href="${esc(exploreLink(page))}">See the rest and filter them</a>.</p>` : ""}</section>
+<dl class="pg-facts">${facts.map(([term, value]) => `<div><dt>${esc(term)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></div>`
       : ""
   }
 ${linkList(`${capitalise(page.level ? `${page.level.slug} ${role.noun}` : role.noun)} jobs in other places`, sameRolePlaces.map(toLink))}
@@ -244,7 +242,7 @@ ${linkList(place ? `Other roles, ${place.name}` : `Other ${role.group.toLowerCas
     ? `${count} ${phrase} (${monthYear()})`
     : `${label} (${monthYear()})`;
   const description = !jobs.length
-    ? `No ${rolePhrase(page)} jobs${placePhrase(page)} today. New ones from company careers pages show up here as soon as I find them.`
+    ? `No ${rolePhrase(page)} jobs${placePhrase(page)} today. New ones from company careers pages show up here as soon as we find them.`
     : page.level
       ? `${count} ${page.level.slug} ${role.noun} jobs${place?.slug === "remote" ? " you can do remotely" : placePhrase(page)}, from company careers pages. Updated daily, newest first.`
       : `${count} ${phrase}, straight from company careers pages. Newest first, updated every day. You apply on the company’s site.`;
@@ -296,7 +294,7 @@ function renderJobsHub(catalogue: SeoCatalogue, origin: string): Response {
         crumbs: [{ name: "Jobs", path: "/jobs" }],
         h1: "All roles",
         searchHeader: true,
-        lead: `${plural(facts.jobs, "job")} from ${facts.companies.toLocaleString("en-US")} companies, read from their own careers pages. Pick a role and start with the newest.`,
+        lead: `${plural(facts.jobs, "job")} from ${facts.companies.toLocaleString("en-US")} companies. Pick a role and start with the newest.`,
         body: `${GROUP_ORDER.map((group) =>
           linkList(
             group,
@@ -319,7 +317,7 @@ function blockHtml(block: Article["blocks"][number]): string {
           `<tr><th scope="row">${esc(first)}</th>${rest.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`,
       )
       .join("")}</tbody></table></div></section>`;
-  return `<section class="pg-sec pg-text"><h2>${esc(block.h)}</h2>${(block.p ?? []).map((text) => `<p>${esc(text)}</p>`).join("")}${block.list ? `<ul>${block.list.map((text) => `<li>${esc(text)}</li>`).join("")}</ul>` : ""}</section>`;
+  return `<section class="pg-sec pg-text"><h2>${esc(block.h)}</h2><div class="pg-in">${(block.p ?? []).map((text) => `<p>${esc(text)}</p>`).join("")}${block.list ? `<ul>${block.list.map((text) => `<li>${esc(text)}</li>`).join("")}</ul>` : ""}</div></section>`;
 }
 
 const articleJsonLd = (
@@ -334,7 +332,11 @@ const articleJsonLd = (
   description,
   datePublished: CONTENT_UPDATED,
   dateModified: modified,
-  author: { "@type": "Person", name: "Durga", url: `${origin}/about` },
+  author: {
+    "@type": "Organization",
+    name: "ApplyStraight",
+    url: `${origin}/about`,
+  },
   publisher: { "@id": `${origin}/#organization` },
   mainEntityOfPage: `${origin}${path}`,
   image: `${origin}/og.png`,
@@ -378,7 +380,7 @@ ${
 
 function renderBlog(facts: SiteFacts, origin: string): Response {
   const card = (path: string, title: string, text: string) =>
-    `<article class="pg-job"><h3><a href="${esc(path)}">${esc(title)}</a></h3><p class="pg-full">${esc(text)}</p></article>`;
+    `<li><a href="${esc(path)}"><strong>${esc(title)}</strong><span>${esc(text)}</span></a></li>`;
   const articles = siteArticles(facts);
   const cards = (kind: Article["kind"]) =>
     articles
@@ -391,13 +393,13 @@ function renderBlog(facts: SiteFacts, origin: string): Response {
         path: "/blog",
         title: "Hiring data and job search guides",
         description:
-          "What I see on company careers pages, and guides for finding a design or tech job.",
+          "What we see on company careers pages, and guides for finding a design or tech job.",
         crumbs: [{ name: "Blog", path: "/blog" }],
         h1: "Hiring data and job search guides",
-        lead: "What I see on company careers pages, and what helps when the search isn’t working.",
-        body: `<section class="pg-sec"><h2>From the data</h2><div class="pg-jobs">${card(INDIA_POST, INDIA_TITLE, INDIA_DESCRIPTION)}</div></section>
-<section class="pg-sec"><h2>Guides</h2><div class="pg-jobs">${cards("guide")}</div></section>
-<section class="pg-sec"><h2>Comparisons</h2><div class="pg-jobs">${cards("alternative")}</div></section>`,
+        lead: "What we see on company careers pages, and what helps your search.",
+        body: `<section class="pg-sec pg-list"><h2>From the data</h2><ul class="led">${card(INDIA_POST, INDIA_TITLE, INDIA_DESCRIPTION)}</ul></section>
+<section class="pg-sec pg-list"><h2>Guides</h2><ul class="led">${cards("guide")}</ul></section>
+<section class="pg-sec pg-list"><h2>Comparisons</h2><ul class="led">${cards("alternative")}</ul></section>`,
       },
       origin,
     ),
@@ -443,11 +445,11 @@ function renderIndiaPost(catalogue: SeoCatalogue, origin: string): Response {
           { name: INDIA_TITLE, path: INDIA_POST },
         ],
         h1: INDIA_TITLE,
-        lead: `Of the ${plural(remote.length, "remote design job")} I can see today, ${open.length.toLocaleString("en-US")} ${open.length === 1 ? "is" : "are"} open to people in India. The word “remote” on its own tells you very little, so check the country first.`,
+        lead: `Of the ${plural(remote.length, "remote design job")} we can see today, ${open.length.toLocaleString("en-US")} ${open.length === 1 ? "is" : "are"} open to people in India. The word “remote” on its own tells you very little, so check the country first.`,
         body: `<section class="pg-sec"><h2>Open to India right now</h2>${table}</section>
-<dl class="pg-facts"><div><dt>Remote design jobs</dt><dd>${remote.length}</dd></div><div><dt>Open to India</dt><dd>${open.length}</dd></div><div><dt>Only other countries</dt><dd>${elsewhere}</dd></div><div><dt>Company doesn’t say</dt><dd>${unclear}</dd></div></dl>
-<section class="pg-sec pg-text"><h2>Remote is like “free delivery”</h2><p>A shop writes “free delivery” on the door. You order, and then you read the small line: within 5 km. A remote job works the same way. It is remote, but often only inside one country, because of tax, contracts and working hours.</p><p>So I read what each company says about where you can live, and count a job as open to India only when the company names India, says worldwide, or lists the job in India.</p></section>
-<section class="pg-sec pg-text"><h2>What to check before you apply</h2><ul><li>Look for a list of countries near the top or the very end of the post.</li><li>“Must be authorised to work in the US” means no, even when the job says remote.</li><li>Check the hours. Four hours of overlap with New York means working until about 11:30 at night in India for part of the year.</li><li>Ask how you would be hired: as an employee through a local company, or as a contractor who pays their own tax.</li><li>If the post says nothing, send one short question before you spend an evening on the application.</li></ul></section>
+<dl class="pg-facts pg-row"><div><dt>Remote design jobs</dt><dd>${remote.length}</dd></div><div><dt>Open to India</dt><dd>${open.length}</dd></div><div><dt>Only other countries</dt><dd>${elsewhere}</dd></div><div><dt>Company doesn’t say</dt><dd>${unclear}</dd></div></dl>
+<section class="pg-sec pg-text"><h2>Remote is like “free delivery”</h2><div class="pg-in"><p>A shop writes “free delivery” on the door. You order, and then you read the small line: within 5 km. A remote job works the same way. It is remote, but often only inside one country, because of tax, contracts and working hours.</p><p>So we read what each company says about where you can live, and count a job as open to India only when the company names India, says worldwide, or lists the job in India.</p></div></section>
+<section class="pg-sec pg-text"><h2>What to check before you apply</h2><div class="pg-in"><ul><li>Look for a list of countries near the top or the very end of the post.</li><li>“Must be authorised to work in the US” means no, even when the job says remote.</li><li>Check the hours. Four hours of overlap with New York means working until about 11:30 at night in India for part of the year.</li><li>Ask how you would be hired: as an employee through a local company, or as a contractor who pays their own tax.</li><li>If the post says nothing, send one short question before you spend an evening on the application.</li></ul></div></section>
 ${linkList(
   "See the live lists",
   [
@@ -597,15 +599,17 @@ export function topRolePages(catalogue: SeoCatalogue, limit = 20): RolePage[] {
 }
 
 /**
- * The small job lists in the homepage pictures are real jobs from the
- * database, one per company, and new ones in each picture while there are
+ * The job lists on the homepage are real jobs from the database, one per
+ * company, and new ones in each list while there are
  * enough. Too few jobs: the file's own text stays.
  */
 function fillSampleJobs(
   catalogue: SeoCatalogue,
   fill: (name: string, value: string) => void,
 ) {
-  const short = (job: CatalogueJob) => cleanJobTitle(job.title).length <= 34;
+  const short = (job: CatalogueJob) =>
+    cleanJobTitle(job.title).length <= 44 &&
+    cataloguePlaceText(job).length <= 40;
   const shown = new Set<CatalogueJob>();
   const collect = (
     count: number,
@@ -632,71 +636,16 @@ function fillSampleJobs(
   };
   const put = (
     name: string,
-    jobs: CatalogueJob[] | null,
-    row: string,
-    badge: (job: CatalogueJob) => string,
-    badgeClass = "badge",
+    count: number,
+    matches: (job: CatalogueJob) => boolean,
   ) => {
-    if (jobs)
-      fill(
-        name,
-        jobs
-          .map(
-            (job) =>
-              `<div class="${row}"><strong>${esc(cleanJobTitle(job.title))}</strong><span class="${badgeClass}">${esc(badge(job))}</span></div>`,
-          )
-          .join(""),
-      );
+    const jobs = pick(count, matches);
+    if (jobs) fill(name, jobs.map(jobItem).join(""));
   };
-  const found = (job: CatalogueJob) => capitalise(daysAgo(job.first_seen_at));
-  const company = (job: CatalogueJob) => job.company_name;
-  const named = (job: CatalogueJob) => job.company_name.length <= 18;
-  const level =
-    (...levels: string[]) =>
-    (job: CatalogueJob) =>
-      levels.includes(job.seniority_level);
-  put(
-    "newest",
-    pick(3, () => true),
-    "cl-row",
-    found,
-  );
-  put(
-    "source",
-    pick(2, () => true),
-    "src-item",
-    found,
-  );
-  const [first] = pick(1, () => true) ?? [];
-  if (first)
-    fill(
-      "apply",
-      `<div><strong>${esc(cleanJobTitle(first.title))}</strong><small>${esc(cataloguePlaceText(first))}</small></div>`,
-    );
-  put("names", pick(2, named), "n-row on", company, "n-shown");
-  put(
-    "senior",
-    pick(3, level("senior", "staff", "lead", "principal")),
-    "mini-r",
-    found,
-  );
-  put(
-    "entry",
-    pick(
-      3,
-      (job) =>
-        level("internship", "intern", "entry", "junior")(job) ||
-        /\bintern(ship)?\b/i.test(job.title),
-    ),
-    "mini-r",
-    found,
-  );
-  put(
-    "remote",
-    pick(3, (job) => job.workplace_type === "remote"),
-    "mini-r",
-    found,
-  );
+  put("newest", 10, () => true);
+  put("source", 2, () => true);
+  put("top", 3, () => true);
+  put("names", 2, () => true);
 }
 
 /**
@@ -716,7 +665,7 @@ export function fillHomepage(html: string, catalogue: SeoCatalogue): string {
     "count",
     facts.week
       ? `<strong>${facts.week.toLocaleString("en-US")}</strong> new jobs found this week`
-      : `<strong>${facts.jobs.toLocaleString("en-US")}</strong> jobs from company careers pages`,
+      : `<strong>${facts.jobs.toLocaleString("en-US")}</strong> jobs listed`,
   );
   fillSampleJobs(catalogue, fill);
   const pages = topRolePages(catalogue);

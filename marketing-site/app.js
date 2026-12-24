@@ -1,7 +1,6 @@
-/* ===== ApplyStraight homepage behaviour (v10, see DESIGN.md) ===== */
+/* ===== ApplyStraight public pages (see DESIGN.md) ===== */
 (function () {
   "use strict";
-  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Local preview only: the homepage runs on :8787 and the app on :5173, so
   // send app links and API calls to the app. On the real domain both share
@@ -16,26 +15,6 @@
   var y = document.getElementById("year");
   if (y) y.textContent = new Date().getFullYear();
 
-  /* Tabs (For your search) with arrow-key support */
-  var tabs = [].slice.call(document.querySelectorAll('[role="tab"]'));
-  function selectTab(t, focus) {
-    tabs.forEach(function (o) {
-      var on = o === t;
-      o.setAttribute("aria-selected", on ? "true" : "false");
-      o.tabIndex = on ? 0 : -1;
-      var p = document.getElementById(o.getAttribute("aria-controls"));
-      if (p) p.hidden = !on;
-    });
-    if (focus) t.focus();
-  }
-  tabs.forEach(function (t, i) {
-    t.addEventListener("click", function () { selectTab(t); });
-    t.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowRight") selectTab(tabs[(i + 1) % tabs.length], true);
-      if (e.key === "ArrowLeft") selectTab(tabs[(i - 1 + tabs.length) % tabs.length], true);
-    });
-  });
-
   /* FAQ: one answer open at a time (covers browsers without <details name>) */
   var faqs = [].slice.call(document.querySelectorAll(".faq-list details"));
   faqs.forEach(function (d) {
@@ -45,14 +24,16 @@
     });
   });
 
-  /* Nav: border on scroll; phone menu */
+  /* Phone menu */
   var nav = document.getElementById("nav"), toggle = document.getElementById("navToggle");
-  function onNav() { if (nav) nav.classList.toggle("scrolled", window.scrollY > 8); }
-  window.addEventListener("scroll", onNav, { passive: true }); onNav();
   if (toggle && nav) {
     toggle.addEventListener("click", function () {
       var open = nav.classList.toggle("open");
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape" || !nav.classList.contains("open")) return;
+      nav.classList.remove("open"); toggle.setAttribute("aria-expanded", "false"); toggle.focus();
     });
     nav.querySelectorAll(".nav-links a").forEach(function (a) {
       a.addEventListener("click", function () { nav.classList.remove("open"); toggle.setAttribute("aria-expanded", "false"); });
@@ -69,14 +50,4 @@
   }
   window.addEventListener("scroll", onBar, { passive: true }); onBar();
 
-  /* Gentle fade-up as sections enter */
-  var reveals = [].slice.call(document.querySelectorAll(".reveal"));
-  if (reduce || !("IntersectionObserver" in window)) {
-    reveals.forEach(function (el) { el.classList.add("in"); });
-  } else {
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-    }, { threshold: 0.1, rootMargin: "0px 0px -40px 0px" });
-    reveals.forEach(function (el) { io.observe(el); });
-  }
 })();

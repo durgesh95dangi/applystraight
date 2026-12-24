@@ -23,7 +23,7 @@ export function RadioGroupItem({
       data-slot="radio-group-item"
       data-ds-control="radio"
       className={cn(
-        "size-4 shrink-0 rounded-full border border-input bg-transparent text-primary shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-primary",
+        "size-4 shrink-0 rounded-full border border-input bg-popover text-primary transition-colors active:bg-press disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-[state=checked]:border-primary",
         className,
       )}
       {...props}

@@ -44,7 +44,7 @@ const WORK_LABEL: Record<string, string> = {
 /**
  * The aha screen (21 Dec 2026), after the last quiz question: a short
  * "searching" animation while the real numbers load, then how many open jobs
- * match the answers and how many were posted this week, counting up, with
+ * match the answers and how many were found this week, counting up, with
  * the newest few below. Numbers come from the public job search
  * (fetchMatchCounts), the same one Explore uses. Visitors sign up next;
  * signed-in people go on to /welcome.
@@ -139,6 +139,11 @@ export function MatchesPage() {
     ? `${onboardingPaths.role}?next=${encodeURIComponent(next)}`
     : onboardingPaths.role;
 
+  // Opened from the bottom of the last question.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [revealed]);
+
   if (!revealed)
     return (
       <CustomerPageContainer className="max-w-xl">
@@ -156,7 +161,7 @@ export function MatchesPage() {
         className="space-y-5 text-center"
       >
         <Rise>
-          <p className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">
+          <p className="inline-flex items-center gap-1.5 rounded-md border border-line bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">
             <Sparkles className="size-3.5" aria-hidden="true" />
             Your matches are ready
           </p>
@@ -167,7 +172,7 @@ export function MatchesPage() {
             <Rise delay={120}>
               <h1 id="matches-title" className="space-y-1">
                 <span
-                  className="block text-6xl font-semibold tracking-tight text-primary tabular-nums sm:text-7xl"
+                  className="block font-display text-6xl font-bold tracking-tight text-primary tabular-nums sm:text-7xl"
                   aria-hidden="true"
                 >
                   {total.toLocaleString()}
@@ -187,18 +192,17 @@ export function MatchesPage() {
             <Rise delay={320}>
               <div
                 className={cn(
-                  "mx-auto flex max-w-sm items-center justify-center gap-3 rounded-xl border border-border bg-card px-4 py-3",
+                  "mx-auto flex max-w-sm items-center justify-center gap-3 border border-line bg-popover px-4 py-3",
                 )}
               >
                 <span className="relative flex size-2.5 shrink-0">
-                  <span className="absolute inset-0 animate-quiz-ring rounded-full bg-success" />
                   <span className="relative size-2.5 rounded-full bg-success" />
                 </span>
                 <p className="text-sm text-foreground">
                   <span className="font-semibold tabular-nums">
                     {week.toLocaleString()}
                   </span>{" "}
-                  posted this week
+                  found this week
                 </p>
               </div>
             </Rise>
@@ -211,16 +215,13 @@ export function MatchesPage() {
           </>
         ) : (
           <Rise delay={120}>
-            <h1
-              id="matches-title"
-              className="text-2xl font-semibold tracking-tight text-foreground"
-            >
+            <h1 id="matches-title" className="page-title">
               {failed ? "Your jobs are ready" : `No open ${headline} right now`}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {failed
                 ? "We couldn’t count them just now. Sign up and we’ll show you everything we have."
-                : "New jobs come in every day. Sign up and we’ll show them to you as soon as companies post them."}
+                : "New jobs come in every day. Sign up and we’ll show them to you as soon as we find them."}
             </p>
           </Rise>
         )}
@@ -301,16 +302,14 @@ function Scanning({
           className="absolute inset-0 animate-quiz-ring rounded-full bg-primary/20"
           style={SECOND_RING}
         />
-        <span className="relative flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md">
+        <span className="relative flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Search className="size-7" aria-hidden="true" />
         </span>
       </div>
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Finding your jobs…
-        </h1>
+        <h1 className="page-title">Finding your jobs…</h1>
         <p className="text-sm text-muted-foreground">
-          Checking thousands of company careers pages.
+          Looking through jobs from company careers pages.
         </p>
       </div>
       <div
@@ -329,8 +328,8 @@ function Scanning({
                   className={cn(
                     "flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-panel-close",
                     done
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-card",
+                      ? "border-line bg-action text-action-foreground"
+                      : "border-input bg-popover",
                   )}
                   aria-hidden="true"
                 >

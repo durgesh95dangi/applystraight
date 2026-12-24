@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import {
@@ -249,21 +250,20 @@ export function CompaniesDirectoryPage() {
   }
 
   const filterForm = (
-    surface: "sidebar" | "drawer",
     target: CompanyDirectoryFilters,
     onChange: (next: CompanyDirectoryFilters) => void,
   ) => (
     <div className="grid gap-4 text-left">
       <div className="flex items-center gap-2.5">
         <Checkbox
-          id={`comp-${surface}-has-jobs`}
+          id="comp-has-jobs"
           checked={target.hasJobs}
           onCheckedChange={(checked) =>
             onChange({ ...target, hasJobs: checked === true })
           }
         />
         <Label
-          htmlFor={`comp-${surface}-has-jobs`}
+          htmlFor="comp-has-jobs"
           className="min-w-0 cursor-pointer text-left leading-5"
         >
           With open jobs only
@@ -272,13 +272,13 @@ export function CompaniesDirectoryPage() {
 
       <div className="grid min-w-0 gap-1.5">
         <Label
-          htmlFor={`comp-${surface}-industry-select`}
+          htmlFor="comp-industry-select"
           className="block text-left leading-5"
         >
           Industry
         </Label>
         <SelectField
-          id={`comp-${surface}-industry-select`}
+          id="comp-industry-select"
           aria-label="Filter by industry"
           value={target.industry ?? ""}
           onValueChange={(val) =>
@@ -296,13 +296,13 @@ export function CompaniesDirectoryPage() {
 
       <div className="grid min-w-0 gap-1.5">
         <Label
-          htmlFor={`comp-${surface}-country-select`}
+          htmlFor="comp-country-select"
           className="block text-left leading-5"
         >
           Headquarters country
         </Label>
         <SelectField
-          id={`comp-${surface}-country-select`}
+          id="comp-country-select"
           aria-label="Filter by headquarters country"
           value={target.country ?? ""}
           onValueChange={(val) => onChange({ ...target, country: val || null })}
@@ -319,13 +319,13 @@ export function CompaniesDirectoryPage() {
       {(response?.facets.sizes.length ?? 0) > 0 && (
         <div className="grid min-w-0 gap-1.5">
           <Label
-            htmlFor={`comp-${surface}-size-select`}
+            htmlFor="comp-size-select"
             className="block text-left leading-5"
           >
             Company size
           </Label>
           <SelectField
-            id={`comp-${surface}-size-select`}
+            id="comp-size-select"
             aria-label="Filter by company size"
             value={target.size ?? ""}
             onValueChange={(val) => onChange({ ...target, size: val || null })}
@@ -392,23 +392,23 @@ export function CompaniesDirectoryPage() {
       <div className="space-y-3">
         <Card padding="toolbar">
           <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-12 min-h-12 gap-2 lg:hidden"
-              onClick={() => {
-                setDraftFilters(filters);
-                setDrawerOpen(true);
+            <FilterPanel
+              title="Filter companies"
+              description="Filter employers by industry, headquarters, size, or open jobs."
+              count={activeChips.length}
+              open={drawerOpen}
+              onOpenChange={(next) => {
+                if (next) setDraftFilters(filters);
+                setDrawerOpen(next);
               }}
+              clearLabel="Reset"
+              onClear={() =>
+                setDraftFilters(parseCompanyUrlFilters(new URLSearchParams()))
+              }
+              onApply={() => commitFilters(draftFilters)}
             >
-              <SlidersHorizontal className="size-4" aria-hidden="true" />
-              Filters
-              {activeChips.length > 0 && (
-                <Badge variant="secondary" className="ml-0.5 tabular-nums">
-                  {activeChips.length}
-                </Badge>
-              )}
-            </Button>
+              {filterForm(draftFilters, setDraftFilters)}
+            </FilterPanel>
 
             <p className="text-sm text-muted-foreground">
               {loading ? (
@@ -472,134 +472,73 @@ export function CompaniesDirectoryPage() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        <aside
-          aria-label="Company filters"
-          className="hidden lg:col-span-4 lg:block xl:col-span-3"
-        >
-          <Card padding="none">
-            <CardHeader divided className="block px-4 py-4">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <SlidersHorizontal className="size-4" aria-hidden="true" />
-                Filters
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4">
-              {filterForm("sidebar", filters, commitFilters)}
-            </CardContent>
-          </Card>
-        </aside>
+      <section aria-label="Companies list" className="min-w-0 space-y-4">
+        {error ? (
+          <ErrorState
+            title="Unable to load companies"
+            description={error}
+            onRetry={() => setReloadNonce((n) => n + 1)}
+          />
+        ) : loading ? (
+          <LoadingSkeleton rows={4} />
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={Building2}
+            title={
+              activeChips.length > 0
+                ? "No companies match your active filters"
+                : "No active public companies available yet"
+            }
+            description={
+              activeChips.length > 0
+                ? "Try removing a filter or searching another company name."
+                : "Active employer profiles connected to ApplyStraight appear here."
+            }
+            action={
+              activeChips.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={clearFilters}
+                >
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <>
+            <div className="grid gap-4 md:grid-cols-2">
+              {items.map((company) => (
+                <CompanyCard key={company.id} company={company} />
+              ))}
+            </div>
 
-        <section
-          aria-label="Companies list"
-          className="min-w-0 space-y-4 lg:col-span-8 xl:col-span-9"
-        >
-          {error ? (
-            <ErrorState
-              title="Unable to load companies"
-              description={error}
-              onRetry={() => setReloadNonce((n) => n + 1)}
-            />
-          ) : loading ? (
-            <LoadingSkeleton rows={4} />
-          ) : items.length === 0 ? (
-            <EmptyState
-              icon={Building2}
-              title={
-                activeChips.length > 0
-                  ? "No companies match your active filters"
-                  : "No active public companies available yet"
-              }
-              description={
-                activeChips.length > 0
-                  ? "Try removing a filter or searching another company name."
-                  : "Active employer profiles connected to ApplyStraight appear here."
-              }
-              action={
-                activeChips.length > 0 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11"
-                    onClick={clearFilters}
-                  >
-                    Clear filters
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <>
-              <div className="grid gap-4 md:grid-cols-2">
-                {items.map((company) => (
-                  <CompanyCard key={company.id} company={company} />
-                ))}
+            {loadMoreError && (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{loadMoreError}</AlertDescription>
+              </Alert>
+            )}
+
+            {response?.has_more && response.next_cursor && (
+              <div className="flex justify-center pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-12 min-h-12 px-6"
+                  disabled={loadingMore}
+                  onClick={() => void handleLoadMore()}
+                >
+                  {loadingMore
+                    ? "Loading more companies…"
+                    : "Load more companies"}
+                </Button>
               </div>
-
-              {loadMoreError && (
-                <Alert variant="destructive" role="alert">
-                  <AlertDescription>{loadMoreError}</AlertDescription>
-                </Alert>
-              )}
-
-              {response?.has_more && response.next_cursor && (
-                <div className="flex justify-center pt-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-12 min-h-12 px-6"
-                    disabled={loadingMore}
-                    onClick={() => void handleLoadMore()}
-                  >
-                    {loadingMore
-                      ? "Loading more companies…"
-                      : "Load more companies"}
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      </div>
-
-      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent
-          side="bottom"
-          className="h-4/5 rounded-t-2xl p-0 data-[state=closed]:duration-control data-[state=open]:duration-control sm:mx-auto sm:max-w-lg"
-        >
-          <SheetHeader className="border-b border-border px-4 py-4">
-            <SheetTitle>Filter companies</SheetTitle>
-            <SheetDescription>
-              Filter employers by industry, headquarters, size, or open jobs.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="flex-1 overflow-y-auto px-4 py-4">
-            {filterForm("drawer", draftFilters, setDraftFilters)}
-          </div>
-          <SheetFooter className="flex-row gap-3 border-t border-border px-4 py-3">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-12 min-h-12 flex-1"
-              onClick={() =>
-                setDraftFilters(parseCompanyUrlFilters(new URLSearchParams()))
-              }
-            >
-              Reset
-            </Button>
-            <Button
-              type="button"
-              className="h-12 min-h-12 flex-1"
-              onClick={() => {
-                commitFilters(draftFilters);
-                setDrawerOpen(false);
-              }}
-            >
-              Apply filters
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+            )}
+          </>
+        )}
+      </section>
     </CustomerPageContainer>
   );
 }
@@ -813,9 +752,7 @@ export function CompanyProfilePage() {
             <div className="flex min-w-0 items-start gap-4">
               <Avatar name={company.name} src={company.logo_url} size="lg" />
               <div className="min-w-0 space-y-2">
-                <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                  {company.name}
-                </h1>
+                <h1 className="page-title">{company.name}</h1>
                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   {company.industry && <span>{company.industry}</span>}
                   {hq && (

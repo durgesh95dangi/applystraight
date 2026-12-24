@@ -1,4 +1,4 @@
-@reference "../../theme.css";
+﻿@reference "../../theme.css";
 .cmp-actions {
   @apply flex;
   @apply items-center;
@@ -34,63 +34,6 @@
 .cmp-filters select {
   margin-top: var(--dimension-31);
 }
-.cmp-search {
-  flex: 2 1 var(--dimension-99);
-}
-.cmp-search > div {
-  @apply relative;
-}
-.cmp-search svg {
-  @apply absolute;
-  top: var(--dimension-24);
-  left: var(--dimension-9);
-  color: var(--adm-muted);
-}
-.cmp-search input {
-  padding-left: var(--dimension-11);
-  margin-top: 0;
-}
-.adm-theme .cmp-filters .cmp-search input {
-  padding-left: var(--dimension-11);
-}
-.adm-theme [data-slot="button"] {
-  font-size: var(--font-size-small);
-  line-height: var(--line-height-small);
-}
-.adm-theme [data-slot="button"][data-variant="default"] {
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-.adm-theme [data-slot="button"][data-variant="default"]:hover {
-  background: var(--primary-hover);
-}
-.adm-theme [data-slot="button"][data-variant="outline"] {
-  background: var(--adm-surface);
-  color: var(--adm-text);
-  border-color: var(--adm-border);
-}
-.adm-theme .cmp-filters input,
-.adm-theme .cmp-field input,
-.adm-theme select,
-.adm-theme textarea {
-  background: var(--adm-surface);
-  color: var(--adm-text);
-  border: var(--dimension-3) solid var(--adm-border);
-  border-radius: var(--shape-41);
-  font: inherit;
-  font-size: var(--font-size-body);
-  line-height: var(--line-height-body);
-  width: 100%;
-  min-height: var(--dimension-100);
-  padding: var(--dimension-42) var(--dimension-9);
-}
-.adm-theme select:focus-visible,
-.adm-theme textarea:focus-visible,
-.cmp-table-scroll:focus-visible,
-.cmp-tabs button:focus-visible {
-  outline: var(--dimension-1) solid var(--adm-accent);
-  outline-offset: var(--dimension-1);
-}
 .cmp-table-scroll {
   overflow: auto;
   max-width: 100%;
@@ -116,9 +59,6 @@
 .cmp-table td {
   padding: var(--dimension-19) var(--dimension-48);
   border-bottom: var(--dimension-3) solid var(--adm-border);
-}
-.cmp-table tbody tr:hover {
-  background: var(--adm-bg);
 }
 .cmp-table td {
   max-width: var(--dimension-102);
@@ -413,9 +353,6 @@
     max-width: none;
     flex-basis: calc(50% - var(--dimension-19));
   }
-  .cmp-search {
-    flex-basis: 100%;
-  }
   .cmp-form-footer .cmp-actions {
     width: 100%;
     @apply justify-end;
@@ -453,23 +390,27 @@
   min-width: var(--dimension-128);
 }
 .adm-theme .cmp-table.cmp-company-table th {
-  white-space: nowrap;
+  white-space: normal;
   overflow-wrap: normal;
 }
 .adm-theme .cmp-table.cmp-company-table td {
   overflow-wrap: break-word;
 }
 .adm-theme .cmp-table.cmp-company-table th:first-child {
-  width: 26%;
+  width: 21%;
 }
 .adm-theme .cmp-table.cmp-company-table th:nth-child(2) {
-  width: 18%;
+  width: 16%;
 }
 .adm-theme .cmp-table.cmp-company-table th:nth-child(3),
 .adm-theme .cmp-table.cmp-company-table th:nth-child(4) {
-  width: 12%;
+  width: 8%;
 }
 
 .adm-theme .cmp-table.cmp-company-table th:nth-child(5) {
   width: 10%;
+}
+/* Five row actions side by side. */
+.adm-theme .cmp-table.cmp-company-table:has(.adm-row-actions) th:last-child {
+  width: var(--dimension-99);
 }

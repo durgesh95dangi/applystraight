@@ -88,7 +88,7 @@ export function JobCard({
               to={jobPath}
               onClick={showDetails}
               aria-haspopup={openDetails ? "dialog" : undefined}
-              className="rounded-sm hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="hover:link"
             >
               {job.title}
             </Link>
@@ -147,7 +147,7 @@ export function JobCard({
           <Button
             asChild
             size="sm"
-            className="min-h-11 w-full shrink-0 basis-full sm:min-h-9 sm:w-auto sm:basis-auto"
+            className="w-full shrink-0 basis-full sm:w-auto sm:basis-auto"
           >
             <Link
               to={jobPath}
@@ -211,7 +211,7 @@ function NotRelevantButton({
 
 // One fact chip: white (card) background, grey border, small text.
 const metaChip =
-  "inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-chip border border-border bg-card px-2.5 text-xs text-muted-foreground";
+  "inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-md border border-border bg-popover px-2 text-xs text-muted-foreground";
 
 /**
  * Work type for the card. A job that can be done remotely shows only

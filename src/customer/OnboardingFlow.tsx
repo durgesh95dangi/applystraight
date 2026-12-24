@@ -6,7 +6,13 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,10 +26,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  OnboardingProgress,
-  useSearchPanel,
-} from "@/components/customer/OnboardingControls";
+import { OnboardingProgress } from "@/components/customer/OnboardingControls";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
 import { customerRequest } from "@/lib/customer/api";
 import { filterRoles, loadRoleCatalog } from "@/lib/customer/role-catalog";
@@ -181,6 +184,10 @@ function StepShell({
   footer: ReactNode;
   error: string;
 }) {
+  // Each question starts at its top, also after a long one on a phone.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   // Each question slides in from the right (keyed per screen by the caller);
   // clipped, or a phone page is wider than its screen during the slide.
   return (
@@ -193,14 +200,12 @@ function StepShell({
             stepTitle={stepTitle}
           />
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              {title}
-            </h1>
+            <h1 className="page-title">{title}</h1>
             <p className="text-sm text-muted-foreground">{hint}</p>
           </div>
         </CardHeader>
         <CardContent className="space-y-5 pt-5">{children}</CardContent>
-        <CardFooter className="flex flex-col items-stretch gap-3 border-t border-border pt-5">
+        <CardFooter className="flex flex-col items-stretch gap-3 border-t border-line pt-5">
           {error && (
             <Alert variant="destructive" role="alert">
               <AlertDescription>{error}</AlertDescription>
@@ -227,16 +232,11 @@ function Chip({
   return (
     <Button
       type="button"
-      variant="outline"
-      size="sm"
+      variant="choice"
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className={cn(
-        "min-h-10 gap-1.5 rounded-full px-4",
-        pressed &&
-          "animate-quiz-pop border-primary bg-primary/10 text-foreground hover:bg-primary/15",
-      )}
+      className={cn("gap-1.5 px-4", pressed && "animate-quiz-pop")}
     >
       {pressed && <Check className="size-3.5" aria-hidden="true" />}
       {children}
@@ -263,7 +263,7 @@ function ChipSkeletons() {
     <div className="flex flex-wrap gap-2" aria-label="Loading roles">
       {["w-28", "w-36", "w-24", "w-32", "w-40", "w-28", "w-32", "w-24"].map(
         (width, i) => (
-          <Skeleton key={i} className={cn("h-10 rounded-full", width)} />
+          <Skeleton key={i} className={cn("h-11 rounded-md", width)} />
         ),
       )}
     </div>
@@ -416,7 +416,7 @@ export function PasswordStep() {
       step={4}
       stepTitle="Your password"
       title="Set a password"
-      hint="You’ll use it with your email to sign in next time. You can still sign in with a code whenever you like."
+      hint="You’ll use it with your email to sign in next time."
       error={error}
       footer={
         <Button
@@ -500,18 +500,30 @@ export function RoleStep() {
           custom_role_text: r.custom_role_text,
         })),
   );
+  // A visitor's picks are kept as they tap, so a refresh or Back keeps them.
+  function choose(roles: RoleChoice[]) {
+    setSelected(roles);
+    if (guest)
+      saveOnboardingDraft({
+        roles: roles.map((r) => ({
+          normalized_role_id: r.normalized_role_id ?? null,
+          custom_role_text: r.custom_role_text ?? null,
+          label: r.label,
+        })),
+      });
+  }
   const isSelected = (key: string) => selected.some((r) => r.key === key);
   function toggle(role: RoleChoice) {
     setError("");
     if (isSelected(role.key)) {
-      setSelected((curr) => curr.filter((r) => r.key !== role.key));
+      choose(selected.filter((r) => r.key !== role.key));
       return;
     }
     if (selected.length >= MAX_ROLES) {
       setError(`You can pick up to ${MAX_ROLES} roles.`);
       return;
     }
-    setSelected((curr) => [...curr, role]);
+    choose([...selected, role]);
   }
   const [popular, setPopular] = useState<RoleChoice[] | null>(null);
   // Open jobs per role right now, so nobody picks a role with nothing behind
@@ -519,6 +531,8 @@ export function RoleStep() {
   const [roleCounts, setRoleCounts] = useState<Map<string, number> | null>(
     null,
   );
+  // Every job found so far per role, open and closed: the number on each chip.
+  const [roleTotals, setRoleTotals] = useState<Record<string, number>>({});
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<RoleChoice[]>([]);
   const [searching, setSearching] = useState(false);
@@ -534,6 +548,7 @@ export function RoleStep() {
     fetchJobFilterFacets(controller.signal)
       .then((facets) => {
         setRoleCounts(new Map(facets.roles.map((r) => [r.value, r.count])));
+        setRoleTotals(facets.role_totals ?? {});
         const byCount = [...facets.roles].sort((a, b) => b.count - a.count);
         const design = byCount
           .filter((r) => r.meta === DESIGN_CATEGORY)
@@ -602,14 +617,7 @@ export function RoleStep() {
     setError("");
     setBusy(true);
     try {
-      if (guest)
-        saveOnboardingDraft({
-          roles: selected.map((r) => ({
-            normalized_role_id: r.normalized_role_id ?? null,
-            custom_role_text: r.custom_role_text ?? null,
-            label: r.label,
-          })),
-        });
+      if (guest) choose(selected);
       else
         setData(
           await saveStep({
@@ -669,22 +677,24 @@ export function RoleStep() {
     selected.length && lastWeek?.key === selectedKey ? lastWeek : null;
 
   const shown = term ? results : (popular ?? []);
-  // The search box is focused on arrival, so suggestions start open.
-  const rolePanel = useSearchPanel(true);
+  // Picked roles that are not in the list on screen stay visible below it.
+  const alsoPicked = selected.filter(
+    (r) => !shown.some((s) => s.key === r.key),
+  );
 
   return (
     <StepShell
       step={1}
       stepTitle="Your role"
       title="What job are you looking for?"
-      hint="Pick one or more roles. We’ll show jobs for them first, so you don’t have to dig through everything else. You can change them later."
+      hint="Pick one or more roles. You can change them later."
       error={error}
       footer={
         <>
           {week && (
             <p
               role="status"
-              className="rounded-lg bg-primary/10 px-4 py-3 text-sm text-foreground"
+              className="rounded-md border border-line bg-accent px-4 py-3 text-sm text-foreground"
             >
               {week.total > 0 ? (
                 <>
@@ -705,7 +715,7 @@ export function RoleStep() {
                     { roles: weekRoles, workplace_types: [], locations: [] },
                     week,
                   )}{" "}
-                  show up every week. We'll send them to you.
+                  show up every week. You’ll see them at the top of your list.
                 </>
               )}
             </p>
@@ -722,12 +732,7 @@ export function RoleStep() {
         </>
       }
     >
-      <div
-        ref={rolePanel.ref}
-        onFocus={() => rolePanel.setOpen(true)}
-        onBlur={rolePanel.onBlur}
-        className="space-y-4"
-      >
+      <div className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="role-search">Search roles</Label>
           <div className="relative">
@@ -742,24 +747,118 @@ export function RoleStep() {
               autoFocus
               placeholder="e.g. Product Designer"
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                rolePanel.setOpen(true);
-              }}
+              onChange={(event) => setQuery(event.target.value)}
               disabled={busy}
               className="pl-9"
             />
           </div>
         </div>
 
-        {!rolePanel.open && !term ? (
-          selected.length > 0 && (
-            <div className="space-y-2">
+        {/* Always on the page: a click or Tab elsewhere must not hide it. */}
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-foreground">
+            {term ? "Matching roles" : "Popular roles"}
+          </p>
+          {!term && popular === null ? (
+            <ChipSkeletons />
+          ) : (
+            <ChipGroup label={term ? "Matching roles" : "Popular roles"}>
+              {shown.map((role) => (
+                <Chip
+                  key={role.key}
+                  pressed={isSelected(role.key)}
+                  disabled={busy}
+                  onClick={() => toggle(role)}
+                >
+                  {role.label}
+                  {roleCounts && role.normalized_role_id && (
+                    <span className="ml-1.5 font-normal tabular-nums opacity-70">
+                      {(
+                        roleTotals[role.normalized_role_id] ?? 0
+                      ).toLocaleString()}
+                    </span>
+                  )}
+                </Chip>
+              ))}
+              {!term &&
+                alsoPicked.map((r) => (
+                  <Chip
+                    key={r.key}
+                    pressed
+                    disabled={busy}
+                    onClick={() => toggle(r)}
+                  >
+                    {r.label}
+                  </Chip>
+                ))}
+            </ChipGroup>
+          )}
+          {!term && popular?.length === 0 && (
+            <p className="text-sm text-muted-foreground" role="status">
+              We couldn’t load popular roles. Search for yours above.
+            </p>
+          )}
+          {roleCounts && shown.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Numbers show every job found for each role so far, including
+              closed ones.
+            </p>
+          )}
+          {roleCounts &&
+            selected
+              .filter(
+                (r) =>
+                  r.normalized_role_id && !roleCounts.get(r.normalized_role_id),
+              )
+              .map((r) => (
+                <p
+                  key={r.key}
+                  className="text-sm text-muted-foreground"
+                  role="status"
+                >
+                  No open {r.label} jobs right now. You can still pick it: new
+                  ones show up as soon as we find them.
+                </p>
+              ))}
+          {term && !searching && results.length === 0 && (
+            <p className="text-sm text-muted-foreground" role="status">
+              No roles match “{term}”.
+            </p>
+          )}
+          {term.length >= 2 &&
+            !exactMatch &&
+            !searching &&
+            results.length === 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy || term.length > 60}
+                onClick={() => {
+                  const key = `custom:${term.toLowerCase()}`;
+                  if (!isSelected(key))
+                    toggle({
+                      key,
+                      label: term,
+                      normalized_role_id: null,
+                      custom_role_text: term,
+                      via: "free_text",
+                    });
+                  setQuery("");
+                }}
+                className="min-h-10 gap-2"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Use “{term}”
+              </Button>
+            )}
+          {term && alsoPicked.length > 0 && (
+            <div className="space-y-2 pt-2">
               <p className="text-sm font-medium text-foreground">
-                Selected roles
+                Your picked roles
               </p>
-              <ChipGroup label="Selected roles">
-                {selected.map((r) => (
+              <ChipGroup label="Your picked roles">
+                {alsoPicked.map((r) => (
                   <Chip
                     key={r.key}
                     pressed
@@ -771,104 +870,8 @@ export function RoleStep() {
                 ))}
               </ChipGroup>
             </div>
-          )
-        ) : (
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-foreground">
-              {term ? "Matching roles" : "Popular roles"}
-            </p>
-            {!term && popular === null ? (
-              <ChipSkeletons />
-            ) : (
-              <ChipGroup label={term ? "Matching roles" : "Popular roles"}>
-                {shown.map((role) => (
-                  <Chip
-                    key={role.key}
-                    pressed={isSelected(role.key)}
-                    disabled={busy}
-                    onClick={() => toggle(role)}
-                  >
-                    {role.label}
-                    {roleCounts && role.normalized_role_id && (
-                      <span className="ml-1.5 font-normal tabular-nums opacity-70">
-                        {(
-                          roleCounts.get(role.normalized_role_id) ?? 0
-                        ).toLocaleString()}
-                      </span>
-                    )}
-                  </Chip>
-                ))}
-                {!term &&
-                  selected
-                    .filter((r) => !shown.some((s) => s.key === r.key))
-                    .map((r) => (
-                      <Chip
-                        key={r.key}
-                        pressed
-                        disabled={busy}
-                        onClick={() => toggle(r)}
-                      >
-                        {r.label}
-                      </Chip>
-                    ))}
-              </ChipGroup>
-            )}
-            {roleCounts && (
-              <p className="text-xs text-muted-foreground">
-                Numbers show open jobs for each role right now.
-              </p>
-            )}
-            {roleCounts &&
-              selected
-                .filter(
-                  (r) =>
-                    r.normalized_role_id &&
-                    !roleCounts.get(r.normalized_role_id),
-                )
-                .map((r) => (
-                  <p
-                    key={r.key}
-                    className="text-sm text-muted-foreground"
-                    role="status"
-                  >
-                    No open {r.label} jobs right now. You can still pick it: new
-                    ones show up as soon as companies post them.
-                  </p>
-                ))}
-            {term && !searching && results.length === 0 && (
-              <p className="text-sm text-muted-foreground" role="status">
-                No roles match “{term}”.
-              </p>
-            )}
-            {term.length >= 2 &&
-              !exactMatch &&
-              !searching &&
-              results.length === 0 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={busy || term.length > 60}
-                  onClick={() => {
-                    const key = `custom:${term.toLowerCase()}`;
-                    if (!isSelected(key))
-                      toggle({
-                        key,
-                        label: term,
-                        normalized_role_id: null,
-                        custom_role_text: term,
-                        via: "free_text",
-                      });
-                    setQuery("");
-                  }}
-                  className="min-h-10 gap-2"
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  Use “{term}”
-                </Button>
-              )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </StepShell>
   );
@@ -918,6 +921,8 @@ export function PreferencesStep() {
   });
   const { withNext } = useNextParam();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
   const { data, setData } = useCustomerSession();
   const { guest, draft } = useGuestDraft();
   const drafted =
@@ -927,12 +932,31 @@ export function PreferencesStep() {
     (w) => w !== "flexible",
   );
   const [mode, setMode] = useState<CustomerWorkplaceType | null>(
-    savedModes.length === 1 ? savedModes[0] : null,
+    draft?.workMode ?? (savedModes.length === 1 ? savedModes[0] : null),
   );
+  function pickMode(value: CustomerWorkplaceType) {
+    setMode(value);
+    if (guest) saveOnboardingDraft({ workMode: value });
+  }
   const [experience, setExperience] = useState<CustomerExperienceBand | null>(
     () => experienceBandFromLevel(prefs?.experience_level),
   );
-  const [view, setView] = useState<"mode" | "experience">("mode");
+  // The question is in the address, so the browser's Back and a refresh stay
+  // on the right one. Experience needs a work type first.
+  const view =
+    params.get("step") === "experience" && mode ? "experience" : "mode";
+  function openExperience() {
+    const to = new URLSearchParams(params);
+    to.set("step", "experience");
+    setParams(to);
+  }
+  function backToMode() {
+    // "default" means the page was opened here, with nothing to go back to.
+    if (location.key !== "default") return navigate(-1);
+    const to = new URLSearchParams(params);
+    to.delete("step");
+    setParams(to, { replace: true });
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -1001,7 +1025,7 @@ export function PreferencesStep() {
               type="button"
               className="min-h-11"
               disabled={!mode || busy}
-              onClick={() => setView("experience")}
+              onClick={openExperience}
             >
               Continue
             </Button>
@@ -1015,7 +1039,7 @@ export function PreferencesStep() {
               <QuizOption
                 checked={mode === option.value}
                 disabled={busy}
-                onPick={() => setMode(option.value)}
+                onPick={() => pickMode(option.value)}
                 title={option.label}
                 description={option.description}
                 icon={option.icon}
@@ -1040,7 +1064,7 @@ export function PreferencesStep() {
             type="button"
             variant="ghost"
             disabled={busy}
-            onClick={() => setView("mode")}
+            onClick={backToMode}
             className="min-h-11 sm:mr-auto"
           >
             Back

@@ -18,6 +18,7 @@ import {
   type AdminJobReportItem,
   type AdminJobReportsResponse,
 } from "../../shared/customer-completion";
+import { ActiveFilters, FilterDrawer } from "../components/FilterDrawer";
 import { companyRequest, useCompanyResource } from "../companies/api";
 import { CompanyLoading } from "../companies/components";
 import {
@@ -55,13 +56,44 @@ export default function JobReports({ jobId }: { jobId?: string }) {
 
   const items = resource.data?.items ?? [];
 
-  function setFilter(key: string, value: string) {
+  function setFilters(patch: { status?: string; reason?: string }) {
     const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
+    for (const [key, value] of Object.entries(patch))
+      if (value) next.set(key, value);
+      else next.delete(key);
     next.delete("page");
     setParams(next);
   }
+  function setPage(value: number) {
+    const next = new URLSearchParams(params);
+    next.set("page", String(value));
+    setParams(next);
+  }
+  // "Pending" is what the list starts with, so it is not an applied filter.
+  const activeItems = [
+    ...(status !== "pending"
+      ? [
+          {
+            key: "status",
+            label: "Status",
+            value:
+              status === "all" ? "All statuses" : formatReportStatus(status),
+          },
+        ]
+      : []),
+    ...(reason
+      ? [
+          {
+            key: "reason",
+            label: "Reason",
+            value:
+              jobReportReasonLabels[
+                reason as keyof typeof jobReportReasonLabels
+              ] ?? reason,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <>
@@ -122,43 +154,64 @@ export default function JobReports({ jobId }: { jobId?: string }) {
         }
       >
         {!jobId && (
-          <div className="cmp-filters">
-            <Label>
-              Status
-              <SelectField
-                aria-label="Filter reports by status"
-                value={status}
-                onValueChange={(val) => setFilter("status", val)}
+          <>
+            <div className="adm-list-toolbar">
+              <FilterDrawer
+                title="Filter job reports"
+                params={params}
+                count={activeItems.length}
+                onApply={(form) =>
+                  setFilters({
+                    status: String(form.get("status") ?? ""),
+                    reason: String(form.get("reason") ?? ""),
+                  })
+                }
               >
-                <SelectOption value="all">All statuses</SelectOption>
-                {jobReportStatuses.map((s) => (
-                  <SelectOption key={s} value={s}>
-                    {formatReportStatus(s)}
-                  </SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-
-            <Label>
-              Reason
-              <SelectField
-                aria-label="Filter reports by reason"
-                value={reason}
-                onValueChange={(val) => setFilter("reason", val)}
-              >
-                <SelectOption value="">All reasons</SelectOption>
-                {jobReportReasons.map((r) => (
-                  <SelectOption key={r} value={r}>
-                    {jobReportReasonLabels[r]}
-                  </SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-
-            <Button variant="outline" onClick={resource.reload}>
-              Refresh
-            </Button>
-          </div>
+                {(values) => (
+                  <>
+                    <Label>
+                      Status
+                      <SelectField
+                        aria-label="Filter reports by status"
+                        name="status"
+                        defaultValue={values.get("status") ?? "pending"}
+                      >
+                        <SelectOption value="all">All statuses</SelectOption>
+                        {jobReportStatuses.map((s) => (
+                          <SelectOption key={s} value={s}>
+                            {formatReportStatus(s)}
+                          </SelectOption>
+                        ))}
+                      </SelectField>
+                    </Label>
+                    <Label>
+                      Reason
+                      <SelectField
+                        aria-label="Filter reports by reason"
+                        name="reason"
+                        defaultValue={values.get("reason") ?? ""}
+                      >
+                        <SelectOption value="">All reasons</SelectOption>
+                        {jobReportReasons.map((r) => (
+                          <SelectOption key={r} value={r}>
+                            {jobReportReasonLabels[r]}
+                          </SelectOption>
+                        ))}
+                      </SelectField>
+                    </Label>
+                  </>
+                )}
+              </FilterDrawer>
+              <Button variant="outline" onClick={resource.reload}>
+                Refresh
+              </Button>
+            </div>
+            <ActiveFilters
+              items={activeItems}
+              onRemove={(key) => setFilters({ [key]: "" })}
+              onClear={() => setFilters({ status: "", reason: "" })}
+            />
+          </>
         )}
 
         {resource.loading ? (
@@ -293,7 +346,7 @@ export default function JobReports({ jobId }: { jobId?: string }) {
             <Button
               variant="outline"
               disabled={resource.data.page <= 1}
-              onClick={() => setFilter("page", String(resource.data!.page - 1))}
+              onClick={() => setPage(resource.data!.page - 1)}
             >
               Previous
             </Button>
@@ -303,7 +356,7 @@ export default function JobReports({ jobId }: { jobId?: string }) {
             <Button
               variant="outline"
               disabled={resource.data.page >= resource.data.pages}
-              onClick={() => setFilter("page", String(resource.data!.page + 1))}
+              onClick={() => setPage(resource.data!.page + 1)}
             >
               Next
             </Button>

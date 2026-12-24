@@ -51,15 +51,8 @@ export const BUSINESS = {
   jurisdiction: "India",
 } as const;
 
-const FREE_FEATURES = [
-  "Every job with the company name, where it is and when we found it",
-  "Newest jobs first, with role, location, remote and job type filters",
-  "A job feed built from your role, location and job type",
-  "The apply link on every job, 2 days after we find it",
-];
-
 export const PREMIUM_FEATURES = [
-  "Everything in Free",
+  "Every open job, your matches and all filters",
   "The apply link on new jobs right away, without the 2-day wait",
   "Cancel anytime from your account",
 ];
@@ -87,9 +80,11 @@ function LegalHeader({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Card>
+    <Card className="public-section">
       <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
+        <CardTitle className="text-base">
+          <h2>{title}</h2>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm leading-relaxed text-muted-foreground">
         {children}
@@ -105,10 +100,7 @@ function ContactSection() {
       <p>
         For questions about your account, billing, cancellation, refunds or
         privacy, email{" "}
-        <a
-          className="font-medium text-primary underline-offset-4 hover:underline"
-          href={`mailto:${BUSINESS.contactEmail}`}
-        >
+        <a className="link" href={`mailto:${BUSINESS.contactEmail}`}>
           {BUSINESS.contactEmail}
         </a>
         . We reply within 2 business days.
@@ -117,14 +109,14 @@ function ContactSection() {
   );
 }
 
-/** The postal address is on the policy pages only (Durga, 23 Dec 2026). */
+/** The owner's name and address are on the policy pages only (Durga, 24 Dec 2026). */
 function LastUpdated({ page }: { page: keyof typeof PAGE_UPDATED }) {
   return (
-    <p className="text-xs text-muted-foreground">
-      Last updated {longDate(PAGE_UPDATED[page])}. ApplyStraight is operated by{" "}
-      {BUSINESS.legalName}
-      {page === "/pricing" ? "" : `, ${BUSINESS.address}`}. Contact:{" "}
-      {BUSINESS.contactEmail}.
+    <p className="legal-updated text-xs text-muted-foreground">
+      Last updated {longDate(PAGE_UPDATED[page])}.{" "}
+      {page !== "/pricing" &&
+        `ApplyStraight is operated by ${BUSINESS.legalName}, ${BUSINESS.address}. `}
+      Contact: {BUSINESS.contactEmail}.
     </p>
   );
 }
@@ -185,7 +177,7 @@ function PremiumAction({
   let action;
   if (!billing || status === "loading") {
     action = (
-      <Button className="min-h-12 w-full rounded-full" disabled>
+      <Button className="min-h-12 w-full" disabled>
         Get Premium
       </Button>
     );
@@ -202,10 +194,7 @@ function PremiumAction({
     );
   } else if (status !== "authenticated") {
     action = (
-      <Button
-        asChild
-        className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
-      >
+      <Button asChild className="min-h-12 w-full gap-2 text-base">
         {/* Back here with the same plan picked, once they have an account. */}
         <Link
           to={`/signup?next=${encodeURIComponent(`/pricing?plan=${plan}`)}`}
@@ -237,7 +226,7 @@ function PremiumAction({
   } else {
     action = (
       <Button
-        className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
+        className="min-h-12 w-full gap-2 text-base"
         loading={busy}
         onClick={() => {
           setBusy(true);
@@ -324,34 +313,15 @@ export function PricingPage() {
   const intro = account ? account.introAvailable : status !== "authenticated";
 
   return (
-    <CustomerPageContainer className="max-w-4xl space-y-6">
+    <CustomerPageContainer className="public-page max-w-4xl space-y-6">
       <PageHeader
         eyebrow="Pricing"
         title="Looking is free. Premium lets you apply first."
-        description="Every job, company name and filter is free, and so is applying once a job is 2 days old. Premium lets you apply on day one."
+        description="Applying is free once a job is 2 days old. Premium lets you apply on day one."
       />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="flex flex-col">
-          <CardHeader className="space-y-2">
-            <CardTitle className="text-lg">Free</CardTitle>
-            <CardDescription>For anyone looking for a job.</CardDescription>
-            <p className="text-3xl font-semibold tracking-tight text-foreground">
-              $0
-              <span className="ml-1 text-sm font-normal text-muted-foreground">
-                no card needed
-              </span>
-            </p>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col gap-6">
-            <FeatureList items={FREE_FEATURES} />
-            <Button asChild variant="outline" className="mt-auto min-h-11">
-              <Link to="/explore">Browse jobs</Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="flex flex-col border-primary">
+      <div className="pricing-frame mx-auto w-full max-w-2xl">
+        <Card className="pricing-premium flex flex-col">
           <CardHeader className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-lg">Premium</CardTitle>
@@ -395,10 +365,7 @@ export function PricingPage() {
           You can cancel anytime from Profile → Your plan → Manage billing.
           Premium stays active until the end of the week or month you have paid
           for, and you won’t be charged again. See our{" "}
-          <Link
-            className="font-medium text-primary underline-offset-4 hover:underline"
-            to="/refund-policy"
-          >
+          <Link className="link" to="/refund-policy">
             Refund and Cancellation Policy
           </Link>{" "}
           for refunds.
@@ -424,7 +391,7 @@ export function RefundPolicyPage() {
   });
 
   return (
-    <CustomerPageContainer className="max-w-3xl space-y-6">
+    <CustomerPageContainer className="public-page max-w-3xl space-y-6">
       <LegalHeader
         title="Refund and Cancellation Policy"
         description="How to cancel ApplyStraight Premium and how refunds work."
@@ -516,7 +483,7 @@ export function PrivacyPage() {
   });
 
   return (
-    <CustomerPageContainer className="max-w-3xl space-y-6">
+    <CustomerPageContainer className="public-page max-w-3xl space-y-6">
       <LegalHeader
         title="Privacy Policy"
         description="What we collect, why, and what we never do with it."
@@ -643,7 +610,7 @@ export function TermsPage() {
   });
 
   return (
-    <CustomerPageContainer className="max-w-3xl space-y-6">
+    <CustomerPageContainer className="public-page max-w-3xl space-y-6">
       <LegalHeader
         title="Terms of Service"
         description="The rules for using ApplyStraight and ApplyStraight Premium."
@@ -708,10 +675,7 @@ export function TermsPage() {
           until you cancel. You can cancel anytime from Profile → Your plan →
           Manage billing. Premium stays active until the end of the paid period.
           Cancellation and refunds follow our{" "}
-          <Link
-            className="font-medium text-primary underline-offset-4 hover:underline"
-            to="/refund-policy"
-          >
+          <Link className="link" to="/refund-policy">
             Refund and Cancellation Policy
           </Link>
           .
@@ -739,10 +703,7 @@ export function TermsPage() {
         </p>
         <p>
           See also our{" "}
-          <Link
-            className="font-medium text-primary underline-offset-4 hover:underline"
-            to="/privacy"
-          >
+          <Link className="link" to="/privacy">
             Privacy Policy
           </Link>
           .

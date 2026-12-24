@@ -131,7 +131,14 @@ test("homepage: FAQ data equals the visible answers, role links and live count a
   // src/shared/premium-plans.ts. Twice: the FAQ data and the visible answer.
   expect(html.split(PREMIUM_OFFER_TEXT)).toHaveLength(3);
   expect(html).toContain(`Premium is ${planPriceText("monthly")}.`);
-  expect(html).toContain(`Or pay weekly: ${planOfferText("weekly", true)}.`);
+  // The weekly and monthly boxes: "$1 for the first week", "Then $5 a week".
+  const [first, then] = planOfferText("weekly", true).split(", then ");
+  const pricing = html
+    .slice(html.indexOf('id="pricing"'), html.indexOf('id="faq"'))
+    .replace(/<[^>]+>/g, "");
+  expect(pricing).toContain(first);
+  expect(pricing).toContain(`Then ${then}`);
+  expect(pricing).toContain(planPriceText("monthly"));
   const known = ["$0", "$1", "$5", planPriceText("monthly").split(" ")[0]];
   for (const [price] of html.matchAll(/\$\d+(?:\.\d\d)?/g))
     expect(known).toContain(price);
@@ -157,6 +164,23 @@ test("homepage: FAQ data equals the visible answers, role links and live count a
     await page.goto(path);
     expect(await noHorizontalOverflow(page), path).toBe(true);
   }
+});
+
+test("homepage: every button for finding jobs opens the quiz", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const targets = await page
+    .getByRole("link", { name: "Find jobs", exact: true, includeHidden: true })
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  expect(targets.length).toBeGreaterThan(3);
+  expect(new Set(targets)).toEqual(new Set(["/onboarding/role"]));
+  await page
+    .locator(".hero")
+    .getByRole("link", { name: "See jobs for my role", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/onboarding\/role$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 const POLICY_PAGES = {

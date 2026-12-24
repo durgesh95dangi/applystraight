@@ -1,5 +1,5 @@
 import { ArrowUpRight, X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { JobDetailsContext } from "@/components/customer/JobDetailsContext";
 import { Button } from "@/components/ui/button";
@@ -12,30 +12,68 @@ import {
 } from "@/components/ui/sheet";
 import { JobDetailContent } from "./JobDetailPage";
 
+type OpenJob = { slug: string; title: string };
+
+/** The job kept in the browser's history entry while its panel is open. */
+const jobInHistory = () =>
+  // No window while pricing and the policies are rendered to HTML.
+  typeof window === "undefined"
+    ? undefined
+    : (window.history.state as { openJob?: OpenJob } | null)?.openJob;
+
+/**
+ * The job panel over a list. Opening it adds a history entry with the same
+ * address, so the browser's Back (or the phone's) closes the panel and stays
+ * on the list, and a refresh opens the same job again.
+ */
 export function JobDetailsOverlay({ children }: { children: ReactNode }) {
   const { key } = useLocation();
-  const [selection, setSelection] = useState<{
-    slug: string;
-    title: string;
-    routeKey: string;
-  } | null>(null);
-  const [visible, setVisible] = useState(false);
+  const [selection, setSelection] = useState<
+    (OpenJob & { routeKey: string }) | null
+  >(() => {
+    const job = jobInHistory();
+    return job ? { ...job, routeKey: key } : null;
+  });
+  const [visible, setVisible] = useState(() => !!jobInHistory());
   const originalTrigger = useRef<HTMLElement>(null);
   const currentSelection = selection?.routeKey === key ? selection : null;
   const open = visible && !!currentSelection;
-  const close = () => setVisible(false);
+  const close = () => {
+    setVisible(false);
+    if (jobInHistory()) window.history.back();
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      const job = jobInHistory();
+      if (job) {
+        const state = window.history.state as { key?: string };
+        setSelection({ ...job, routeKey: state.key ?? "default" });
+      }
+      setVisible(!!job);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   return (
     <JobDetailsContext.Provider
       value={(slug, title, trigger) => {
         if (!open) originalTrigger.current = trigger;
+        const state = {
+          ...(window.history.state as object | null),
+          openJob: { slug, title },
+        };
+        // A job opened from inside the panel takes the first one's place.
+        if (jobInHistory()) window.history.replaceState(state, "");
+        else window.history.pushState(state, "");
         setSelection({ slug, title, routeKey: key });
         setVisible(true);
       }}
     >
       {children}
       {currentSelection && (
-        <Sheet open={open} onOpenChange={setVisible}>
+        <Sheet open={open} onOpenChange={(next) => !next && close()}>
           <SheetContent
             showCloseButton={false}
             aria-describedby={undefined}
@@ -50,7 +88,7 @@ export function JobDetailsOverlay({ children }: { children: ReactNode }) {
               originalTrigger.current.focus({ preventScroll: true });
             }}
           >
-            <SheetHeader className="flex-row items-center gap-3 border-b border-border bg-card p-3 sm:px-5">
+            <SheetHeader className="flex-row items-center gap-3 border-b border-line bg-popover p-3 sm:px-5">
               <SheetClose asChild>
                 <Button
                   type="button"
@@ -72,7 +110,11 @@ export function JobDetailsOverlay({ children }: { children: ReactNode }) {
                 className="min-h-11 shrink-0"
                 aria-label="Open full job page"
               >
-                <Link to={`/jobs/${currentSelection.slug}`} onClick={close}>
+                <Link
+                  to={`/jobs/${currentSelection.slug}`}
+                  replace
+                  onClick={() => setVisible(false)}
+                >
                   <span className="hidden sm:inline">Full page</span>
                   <ArrowUpRight className="size-4" aria-hidden="true" />
                 </Link>

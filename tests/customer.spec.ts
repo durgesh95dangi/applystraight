@@ -279,7 +279,9 @@ test.describe("Customer Step 13 Foundation", () => {
     await expect(
       page.getByRole("navigation", { name: "Customer mobile navigation" }),
     ).toHaveCount(0);
-    const homeLink = page.getByRole("link", { name: "ApplyStraight home" });
+    const homeLink = page
+      .getByRole("banner")
+      .getByRole("link", { name: "ApplyStraight home" });
     const accountMenu = page.getByRole("button", { name: "Account menu" });
     await expect(homeLink).toBeVisible();
     await expect(accountMenu).toBeVisible();

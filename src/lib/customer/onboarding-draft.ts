@@ -43,6 +43,8 @@ export type OnboardingDraft = {
   roles?: DraftRole[];
   /** Older drafts kept a single role here; read as a list of one. */
   role?: DraftRole;
+  /** Work type tapped but not finished yet, so a refresh keeps it. */
+  workMode?: CustomerWorkplaceType;
   preferences?: DraftPreferences;
   savedAt: number;
 };

@@ -84,9 +84,9 @@ function MethodTable({
                   ? "Any open JSON API"
                   : method.provider === "html_page"
                     ? "Any HTML careers page"
-                  : method.kind === "public_ats_api"
-                    ? "Public ATS API"
-                    : "Employer-specific API"}
+                    : method.kind === "public_ats_api"
+                      ? "Public ATS API"
+                      : "Employer-specific API"}
               </TableCell>
               <TableCell>
                 {method.postingDate.field ??
@@ -227,10 +227,7 @@ function MethodDetails({ method }: { method: ExtractionMethod }) {
           </dl>
         </SectionCard>
       )}
-      <SectionCard
-        title="How a run works"
-        description={method.recipe.last24h}
-      >
+      <SectionCard title="How a run works" description={method.recipe.last24h}>
         <dl className="cmp-facts">
           {(
             [

@@ -625,7 +625,7 @@ test("every onboarding screen works on a 360px phone, and Remote lands on result
   await expect(page).toHaveURL(/\/signup$/);
   await expect(
     page.getByRole("heading", {
-      name: /^(Sign up to see your [\d,]+ jobs|Create your account)$/,
+      name: /^(Sign up to see your [\d,]+ jobs?|Create your account)$/,
     }),
   ).toBeVisible({ timeout: 20000 });
   expect(await noHorizontalOverflow(page)).toBe(true);
@@ -801,13 +801,27 @@ test("home lists every job for the saved role, wherever it is, and never unrelat
 
 test("several roles can be picked, and the feed covers each of them", async ({
   page,
+  browser,
 }) => {
+  // Two roles with jobs, so there are always two popular roles to pick.
+  await publishDesignJob(browser);
+  await publishJob(browser, {
+    role: "Product Manager",
+    title: "Senior Product Manager",
+    location_raw: "Remote",
+    workplace_type: "remote",
+  });
   const email = makeEmail();
   await page.goto("/signup");
   await expect(page).toHaveURL(/\/onboarding\/role/);
   const popular = page.getByRole("group", { name: "Popular roles" });
   const chips = popular.getByRole("button");
   await expect(chips.nth(1)).toBeVisible({ timeout: 20000 });
+  // A click outside the card, or Tab to another button, keeps the roles.
+  await page.mouse.click(2, 300);
+  await expect(chips.nth(1)).toBeVisible();
+  await page.getByRole("link", { name: "Sign in" }).first().focus();
+  await expect(chips.nth(1)).toBeVisible();
   await chips.nth(0).click();
   await chips.nth(1).click();
   await expect(chips.nth(0)).toHaveAttribute("aria-pressed", "true");
@@ -872,4 +886,153 @@ test("email sign-up asks no password: the answers are saved and results open", a
   // The old password link no longer holds anyone back.
   await page.goto("/explore");
   await expect(page).toHaveURL(/\/explore/);
+});
+
+test("quiz answers survive clicks outside, browser Back and a refresh", async ({
+  page,
+  browser,
+}) => {
+  await publishDesignJob(browser);
+  await page.goto("/onboarding/role");
+  const popular = page.getByRole("group", { name: "Popular roles" });
+  const role = popular.getByRole("button").first();
+  await role.click();
+  await page.mouse.click(2, 300);
+  await page.keyboard.press("Escape");
+  await expect(role).toHaveAttribute("aria-pressed", "true");
+  // A search for something else keeps the pick on the page.
+  await page.getByLabel("Search roles").fill("zzzz");
+  await expect(
+    page.getByRole("group", { name: "Your picked roles" }).getByRole("button"),
+  ).toHaveCount(1);
+  await page.reload();
+  await expect(role).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  const hybrid = page.getByRole("radio", { name: /^Hybrid/ });
+  await hybrid.click();
+  await page.reload();
+  await expect(hybrid).toBeChecked();
+  await page.getByRole("button", { name: "Continue" }).click();
+  const experience = page.getByRole("heading", {
+    name: "How much experience do you have?",
+  });
+  await expect(experience).toBeVisible();
+  await page.reload();
+  await expect(experience).toBeVisible();
+  // The browser's Back goes one question back, not two.
+  await page.goBack();
+  await expect(hybrid).toBeChecked();
+  await page.goForward();
+  await expect(experience).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(hybrid).toBeChecked();
+});
+
+test("profile: the role list stays, and a click outside keeps unsaved picks", async ({
+  page,
+  browser,
+}) => {
+  await publishDesignJob(browser);
+  await signUpWithCode(page, makeEmail());
+  await completeOnboarding(page, { skipPreferences: true });
+  await page.goto("/profile");
+  await page
+    .getByRole("button", { name: /Edit.*roles|Roles.*Edit/i })
+    .first()
+    .click();
+  const list = page.getByRole("listbox", { name: "Search target job roles" });
+  await expect(list.getByRole("option").nth(3)).toBeVisible();
+  await page.getByText("Selected", { exact: true }).click();
+  await expect(list).toBeVisible();
+  await list.getByRole("option", { selected: false }).first().click();
+  await expect(page.getByRole("dialog")).toContainText("2 of 10 chosen");
+  if ((page.viewportSize()?.width ?? 0) > 800) {
+    await page.mouse.click(5, 400);
+    await expect(page.getByRole("dialog")).toContainText("2 of 10 chosen");
+  }
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("role numbers count every job found so far, closed ones too", async ({
+  page,
+  browser,
+}) => {
+  await publishDesignJob(browser);
+  const { rows } = await db.query<{ closed: number }>(
+    `select count(*) filter (where j.source_status <> 'active'
+              and j.visibility_status = 'published')::int as closed
+     from public.jobs j
+     join public.job_role_tags t on t.job_id = j.id
+     join public.job_roles r on r.id = t.role_id
+     where r.name = 'Product Designer'`,
+  );
+  // The real answer is checked first, then a big number shows how it looks.
+  await page.route("**/api/jobs/filters", async (route) => {
+    const response = await route.fetch();
+    const facets = await response.json();
+    const role = facets.roles.find(
+      (r: { label: string }) => r.label === "Product Designer",
+    );
+    expect(facets.role_totals[role.value]).toBe(role.count + rows[0]!.closed);
+    facets.role_totals[role.value] = 1008;
+    await route.fulfill({ response, json: facets });
+  });
+  await page.goto("/onboarding/role");
+  await expect(
+    page
+      .getByRole("group", { name: "Popular roles" })
+      .getByRole("button", { name: /^Product Designer/ }),
+  ).toContainText("1,008");
+  await expect(
+    page.getByText(
+      "Numbers show every job found for each role so far, including closed ones.",
+    ),
+  ).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("the job panel: Back closes it and stays on the list, a refresh keeps it open", async ({
+  page,
+  browser,
+}) => {
+  await publishDesignJob(browser);
+  await signUpWithCode(page, makeEmail());
+  await completeOnboarding(page, { skipPreferences: true });
+  await page.goto("/explore?discovered=any");
+  const jobs = page.locator("main h3 a");
+  const panel = page.getByRole("dialog");
+  await jobs.first().click();
+  await expect(panel).toBeVisible();
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/\/explore/);
+  await expect(jobs.first()).toBeVisible();
+
+  await jobs.first().click();
+  await expect(panel).toBeVisible();
+  await page.reload();
+  await expect(panel).toBeVisible();
+  await page.getByRole("button", { name: "Close job details" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/\/explore/);
+
+  // Full page and back: the list again, without a dead step.
+  await jobs.first().click();
+  await panel.getByRole("link", { name: "Open full job page" }).click();
+  await expect(page).toHaveURL(/\/jobs\//);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/explore/);
+  await expect(panel).toHaveCount(0);
+
+  // The search list comes back on a click after Escape.
+  const box = page.getByRole("searchbox", { name: "Search jobs" });
+  await box.fill("designer");
+  const list = page.getByRole("listbox", { name: "Job search suggestions" });
+  await expect(list).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await box.click();
+  await expect(list).toBeVisible();
 });

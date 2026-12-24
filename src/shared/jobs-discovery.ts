@@ -281,6 +281,8 @@ export type CustomerFacetOption = {
 export type CustomerFilterFacets = {
   total_eligible_jobs: number;
   roles: CustomerFacetOption[];
+  /** Every published job found so far per role id: open and closed. */
+  role_totals: Record<string, number>;
   categories: CustomerFacetOption[];
   countries: CustomerFacetOption[];
   cities: (CustomerFacetOption & { country_code: string })[];

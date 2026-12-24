@@ -32,7 +32,7 @@ test("design reference switches themes and demonstrates accessible shared compon
   expect(dark).not.toBe(light);
   expect(
     await page.locator("main").evaluate((e) => getComputedStyle(e).fontFamily),
-  ).toBe("Inter");
+  ).toMatch(/^"?Instrument Sans/);
   await page.getByRole("button", { name: "Open popover", exact: true }).click();
   await expect(
     page.getByText("Popover content", { exact: true }),
@@ -65,8 +65,8 @@ test("design reference switches themes and demonstrates accessible shared compon
   await page.keyboard.press("Shift+Tab");
   const popup = page.locator('[data-slot="tooltip-content"]:visible');
   await expect(popup).toContainText("White fixed-width tooltip");
-  await expect(popup).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(popup).toHaveCSS("font-size", "12px");
+  await expect(popup).toHaveCSS("background-color", "rgb(232, 232, 226)");
+  await expect(popup).toHaveCSS("font-size", "13px");
   await page.keyboard.press("Escape");
   await page.getByRole("switch", { name: "Dark theme", exact: true }).uncheck();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
@@ -76,11 +76,11 @@ test("design reference switches themes and demonstrates accessible shared compon
   );
   await expect(page.getByRole("combobox", { name: "Choice" })).toHaveCSS(
     "border-top-color",
-    "rgb(131, 147, 136)",
+    "rgb(107, 131, 119)",
   );
   await expect(page.getByRole("button", { name: "Multi choice" })).toHaveCSS(
     "border-top-color",
-    "rgb(131, 147, 136)",
+    "rgb(107, 131, 119)",
   );
   const [singleSelectStyle, multiSelectStyle] = await Promise.all([
     page.getByRole("combobox", { name: "Choice" }).evaluate((el) => {

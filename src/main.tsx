@@ -5,6 +5,7 @@ import App, { preloadCustomerApp } from "./App";
 import { startAnalytics } from "./lib/analytics";
 import "./theme.css";
 import "./styles.css";
+import "./public-pages.css";
 
 startAnalytics();
 

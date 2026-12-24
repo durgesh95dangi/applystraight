@@ -148,10 +148,7 @@ export function WelcomePage() {
         </p>
         {jobs ? (
           jobs.total > 0 ? (
-            <h1
-              id="welcome-count"
-              className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
-            >
+            <h1 id="welcome-count" className="page-title">
               We found{" "}
               <span className="text-primary tabular-nums">
                 {jobs.total.toLocaleString()}
@@ -159,18 +156,12 @@ export function WelcomePage() {
               new {headline} this week
             </h1>
           ) : (
-            <h1
-              id="welcome-count"
-              className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
-            >
+            <h1 id="welcome-count" className="page-title">
               No new {headline} this week yet
             </h1>
           )
         ) : jobsFailed ? (
-          <h1
-            id="welcome-count"
-            className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
-          >
+          <h1 id="welcome-count" className="page-title">
             Your jobs are ready
           </h1>
         ) : (
@@ -202,7 +193,7 @@ export function WelcomePage() {
           ) : (
             <div className="space-y-3" aria-label="Loading jobs">
               {Array.from({ length: LATEST_COUNT }, (_, i) => (
-                <Skeleton key={i} className="h-24 w-full rounded-xl" />
+                <Skeleton key={i} className="h-24 w-full" />
               ))}
             </div>
           )}
@@ -210,7 +201,7 @@ export function WelcomePage() {
       ) : null}
 
       {billing && inTrial ? (
-        <Card className="border-primary/40">
+        <Card className="border-line">
           <CardContent className="space-y-4">
             <div className="space-y-1">
               <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
@@ -225,8 +216,7 @@ export function WelcomePage() {
                 <span className="font-medium text-foreground">
                   {formatTrialEnd(billing.trial_ends_at)}
                 </span>
-                . No card needed. After that, Premium is{" "}
-                {premiumOfferText(intro)}.
+                . After that, Premium is {premiumOfferText(intro)}.
               </p>
             </div>
             <ul className="space-y-2 text-sm text-foreground">
@@ -251,7 +241,7 @@ export function WelcomePage() {
           </CardContent>
         </Card>
       ) : billing && !premium ? (
-        <Card className="border-primary/40">
+        <Card className="border-line">
           <CardContent className="space-y-4">
             <div className="space-y-1">
               <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
@@ -285,7 +275,7 @@ export function WelcomePage() {
               <div className="space-y-3">
                 <Button
                   type="button"
-                  className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
+                  className="min-h-12 w-full gap-2 text-base"
                   loading={busy}
                   onClick={() => void upgrade()}
                 >
@@ -329,7 +319,7 @@ export function WelcomePage() {
           </Link>
         </Button>
       ) : (
-        <Skeleton className="h-64 w-full rounded-xl" />
+        <Skeleton className="h-64 w-full" />
       )}
     </CustomerPageContainer>
   );

@@ -291,13 +291,14 @@ export function PlanCard() {
         {sub?.can_cancel && (
           <p className="text-caption">
             {planPriceText(sub.plan)}, renews until you cancel.{" "}
-            <button
-              type="button"
-              className="text-link underline-offset-4 hover:underline"
+            <Button
+              variant="link"
+              size="sm"
+              className="px-0"
               onClick={() => setConfirmCancel(true)}
             >
               Cancel Premium
-            </button>
+            </Button>
           </p>
         )}
         {problem && (

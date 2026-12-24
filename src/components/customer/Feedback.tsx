@@ -37,7 +37,7 @@ export function EmptyState({
   return (
     <Empty
       className={cn(
-        "rounded-xl border border-dashed border-border bg-card p-6 sm:p-10",
+        "border border-dashed border-line bg-popover p-6 sm:p-10",
         className,
       )}
     >
@@ -103,8 +103,8 @@ export function LoadingSkeleton({
           <Skeleton className="h-5 w-1/3" />
           <Skeleton className="h-4 w-2/3" />
           <div className="flex gap-2">
-            <Skeleton className="h-6 w-20 rounded-full" />
-            <Skeleton className="h-6 w-24 rounded-full" />
+            <Skeleton className="h-6 w-20 rounded-md" />
+            <Skeleton className="h-6 w-24 rounded-md" />
           </div>
         </Card>
       ))}

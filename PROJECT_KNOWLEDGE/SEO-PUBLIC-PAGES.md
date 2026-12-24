@@ -38,7 +38,7 @@ Dates are in `src/shared/page-dates.ts`: the "Last updated" line and the sitemap
 - Every number on a page comes from the database. Facts about other sites come from those sites, linked on the page; check them again before changing `CHECKED_ON` in `seo-content.ts`.
 - Every page in the static sitemap is linked from the homepage and from the footer of the other public pages. A new guide or post goes in `GUIDE_LINKS` (`src/shared/seo-text.ts`) and in the homepage's own footer; `tests/seo-pages.spec.ts` fails when one is missing.
 - "Popular searches" (`POPULAR_SEARCHES` in `src/shared/seo-text.ts`, and the homepage's own footer) is a fixed list. Add only pages that have plenty of jobs; `tests/public-search.spec.ts` fails when the two lists differ.
-- The homepage is `marketing-site/index.html`. Its live count and role links are filled in by the server; if the database doesn't answer in 3 seconds the file's own text is shown.
+- The homepage is `marketing-site/index.html`. Its live count, role links and job lists (newest, source, top, names) are filled in by the server; if the database doesn't answer in 3 seconds the file's own text is shown.
 
 ## Checks
 

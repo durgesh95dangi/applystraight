@@ -22,6 +22,8 @@ import {
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { AdminPageHeader, SectionCard, ErrorState } from "../components/Page";
+import { ActiveFilters, FilterDrawer } from "../components/FilterDrawer";
+import { LiveSearchForm } from "../components/LiveSearchForm";
 import { companyRequest, useCompanyResource } from "../companies/api";
 import {
   importFields,
@@ -83,6 +85,13 @@ export default function CompanyImportPage() {
     ...request,
     data: request.data ?? (retained?.path === path ? retained.data : undefined),
   };
+  function setRowFilter(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    next.delete("page");
+    setParams(next);
+  }
   const history = !id && window.location.pathname.endsWith("/history"),
     batch = resource.data?.batch;
   useEffect(() => {
@@ -410,46 +419,61 @@ export default function CompanyImportPage() {
                   </p>
                 ))}
               </div>
-              <form
-                className="cmp-filters adm-table-filters"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const p = new URLSearchParams();
-                  for (const [key, value] of new FormData(event.currentTarget))
-                    if (String(value)) p.set(key, String(value));
-                  setParams(p);
-                }}
-              >
-                <Label>
-                  Search preview
-                  <Input
-                    name="q"
-                    maxLength={200}
-                    defaultValue={params.get("q") ?? ""}
-                  />
-                </Label>
-                <Label>
-                  Row status
-                  <SelectField
-                    name="status"
-                    defaultValue={params.get("status") ?? ""}
-                  >
-                    <SelectOption value="">All rows</SelectOption>
-                    {[
-                      "valid",
-                      "invalid",
-                      "duplicate",
-                      "conflict",
-                      "completed",
-                      "failed",
-                      "excluded",
-                    ].map((status) => (
-                      <SelectOption key={status}>{status}</SelectOption>
-                    ))}
-                  </SelectField>
-                </Label>
-                <Button>Filter rows</Button>
-              </form>
+              <div className="adm-list-toolbar">
+                <LiveSearchForm
+                  inputId="import-preview-search"
+                  label="Search preview"
+                  placeholder="Search preview"
+                  value={params.get("q") ?? ""}
+                  onSearch={(q) => setRowFilter("q", q)}
+                />
+                <FilterDrawer
+                  title="Filter rows"
+                  params={params}
+                  count={params.get("status") ? 1 : 0}
+                  onApply={(form) =>
+                    setRowFilter("status", String(form.get("status") ?? ""))
+                  }
+                >
+                  {(values) => (
+                    <Label>
+                      Row status
+                      <SelectField
+                        name="status"
+                        defaultValue={values.get("status") ?? ""}
+                      >
+                        <SelectOption value="">All rows</SelectOption>
+                        {[
+                          "valid",
+                          "invalid",
+                          "duplicate",
+                          "conflict",
+                          "completed",
+                          "failed",
+                          "excluded",
+                        ].map((status) => (
+                          <SelectOption key={status}>{status}</SelectOption>
+                        ))}
+                      </SelectField>
+                    </Label>
+                  )}
+                </FilterDrawer>
+              </div>
+              <ActiveFilters
+                items={
+                  params.get("status")
+                    ? [
+                        {
+                          key: "status",
+                          label: "Row status",
+                          value: params.get("status")!,
+                        },
+                      ]
+                    : []
+                }
+                onRemove={(key) => setRowFilter(key, "")}
+                onClear={() => setParams(new URLSearchParams())}
+              />
               {batch.status === "preview" && (
                 <div className="cmp-actions">
                   <Button

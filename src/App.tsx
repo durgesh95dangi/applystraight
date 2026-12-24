@@ -38,6 +38,7 @@ import { Card } from "./components/ui/card";
 import { Alert, AlertDescription } from "./components/ui/alert";
 import { AuthCard as AuthLayout } from "./components/auth/AuthCard";
 import { PasswordInput } from "./components/auth/PasswordInput";
+import { cn } from "@/lib/utils";
 import { EmailCodeSignUp, VerifyCode } from "./components/auth/EmailCodeAuth";
 import { SetPassword } from "./components/auth/SetPassword";
 
@@ -61,8 +62,7 @@ function Brand() {
       <span className="brand-icon">
         <MoveUpRight size={23} strokeWidth={2.4} />
       </span>
-      Apply<span className="brand-light">Straight</span>
-      <span className="brand-dot">.</span>
+      ApplyStraight
     </Link>
   );
 }
@@ -732,7 +732,7 @@ function Account() {
               Change password
               <ArrowUpRight size={16} />
             </Link>
-            <Button className="plain-button" disabled={busy} onClick={signOut}>
+            <Button variant="outline" disabled={busy} onClick={signOut}>
               {busy ? "Signing out…" : "Sign out"}
             </Button>
           </div>
@@ -852,7 +852,14 @@ export default function App() {
     );
   }
   return (
-    <div className={isAuthPage ? "app app-auth" : "app"}>
+    <div
+      className={cn(
+        "app",
+        isAuthPage && "app-auth",
+        // Sign-up is the last part of the quiz, so it has the same look.
+        /^\/(signup|verify)\/?$/.test(pathname) && "public-site public-flow",
+      )}
+    >
       {!isAuthPage && <Header />}
       <Routes>
         <Route

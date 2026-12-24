@@ -1,7 +1,36 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @custom-variant dark (&:is(.dark *));
-/* Satoshi (Indian Type Foundry, ITF Free Font License) loads from the Fontshare CDN in index.html (variable font, weights 300-900). */
+/* One design system for every page: homepage, sign-in, app and admin.
+   PROJECT_KNOWLEDGE/19-DESIGN-SYSTEM.md explains it, /design-system shows it.
+   Three open source fonts: Instrument Sans (text), Familjen Grotesk (big
+   titles), Space Mono (small labels). All SIL Open Font License. */
+@font-face {
+  font-family: "Familjen Grotesk";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  size-adjust: 115%;
+  src: url("https://fonts.gstatic.com/s/familjengrotesk/v11/Qw3GZR9ZHiDnImG6-NEMQ41wby8WbHoEjw.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("https://fonts.gstatic.com/s/instrumentsans/v4/pxiTypc9vsFDm051Uf6KVwgkfoSxQ0GsQv8ToedPibnr0SZe1Q.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Space Mono";
+  font-style: normal;
+  font-weight: normal;
+  font-display: swap;
+  src: url("https://fonts.gstatic.com/s/spacemono/v17/i7dPIFZifjKcF5UAWdDRYEF8RQ.woff2")
+    format("woff2");
+}
+
 @theme inline {
   --spacing: var(--space-unit);
   --text-metric: var(--type-metric);
@@ -71,7 +100,18 @@
   --tracking-tight: var(--letter-spacing-h2);
   --font-sans: var(--font-family-sans);
   --font-serif: var(--font-family-sans);
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: var(--font-family-mono);
+  --font-display: var(--font-family-display);
+  /* Buttons: lime at rest, darker when pointed at, darker again when pressed. */
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-press: var(--action-press);
+  --color-action-foreground: var(--action-foreground);
+  /* Any light surface while it is held down. */
+  --color-press: var(--press);
+  --color-line: var(--line);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-press: var(--destructive-press);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -134,6 +174,7 @@
   --radius-md: var(--ds-radius-md);
   --radius-lg: var(--radius);
   --radius-xl: var(--ds-radius-xl);
+  --radius-2xl: var(--ds-radius-xl);
   --radius-full: 9999px;
   /* Small fact chips on job cards (rounded-chip). */
   --radius-chip: 0.25rem;
@@ -151,140 +192,73 @@
 }
 :root {
   --font-family-sans:
-    "Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+    "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-family-display:
+    "Familjen Grotesk", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-family-mono: "Space Mono", ui-monospace, Consolas, monospace;
   --font-sans: var(--font-family-sans);
   --font-serif: var(--font-family-sans);
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: var(--font-family-mono);
   --table-min-width: 720px;
-  --mask-opaque: #000000;
   --field-surface: #ffffff;
-  --field-ink: #252a36;
-  --field-placeholder: #626671;
-  --background: #f6f8fa;
-  --foreground: #1a1e28;
+  --field-ink: #05291c;
+  --field-placeholder: #52675c;
+  --background: #e8e8e2;
+  --foreground: #05291c;
   --card: #ffffff;
   --card-foreground: var(--foreground);
   --popover: #ffffff;
   --popover-foreground: var(--foreground);
-  /* ApplyStraight brand blue, shared with marketing-site/styles.css (--blue). */
-  --primary: #2347e8;
-  --primary-hover: #1b37c4;
+  /* Ink line around cards, buttons, menus and panels. --border is the quiet
+     line inside them; --input is the line around a field. */
+  --line: #05291c;
+  --primary: #0b7540;
+  --primary-hover: #085a31;
   --primary-foreground: #ffffff;
-  --secondary: #eef1f6;
+  --action: #a3f53d;
+  --action-hover: #8fe322;
+  --action-press: #7acb12;
+  --action-foreground: #05291c;
+  --press: #a8e6bf;
+  --secondary: #f5f5f1;
   --secondary-foreground: var(--foreground);
-  --muted: #eef1f6;
-  --muted-foreground: #525763;
-  --accent: #eef2ff;
-  --accent-foreground: #1a33b0;
+  --muted: #f5f5f1;
+  --search-surface: #f3f3f0;
+  --muted-foreground: #3d5a4c;
+  --accent: #cdebc0;
+  --accent-foreground: #05291c;
   --destructive: #a43f32;
+  --destructive-hover: #8a3227;
+  --destructive-press: #6f261d;
   --destructive-foreground: #ffffff;
-  --success: #2f6945;
+  --success: #0b6b3a;
   --success-foreground: #ffffff;
-  --warning: #895d17;
+  --warning: #7a5010;
   --warning-foreground: #ffffff;
-  --info: #36567b;
+  --info: #1f5a63;
   --info-foreground: #ffffff;
-  --border: #dcdee4;
-  --input: #828794;
-  --ring: #2347e8;
-  --overlay: rgb(19 23 34 / 28%);
-  --overlay-strong: rgb(19 23 34 / 50%);
-  --provider-lever: #866131;
-  --provider-ashby: #6c6191;
-  --environment-bg: #eef3fc;
-  --environment-border: #c8d4e7;
-  --environment-text: #36567b;
-  --info-icon-fill: #92999f;
-  --info-tooltip-background: #ffffff;
-  --info-tooltip-foreground: #252a36;
-  --brand-icon-bg: #2347e8;
-  --brand-icon-text: #ffffff;
-  --art-color-1: rgb(0 0 0 / 35%);
-  --art-color-2: #6a7697;
-  --art-color-3: #4e6197;
-  --art-color-4: #afc1f3;
-  --art-color-5: #3b4662;
-  --art-color-6: #516497;
-  --art-color-7: #5b6682;
-  --art-color-8: #727681;
-  --art-color-9: #787d89;
-  --art-color-10: #5e6a8d;
-  --art-color-11: #dae0ef;
-  --art-color-12: #e8ecf5;
-  --art-color-13: #d2d8e7;
-  --art-color-14: #d8dde9;
-  --art-color-15: #6c7ca7;
-  --art-color-16: #dbdde6;
-  --art-color-17: #2b32440d;
-  --art-color-18: #e9ebf0;
-  --art-color-19: #a3a8b4;
-  --art-color-20: #7e8597;
-  --art-color-21: #596fac;
-  --art-color-22: #8a8e99;
-  --art-color-23: #7a8194;
-  --art-color-24: #e4e8f2;
-  --art-color-25: #6173a3;
-  --art-color-26: #9ea2ae;
-  --art-color-27: #dee4f4;
-  --art-color-28: #4d5f92;
-  --art-color-29: #d4d9e5;
-  --art-color-30: #979ca9;
-  --art-color-31: #f4f5fa;
-  --art-color-32: #7c8398;
-  --art-color-33: #dee1ea;
-  --art-color-34: #2b32440a;
-  --art-color-35: #e4e8f4;
-  --art-color-36: #526086;
-  --art-color-37: #878d9c;
-  --art-color-38: #8e94a6;
-  --art-color-39: #dee2ec;
-  --art-color-40: #818693;
-  --art-color-41: #dbdfea;
-  --art-color-42: #e4e8f3;
-  --art-color-43: #5a6585;
-  --art-color-44: #b9becd;
-  --art-color-45: #7e8392;
-  --art-color-46: #d8ddeb;
-  --art-color-47: #c5cde6;
-  --art-color-48: #878c9b;
-  --art-color-49: #dce0ea;
-  --art-color-50: #5b6682;
-  --art-color-51: #72798c;
-  --art-color-52: #606a85;
-  --art-color-53: #c9d1e6;
-  --art-color-54: #5c6783;
-  --art-color-55: #7e8392;
-  --art-color-56: #484f62;
-  --art-color-57: #fbfcfe;
-  --art-color-58: #2b303f;
-  --art-color-59: #999eac;
-  --art-color-60: #7d8395;
-  --art-color-61: #535e7d;
-  --art-color-62: #7c8395;
-  --art-color-63: #424e6e;
-  --art-color-64: #e8ecf6;
-  --art-color-65: #cdd4e8;
-  --art-color-66: #404c6c;
-  --art-color-67: #fff6f0;
-  --art-color-68: #efdace;
-  --art-color-69: #945b3e;
-  --art-color-70: #6e758a;
-  --art-color-71: #4b609a;
-  --art-color-72: #7d8395;
-  --art-color-73: #d8dff1;
-  --art-color-74: #c8d0e6;
-  --art-color-75: #515f86;
-  --art-color-76: #4b5b85;
-  --art-color-77: #e4e9f6;
-  --art-color-78: #e6e8f1;
-  --art-color-79: #858b9c;
-  --art-color-80: #717992;
-  --art-color-81: #e2e7f3;
-  --art-color-82: #d4daea;
-  --art-color-83: #6575a0;
-  --art-color-84: #7b8297;
-  --art-color-85: #5f6d93;
+  --border: #c3c8bf;
+  --input: #6b8377;
+  --ring: #0b7540;
+  --overlay: rgb(5 41 28 / 35%);
+  --overlay-strong: rgb(5 41 28 / 55%);
+  --provider-lever: #7a5010;
+  --provider-ashby: #5a4f86;
+  --environment-bg: #cdebc0;
+  --environment-border: #05291c;
+  --environment-text: #05291c;
+  --info-icon-fill: #5c7569;
+  --info-tooltip-background: #05291c;
+  --info-tooltip-foreground: #e8e8e2;
+  --brand-icon-bg: #05291c;
+  --brand-icon-text: #a3f53d;
+  /* Dark green bands: the footer and the admin menu. */
+  --band: #05291c;
+  --band-foreground: #e8e8e2;
+  --band-muted: #a9c4b5;
+  --band-soft: #0f3b2a;
+  --band-border: #24604a;
   --adm-bg: var(--background);
   --adm-surface: var(--card);
   --adm-soft: var(--muted);
@@ -305,11 +279,12 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  --radius: 0.625rem;
-  --ds-radius-sm: 0.375rem;
-  --ds-radius-md: 0.5rem;
-  --ds-radius-xl: 0.875rem;
-  --radius-control: var(--ds-radius-md);
+  /* Buttons and fields 3px, menus and choices 4px, cards and panels square. */
+  --radius: 3px;
+  --ds-radius-sm: 3px;
+  --ds-radius-md: 4px;
+  --ds-radius-xl: 0px;
+  --radius-control: 3px;
   --control-height: 44px;
   --control-height-sm: 36px;
   --menu-item-height: 36px;
@@ -320,16 +295,17 @@
   --sidebar-width-icon: 3rem;
   --sidebar-width-mobile: 18rem;
   --skeleton-width: 70%;
-  --ds-shadow-xs: 0 1px 2px rgb(20 25 38 / 5%);
-  --ds-shadow-sm: 0 3px 9px rgb(20 25 38 / 8%);
-  --ds-shadow-md: 0 8px 28px rgb(20 25 38 / 12%);
-  --ds-shadow-lg: 0 20px 80px rgb(0 0 0 / 20%);
-  --shadow-dropdown: var(--ds-shadow-md);
-  --shadow-tooltip: var(--ds-shadow-sm);
-  --shadow-panel: -12px 0 48px rgb(0 0 0 / 12%);
-  --shadow-dialog: var(--ds-shadow-lg);
-  --shadow-card: var(--ds-shadow-xs);
-  --shadow-control: var(--ds-shadow-xs);
+  /* Flat: an ink line separates surfaces, not a shadow. */
+  --ds-shadow-xs: 0 0 0 0 transparent;
+  --ds-shadow-sm: 0 0 0 0 transparent;
+  --ds-shadow-md: 0 0 0 0 transparent;
+  --ds-shadow-lg: 0 0 0 0 transparent;
+  --shadow-dropdown: none;
+  --shadow-tooltip: none;
+  --shadow-panel: none;
+  --shadow-dialog: none;
+  --shadow-card: none;
+  --shadow-control: none;
   --z-dropdown: 50;
   --z-content: 10;
   --z-control: 20;
@@ -348,23 +324,23 @@
   --ease-panel: ease-in-out;
   --ease-hover: ease;
   --ease-exit: ease-out;
-  /* Typography scale (Satoshi). Sizes in rem; headings get tighter leading and
+  /* Typography scale. Sizes in rem; headings get tighter leading and
      slight negative tracking, body text 1.5-1.6 leading and no tracking, small
      uppercase labels open up with positive tracking. */
   --font-size-display: clamp(2.5rem, 4.1vw, 3.75rem);
-  --font-size-h1: 2.25rem;
+  --font-size-h1: 2.375rem;
   --font-size-h2: 1.75rem;
   --font-size-h3: 1.375rem;
   --font-size-h4: 1.125rem;
   --font-size-h5: 1rem;
   --font-size-body-lg: 1rem;
-  --font-size-body: 0.875rem;
-  --font-size-small: 0.8125rem;
-  --font-size-caption: 0.75rem;
-  --font-size-overline: 0.6875rem;
+  --font-size-body: 0.9375rem;
+  --font-size-small: 0.875rem;
+  --font-size-caption: 0.8125rem;
+  --font-size-overline: 0.75rem;
   --line-height-display-heading: 1.08;
-  --line-height-h1: 1.15;
-  --line-height-h2: 1.2;
+  --line-height-h1: 1.05;
+  --line-height-h2: 1.1;
   --line-height-h3: 1.25;
   --line-height-h4: 1.3;
   --line-height-h5: 1.4;
@@ -381,8 +357,8 @@
   --letter-spacing-body-lg: 0em;
   --letter-spacing-body: 0em;
   --letter-spacing-small: 0em;
-  --letter-spacing-caption: 0.01em;
-  --letter-spacing-overline: 0.08em;
+  --letter-spacing-caption: 0em;
+  --letter-spacing-overline: -0.01em;
   --font-numeric-table: tabular-nums;
   --space-unit: 0.25rem;
   --space-1: var(--space-unit);
@@ -444,138 +420,53 @@
   --weight-650: 650;
   --weight-700: 700;
   --weight-750: 750;
-  --auth-pattern: color-mix(in srgb, var(--primary) 13%, var(--background));
-  --auth-soft: color-mix(in srgb, var(--card) 50%, var(--muted));
-  --auth-field-border: color-mix(in srgb, var(--foreground) 55%, var(--card));
 }
 .dark {
-  --background: #15171c;
-  --foreground: #e5e7ec;
-  --card: #1b1d24;
-  --card-foreground: #e5e7ec;
-  --popover: #1b1d24;
-  --popover-foreground: #e5e7ec;
-  --primary: #a0abc9;
-  --primary-hover: #b4bfdb;
-  --primary-foreground: #131826;
-  --secondary: #232731;
-  --secondary-foreground: #e5e7ec;
-  --muted: #232731;
-  --muted-foreground: #a2a7b4;
-  --accent: #282e3f;
-  --accent-foreground: #b6c1dd;
+  --background: #05291c;
+  --foreground: #e8e8e2;
+  --card: #0a3425;
+  --popover: #0f3b2a;
+  --line: #e8e8e2;
+  --primary: #a8e6bf;
+  --primary-hover: #cdebc0;
+  --primary-foreground: #05291c;
+  --press: #1f5a43;
+  --secondary: #0f3b2a;
+  --muted: #0f3b2a;
+  --muted-foreground: #a9c4b5;
+  --accent: #174a35;
+  --accent-foreground: #e8e8e2;
   --destructive: #f1a398;
+  --destructive-hover: #f6bdb5;
+  --destructive-press: #fad5d0;
   --destructive-foreground: #31130e;
-  --success: #9bd5ad;
-  --success-foreground: #102c1a;
+  --success: #a8e6bf;
+  --success-foreground: #05291c;
   --warning: #e9c47f;
   --warning-foreground: #332306;
-  --info: #b4cbed;
-  --info-foreground: #15283e;
-  --border: #323743;
-  --input: #717788;
-  --ring: #a0abc9;
+  --info: #a9d8e0;
+  --info-foreground: #06282e;
+  --border: #24604a;
+  --input: #6b9482;
+  --ring: #a3f53d;
   --overlay: rgb(0 0 0 / 45%);
   --overlay-strong: rgb(0 0 0 / 65%);
-  --provider-lever: #d7b780;
+  --provider-lever: #e9c47f;
   --provider-ashby: #c1b3e6;
-  --environment-bg: #243348;
-  --environment-border: #435c7d;
-  --environment-text: #b4cbed;
-  --info-icon-fill: #a5adb4;
-  --info-tooltip-background: #ffffff;
-  --info-tooltip-foreground: #252a36;
-  --brand-icon-bg: #2347e8;
-  --brand-icon-text: #ffffff;
-  --art-color-1: rgb(0 0 0 / 35%);
-  --art-color-2: var(--muted-foreground);
-  --art-color-3: var(--muted-foreground);
-  --art-color-4: var(--muted);
-  --art-color-5: var(--muted-foreground);
-  --art-color-6: var(--muted-foreground);
-  --art-color-7: var(--muted-foreground);
-  --art-color-8: var(--muted-foreground);
-  --art-color-9: var(--muted-foreground);
-  --art-color-10: var(--muted-foreground);
-  --art-color-11: var(--muted);
-  --art-color-12: var(--muted);
-  --art-color-13: var(--muted);
-  --art-color-14: var(--muted);
-  --art-color-15: var(--muted-foreground);
-  --art-color-16: var(--muted);
-  --art-color-17: #2b32440d;
-  --art-color-18: var(--muted);
-  --art-color-19: var(--muted);
-  --art-color-20: var(--muted-foreground);
-  --art-color-21: var(--muted-foreground);
-  --art-color-22: var(--muted-foreground);
-  --art-color-23: var(--muted-foreground);
-  --art-color-24: var(--muted);
-  --art-color-25: var(--muted-foreground);
-  --art-color-26: var(--muted);
-  --art-color-27: var(--muted);
-  --art-color-28: var(--muted-foreground);
-  --art-color-29: var(--muted);
-  --art-color-30: var(--muted-foreground);
-  --art-color-31: var(--muted);
-  --art-color-32: var(--muted-foreground);
-  --art-color-33: var(--muted);
-  --art-color-34: #2b32440a;
-  --art-color-35: var(--muted);
-  --art-color-36: var(--muted-foreground);
-  --art-color-37: var(--muted-foreground);
-  --art-color-38: var(--muted-foreground);
-  --art-color-39: var(--muted);
-  --art-color-40: var(--muted-foreground);
-  --art-color-41: var(--muted);
-  --art-color-42: var(--muted);
-  --art-color-43: var(--muted-foreground);
-  --art-color-44: var(--muted);
-  --art-color-45: var(--muted-foreground);
-  --art-color-46: var(--muted);
-  --art-color-47: var(--muted);
-  --art-color-48: var(--muted-foreground);
-  --art-color-49: var(--muted);
-  --art-color-50: var(--muted-foreground);
-  --art-color-51: var(--muted-foreground);
-  --art-color-52: var(--muted-foreground);
-  --art-color-53: var(--muted);
-  --art-color-54: var(--muted-foreground);
-  --art-color-55: var(--muted-foreground);
-  --art-color-56: var(--muted-foreground);
-  --art-color-57: var(--muted);
-  --art-color-58: var(--muted-foreground);
-  --art-color-59: var(--muted);
-  --art-color-60: var(--muted-foreground);
-  --art-color-61: var(--muted-foreground);
-  --art-color-62: var(--muted-foreground);
-  --art-color-63: var(--muted-foreground);
-  --art-color-64: var(--muted);
-  --art-color-65: var(--muted);
-  --art-color-66: var(--muted-foreground);
-  --art-color-67: var(--muted);
-  --art-color-68: var(--muted);
-  --art-color-69: var(--muted-foreground);
-  --art-color-70: var(--muted-foreground);
-  --art-color-71: var(--muted-foreground);
-  --art-color-72: var(--muted-foreground);
-  --art-color-73: var(--muted);
-  --art-color-74: var(--muted);
-  --art-color-75: var(--muted-foreground);
-  --art-color-76: var(--muted-foreground);
-  --art-color-77: var(--muted);
-  --art-color-78: var(--muted);
-  --art-color-79: var(--muted-foreground);
-  --art-color-80: var(--muted-foreground);
-  --art-color-81: var(--muted);
-  --art-color-82: var(--muted);
-  --art-color-83: var(--muted-foreground);
-  --art-color-84: var(--muted-foreground);
-  --art-color-85: var(--muted-foreground);
+  --environment-bg: #174a35;
+  --environment-border: #e8e8e2;
+  --environment-text: #e8e8e2;
+  --info-icon-fill: #a9c4b5;
+  --info-tooltip-background: #e8e8e2;
+  --info-tooltip-foreground: #05291c;
 }
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  ::selection {
+    background: var(--action);
+    color: var(--action-foreground);
   }
   body {
     @apply bg-background font-sans text-foreground;
@@ -599,7 +490,8 @@
   line-height: var(--line-height-body-lg);
 }
 .text-heading {
-  font-weight: var(--weight-600);
+  font-family: var(--font-family-display);
+  font-weight: var(--weight-700);
 }
 .text-label {
   font-weight: var(--weight-500);
@@ -651,6 +543,9 @@
 }
 @utility max-w-dialog {
   max-width: calc(100% - 2rem);
+}
+@utility max-h-dialog {
+  max-height: var(--dialog-viewport-max-height);
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -719,7 +614,7 @@
   --dimension-9: 10px;
   --dimension-10: 32px;
   --dimension-11: 34px;
-  --shape-12: 9px;
+  --shape-12: 3px;
   --type-size-13: 23px;
   --dimension-14: -0.9px;
   --dimension-15: 7px;
@@ -736,7 +631,7 @@
   --dimension-26: 44px;
   --dimension-27: 11px;
   --dimension-29: 13px;
-  --shape-30: 7px;
+  --shape-30: 3px;
   --dimension-31: 6px;
   --dimension-33: 140px;
   --dimension-35: 140ms;
@@ -745,32 +640,32 @@
   --dimension-38: 16px;
   --layer-39: 20;
   --dimension-40: 17px;
-  --shape-41: 6px;
+  --shape-41: 3px;
   --dimension-42: 8px;
   --dimension-43: 1664px;
   --dimension-44: 28px;
   --dimension-46: 5px;
-  --shape-47: 9999px;
+  --shape-47: 3px;
   --dimension-48: 18px;
   --dimension-49: 156px;
-  --shape-50: 16px;
+  --shape-50: 0px;
   --dimension-51: 42px;
-  --shape-52: 11px;
+  --shape-52: 3px;
   --dimension-53: -0.025em;
   --shape-55: 1px;
   --dimension-56: 290px;
   --dimension-57: 38px;
-  --shape-58: 12px;
+  --shape-58: 0px;
   --type-size-59: 15px;
   --dimension-60: 340px;
   --dimension-61: 19px;
   --dimension-62: 9px;
   --dimension-63: 272px;
   --elevation-64: var(--shadow-dropdown);
-  --shape-65: 5px;
+  --shape-65: 3px;
   --elevation-66: var(--shadow-tooltip);
   --dimension-67: 296px;
-  --shape-68: 8px;
+  --shape-68: 3px;
   --dimension-69: 640px;
   --dimension-70: 180px;
   --dimension-71: 30px;
@@ -809,12 +704,12 @@
   --dimension-109: 204px;
   --dimension-110: 560px;
   --dimension-111: 120px;
-  --shape-112: 10px;
+  --shape-112: 3px;
   --dimension-113: 0.08em;
   --dimension-114: 220px;
   --dimension-115: 460px;
   --dimension-116: 39px;
-  --shape-117: 4px;
+  --shape-117: 3px;
   --dimension-118: 360px;
   --dimension-119: 120ms;
   --elevation-120: var(--shadow-panel);
@@ -825,7 +720,7 @@
   --layer-126: 1;
   --dimension-127: 128px;
   --dimension-128: 900px;
-  --shape-129: 14px;
+  --shape-129: 0px;
   --dimension-130: 95px;
   --type-size-132: 28px;
   --dimension-133: 170px;
@@ -838,8 +733,6 @@
   --dimension-141: 430px;
   --dimension-142: 1400px;
   --layer-143: -1;
-  --elevation-144: 0 12px 40px
-    color-mix(in srgb, var(--primary) 8%, transparent);
   --type-size-145: 26px;
   --dimension-146: -0.7px;
   --dimension-147: -4px;
@@ -867,14 +760,12 @@
   --dimension-171: 465px;
   --dimension-172: 380px;
   --dimension-173: 63px;
-  --elevation-174: 0 22px 45px var(--art-color-17);
   --type-size-175: 8px;
   --dimension-176: 1.1px;
   --dimension-177: 1.6px;
   --type-size-178: 7px;
   --dimension-179: 0.8px;
   --shape-180: 3px;
-  --elevation-181: 0 10px 30px var(--art-color-34);
   --dimension-182: 37px;
   --dimension-183: 90px;
   --dimension-184: 1208px;
@@ -894,9 +785,9 @@
   --dimension-199: 27px;
   --dimension-200: -9px;
   --dimension-202: 66px;
-  --shape-203: 21px;
+  --shape-203: 0px;
   --dimension-204: -0.5px;
-  --shape-205: 20px;
+  --shape-205: 0px;
   --dimension-206: 33px;
   --dimension-207: 29px;
   --dimension-209: 270px;
@@ -910,7 +801,7 @@
   --dimension-218: -55px;
   --dimension-219: -10px;
   --dimension-220: 47px;
-  --shape-221: 15px;
+  --shape-221: 0px;
 }
 
 [data-slot="sidebar"][data-mobile="true"] {
@@ -1022,6 +913,27 @@
 }
 [data-token="provider-lever"] {
   background: var(--provider-lever);
+}
+[data-token="search-surface"] {
+  background: var(--search-surface);
+}
+[data-token="action"] {
+  background: var(--action);
+}
+[data-token="action-hover"] {
+  background: var(--action-hover);
+}
+[data-token="action-press"] {
+  background: var(--action-press);
+}
+[data-token="press"] {
+  background: var(--press);
+}
+[data-token="line"] {
+  background: var(--line);
+}
+[data-token="band"] {
+  background: var(--band);
 }
 [data-token="provider-ashby"] {
   background: var(--provider-ashby);
@@ -1219,21 +1131,6 @@
   background-color: var(--field-surface);
   border-color: var(--control-border);
 }
-/* Job seeker pages: fields and dropdowns use the same light border as cards,
-   so the page has one border colour. Radios and checkboxes keep the stronger
-   border so they stay easy to see. Admin pages are unchanged. */
-.customer-shell {
-  --control-border: var(--border);
-}
-.customer-shell
-  :is(
-    [data-slot="checkbox"],
-    [data-ds-control="checkbox"],
-    [data-slot="radio-group-item"],
-    [data-ds-control="radio"]
-  ) {
-  border-color: var(--input);
-}
 :is(
   [data-slot="checkbox"],
   [data-ds-control="checkbox"],
@@ -1268,8 +1165,117 @@
   color: var(--field-placeholder) !important;
 }
 
+/* Search boxes are very light grey, so they read apart from white filters. */
+input[type="search"] {
+  background-color: var(--search-surface) !important;
+}
+
+/* Field states. Hover: ink line. Focus: green line and outline. Off: grey. */
+@media (hover: hover) {
+  :is(
+      input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+      textarea,
+      [data-slot="select-trigger"],
+      [data-ds-control="select-trigger"],
+      [data-slot="checkbox"],
+      [data-slot="radio-group-item"]
+    ):hover:not(:disabled, :focus-visible, [aria-invalid="true"]) {
+    border-color: var(--line);
+  }
+}
+:is(
+    input:not([type="checkbox"], [type="radio"]),
+    textarea,
+    [data-slot="select-trigger"],
+    [data-ds-control="select-trigger"]
+  ):is(:focus-visible, [data-state="open"], [aria-expanded="true"]):not(
+    [aria-invalid="true"]
+  ) {
+  border-color: var(--ring);
+}
+:is(
+  input:not([type="checkbox"], [type="radio"]),
+  textarea,
+  [data-slot="select-trigger"],
+  [data-ds-control="select-trigger"]
+):disabled {
+  background-color: var(--muted) !important;
+  color: var(--muted-foreground) !important;
+  border-color: var(--border);
+  opacity: 1;
+}
+
+/* One keyboard focus mark for everything that can be used. Items inside an
+   open menu show focus with their background instead. */
+:is(
+    a,
+    button,
+    input,
+    textarea,
+    select,
+    summary,
+    [tabindex="0"]
+  ):focus-visible:not([role="menuitem"], [role="option"]) {
+  outline: var(--border-width-double) solid var(--ring);
+  outline-offset: 2px;
+}
+:is(input, textarea, [data-slot="select-trigger"]):focus-visible {
+  outline-offset: 0;
+}
+
+/* Pages a visitor reads before signing up (pricing, policies, job pages):
+   the same colours, fonts and corners as marketing-site/styles.css.
+   The layout rules are in public-pages.css. */
+:root {
+  --public-width: 74rem;
+  --public-title-width: 58rem;
+  --public-plans: 56rem;
+  --footer-width: 1248px;
+  --footer-top: 72px;
+  --footer-text: 0.9375rem;
+  --footer-line: 1.45;
+  --footer-rule: 72px;
+  --footer-measure: 32ch;
+  --footer-word: min(11.5vw, 155px);
+  --footer-word-spacing: -0.04em;
+  --public-title: clamp(2.25rem, 5vw, 4.5rem);
+  --public-job-title: clamp(1.75rem, 3.2vw, 2.5rem);
+  --public-flow-title: clamp(1.625rem, 3vw, 2.125rem);
+  --public-heading: clamp(1.625rem, 2.3vw, 2rem);
+  --public-side-heading: 1.375rem;
+  --public-price: 2.125rem;
+  --public-gap: 3.5rem;
+  --public-section-gap: clamp(3.5rem, 7vw, 6rem);
+  --public-row: 2.75rem;
+  --public-measure: 66ch;
+  --public-window: 100vw;
+  --public-label: 9.5rem;
+  --public-label-size: 0.875rem;
+}
+/* Reading pages: larger text, and cards that sit flat on the paper. */
+.public-site {
+  --card: #e8e8e2;
+  --font-size-body-lg: 1.125rem;
+  --font-size-body: 1.0625rem;
+  --font-size-caption: 0.9375rem;
+  --line-height-body: 1.6;
+}
+
+/* Titles. The page title is big, bold and in capitals, like the homepage. */
+@utility font-display {
+  font-family: var(--font-family-display);
+}
+/* A link inside text. Hover: darker and a thicker line. Pressed: ink. */
+@utility link {
+  @apply font-medium text-primary underline underline-offset-4 transition-colors hover:text-primary-hover hover:decoration-2 active:text-foreground;
+}
 @utility page-title {
-  @apply text-h2 font-semibold text-foreground sm:text-h1;
+  font-family: var(--font-family-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: var(--foreground);
+  @apply text-h2 sm:text-h1;
 }
 @utility shadow-card {
   box-shadow: var(--shadow-card);

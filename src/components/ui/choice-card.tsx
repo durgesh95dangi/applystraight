@@ -1,8 +1,11 @@
-import * as React from "react";
+﻿import * as React from "react";
 import { Check, Circle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type ChoiceCardProps = {
+export type ChoiceCardProps = Omit<
+  React.ComponentProps<"button">,
+  "type" | "title" | "onClick" | "role"
+> & {
   type?: "checkbox" | "radio";
   checked: boolean;
   onCheckedChange: () => void;
@@ -24,27 +27,31 @@ export function ChoiceCard({
   description,
   disabled = false,
   className,
+  ...props
 }: ChoiceCardProps) {
   const isRadio = type === "radio";
   return (
     <button
+      {...props}
       type="button"
       role={type}
       aria-checked={checked}
       disabled={disabled}
       onClick={onCheckedChange}
       className={cn(
-        "flex h-auto min-h-14 w-full cursor-pointer items-start justify-between gap-3 rounded-xl border p-4 text-left font-normal whitespace-normal transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-auto min-h-14 w-full cursor-pointer items-start justify-between gap-3 rounded-md border p-4 text-left font-normal whitespace-normal transition-colors active:bg-press disabled:pointer-events-none disabled:opacity-50",
         checked
-          ? "border-primary bg-accent text-accent-foreground"
-          : "border-border bg-card text-foreground hover:border-ring/50",
+          ? "border-line bg-accent text-accent-foreground"
+          : "border-input bg-popover text-foreground hover:border-line hover:bg-muted",
         className,
       )}
     >
       <span className="min-w-0 space-y-1">
-        <span className="block text-sm font-semibold">{title}</span>
+        <span className="block text-base font-semibold wrap-break-word">
+          {title}
+        </span>
         {description && (
-          <span className="block text-xs text-muted-foreground">
+          <span className="block text-xs wrap-anywhere text-muted-foreground">
             {description}
           </span>
         )}

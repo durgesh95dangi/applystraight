@@ -355,47 +355,34 @@ test("desktop shadcn dropdowns support keyboard selection, empty choices and foc
   await expect(page.locator("select:visible, datalist")).toHaveCount(0);
 });
 
-test("Satoshi loads from the Fontshare CDN and is used by public, admin, code and portaled dropdown content", async ({
+test("the brand fonts load and are used by public, admin and portaled dropdown content", async ({
   page,
   context,
 }) => {
   await login(context);
-  await page.goto("/");
-  await expect(
-    page.locator('link[rel="stylesheet"][href^="https://api.fontshare.com/"]'),
-  ).toHaveAttribute(
-    "href",
-    "https://api.fontshare.com/v2/css?f[]=satoshi@1,2&display=swap",
-  );
-  await expect(
-    page.locator('link[href^="https://fonts.googleapis.com"]'),
-  ).toHaveCount(0);
-  await page.evaluate(async () => {
-    await document.fonts.load('400 16px "Satoshi"');
-  });
+  const body = /^"?Instrument Sans/;
+  await page.goto("/explore");
+  await expect(page.locator('link[href*="fontshare"]')).toHaveCount(0);
   expect(
-    await page.evaluate(() =>
-      [...document.fonts].some(
-        (font) =>
-          font.family.replaceAll('"', "").startsWith("Satoshi") &&
-          font.status === "loaded",
-      ),
+    await page.evaluate(
+      async () =>
+        (await document.fonts.load('400 16px "Instrument Sans"')).length +
+        (await document.fonts.load('700 16px "Familjen Grotesk"')).length +
+        (await document.fonts.load('400 16px "Space Mono"')).length,
     ),
-  ).toBe(true);
-  const satoshi = /^"?Satoshi"?,/;
-  expect(
-    await page
-      .locator("body")
-      .evaluate((element) => getComputedStyle(element).fontFamily),
-  ).toMatch(satoshi);
-  await expect(page.locator("h1")).toHaveCSS("font-family", satoshi);
+  ).toBeGreaterThanOrEqual(3);
+  await expect(page.locator("body")).toHaveCSS("font-family", body);
+  await expect(page.locator("h1").first()).toHaveCSS(
+    "font-family",
+    /^"?Familjen Grotesk/,
+  );
   await page.goto("/admin/companies");
   await page.getByRole("button", { name: /^Filters/ }).click();
   const dialog = page.getByRole("dialog", { name: "Filter companies" });
   const status = dialog.getByRole("combobox", { name: "Status", exact: true });
-  await expect(status).toHaveCSS("font-family", satoshi);
+  await expect(status).toHaveCSS("font-family", body);
   await status.click();
-  await expect(page.getByRole("listbox")).toHaveCSS("font-family", satoshi);
+  await expect(page.getByRole("listbox")).toHaveCSS("font-family", body);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 });
@@ -508,6 +495,8 @@ test("desktop collapsed sidebar retains styled active links, centered targets an
   ).not.toBe("rgba(0, 0, 0, 0)");
   const companies = nav.getByRole("link", { name: "Companies", exact: true });
   await active.focus();
+  // Insights sits between Dashboard and Companies.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(companies).toBeFocused();
   await expect(
@@ -702,11 +691,8 @@ test("desktop admin tables keep key columns, one action column and readable deta
           .locator('[data-slot="tooltip-content"]')
           .filter({ hasText: /Company schedules fetch/ });
         await expect(syncTip).toBeVisible();
-        await expect(syncTip).toHaveCSS("font-size", "12px");
-        await expect(syncTip).toHaveCSS(
-          "background-color",
-          "rgb(255, 255, 255)",
-        );
+        await expect(syncTip).toHaveCSS("font-size", "13px");
+        await expect(syncTip).toHaveCSS("background-color", "rgb(5, 41, 28)");
         if (width === 1440)
           await page.screenshot({
             path: "qa/evidence/admin-ux/base-ui-tooltip.png",
