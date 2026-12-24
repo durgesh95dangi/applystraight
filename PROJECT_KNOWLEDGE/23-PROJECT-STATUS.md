@@ -2,15 +2,15 @@
 
 ## 24 December 2026 · One design system for the whole app
 
-Committed on `release/seo-gaps`, not live. See the [changelog](28-CHANGELOG.md) and the [design system](19-DESIGN-SYSTEM.md).
+Live 24 December 2026, release `20261224072729-13b45eba5447`. See the [changelog](28-CHANGELOG.md) and the [design system](19-DESIGN-SYSTEM.md).
 
 ## 23 December 2026 · New design for the pages before sign-in
 
-Committed on `release/seo-gaps`, not live. See the [changelog](28-CHANGELOG.md).
+Live 24 December 2026, release `20261224072729-13b45eba5447`. See the [changelog](28-CHANGELOG.md).
 
 ## 23 December 2026 · Fixes from the test of the live site
 
-Committed on `release/seo-gaps`, not pushed or live. See the [changelog](28-CHANGELOG.md). Includes the four changes Durga approved the same day: the pricing line, the picked plan kept through sign-up, no postal address on the pricing page, and the cookie question.
+Live 24 December 2026, release `20261224072729-13b45eba5447`. See the [changelog](28-CHANGELOG.md). Includes the four changes Durga approved the same day: the pricing line, the picked plan kept through sign-up, no postal address on the pricing page, and the cookie question.
 
 ## 23 December 2026 · SEO gaps and homepage links
 

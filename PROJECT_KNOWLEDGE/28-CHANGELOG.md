@@ -2,7 +2,7 @@
 
 ## 24 December 2026 · One design system for the whole app
 
-Committed on `release/seo-gaps`, not live.
+Live 24 December 2026, release `20261224072729-13b45eba5447`.
 
 - The look of the public pages is now the design system of the whole product: sign-in, quiz, job list, job details, profile, settings, payment and all admin pages. Colors, fonts and states are set once in `src/theme.css` and `src/components/ui`. Rules in the admin css that fought the shared components are gone. Wording and features stay the same, except what is listed here.
 - `/design-system` shows every control at rest, on hover, pressed, focused, chosen, off, loading and with an error (`src/DesignStates.tsx`), read from the app's own styles.
@@ -18,7 +18,7 @@ Committed on `release/seo-gaps`, not live.
 
 ## 24 December 2026 · Less text, all-time role numbers, and fixes from using the site like a visitor
 
-Committed on `release/seo-gaps`, not live.
+Live 24 December 2026, release `20261224072729-13b45eba5447`.
 
 - Homepage (Durga): the headline highlights "fresh jobs" and "Apply straight" in lime; intros, cards, steps and rules are one line on a computer. The Free plan card is gone from the homepage and pricing page, so Premium's list starts with "Every open job, your matches and all filters". What people can do without paying is unchanged. `/jobs`, role pages, blog, About, How it works, pricing's intro and the quiz are shorter too. Articles, FAQ answers and policies keep their text.
 - Quiz role step (Durga): the number on a role is every published job found so far, open and closed (`role_totals` in `/api/jobs/filters`, `server/customer/search.ts`), without drafts and repeats. The popular roles are still the ones with the most open jobs.
@@ -30,7 +30,7 @@ Committed on `release/seo-gaps`, not live.
 
 ## 23 December 2026 · New design for the pages before sign-in
 
-Committed on `release/seo-gaps`, not live.
+Live 24 December 2026, release `20261224072729-13b45eba5447`.
 
 - Homepage, `/jobs` and role pages, job pages, About, How it works, blog, guides, comparisons, pricing, policies and the 404 page share one look, measured from the reference Durga picked (uxpilot.ai) and drawn in green: warm grey paper, dark green ink, a lime button, dashed frame lines, square white panels, uppercase Familjen Grotesk headings, Instrument Sans text and Space Mono labels (all open source, from Google Fonts). The words, jobs and mark are ApplyStraight's own. Spec: [DESIGN.md](../marketing-site/DESIGN.md) v13. An earlier version from the same day (v11) was never live.
 - Content stays Durga's: the homepage keeps its text, lists and sections in the new look. New on it: the 10 newest jobs beside "Browse jobs by role" (moved up under the search box), one intro line above the rules, and weekly and monthly shown side by side with the pricing page's words. `scripts/check-homepage-text.mjs` lists every text a change adds or removes.
@@ -47,7 +47,7 @@ Committed on `release/seo-gaps`, not live.
 
 ## 23 December 2026 · Fixes from the test of the live site
 
-Committed, not live.
+Live 24 December 2026, release `20261224072729-13b45eba5447`.
 
 - Pricing (approved by Durga): Premium is "for people who want to apply to new jobs first"; the plan a visitor picks is still picked after sign-up; the postal address is on the policy pages only.
 - Cookie question: PostHog and Google Analytics start only after a yes. Details: [Google Analytics](ANALYTICS-GOOGLE.md).
