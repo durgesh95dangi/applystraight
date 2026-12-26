@@ -2,11 +2,11 @@
 
 ## 26 December 2026 · Job pages and company pages for search engines
 
-Built and tested on Durga's PC, not committed or live. Run the new migration before the web server restarts. Waiting for Durga: the Google Indexing API key and Search Console owner access. See [Public pages](SEO-PUBLIC-PAGES.md).
+Live 26 December 2026, release `20261226141838-41b1ef90f8ea`. Waiting for Durga: the Google Indexing API key and Search Console owner access. See [Public pages](SEO-PUBLIC-PAGES.md).
 
 ## 26 December 2026 · Homepage hero, 7-day free trial without a card, no $1 week
 
-Built and tested on Durga's PC, not committed or live. See the [changelog](28-CHANGELOG.md) and [Payments](PAYMENTS-DODO.md). Put the homepage and the trial live together: the button text is only true with the trial.
+Live 26 December 2026, release `20261226141838-41b1ef90f8ea`. See the [changelog](28-CHANGELOG.md) and [Payments](PAYMENTS-DODO.md). The button text is only true with the trial, so never roll back one without the other.
 
 ## 24 December 2026 · One design system for the whole app
 

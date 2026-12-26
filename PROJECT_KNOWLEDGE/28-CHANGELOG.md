@@ -2,7 +2,7 @@
 
 ## 26 December 2026 · Job pages and company pages for search engines
 
-Built, not committed or live. Details: [Public pages](SEO-PUBLIC-PAGES.md).
+Live 26 December 2026, release `20261226141838-41b1ef90f8ea`. Details: [Public pages](SEO-PUBLIC-PAGES.md).
 
 - Job pages (Durga): our own summary first ("In short", with skills, posted date and a link to the original), then the company's full text folded under "Read full description". Both are in the server's HTML. The same in the job panel over a list. This shows the company's posted date to customers again on the job page (it was admin-only since 16 December); job lists still show only the found date.
 - Fixed: when Google ran the page's scripts, the app could replace the job with an error and `noindex`, because `robots.txt` blocks `/api/`. The page now carries its own data.
@@ -13,7 +13,7 @@ Built, not committed or live. Details: [Public pages](SEO-PUBLIC-PAGES.md).
 
 ## 26 December 2026 · Homepage hero
 
-Built, not committed or live.
+Live 26 December 2026, release `20261226141838-41b1ef90f8ea`.
 
 - The Live badge says "13K+ pages checked in the last 24 hours" (`roundedCount`, rounded down to whole thousands, so it turns into "15K+" by itself once 15,000 are checked) instead of the new jobs of the week (Durga). The number is real: different boards in `sync_runs` with a completed or partial run in the last 24 hours, counted when the public job data reloads (about every 5 minutes) in `server/customer/seo-catalogue.ts`. On 26 December that was 13,460 of 13,587 active boards. The badge never shows a job count (Durga). If none were checked (a local copy) or the count fails, the file's own "13K+" text shows, so keep that number true.
 - The headline has no background highlights any more: "fresh jobs." has a hand-drawn lime circle and "Apply straight" a yellow arrow line under it (`--sun`, `#ffd35c`, used only there). Same words (Durga).
@@ -36,6 +36,8 @@ Built, not committed or live.
 - The strip "Tech and design jobs, read from company careers pages" with the 8 field tags is gone (Durga). The tags were not links; the FAQ still names the fields.
 - Review strip with stars under the hero (Durga), empty for now: add real reviews to `src/shared/reviews.ts` and it appears. Never put made-up reviews, names or ratings there. The same file has `TESTIMONIALS`, longer quotes with optional stars, for a "What people say." section above the questions; it is also left out while empty (Durga). `npm run dev` fills it with clear placeholders ("Sample testimonial text goes here.") from `scripts/dev.mjs`, which the live server never runs; `npm run test:runtime` fails if one shows up in the production homepage.
 - 5 role pages were linked only from that panel (data analyst, security engineer, engineering manager, forward deployed engineer, systems engineer). The first three are now in "Popular searches" in the footer of every public page. The last two exist only in the live role list (added in admin), so they are reached from "All roles" (`/jobs`).
+
+Release checks for `20261226141838-41b1ef90f8ea`: runtime check 19 of 19; browser tests for billing, sign-in, sign-up, SEO pages and search passed except out-of-date tests: `customer-completion.spec.ts` (above), four in `customer-discovery.spec.ts` (they fail the same way on the release before) and one in `consent.spec.ts` (expects an "operated by" line that the pricing page did not have before either). `npm run lint` fails on style rules, unused imports and formatting.
 
 ## 24 December 2026 · One design system for the whole app
 
