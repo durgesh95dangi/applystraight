@@ -157,6 +157,8 @@ try {
   assert.equal(home.status, 200);
   assert(!html.includes("/@vite/client"));
   assert(!html.includes("untrusted.example.test"));
+  // The placeholders of scripts/dev.mjs must never reach visitors.
+  assert(!/sample testimonial|customer name/i.test(html));
   const asset = (await readdir("dist/assets")).find((name) =>
     name.endsWith(".js"),
   );
@@ -344,7 +346,7 @@ try {
     {
       company_id: company.id,
       input: {
-        title: "Standalone Product Engineer",
+        title: "Standalone Software Engineer",
         description_html:
           "<p>Build core PostgreSQL pipelines.<script>window.__xss=1</script></p>",
         location_raw: "Austin, United States",

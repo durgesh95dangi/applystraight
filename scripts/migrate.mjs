@@ -159,6 +159,10 @@ export async function migrate(pool) {
       "subscription_started_at_v1",
       "20261223010000_subscription_started_at.sql",
     ]);
+    migrations.push([
+      "google_indexing_log_v1",
+      "20261226010000_google_indexing_log.sql",
+    ]);
     for (const [version, file] of migrations) {
       if (result.rows[0].history || version !== "better_auth_v1") {
         const applied = await client.query(

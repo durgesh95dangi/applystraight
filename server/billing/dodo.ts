@@ -10,9 +10,12 @@ import type { Pool } from "pg";
 import type { AuthenticatedUser } from "../authorization.ts";
 import {
   DEFAULT_PLAN_ID,
+  FREE_TRIAL_DAYS,
   isPlanId,
   PLAN_IDS,
   PREMIUM_PLANS,
+  WEEKLY_INTRO_ENDED_AT,
+  WEEKLY_INTRO_ON,
   type PlanId,
 } from "../../src/shared/premium-plans.ts";
 
@@ -38,12 +41,12 @@ export const DODO_BASE_URL: Record<BillingMode, string> = {
 };
 
 /**
- * The earlier no-card trial (14 days from sign-up, 19 Dec 2026) is kept only
- * for accounts created before this moment, so nobody loses days they were
- * promised. Later accounts have no free trial.
+ * Every account gets Premium for FREE_TRIAL_DAYS from sign-up, without a card
+ * (Durga, 26 Dec 2026). Accounts created before this moment were promised 14
+ * days (19 Dec 2026) and keep them.
  */
-export const NO_CARD_TRIAL_DAYS = 14;
-export const NO_CARD_TRIAL_CUTOFF = new Date("2026-12-21T13:00:00Z");
+export const OLD_TRIAL_DAYS = 14;
+export const OLD_TRIAL_CUTOFF = new Date("2026-12-21T13:00:00Z");
 
 /**
  * Payment methods offered at checkout (21 Dec 2026). Dodo shows each one only
@@ -286,15 +289,16 @@ export function createBillingService(
   /**
    * `row`: the account's subscription to one of our two plans, or null. A
    * record of any other product counts as no plan: no Premium, nothing to
-   * manage. `intro`: no plan ever started, so the weekly plan's first week is
-   * $1. A first checkout that failed leaves it open; a plan that ran closes
-   * it, also after a later checkout fails and overwrites the status.
+   * manage. `intro`: the $1 first week is on sale (WEEKLY_INTRO_ON) and no
+   * plan ever started. A first checkout that failed leaves it open; a plan
+   * that ran closes it, also after a later checkout fails and overwrites the
+   * status.
    */
   async function currentPlan(userId: string): Promise<{
     row: (SubscriptionRow & { plan: PlanId }) | null;
     intro: boolean;
   }> {
-    if (!config) return { row: null, intro: true };
+    if (!config) return { row: null, intro: WEEKLY_INTRO_ON };
     const row = await withCustomer(userId, async (client) => {
       const { rows } = await client.query<SubscriptionRow>(
         `select status, current_period_end, cancel_at_period_end, provider_customer_id,
@@ -308,14 +312,17 @@ export function createBillingService(
     return {
       row: row && plan ? { ...row, plan } : null,
       intro:
-        !row || (row.started_at === null && NEVER_STARTED.includes(row.status)),
+        WEEKLY_INTRO_ON &&
+        (!row ||
+          (row.started_at === null && NEVER_STARTED.includes(row.status))),
     };
   }
 
   /**
-   * The old no-card trial: 14 days from sign-up, only for accounts created
-   * before NO_CARD_TRIAL_CUTOFF. Returns when it ends, or null (ended, or a
-   * newer account). Only while payments are on.
+   * The free trial, without a card: FREE_TRIAL_DAYS from sign-up, or 14 for
+   * accounts from before OLD_TRIAL_CUTOFF. Returns when it ends, or null once
+   * it has. It isn't a Dodo trial and nothing is charged at the end. Only
+   * while payments are on.
    */
   async function trialEndsAt(userId: string) {
     if (!config) return null;
@@ -324,11 +331,10 @@ export function createBillingService(
       [userId],
     );
     if (!rows[0]) return null;
-    if (rows[0].created_at.getTime() >= NO_CARD_TRIAL_CUTOFF.getTime())
-      return null;
-    const ends = new Date(
-      rows[0].created_at.getTime() + NO_CARD_TRIAL_DAYS * 86_400_000,
-    );
+    const created = rows[0].created_at.getTime();
+    const days =
+      created < OLD_TRIAL_CUTOFF.getTime() ? OLD_TRIAL_DAYS : FREE_TRIAL_DAYS;
+    const ends = new Date(created + days * 86_400_000);
     return ends.getTime() > Date.now() ? ends : null;
   }
 
@@ -339,15 +345,17 @@ export function createBillingService(
       : false;
     const trialEnd = premium ? null : await trialEndsAt(user.id);
     // The $1 week, before the first full charge: only that week's billing
-    // date is within a day of the intro's length from the first start.
+    // date is within a day of the intro's length from the first start. A plan
+    // started after the offer ended paid the full price.
     const intro = row ? PREMIUM_PLANS[row.plan].intro : null;
+    const started = (row?.started_at ?? row?.created_at)?.getTime() ?? 0;
     const firstPeriod = Boolean(
       premium &&
       intro &&
       row?.status === "active" &&
       row.current_period_end &&
-      row.current_period_end.getTime() -
-        (row.started_at ?? row.created_at).getTime() <=
+      (!WEEKLY_INTRO_ENDED_AT || started < WEEKLY_INTRO_ENDED_AT.getTime()) &&
+      row.current_period_end.getTime() - started <=
         (intro.days + 1) * 86_400_000,
     );
     return {
@@ -355,7 +363,7 @@ export function createBillingService(
       mode: config?.mode ?? null,
       plan: premium ? "premium" : "free",
       trial_ends_at: trialEnd?.toISOString() ?? null,
-      // No plan ever started in this mode: the weekly plan's first week is $1.
+      // The weekly plan's first week is $1 (never while the offer is off).
       intro_available: introAvailable,
       // The plans checkout can sell.
       plans: offeredPlans(config),
@@ -595,10 +603,10 @@ export function createBillingService(
         // Where the buyer seems to be, so the price opens in their currency
         // (INR shows UPI). They can change the country on the checkout page.
         ...(country ? { billing_address: { country } } : {}),
-        // The $1 first week is a paid trial set on the weekly product. An
-        // account that never had a plan sends nothing, so the product's own
-        // days and amount apply. Everything else sends 0, which turns off any
-        // trial on the product: no second $1 week, and none on monthly.
+        // The $1 first week is a paid trial set on the weekly product. While
+        // it is sold, an account that never had a plan sends nothing, so the
+        // product's own days and amount apply. Everything else sends 0, which
+        // turns off any trial on the product: the full price from today.
         ...(intro && PREMIUM_PLANS[plan].intro
           ? {}
           : { subscription_data: { trial_period_days: 0 } }),
@@ -733,7 +741,7 @@ export function createBillingService(
 
   /**
    * Gets the apply link of every job, also in its first 2 days: Premium, a
-   * running no-card trial, admins, or everyone while payments are off. Guests
+   * running free trial, admins, or everyone while payments are off. Guests
    * and Free accounts wait 2 days (server/customer/premium-access.ts).
    */
   async function hasFullAccess(user: AuthenticatedUser | null) {

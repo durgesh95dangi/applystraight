@@ -18,9 +18,15 @@ import {
 import { isPublicSeoPath } from "./customer/seo.ts";
 import { peekSeoCatalogue } from "./customer/seo-catalogue.ts";
 import { notFound } from "./customer/seo-pages.ts";
+import {
+  DEFAULT_DAILY_LIMIT,
+  parseIndexingKey,
+  startGoogleIndexing,
+} from "./customer/google-indexing.ts";
 import { isPrivateAppPath } from "../src/shared/app-routes.ts";
 import { HOME_DOCUMENT_PATH, exploreRedirect, homeGate } from "./home-gate.ts";
 import {
+  boundedInteger,
   environmentValue,
   webConfiguration,
   operationalLog,
@@ -374,6 +380,36 @@ export async function startWebRuntime({
   log("web", "started", { port: config.port });
   // Loads the role page catalogue in the background; health checks don't wait.
   peekSeoCatalogue(pool);
+  // Google's Indexing API, only with a key and on the real site. A bad setting
+  // is logged and leaves it off: the site must open without it.
+  let stopIndexing = async () => {};
+  try {
+    const key = parseIndexingKey(environmentValue(env, "GOOGLE_INDEXING_KEY"));
+    if (key && config.origin.startsWith("https:")) {
+      stopIndexing = startGoogleIndexing({
+        pool,
+        origin: config.origin,
+        key,
+        dailyLimit: boundedInteger(
+          env,
+          "GOOGLE_INDEXING_DAILY_LIMIT",
+          DEFAULT_DAILY_LIMIT,
+          1,
+          100000,
+        ),
+        log,
+      });
+      log("web", "google_indexing.enabled");
+    }
+  } catch (error) {
+    log(
+      "web",
+      "google_indexing.off",
+      // A file error names the path, not what is in the file.
+      { message: error.message },
+      "error",
+    );
+  }
   let closing = false;
   return {
     server,
@@ -382,12 +418,14 @@ export async function startWebRuntime({
     async close() {
       if (closing) return;
       closing = true;
+      const indexingStopped = stopIndexing();
       const timer = setTimeout(
         () => server.closeAllConnections(),
         config.shutdownSeconds * 1000,
       ).unref();
       await new Promise((done) => server.close(done));
       clearTimeout(timer);
+      await indexingStopped;
       await pool.end();
       log("web", "stopped");
     },

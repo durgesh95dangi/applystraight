@@ -228,7 +228,7 @@ export function renderPage(page: PublicPage, origin: string): string {
 <meta name="twitter:image" content="${esc(origin)}/og.png" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="/home/styles.css?v=33" />
+<link rel="stylesheet" href="/home/styles.css?v=50" />
 <link rel="stylesheet" href="/home/pages.css?v=6" />
 <script type="application/ld+json">${safeJsonLd(graph)}</script>
 </head>

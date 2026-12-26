@@ -1,5 +1,42 @@
 # Evidence-based changelog
 
+## 26 December 2026 · Job pages and company pages for search engines
+
+Built, not committed or live. Details: [Public pages](SEO-PUBLIC-PAGES.md).
+
+- Job pages (Durga): our own summary first ("In short", with skills, posted date and a link to the original), then the company's full text folded under "Read full description". Both are in the server's HTML. The same in the job panel over a list. This shows the company's posted date to customers again on the job page (it was admin-only since 16 December); job lists still show only the found date.
+- Fixed: when Google ran the page's scripts, the app could replace the job with an error and `noindex`, because `robots.txt` blocks `/api/`. The page now carries its own data.
+- JobPosting: `validThrough` when the company gives a last day to apply, and no data after that day.
+- Company pages (Durga): "{Company} jobs" with a first line about its open jobs, in search engines and `/sitemaps/companies.xml` from 3 open jobs. Visitors who are not signed in now get links to company pages too.
+- Google Indexing API for new and closed jobs, off until there is a key. New table `google_indexing_log`.
+- Tests that were out of date and are corrected: pay text with a dash and two job titles that the role rule doesn't list (`tests/customer-completion.spec.ts`, `scripts/verify-production-runtime.mjs`). The first test in `customer-completion.spec.ts` still fails at its last part: it expects the job page right after sign-in, but the app opens the quiz first.
+
+## 26 December 2026 · Homepage hero
+
+Built, not committed or live.
+
+- The Live badge says "13K+ pages checked in the last 24 hours" (`roundedCount`, rounded down to whole thousands, so it turns into "15K+" by itself once 15,000 are checked) instead of the new jobs of the week (Durga). The number is real: different boards in `sync_runs` with a completed or partial run in the last 24 hours, counted when the public job data reloads (about every 5 minutes) in `server/customer/seo-catalogue.ts`. On 26 December that was 13,460 of 13,587 active boards. The badge never shows a job count (Durga). If none were checked (a local copy) or the count fails, the file's own "13K+" text shows, so keep that number true.
+- The headline has no background highlights any more: "fresh jobs." has a hand-drawn lime circle and "Apply straight" a yellow arrow line under it (`--sun`, `#ffd35c`, used only there). Same words (Durga).
+- The hero button says "Start 7 days free trial" (was "See jobs for my role") and still opens the quiz. Under it, "No credit card" and "Cancel anytime" have clearly different icons in place of the three ticks: a card struck through, and a clock with a turn-back arrow, drawn as one set with the same size, line and colors (Durga).
+- **Free trial (Durga):** a new account gets Premium for 7 days from sign-up, without a card, then moves to the free plan. Accounts from before 21 December 2026 13:00 UTC keep their 14 days. Accounts made between then and the launch count 7 days from their own sign-up. `FREE_TRIAL_DAYS` in `src/shared/premium-plans.ts`, `trialEndsAt` in `server/billing/dodo.ts`.
+- **The $1 first week is off for now (Durga):** weekly is $5 from the first payment. One switch, `WEEKLY_INTRO_ENDED_AT`, brings it back. Checkout sends `trial_period_days: 0` for everyone; the Dodo product is unchanged.
+- Texts that follow from this: homepage pricing and "Is it free?", `/pricing`, Terms, Refund policy, `/welcome`, the note under "Apply with Premium" for visitors, the guides' FAQ answer, `llms.txt` and the pricing description for search engines.
+- The panel under the hero ("Browse jobs by role" with 20 role links, "See all roles", and 10 newest jobs) is gone, and nothing replaces it (Durga: "remove this cards no dynamic jobs"). "What you get" ("One list of open jobs, newest on top.", 5 cards with real job samples) and its menu link are gone too (Durga), so the homepage shows no jobs at all; the live count stays.
+- "Why direct" ("Why not just use the big job sites?") and its menu link are gone (Durga): the new comparison says the same. The menu is now How it works, Pricing, FAQ.
+- Job cards no longer show the lock chip "Free to apply in 6 hours" (Durga). The 2-day rule is unchanged, and the job page still says when the job opens for everyone, under "Apply with Premium" (`JobCard.tsx`). The countdown code on the cards and `apply_opens_at`, which nothing read, are gone too.
+- "How it works, in 3 steps." has the hero's dark green background with light text and lines and lime step numbers (Durga); words and layout are the same (`.how`).
+- Sign-up steps 2 and 3 (Durga): picking an answer moves on, so there is no Continue button, and Back is at the top of the box. An answer picked before is shown and can be picked again. Arrow keys never pick one, and a double click answers one question only. Step 1 keeps Continue, because several roles can be picked. This replaces the 23 Dec rule that only Continue moves on.
+- Smaller sign-up box (Durga): on step 1 the job numbers, the "Numbers show every job…" note, the green "New … jobs show up every week" box and the visible "Search roles" label are gone. "Your role", "Work type" and "Experience" at the top right are gone. All steps have a narrower box (`max-w-lg`), a smaller title (`--public-flow-title`), the same gap under the green header, and smaller buttons, 44px on touch screens. `role_totals` and its query in `/api/jobs/filters` are gone, because nothing else read them.
+- Sign-up progress (Durga): a circle with 33%, 67% or 100% replaces the bar and "Step 1 of 3" (kept for screen readers). A new start has nothing picked on steps 2 and 3.
+- Matches screen (Durga): in the same card as the questions. Removed: "Your matches are ready", "N found this week", "Taken straight from each company's own careers page. You apply on their site." and "Change my answers" (now a small Edit button). "Sign up to see my jobs" is now "Unlock all the jobs".
+- Phones (Durga): the main button of the role, matches, email and welcome screens stays at the bottom of the screen, above the keyboard and the cookie question. `/welcome` shows the 3 newest jobs as short rows without "View job"; the title opens the job.
+- No prices on the homepage (Durga): the pricing section is gone, the menu's Pricing opens `/pricing`, and the "Is it free?" answer (page and search data) points to the pricing page. `/pricing` is unchanged.
+- "Our rules" ("How we run ApplyStraight.", 3 cards) is gone, and so are the two checks and the "Find jobs" button under the three steps (Durga).
+- "The problem" is now "The problem, and our fix" (Durga): two cards side by side, "Other job sites" with a cross on each of the three problems and "ApplyStraight" with a check mark on each fix, in the same order. The trial button is below them. The section is plain white, with red crosses and green checks (Durga). The three small drawings (late job, same job three times, You/Agency/Company) are gone. Fixes: "See it while it’s new", "One job, shown once", "Straight to the company".
+- The strip "Tech and design jobs, read from company careers pages" with the 8 field tags is gone (Durga). The tags were not links; the FAQ still names the fields.
+- Review strip with stars under the hero (Durga), empty for now: add real reviews to `src/shared/reviews.ts` and it appears. Never put made-up reviews, names or ratings there. The same file has `TESTIMONIALS`, longer quotes with optional stars, for a "What people say." section above the questions; it is also left out while empty (Durga). `npm run dev` fills it with clear placeholders ("Sample testimonial text goes here.") from `scripts/dev.mjs`, which the live server never runs; `npm run test:runtime` fails if one shows up in the production homepage.
+- 5 role pages were linked only from that panel (data analyst, security engineer, engineering manager, forward deployed engineer, systems engineer). The first three are now in "Popular searches" in the footer of every public page. The last two exist only in the live role list (added in admin), so they are reached from "All roles" (`/jobs`).
+
 ## 24 December 2026 · One design system for the whole app
 
 Live 24 December 2026, release `20261224072729-13b45eba5447`.

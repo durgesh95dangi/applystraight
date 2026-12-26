@@ -1,24 +1,22 @@
 /**
- * Premium is sold as two plans (Durga, 23 Dec 2026):
+ * Premium is sold as two plans (Durga, 23 and 26 Dec 2026):
  *   - monthly: $14.99 a month, picked first
- *   - weekly: $1 for the first week, then $5 a week
- * The $1 week is for an account's first plan only. Prices are USD and include
- * tax; Dodo's Adaptive Currency shows India its price in INR (with UPI) at
- * checkout.
+ *   - weekly: $5 a week
+ * A new account first gets Premium free for FREE_TRIAL_DAYS, without a card
+ * (server/billing/dodo.ts). Prices are USD and include tax; Dodo's Adaptive
+ * Currency shows India its price in INR (with UPI) at checkout.
  *
  * The amount charged is the one on each plan's Dodo product
- * (DODO_PAYMENTS_PRODUCT_ID_MONTHLY and _WEEKLY). The $1 week is a paid trial
- * set on the weekly product: 7 days, trial amount $1. Those products must
- * match the numbers here.
+ * (DODO_PAYMENTS_PRODUCT_ID_MONTHLY and _WEEKLY). Those products must match
+ * the numbers here.
+ *
+ * The $1 first week (an account's first plan only) is off "for now": see
+ * WEEKLY_INTRO_ENDED_AT. It is a paid trial set on the weekly Dodo product, 7
+ * days with trial amount $1, which is still there; checkout turns it off.
  *
  * Changing a price: edit PREMIUM_PLANS. Every page, llms.txt and the search
- * texts read from it, except the homepage, which has the prices as plain text
- * in marketing-site/index.html, in four places:
- *   1. the FAQPage JSON-LD in <head>, "Is it free?"
- *   2. the pricing section: heading, intro line and the Premium card
- *   3. the line under the Premium card's button (the weekly plan)
- *   4. the visible FAQ answer "Is it free?" (same words as 1)
- * tests/seo-pages.spec.ts fails when the homepage and these numbers differ.
+ * texts read from it. The homepage shows no prices (Durga, 26 Dec 2026); it
+ * links to /pricing. tests/seo-pages.spec.ts fails when a price is on it.
  *
  * Shared by the server and the screens.
  */
@@ -28,13 +26,27 @@ export type PlanId = (typeof PLAN_IDS)[number];
 
 export const DEFAULT_PLAN_ID: PlanId = PLAN_IDS[0];
 
+/** Premium for every new account, from sign-up, without a card. */
+export const FREE_TRIAL_DAYS = 7;
+
+/**
+ * When the $1 first week stopped being sold (Durga, 26 Dec 2026). To bring it
+ * back, set this to null; the server, checkout, pricing page and policies
+ * follow by themselves. The date also tells who is still in a $1 week they
+ * bought before.
+ */
+export const WEEKLY_INTRO_ENDED_AT: Date | null = new Date(
+  "2026-12-26T04:05:00Z",
+);
+export const WEEKLY_INTRO_ON = WEEKLY_INTRO_ENDED_AT === null;
+
 type Plan = {
   name: string;
   /** Price of each payment, USD. */
   usd: number;
   /** One paid period: "$5 a week", "every week". */
   period: "week" | "month";
-  /** Lower first payment, for an account's first plan only. */
+  /** Lower first payment, for an account's first plan, while WEEKLY_INTRO_ON. */
   intro: { usd: number; days: number } | null;
 };
 
@@ -62,21 +74,25 @@ export function planPriceText(plan: PlanId) {
 /** What is paid today: the first payment is lower on an account's first plan. */
 export function firstPayment(plan: PlanId, introAvailable: boolean) {
   const { usd, intro } = PREMIUM_PLANS[plan];
-  return introAvailable && intro ? intro.usd : usd;
+  return WEEKLY_INTRO_ON && introAvailable && intro ? intro.usd : usd;
 }
 
 /** "$1 for the first week, then $5 a week", or just "$5 a week" */
 export function planOfferText(plan: PlanId, introAvailable: boolean) {
   const { period, intro } = PREMIUM_PLANS[plan];
-  return introAvailable && intro
+  return WEEKLY_INTRO_ON && introAvailable && intro
     ? `${money(intro.usd)} for the first ${period}, then ${planPriceText(plan)}`
     : planPriceText(plan);
 }
 
 /** "$14.99 a month or $5 a week" */
 export const PREMIUM_PRICE_TEXT = `${planPriceText("monthly")} or ${planPriceText("weekly")}`;
-/** The same with the lower first week, for people who can still get it. */
-export const PREMIUM_OFFER_TEXT = `${planPriceText("monthly")}, or ${planOfferText("weekly", true)}`;
+/** What a first plan costs: with the lower first week, while it is sold. */
+export const PREMIUM_OFFER_TEXT = WEEKLY_INTRO_ON
+  ? `${planPriceText("monthly")}, or ${planOfferText("weekly", true)}`
+  : PREMIUM_PRICE_TEXT;
+/** The free trial and the price after it, for people without an account. */
+export const FREE_TRIAL_TEXT = `New accounts get Premium free for ${FREE_TRIAL_DAYS} days, no card needed. After that, it’s ${PREMIUM_OFFER_TEXT}.`;
 
 /** The offer line for one account. */
 export function premiumOfferText(introAvailable: boolean) {

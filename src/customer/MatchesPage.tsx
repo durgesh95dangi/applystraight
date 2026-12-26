@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { ArrowRight, Check, Search, Sparkles } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Check, Pencil, Search } from "lucide-react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { JobCard } from "@/components/customer/JobCard";
-import { CustomerPageContainer } from "@/components/customer/PageHeader";
+import { JobRow } from "@/components/customer/JobCard";
+import { StepShell, TOTAL_STEPS } from "@/components/customer/StepShell";
 import {
   prefersReducedMotion,
   Rise,
@@ -12,6 +17,8 @@ import {
 import { capture } from "@/lib/analytics";
 import { EXPERIENCE_OPTIONS } from "@/lib/customer/experience";
 import {
+  KEEP_ANSWERS,
+  questionsStarted,
   readOnboardingDraft,
   WELCOME_PATH,
 } from "@/lib/customer/onboarding-draft";
@@ -44,8 +51,8 @@ const WORK_LABEL: Record<string, string> = {
 /**
  * The aha screen (21 Dec 2026), after the last quiz question: a short
  * "searching" animation while the real numbers load, then how many open jobs
- * match the answers and how many were found this week, counting up, with
- * the newest few below. Numbers come from the public job search
+ * match the answers, counting up, with the newest few below, in the same
+ * card as the questions (Durga, 26 Dec 2026). Numbers come from the public job search
  * (fetchMatchCounts), the same one Explore uses. Visitors sign up next;
  * signed-in people go on to /welcome.
  */
@@ -119,7 +126,6 @@ export function MatchesPage() {
 
   const revealed = scanDone && (counts !== null || failed);
   const total = useCountUp(counts?.total ?? null, revealed, 1500);
-  const week = useCountUp(counts?.thisWeek ?? null, revealed, 1300);
 
   useEffect(() => {
     if (!revealed || !counts) return;
@@ -135,135 +141,120 @@ export function MatchesPage() {
       ? `/signup?next=${encodeURIComponent(next)}`
       : "/signup"
     : sanitizeCustomerRedirect(next, WELCOME_PATH);
-  const changeAnswers = next
-    ? `${onboardingPaths.role}?next=${encodeURIComponent(next)}`
-    : onboardingPaths.role;
+  // Edit opens the first question with the answers still picked. A finished
+  // account cannot reopen the questions; its answers are in the profile.
+  const edit = !guest
+    ? "/profile/preferences"
+    : next
+      ? `${onboardingPaths.role}?next=${encodeURIComponent(next)}`
+      : onboardingPaths.role;
+  const navigate = useNavigate();
+  const location = useLocation();
+  function goBack() {
+    // "default": the page was opened here, with nothing to go back to.
+    if (location.key !== "default") return navigate(-1);
+    const to = new URLSearchParams({ step: "experience" });
+    if (next) to.set("next", next);
+    navigate(`${onboardingPaths.preferences}?${to}`, { replace: true });
+  }
+  const back = guest && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={goBack}
+      className="-ml-2.5"
+    >
+      <ArrowLeft aria-hidden="true" />
+      Back
+    </Button>
+  );
 
-  // Opened from the bottom of the last question.
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [revealed]);
+  useEffect(questionsStarted, []);
 
   if (!revealed)
     return (
-      <CustomerPageContainer className="max-w-xl">
+      <StepShell
+        key="scanning"
+        step={TOTAL_STEPS + 1}
+        back={back}
+        title="Finding your jobs…"
+        hint="Looking through jobs from company careers pages."
+      >
         <Scanning answers={answers} tick={tick} />
-      </CustomerPageContainer>
+      </StepShell>
     );
 
   const headline =
     answers && counts ? weeklyJobsHeadline(answers, counts) : "jobs";
+  const found = Boolean(counts && counts.total > 0);
 
   return (
-    <CustomerPageContainer className="max-w-xl space-y-6">
-      <section
-        aria-labelledby="matches-title"
-        className="space-y-5 text-center"
-      >
-        <Rise>
-          <p className="inline-flex items-center gap-1.5 rounded-md border border-line bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">
-            <Sparkles className="size-3.5" aria-hidden="true" />
-            Your matches are ready
-          </p>
-        </Rise>
-
-        {counts && counts.total > 0 ? (
+    <StepShell
+      key="matches"
+      step={TOTAL_STEPS + 1}
+      back={back}
+      titleId="matches-title"
+      title={
+        counts && found ? (
           <>
-            <Rise delay={120}>
-              <h1 id="matches-title" className="space-y-1">
-                <span
-                  className="block font-display text-6xl font-bold tracking-tight text-primary tabular-nums sm:text-7xl"
-                  aria-hidden="true"
-                >
-                  {total.toLocaleString()}
-                </span>
-                <span
-                  className="block text-lg font-semibold text-foreground sm:text-xl"
-                  aria-hidden="true"
-                >
-                  {headline.charAt(0).toUpperCase() + headline.slice(1)} open
-                  right now
-                </span>
-                <span className="sr-only">
-                  {counts.total.toLocaleString()} {headline} open right now
-                </span>
-              </h1>
-            </Rise>
-            <Rise delay={320}>
-              <div
-                className={cn(
-                  "mx-auto flex max-w-sm items-center justify-center gap-3 border border-line bg-popover px-4 py-3",
-                )}
-              >
-                <span className="relative flex size-2.5 shrink-0">
-                  <span className="relative size-2.5 rounded-full bg-success" />
-                </span>
-                <p className="text-sm text-foreground">
-                  <span className="font-semibold tabular-nums">
-                    {week.toLocaleString()}
-                  </span>{" "}
-                  found this week
-                </p>
-              </div>
-            </Rise>
-            <Rise delay={420}>
-              <p className="text-sm text-muted-foreground">
-                Taken straight from each company’s own careers page. You apply
-                on their site.
-              </p>
-            </Rise>
+            <span aria-hidden="true">
+              <span className="text-primary tabular-nums">
+                {total.toLocaleString()}
+              </span>{" "}
+              {headline} open right now
+            </span>
+            <span className="sr-only">
+              {counts.total.toLocaleString()} {headline} open right now
+            </span>
           </>
+        ) : failed ? (
+          "Your jobs are ready"
         ) : (
-          <Rise delay={120}>
-            <h1 id="matches-title" className="page-title">
-              {failed ? "Your jobs are ready" : `No open ${headline} right now`}
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {failed
-                ? "We couldn’t count them just now. Sign up and we’ll show you everything we have."
-                : "New jobs come in every day. Sign up and we’ll show them to you as soon as we find them."}
-            </p>
-          </Rise>
-        )}
-      </section>
-
-      {/* The next step sits right under the numbers, so nobody has to
-          scroll for it (Durga, 21 Dec 2026). */}
-      <Rise delay={counts?.latest.length ? 480 : 520} className="space-y-3">
-        <Button asChild className="min-h-12 w-full gap-2 text-base">
+          `No open ${headline} right now`
+        )
+      }
+      hint={
+        found
+          ? undefined
+          : failed
+            ? "We couldn’t count them just now. Sign up and we’ll show you everything we have."
+            : "New jobs come in every day. Sign up and we’ll show them to you as soon as we find them."
+      }
+      action={
+        <Button asChild variant="outline" size="sm" className="shrink-0">
+          <Link to={edit} state={KEEP_ANSWERS} aria-label="Edit my answers">
+            <Pencil aria-hidden="true" />
+            Edit
+          </Link>
+        </Button>
+      }
+      footer={
+        <Button asChild className="min-h-11 w-full gap-2">
           <Link to={continueTo}>
-            {guest ? "Sign up to see my jobs" : "Continue"}
+            {guest ? "Unlock all the jobs" : "Continue"}
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>
-        <p className="text-center text-sm">
-          <Link className="text-link" to={changeAnswers}>
-            Change my answers
-          </Link>
-        </p>
-      </Rise>
-
+      }
+    >
       {counts && counts.latest.length > 0 && (
-        <section aria-labelledby="matches-latest" className="space-y-3">
-          <Rise delay={520}>
-            <h2
-              id="matches-latest"
-              className="text-sm font-medium text-foreground"
-            >
-              Newest for you
-            </h2>
-          </Rise>
+        <section aria-labelledby="matches-latest">
+          <h2
+            id="matches-latest"
+            className="text-sm font-medium text-foreground"
+          >
+            Newest for you
+          </h2>
           {/* A preview only: the full list opens after sign-up. */}
-          <div className="space-y-3" inert>
-            {counts.latest.map((job, index) => (
-              <Rise key={job.id} delay={620 + index * 110}>
-                <JobCard job={job} density="compact" preview />
-              </Rise>
+          <ul className="divide-y divide-border">
+            {counts.latest.map((job) => (
+              <JobRow key={job.id} job={job} />
             ))}
-          </div>
+          </ul>
         </section>
       )}
-    </CustomerPageContainer>
+    </StepShell>
   );
 }
 
@@ -292,7 +283,7 @@ function Scanning({
   ];
   return (
     <div
-      className="flex flex-col items-center gap-8 py-12 text-center"
+      className="flex flex-col items-center gap-6 py-4 text-center"
       role="status"
       aria-live="polite"
     >
@@ -305,12 +296,6 @@ function Scanning({
         <span className="relative flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Search className="size-7" aria-hidden="true" />
         </span>
-      </div>
-      <div className="space-y-2">
-        <h1 className="page-title">Finding your jobs…</h1>
-        <p className="text-sm text-muted-foreground">
-          Looking through jobs from company careers pages.
-        </p>
       </div>
       <div
         className="h-1 w-48 overflow-hidden rounded-full bg-muted"

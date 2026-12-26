@@ -6,8 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { JobCard } from "@/components/customer/JobCard";
+import { JobRow } from "@/components/customer/JobCard";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
+import { PhoneAction } from "@/components/customer/StepShell";
 import {
   startPremiumCheckout,
   type BillingSummary,
@@ -110,7 +111,7 @@ export function WelcomePage() {
 
   const premium = billing?.plan === "premium";
   const intro = billing?.intro_available === true;
-  // Accounts from before 21 Dec 2026 may still be in their no-card trial.
+  // Every new account starts with a free trial, without a card.
   const trialDays = trialDaysLeft(billing);
   const inTrial = Boolean(billing?.enabled) && !premium && trialDays > 0;
   useEffect(() => {
@@ -138,7 +139,7 @@ export function WelcomePage() {
   const headline = answers && jobs ? weeklyJobsHeadline(answers, jobs) : "";
 
   return (
-    <CustomerPageContainer className="max-w-2xl space-y-6">
+    <CustomerPageContainer className="max-w-lg space-y-4">
       <section
         aria-labelledby="welcome-count"
         className="space-y-1 text-center"
@@ -177,7 +178,7 @@ export function WelcomePage() {
       </section>
 
       {(jobs === null && !jobsFailed) || (jobs && jobs.latest.length > 0) ? (
-        <section aria-labelledby="welcome-latest" className="space-y-3">
+        <section aria-labelledby="welcome-latest" className="space-y-2">
           <h2
             id="welcome-latest"
             className="text-sm font-medium text-foreground"
@@ -185,15 +186,19 @@ export function WelcomePage() {
             Newest for you
           </h2>
           {jobs ? (
-            <div className="space-y-3">
-              {jobs.latest.map((job) => (
-                <JobCard key={job.id} job={job} density="compact" />
-              ))}
-            </div>
+            <Card padding="none">
+              <CardContent className="px-4">
+                <ul className="divide-y divide-border">
+                  {jobs.latest.map((job) => (
+                    <JobRow key={job.id} job={job} linked />
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
           ) : (
-            <div className="space-y-3" aria-label="Loading jobs">
+            <div className="space-y-2" aria-label="Loading jobs">
               {Array.from({ length: LATEST_COUNT }, (_, i) => (
-                <Skeleton key={i} className="h-24 w-full" />
+                <Skeleton key={i} className="h-14 w-full" />
               ))}
             </div>
           )}
@@ -201,8 +206,8 @@ export function WelcomePage() {
       ) : null}
 
       {billing && inTrial ? (
-        <Card className="border-line">
-          <CardContent className="space-y-4">
+        <Card padding="none" className="border-line">
+          <CardContent className="space-y-4 p-5">
             <div className="space-y-1">
               <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
                 <Crown className="size-5 text-primary" aria-hidden="true" />
@@ -216,7 +221,8 @@ export function WelcomePage() {
                 <span className="font-medium text-foreground">
                   {formatTrialEnd(billing.trial_ends_at)}
                 </span>
-                . After that, Premium is {premiumOfferText(intro)}.
+                . We don’t have your card, so nothing is charged when it ends.
+                After that, Premium is {premiumOfferText(intro)}.
               </p>
             </div>
             <ul className="space-y-2 text-sm text-foreground">
@@ -230,19 +236,21 @@ export function WelcomePage() {
                 </li>
               ))}
             </ul>
-            <Button asChild className="min-h-11 w-full">
-              <Link
-                to="/explore?welcome=1"
-                onClick={() => window.scrollTo(0, 0)}
-              >
-                See all my jobs
-              </Link>
-            </Button>
+            <PhoneAction>
+              <Button asChild className="min-h-11 w-full">
+                <Link
+                  to="/explore?welcome=1"
+                  onClick={() => window.scrollTo(0, 0)}
+                >
+                  See all my jobs
+                </Link>
+              </Button>
+            </PhoneAction>
           </CardContent>
         </Card>
       ) : billing && !premium ? (
-        <Card className="border-line">
-          <CardContent className="space-y-4">
+        <Card padding="none" className="border-line">
+          <CardContent className="space-y-4 p-5">
             <div className="space-y-1">
               <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
                 <Crown className="size-5 text-primary" aria-hidden="true" />
@@ -273,15 +281,17 @@ export function WelcomePage() {
             )}
             {billing.enabled ? (
               <div className="space-y-3">
-                <Button
-                  type="button"
-                  className="min-h-12 w-full gap-2 text-base"
-                  loading={busy}
-                  onClick={() => void upgrade()}
-                >
-                  {payLabel(plan, intro)}
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Button>
+                <PhoneAction>
+                  <Button
+                    type="button"
+                    className="min-h-12 w-full gap-2 text-base"
+                    loading={busy}
+                    onClick={() => void upgrade()}
+                  >
+                    {payLabel(plan, intro)}
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Button>
+                </PhoneAction>
                 <CheckoutFootnote
                   testMode={billing.mode === "test"}
                   plan={plan}
@@ -313,11 +323,13 @@ export function WelcomePage() {
           </CardContent>
         </Card>
       ) : billing ? (
-        <Button asChild className="min-h-11 w-full">
-          <Link to="/explore?welcome=1" onClick={() => window.scrollTo(0, 0)}>
-            See all my jobs
-          </Link>
-        </Button>
+        <PhoneAction>
+          <Button asChild className="min-h-11 w-full">
+            <Link to="/explore?welcome=1" onClick={() => window.scrollTo(0, 0)}>
+              See all my jobs
+            </Link>
+          </Button>
+        </PhoneAction>
       ) : (
         <Skeleton className="h-64 w-full" />
       )}

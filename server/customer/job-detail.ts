@@ -67,6 +67,68 @@ export const CARD_PROJECTION_SQL = `
   e.data->>'apply_url' as apply_url
 `;
 
+/**
+ * Skills that legal and benefits text mentions on almost every job ("C" also
+ * comes from "C-suite"). Shown only when they belong to the job's role.
+ */
+const BOILERPLATE_SKILLS = [
+  "C",
+  "R",
+  "Accessibility",
+  "Compensation and Benefits",
+  "GDPR",
+  "Learning and Development",
+  "Networking",
+  "Payroll",
+  "Recruitment",
+  "Talent Acquisition",
+];
+const MAX_SKILLS = 8;
+
+/** Up to 8 skills: the role's own first, then the ones the text asks for. */
+const SKILLS_SQL = `
+  (
+    select coalesce(json_agg(s.name order by s.of_role desc, s.asked, s.name), '[]')
+    from (
+      select k.name, rs.skill_id is not null as of_role,
+        case js.requirement when 'required' then 0 when 'preferred' then 1 else 2 end as asked
+      from public.job_skills js
+      join public.skills k on k.id = js.skill_id and k.is_enabled
+      left join public.role_skills rs
+        on rs.skill_id = js.skill_id
+        and rs.role_id = e.normalized_role_id
+        and rs.is_enabled
+        and rs.indicator <> 'negative'
+      where js.job_id = j.id
+        and (
+          rs.skill_id is not null
+          or (k.skill_type in ('technical', 'method', 'tool') and k.name <> all($2::text[]))
+        )
+      order by of_role desc, asked, k.name
+      limit ${MAX_SKILLS}
+    ) s
+  )
+`;
+
+/** The date a company gave as the last day to apply, from its own job data. */
+const DEADLINE_SQL = `
+  (
+    select case p.source_provider
+      when 'greenhouse' then p.raw_source_data->>'application_deadline'
+      when 'recruitee' then p.raw_source_data->>'close_at'
+    end
+    from directapply_auth.job_source_payloads p
+    where p.job_id = j.id
+  )
+`;
+
+/** "2027-01-04 22:59:59 UTC" and ISO dates to ISO; anything else to null. */
+export function parseDeadline(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const time = Date.parse(raw.trim().replace(/^(\S+) (\S+) UTC$/, "$1T$2Z"));
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+}
+
 export async function getPublicJobDetail(
   pool: Pool,
   idOrSlug: string,
@@ -111,7 +173,9 @@ export async function getPublicJobDetail(
       c.industry as company_industry,
       c.company_size as company_size,
       c.headquarters_city as company_headquarters_city,
-      c.headquarters_country as company_headquarters_country
+      c.headquarters_country as company_headquarters_country,
+      ${SKILLS_SQL} as skills,
+      ${DEADLINE_SQL} as application_deadline
     from public.jobs j
     join public.companies c on c.id = j.company_id
     join public.job_effective_values e on e.job_id = j.id
@@ -120,7 +184,7 @@ export async function getPublicJobDetail(
     where j.id = $1
       and ${CUSTOMER_ELIGIBLE_SQL}
     `,
-    [jobId],
+    [jobId, BOILERPLATE_SKILLS],
   );
 
   const row = rows[0];
@@ -376,6 +440,8 @@ export async function getPublicJobDetail(
       typeof row.company_headquarters_country === "string"
         ? row.company_headquarters_country
         : null,
+    skills: Array.isArray(row.skills) ? row.skills.map(String) : [],
+    application_deadline: parseDeadline(row.application_deadline),
   };
 
   const moreCompanyJobs = moreCompanyRes.rows.map(mapRowToCustomerJobCard);

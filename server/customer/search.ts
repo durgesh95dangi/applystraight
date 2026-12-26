@@ -1062,7 +1062,6 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
     countriesRes,
     citiesRes,
     salRes,
-    closedRolesRes,
   ] = await Promise.all([
     pool.query(`
         select
@@ -1144,18 +1143,6 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
           and coalesce(sr.maximum_amount, sr.minimum_amount) is not null
         group by sr.currency, sr.period
         order by count desc
-      `),
-    // Jobs that were on the list and are closed now, for the all-time number
-    // per role in onboarding. Drafts and repeats were never on the list.
-    pool.query(`
-        select rt.role_id, count(*)::int as count
-        from public.jobs j
-        join public.job_role_tags rt on rt.job_id = j.id
-        where j.source_status <> 'active'
-          and j.visibility_status = 'published'
-          and not j.duplicate_suppressed
-          and not j.admin_blocked
-        group by rt.role_id
       `),
   ]);
 
@@ -1247,13 +1234,6 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
     (a, b) => b.count - a.count || a.label.localeCompare(b.label),
   );
 
-  const roleTotals = new Map(rolesList.map((r) => [r.value, r.count]));
-  for (const row of closedRolesRes.rows) {
-    const id = String(row.role_id);
-    if (roleMeta.has(id))
-      roleTotals.set(id, (roleTotals.get(id) ?? 0) + Number(row.count));
-  }
-
   const currencyMap = new Map<string, number>();
   const periodMap = new Map<string, number>();
   for (const row of salRes.rows) {
@@ -1270,7 +1250,6 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
   const facets: CustomerFilterFacets = {
     total_eligible_jobs: totalEligibleJobs,
     roles: rolesList.slice(0, 60),
-    role_totals: Object.fromEntries(roleTotals),
     categories: categoriesList
       .slice(0, 40)
       .map(({ display_order: _, ...c }) => c),

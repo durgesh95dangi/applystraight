@@ -2,7 +2,7 @@
  * Titles and descriptions for public pages, shared by the server HTML
  * (server/customer/seo.ts) and the app screens, so both always say the same.
  */
-import { PREMIUM_OFFER_TEXT } from "./premium-plans.ts";
+import { FREE_TRIAL_DAYS, PREMIUM_OFFER_TEXT } from "./premium-plans.ts";
 
 type JobText = {
   title: string;
@@ -18,7 +18,7 @@ type JobText = {
   discovered_at: string;
 };
 
-export const PRICING_DESCRIPTION = `Premium is ${PREMIUM_OFFER_TEXT}. Apply to new jobs on day one. Looking through jobs is free.`;
+export const PRICING_DESCRIPTION = `Try Premium free for ${FREE_TRIAL_DAYS} days, no card needed. Then it’s ${PREMIUM_OFFER_TEXT}. Looking through jobs is free.`;
 
 /**
  * The guides, comparisons and blog posts, by their own headings. Linked from
@@ -81,6 +81,9 @@ export const POPULAR_SEARCHES: ReadonlyArray<readonly [string, string]> = [
   ["/jobs/data-engineer", "Data engineer jobs"],
   ["/jobs/data-scientist", "Data scientist jobs"],
   ["/jobs/ai-engineer", "AI engineer jobs"],
+  ["/jobs/data-analyst", "Data analyst jobs"],
+  ["/jobs/security-engineer", "Security engineer jobs"],
+  ["/jobs/engineering-manager", "Engineering manager jobs"],
 ];
 
 /** "Product Designer (REQ-1234)" -> "Product Designer". */
@@ -134,6 +137,33 @@ export function jobPageTitle(title: string, company: string): string {
   const clean = cleanJobTitle(title);
   return company ? `${clean} at ${company}` : clean;
 }
+
+/**
+ * Company pages ("AcuityMD jobs"). With fewer open jobs than this the page
+ * works, but search engines are asked to leave it out: a list of one or two
+ * jobs says little that the job pages don't.
+ */
+export const MIN_INDEXED_COMPANY_JOBS = 3;
+
+export const companyPageTitle = (company: string) => `${company} jobs`;
+
+/** The first line of a company page. */
+export function companyLead(
+  company: string,
+  jobs: number,
+  newestFoundAt?: string | null,
+): string {
+  if (!jobs)
+    return `We found no open tech or design jobs on ${company}’s careers page today. New ones show up here as soon as we find them.`;
+  return `${jobs.toLocaleString("en-US")} open ${jobs === 1 ? "job" : "jobs"}, read straight from ${company}’s careers page.${newestFoundAt ? ` The newest was found ${daysAgo(newestFoundAt)}.` : ""}`;
+}
+
+export const companyPageDescription = (company: string, jobs: number) =>
+  cutText(
+    jobs
+      ? `${jobs.toLocaleString("en-US")} open ${jobs === 1 ? "job" : "jobs"} at ${company}, straight from its careers page. Newest first, updated every day. You apply on the company’s site.`
+      : companyLead(company, 0),
+  );
 
 export function jobPageDescription(job: JobText): string {
   const place = jobPlaceText(job);

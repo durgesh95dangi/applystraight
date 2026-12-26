@@ -240,6 +240,8 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       const feedUrl = page.url();
       await jobLink.click();
       const jobPanel = page.getByRole("dialog", { name: jobTitle });
+      const readMore = "Read full description";
+      await jobPanel.getByText(readMore, { exact: true }).click();
       await expect(
         jobPanel.getByRole("heading", { name: "Responsibilities" }),
       ).toBeVisible();
@@ -257,6 +259,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       await expect(
         page.getByRole("heading", { name: jobTitle, exact: true }),
       ).toBeVisible();
+      await page.getByText(readMore, { exact: true }).click();
       await expect(
         page.getByRole("heading", { name: "Responsibilities" }),
       ).toBeVisible();
@@ -266,7 +269,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       await expect(
         page.evaluate(() => (window as any).__xss),
       ).resolves.toBeUndefined();
-      await expect(page.getByText("150,000–190,000").first()).toBeVisible();
+      await expect(page.getByText("150,000 to 190,000").first()).toBeVisible();
       await expect(
         page.getByRole("link", { name: peerTitle }).first(),
       ).toBeVisible();
@@ -326,12 +329,16 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       expect(clickRes.status()).toBe(202);
 
       // 5. Company Profile & Company Directory checks
-      // Guests see the company's name as text; its page is for app users.
-      await expect(page.getByText("View company profile")).toHaveCount(0);
+      await expect(
+        page.getByText("View company profile").first(),
+      ).toBeVisible();
       await page.goto(`/companies/${coActive.slug}`);
       await expect(page).toHaveURL(new RegExp(`/companies/${coActive.slug}`));
       await expect(
-        page.getByRole("heading", { name: coActive.name, exact: true }),
+        page.getByRole("heading", {
+          name: `${coActive.name} jobs`,
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
         page.getByRole("heading", { name: jobTitle, exact: true }),
@@ -424,8 +431,8 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
 
     const tag = randomUUID().slice(0, 6);
     const co = await adminCreateCompany(adminCtx, `Lifecycle15 Co ${tag}`);
-    const titleOrig = `Lifecycle15 Designer ${tag}`;
-    const titleOverride = `Lifecycle15 Lead Designer ${tag}`;
+    const titleOrig = `Product Designer Lifecycle15 ${tag}`;
+    const titleOverride = `Lead Product Designer Lifecycle15 ${tag}`;
 
     const job1 = await adminCreateJob(adminCtx, {
       companyId: co.id,

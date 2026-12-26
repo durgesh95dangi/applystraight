@@ -1,15 +1,21 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { buildJobPostingJsonLd } from "../server/customer/seo";
+import {
+  renderReviews,
+  renderTestimonials,
+  roundedCount,
+} from "../server/customer/seo-pages";
 import { ACCOUNT_ROUTES, CUSTOMER_ROUTES } from "../src/shared/app-routes";
 import { onboardingPaths } from "../src/shared/customer";
 import { longDate, PAGE_UPDATED } from "../src/shared/page-dates";
+import { REVIEWS, TESTIMONIALS } from "../src/shared/reviews";
 import { GUIDE_LINKS } from "../src/shared/seo-text";
 import { noHorizontalOverflow } from "./code-auth";
 import { testOrigin } from "./qa-env";
 import {
+  FREE_TRIAL_DAYS,
   planOfferText,
-  planPriceText,
   PREMIUM_OFFER_TEXT,
   PREMIUM_PLANS,
 } from "../src/shared/premium-plans";
@@ -67,7 +73,11 @@ test("public pages: one title, description and canonical each, in the sitemap, n
   expect(titles.size).toBe(CONTENT_PAGES.length);
   expect(sitemap).not.toContain("/companies");
   expect(sitemap).not.toContain("/explore");
-  expect((await request.get("/sitemaps/companies.xml")).status()).toBe(404);
+  const index = await (await request.get("/sitemap.xml")).text();
+  expect(index).toContain(`<loc>${testOrigin}/sitemaps/companies.xml</loc>`);
+  const companies = await request.get("/sitemaps/companies.xml");
+  expect(companies.status()).toBe(200);
+  expect(await companies.text()).toContain("<urlset");
 });
 
 test("role pages: thin ones are not indexed, wrong addresses are 404, old forms redirect", async ({
@@ -127,21 +137,14 @@ test("homepage: FAQ data equals the visible answers, role links and live count a
   ]);
   expect(html).toContain('href="/jobs"');
   expect(html).not.toMatch(/\$15|\$20|\$25|coming soon/i);
-  // The homepage has the prices as plain text; they must equal the ones in
-  // src/shared/premium-plans.ts. Twice: the FAQ data and the visible answer.
-  expect(html.split(PREMIUM_OFFER_TEXT)).toHaveLength(3);
-  expect(html).toContain(`Premium is ${planPriceText("monthly")}.`);
-  // The weekly and monthly boxes: "$1 for the first week", "Then $5 a week".
-  const [first, then] = planOfferText("weekly", true).split(", then ");
-  const pricing = html
-    .slice(html.indexOf('id="pricing"'), html.indexOf('id="faq"'))
-    .replace(/<[^>]+>/g, "");
-  expect(pricing).toContain(first);
-  expect(pricing).toContain(`Then ${then}`);
-  expect(pricing).toContain(planPriceText("monthly"));
-  const known = ["$0", "$1", "$5", planPriceText("monthly").split(" ")[0]];
-  for (const [price] of html.matchAll(/\$\d+(?:\.\d\d)?/g))
-    expect(known).toContain(price);
+  // No prices on the homepage; /pricing has them (Durga, 26 Dec 2026).
+  expect(html).not.toMatch(/\$\d/);
+  expect(html).not.toContain('id="pricing"');
+  expect(html).toContain('<a href="/pricing">Pricing</a>');
+  // The free trial is in the FAQ data and in the visible answer.
+  expect(
+    html.split(`Premium free for ${FREE_TRIAL_DAYS} days, no card needed.`),
+  ).toHaveLength(3);
 
   await page.goto("/");
   const visible = await page
@@ -166,6 +169,38 @@ test("homepage: FAQ data equals the visible answers, role links and live count a
   }
 });
 
+test("homepage: reviews show only when there are real ones, every problem has a fix", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".hero .reviews li")).toHaveCount(REVIEWS.length);
+  await expect(page.locator("#testimonials li")).toHaveCount(
+    TESTIMONIALS.length,
+  );
+  expect(await page.content()).not.toMatch(/sample testimonial|customer name/i);
+  await expect(page.locator(".side-no li")).toHaveCount(3);
+  await expect(page.locator(".side-yes li")).toHaveCount(3);
+  await expect(page.locator(".live")).toContainText(
+    /pages? checked in the last 24 hours/,
+  );
+  expect([640, 13_460, 14_999, 15_000].map(roundedCount)).toEqual([
+    "640",
+    "13K+",
+    "14K+",
+    "15K+",
+  ]);
+  expect(renderReviews([])).toBe("");
+  expect(renderTestimonials([])).toBe("");
+  // No rating given: no stars shown.
+  expect(renderTestimonials([{ text: "Test", name: "A" }])).not.toContain(
+    "stars",
+  );
+  const strip = renderReviews([{ stars: 4, text: "<b>Test</b>", name: "A" }]);
+  expect(strip).toContain('aria-label="4 out of 5 stars"');
+  expect(strip.match(/class="off"/g)).toHaveLength(1);
+  expect(strip).toContain("&lt;b&gt;Test");
+});
+
 test("homepage: every button for finding jobs opens the quiz", async ({
   page,
 }) => {
@@ -177,7 +212,10 @@ test("homepage: every button for finding jobs opens the quiz", async ({
   expect(new Set(targets)).toEqual(new Set(["/onboarding/role"]));
   await page
     .locator(".hero")
-    .getByRole("link", { name: "See jobs for my role", exact: true })
+    .getByRole("link", {
+      name: `Start ${FREE_TRIAL_DAYS} days free trial`,
+      exact: true,
+    })
     .click();
   await expect(page).toHaveURL(/\/onboarding\/role$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -380,6 +418,8 @@ test("JobPosting data: every place has a country, and no end date is made up", (
         company_logo_url: null,
         description_text: "Design things.",
         description_html: null,
+        apply_url: "https://example.test/apply",
+        application_deadline: null,
         discovered_at: new Date(Date.now() - days * 86_400_000).toISOString(),
         last_checked_at: new Date().toISOString(),
         source_published_at: "2026-12-01T00:00:00.000Z",
@@ -404,6 +444,13 @@ test("JobPosting data: every place has a country, and no end date is made up", (
   ])
     expect(office[field], field).toBeTruthy();
   expect(office).not.toHaveProperty("validThrough");
+  // The company's own last day to apply, and nothing once it has passed.
+  expect(
+    build({ application_deadline: "2999-01-04T22:59:59.000Z" }),
+  ).toMatchObject({ validThrough: "2999-01-04T22:59:59.000Z" });
+  expect(
+    build({ application_deadline: "2020-01-04T22:59:59.000Z" }),
+  ).toBeNull();
   expect(build({}, 1)).toBeNull();
   expect(build({ locations: [place("London", null)] })).toBeNull();
 

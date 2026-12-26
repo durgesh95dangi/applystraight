@@ -1,31 +1,52 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, generateKeyPairSync, randomUUID } from "node:crypto";
 import {
   expect,
   test,
   type APIRequestContext,
   type Browser,
 } from "@playwright/test";
+import {
+  parseIndexingKey,
+  runGoogleIndexing,
+} from "../server/customer/google-indexing";
 import { testOrigin } from "./qa-env";
 import {
   chooseWorkStyle,
   clearLimits,
   completeOnboarding,
+  endTrial,
   enterCode,
   makeEmail,
   noHorizontalOverflow,
   setClosedDaysAgo,
   setFoundDaysAgo,
   setOnboardingPassword,
+  setSignedUpAt,
   signUpWithCode,
   testDb,
   waitForCode,
 } from "./code-auth";
 import { FAKE_DODO_WEBHOOK_SECRET } from "../scripts/fake-dodo.mjs";
+import {
+  FREE_TRIAL_DAYS,
+  PREMIUM_OFFER_TEXT,
+  WEEKLY_INTRO_ENDED_AT,
+  WEEKLY_INTRO_ON,
+} from "../src/shared/premium-plans";
 
 // Premium through Dodo Payments in test mode. The test server answers Dodo
 // calls with scripts/fake-dodo.mjs, so nothing leaves the machine; webhooks
 // are signed here with the same test secret.
 const db = testDb();
+const DAY = 86_400_000;
+/** Accounts created before this keep 14 free days (server/billing/dodo.ts). */
+const OLD_TRIAL_CUTOFF = Date.parse("2026-12-21T13:00:00Z");
+
+// The $1 first week is off for now (src/shared/premium-plans.ts). These follow
+// the switch, so the same tests hold when it is sold again.
+const weeklyFirstPay = WEEKLY_INTRO_ON ? "Start for $1" : "Get Premium for $5";
+/** What a first weekly checkout tells Dodo: 0 turns the product's trial off. */
+const weeklyFirstTrial = WEEKLY_INTRO_ON ? undefined : { trial_period_days: 0 };
 
 test.beforeEach(async () => {
   await clearLimits(db);
@@ -126,8 +147,18 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
     page.getByRole("link", { name: "Get Premium for $14.99" }),
   ).toBeVisible();
   await page.getByRole("radio", { name: /^Weekly/ }).click();
-  await expect(page.getByText("Then $5 a week", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Start for $1" })).toBeVisible();
+  await expect(
+    page.getByText(WEEKLY_INTRO_ON ? "Then $5 a week" : "Renews every week", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: weeklyFirstPay })).toBeVisible();
+  // A visitor reads about the free trial.
+  await expect(
+    page.getByText(
+      `New accounts get Premium free for ${FREE_TRIAL_DAYS} days, no card needed.`,
+    ),
+  ).toBeVisible();
   await expect(
     page.getByText("Secure checkout by Dodo Payments"),
   ).toBeVisible();
@@ -142,14 +173,14 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
     skipPreferences: true,
   });
 
+  await endTrial(db, email);
   const before = await (await page.request.get("/api/customer/billing")).json();
   expect(before).toMatchObject({
     enabled: true,
     mode: "test",
     plan: "free",
-    // No plan yet: the first week of the weekly plan is $1.
     trial_ends_at: null,
-    intro_available: true,
+    intro_available: WEEKLY_INTRO_ON,
     plans: ["monthly", "weekly"],
     subscription: null,
   });
@@ -164,14 +195,15 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
   // The plan picked before signing up is still picked.
   await page.goto("/pricing");
   await expect(page.getByRole("radio", { name: /^Weekly/ })).toBeChecked();
-  await page.getByRole("button", { name: "Start for $1" }).click();
+  await page.getByRole("button", { name: weeklyFirstPay }).click();
   await expect(page).toHaveURL(/fake_checkout=sub_fake_\d+/);
   const subscriptionId = new URL(page.url()).searchParams.get("fake_checkout")!;
   const sent = await (
     await page.request.get("/__fake-dodo/last-checkout")
   ).json();
-  // The $1 week is set on the weekly product: checkout must not replace it.
-  expect(sent.subscription_data).toBeUndefined();
+  // The $1 week is set on the weekly product, so checkout turns it off while
+  // it isn't sold, and must not replace it when it is.
+  expect(sent.subscription_data).toEqual(weeklyFirstTrial);
   expect(sent.discount_codes).toBeUndefined();
   expect(sent.product_cart).toEqual([
     { product_id: "pdt_test_weekly", quantity: 1 },
@@ -217,7 +249,7 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
     status: "active",
     cancel_at_period_end: false,
     can_manage: true,
-    first_period: true,
+    first_period: WEEKLY_INTRO_ON,
     plan: "weekly",
   });
   expect(after.intro_available).toBe(false);
@@ -242,7 +274,9 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
   await expect(plan.getByText("Your plan: Premium, weekly")).toBeVisible();
   await expect(
     plan.getByText(
-      /You paid \$1 for the first week\. The next payment is \$5 on /,
+      WEEKLY_INTRO_ON
+        ? /You paid \$1 for the first week\. The next payment is \$5 on /
+        : /Renews on /,
     ),
   ).toBeVisible();
   await expect(
@@ -329,6 +363,127 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
   );
 });
 
+test("The free trial: 7 days from sign-up without a card, then the free plan", async ({
+  page,
+}) => {
+  const email = makeEmail();
+  await signUpWithCode(page, email);
+  await expect(page).toHaveURL(/\/onboarding\/role/);
+  await page.getByLabel("Search roles").fill("Software Engineer");
+  await page
+    .getByRole("group", { name: "Matching roles" })
+    .getByRole("button")
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await setOnboardingPassword(page);
+  await chooseWorkStyle(page, "Remote");
+  await expect(page).toHaveURL(/\/welcome$/, { timeout: 20000 });
+
+  const billing = async () =>
+    (await page.request.get("/api/customer/billing")).json();
+  const started = await billing();
+  expect(started).toMatchObject({ plan: "free", subscription: null });
+  const left = Date.parse(started.trial_ends_at) - Date.now();
+  expect(left).toBeGreaterThan(FREE_TRIAL_DAYS * DAY - 10 * 60_000);
+  expect(left).toBeLessThanOrEqual(FREE_TRIAL_DAYS * DAY);
+
+  // Right after sign-up: the trial is on, no plan to pick, nothing to pay.
+  await expect(page.getByText("Your free trial is on")).toBeVisible();
+  await expect(page.getByText(/nothing is charged when it ends/)).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  await page.getByRole("link", { name: "See all my jobs" }).click();
+  await expect(page).toHaveURL(/\/explore/);
+  const bar = page.getByRole("region", { name: "Get Premium" });
+  await expect(
+    page.getByRole("region", { name: "Job search results" }),
+  ).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await page.goto("/profile#plan");
+  const plan = page.locator("#plan");
+  await expect(plan.getByText("Your plan: Free trial")).toBeVisible();
+
+  // Someone who pays during the trial is told that the plan starts today.
+  await page.goto("/pricing");
+  await expect(page.getByText(/Your free trial is on until/)).toBeVisible();
+  await expect(page.getByText(/your paid plan starts today/)).toBeVisible();
+
+  // The last days: a reminder. Then the free plan, with nothing charged.
+  await setSignedUpAt(
+    db,
+    email,
+    new Date(Date.now() - (FREE_TRIAL_DAYS - 1.5) * DAY),
+  );
+  await page.goto("/explore");
+  // 14 days for accounts from before the old cutoff, so no reminder there yet.
+  if (Date.now() - (FREE_TRIAL_DAYS - 1.5) * DAY >= OLD_TRIAL_CUTOFF)
+    await expect(bar.getByText(/Your free trial ends in 2 days/)).toBeVisible();
+  await endTrial(db, email);
+  expect(await billing()).toMatchObject({
+    plan: "free",
+    trial_ends_at: null,
+    subscription: null,
+  });
+  await page.goto("/explore");
+  await expect(bar.getByText(/Premium gets the apply link/)).toBeVisible();
+  await page.goto("/profile#plan");
+  await expect(plan.getByText(/Your plan: Free(?! trial)/)).toBeVisible();
+});
+
+test("Accounts from before 21 Dec 2026 keep their 14 days, and a $1 week bought before keeps its first week", async ({
+  page,
+}) => {
+  const email = makeEmail();
+  await signUpWithCode(page, email);
+  const billing = async () =>
+    (await page.request.get("/api/customer/billing")).json();
+  const lastOld = new Date(OLD_TRIAL_CUTOFF - 1000);
+  await setSignedUpAt(db, email, lastOld);
+  const oldEnd = lastOld.getTime() + 14 * DAY;
+  expect((await billing()).trial_ends_at).toBe(
+    oldEnd > Date.now() ? new Date(oldEnd).toISOString() : null,
+  );
+  // One second later: 7 days from sign-up.
+  await setSignedUpAt(db, email, new Date(OLD_TRIAL_CUTOFF));
+  const newEnd = OLD_TRIAL_CUTOFF + FREE_TRIAL_DAYS * DAY;
+  expect((await billing()).trial_ends_at).toBe(
+    newEnd > Date.now() ? new Date(newEnd).toISOString() : null,
+  );
+
+  test.skip(!WEEKLY_INTRO_ENDED_AT, "The $1 week is on sale again.");
+  const ended = WEEKLY_INTRO_ENDED_AT!.getTime();
+  const weekly = async (startedAt: number) => {
+    await db.query(
+      `insert into public.customer_subscriptions
+         (user_id, mode, provider_customer_id, provider_subscription_id,
+          product_id, status, current_period_end, started_at)
+       select id, 'test', 'cus_w_' || id, 'sub_w_' || id, 'pdt_test_weekly',
+              'active', $2, $3
+         from directapply_auth."user" where email = $1
+       on conflict (user_id, mode) do update set
+         current_period_end = excluded.current_period_end,
+         started_at = excluded.started_at`,
+      [email, new Date(startedAt + 7 * DAY), new Date(startedAt)],
+    );
+    return (await billing()).subscription.first_period;
+  };
+  expect(await weekly(ended + 60_000)).toBe(false);
+  expect(await weekly(ended - DAY)).toBe(true);
+  await page.request.post("/api/customer/onboarding/complete", {
+    headers: { origin: new URL(testOrigin).origin },
+    data: { open_to_any_role: true, open_to_any_location: true },
+  });
+  await page.goto("/profile#plan");
+  await expect(
+    page
+      .locator("#plan")
+      .getByText(
+        /You paid \$1 for the first week\. The next payment is \$5 on /,
+      ),
+  ).toBeVisible();
+});
+
 test("Only the two plans give Premium: another product, or none, never does", async ({
   page,
 }, testInfo) => {
@@ -339,9 +494,14 @@ test("Only the two plans give Premium: another product, or none, never does", as
     roleSearch: "Software Engineer",
     skipPreferences: true,
   });
+  await endTrial(db, email);
   const billing = async () =>
     (await page.request.get("/api/customer/billing")).json();
-  const free = { plan: "free", subscription: null, intro_available: true };
+  const free = {
+    plan: "free",
+    subscription: null,
+    intro_available: WEEKLY_INTRO_ON,
+  };
   const checkout = await page.request.post("/api/customer/billing/checkout", {
     headers: { origin: new URL(testOrigin).origin },
     data: { plan: "weekly" },
@@ -403,7 +563,7 @@ test("Only the two plans give Premium: another product, or none, never does", as
   expect(await rows()).toEqual([{ product_id: "pdt_test_weekly" }]);
 });
 
-test("The $1 week survives a failed first payment, not a plan that ran", async ({
+test("A failed first payment leaves the first offer open, a plan that ran closes it", async ({
   page,
 }, testInfo) => {
   const email = `billing-failed-${testInfo.project.name}-${Date.now()}@example.com`;
@@ -413,6 +573,7 @@ test("The $1 week survives a failed first payment, not a plan that ran", async (
     roleSearch: "Software Engineer",
     skipPreferences: true,
   });
+  await endTrial(db, email);
   const billing = async () =>
     (await page.request.get("/api/customer/billing")).json();
   /** Starts a weekly checkout; returns its id and what we sent to Dodo. */
@@ -442,27 +603,27 @@ test("The $1 week survives a failed first payment, not a plan that ran", async (
     expect(sent.status()).toBe(200);
   };
 
-  // The first payment fails: still Free, still $1, and free to try again.
+  // The first payment fails: still Free, the same price, free to try again.
   const first = await checkout();
-  expect(first.sent.subscription_data).toBeUndefined();
+  expect(first.sent.subscription_data).toEqual(weeklyFirstTrial);
   await deliver(first.id, "failed");
   expect(await billing()).toMatchObject({
     plan: "free",
-    intro_available: true,
+    intro_available: WEEKLY_INTRO_ON,
     subscription: { status: "failed", payment_problem: false },
   });
   await page.goto("/profile#plan");
   const plan = page.locator("#plan");
   await expect(plan.getByText("Your plan: Free")).toBeVisible();
-  await expect(plan.getByText(/\$1 for the first week/)).toBeVisible();
+  await expect(plan.getByText(PREMIUM_OFFER_TEXT)).toBeVisible();
   await expect(plan.getByRole("link", { name: "Get Premium" })).toBeVisible();
   await page.goto("/pricing");
   await page.getByRole("radio", { name: /^Weekly/ }).click();
   await expect(
-    page.getByRole("button", { name: "Start for $1" }),
+    page.getByRole("button", { name: weeklyFirstPay }),
   ).toBeVisible();
 
-  // The second try works, days after the first: a normal $1 week.
+  // The second try works, days after the first: a normal first week.
   await db.query(
     `update public.customer_subscriptions
         set created_at = now() - interval '30 days'
@@ -470,12 +631,12 @@ test("The $1 week survives a failed first payment, not a plan that ran", async (
     [email],
   );
   const second = await checkout();
-  expect(second.sent.subscription_data).toBeUndefined();
+  expect(second.sent.subscription_data).toEqual(weeklyFirstTrial);
   await deliver(second.id, "active");
   expect(await billing()).toMatchObject({
     plan: "premium",
     intro_available: false,
-    subscription: { plan: "weekly", first_period: true },
+    subscription: { plan: "weekly", first_period: WEEKLY_INTRO_ON },
   });
 
   // That plan ends, then a new payment fails. The status is "failed" again,
@@ -505,7 +666,7 @@ test("The plan a visitor picks is still picked after sign-up", async ({
 }) => {
   await page.goto("/pricing");
   await page.getByRole("radio", { name: /^Weekly/ }).click();
-  await page.getByRole("link", { name: "Start for $1" }).click();
+  await page.getByRole("link", { name: weeklyFirstPay }).click();
   await completeOnboarding(page, {
     roleSearch: "Software Engineer",
     skipPreferences: true,
@@ -523,7 +684,7 @@ test("The plan a visitor picks is still picked after sign-up", async ({
   await expect(page).toHaveURL(/\/pricing\?plan=weekly$/, { timeout: 20000 });
   await expect(page.getByRole("radio", { name: /^Weekly/ })).toBeChecked();
   await expect(
-    page.getByRole("button", { name: "Start for $1" }),
+    page.getByRole("button", { name: weeklyFirstPay }),
   ).toBeVisible();
   // Another pick is kept too, also after a reload.
   await page.getByRole("radio", { name: /^Monthly/ }).click();
@@ -545,6 +706,7 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
     roleSearch: "Software Engineer",
     skipPreferences: true,
   });
+  await endTrial(db, email);
 
   // A buyer in India: checkout opens with India as the billing country, UPI
   // offered next to cards, and a small card-mandate ceiling.
@@ -714,6 +876,7 @@ test("Free customers: open jobs on /welcome, the two plans, then every job with 
 }) => {
   const email = makeEmail();
   await signUpWithCode(page, email);
+  await endTrial(db, email);
   // Onboarding without leaving /welcome: role, Remote, then the password.
   await expect(page).toHaveURL(/\/onboarding\/role/);
   await page.getByLabel("Search roles").fill("Software Engineer");
@@ -735,7 +898,7 @@ test("Free customers: open jobs on /welcome, the two plans, then every job with 
   ).toBeVisible();
   await page.getByRole("radio", { name: /^Weekly/ }).click();
   await expect(
-    page.getByRole("button", { name: "Start for $1" }),
+    page.getByRole("button", { name: weeklyFirstPay }),
   ).toBeVisible();
   await page.getByRole("radio", { name: /^Monthly/ }).click();
   await expect(
@@ -748,11 +911,7 @@ test("Free customers: open jobs on /welcome, the two plans, then every job with 
   await expect(page).toHaveURL(/\/explore/);
   const bar = page.getByRole("region", { name: "Get Premium" });
   await expect(bar).toBeVisible();
-  await expect(
-    bar.getByText(
-      /\$14\.99 a month, or \$1 for the first week, then \$5 a week/,
-    ),
-  ).toBeVisible();
+  await expect(bar.getByText(PREMIUM_OFFER_TEXT)).toBeVisible();
   const results = page.getByRole("region", { name: "Job search results" });
   if ((await results.getByRole("heading").count()) > 0)
     await expect(
@@ -784,6 +943,7 @@ test("The Premium bar: there before paying, gone after, back when the plan ends"
 }) => {
   const email = makeEmail();
   await signUpWithCode(page, email);
+  await endTrial(db, email);
   await page.request.post("/api/customer/onboarding/complete", {
     headers: { origin: new URL(testOrigin).origin },
     data: { open_to_any_role: true, open_to_any_location: true },
@@ -798,7 +958,7 @@ test("The Premium bar: there before paying, gone after, back when the plan ends"
   expect(billing).toMatchObject({
     plan: "free",
     trial_ends_at: null,
-    intro_available: true,
+    intro_available: WEEKLY_INTRO_ON,
   });
 
   // A plan we don't sell is refused; no plan means the monthly one.
@@ -971,6 +1131,7 @@ test("Company names are public; the apply link is Premium for 2 days, then free 
     apply_url: "",
     apply_locked: true,
   });
+  expect(inList(fresh.id)).not.toHaveProperty("apply_opens_at");
   const guestFresh = await (await request.get(`/api/jobs/${fresh.id}`)).json();
   expect(guestFresh.job).toMatchObject({
     company_name: fresh.company,
@@ -992,9 +1153,22 @@ test("Company names are public; the apply link is Premium for 2 days, then free 
 
   // The page search engines read follows the same rule.
   const freshHtml = await html(request, `/jobs/${guestFresh.canonical_slug}`);
+  const olderHtmlOf = (detail: { canonical_slug: string }) =>
+    html(request, `/jobs/${detail.canonical_slug}`);
   expect(freshHtml).toContain(fresh.company);
   expect(freshHtml).not.toContain(fresh.applyUrl);
   expect(freshHtml).not.toContain('"JobPosting"');
+  expect(freshHtml).toContain('content="index, follow"');
+  // Our summary first, then the company's full text folded under it.
+  for (const page of [freshHtml, olderHtmlOf(guestOlder)]) {
+    const body = (await page).slice((await page).indexOf('<div id="root">'));
+    const at = ["In short", "Visa", "Posted", "Read full description"].map(
+      (text) => body.indexOf(text),
+    );
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(at[0]).toBeGreaterThan(0);
+    expect(body.indexOf("and do useful work", at[3])).toBeGreaterThan(at[3]);
+  }
   const olderHtml = await html(request, `/jobs/${guestOlder.canonical_slug}`);
   expect(olderHtml).toContain('"JobPosting"');
   expect(olderHtml).toContain('"directApply":false');
@@ -1006,6 +1180,12 @@ test("Company names are public; the apply link is Premium for 2 days, then free 
   // In the browser, as a guest: sign up for the new one, apply to the older.
   const guest = await browser.newContext({ baseURL: testOrigin });
   const guestPage = await guest.newPage();
+  // The card doesn't say the job is locked; the job page does (Durga).
+  await guestPage.goto("/explore");
+  await expect(guestPage.getByText(fresh.title).first()).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(guestPage.getByText(/free to apply/i)).toHaveCount(0);
   await guestPage.goto(`/jobs/${fresh.id}`);
   await expect(guestPage.getByText(fresh.company).first()).toBeVisible({
     timeout: 20000,
@@ -1013,7 +1193,13 @@ test("Company names are public; the apply link is Premium for 2 days, then free 
   await expect(
     guestPage.locator("a:visible", { hasText: "Apply with Premium" }).first(),
   ).toBeVisible();
-  await expect(guestPage.locator('a[href^="/companies/"]')).toHaveCount(0);
+  await expect(
+    guestPage.getByText(/Free for everyone in 2 days/).locator("visible=true"),
+  ).not.toHaveCount(0);
+  // Company names are public, and so are their pages.
+  await expect(
+    guestPage.locator('a[href^="/companies/"]:visible').first(),
+  ).toBeVisible();
   await guestPage.goto(`/jobs/${older.id}`);
   await expect(
     guestPage.locator(`a[href="${older.applyUrl}"]:visible`).first(),
@@ -1023,12 +1209,144 @@ test("Company names are public; the apply link is Premium for 2 days, then free 
   // Premium gets the new job's link right away, and loses it with the plan.
   const email = makeEmail();
   await signUpWithCode(page, email);
+  // The free trial gives the link too, and takes it back when it ends.
+  const viewer = async () =>
+    (await (await page.request.get(`/api/jobs/${fresh.id}`)).json()).job
+      .apply_url;
+  expect(await viewer()).toBe(fresh.applyUrl);
+  await endTrial(db, email);
+  expect(await viewer()).toBe("");
   await buyPremium(page.request);
   const paid = await (await page.request.get(`/api/jobs/${fresh.id}`)).json();
   expect(paid.job.apply_url).toBe(fresh.applyUrl);
   await endPlan(email);
   const ended = await (await page.request.get(`/api/jobs/${fresh.id}`)).json();
   expect(ended.job.apply_url).toBe("");
+});
+
+test("Job and company pages work for a reader that can't open /api/", async ({
+  page,
+  request,
+  browser,
+}) => {
+  const fresh = await publishJob(browser);
+  const older = await publishJob(browser, 3);
+  // What Google sees when it runs our scripts: robots.txt blocks /api/.
+  await page.route("**/api/**", (route) => route.abort());
+  const robots = page.locator('meta[name="robots"]');
+  const appIsUp = () =>
+    page.waitForFunction(() => {
+      const first = document.querySelector("#root > *");
+      return (
+        first && Object.keys(first).some((key) => key.startsWith("__react"))
+      );
+    });
+
+  await page.goto(`/jobs/${older.id}`);
+  await appIsUp();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(older.title);
+  await expect(page.getByRole("heading", { name: "In short" })).toBeVisible();
+  await expect(
+    page.locator(`a[href="${older.applyUrl}"]:visible`).first(),
+  ).toBeVisible();
+  const text = page.getByText("and do useful work").first();
+  await expect(text).toBeHidden();
+  await page.getByText("Read full description", { exact: true }).click();
+  await expect(text).toBeVisible();
+  await expect(robots).toHaveAttribute("content", "index, follow");
+  expect(await noHorizontalOverflow(page)).toBe(true);
+
+  await page.goto(`/jobs/${fresh.id}`);
+  await appIsUp();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(fresh.title);
+  await expect(
+    page.locator("a:visible", { hasText: "Apply with Premium" }).first(),
+  ).toBeVisible();
+  await expect(robots).toHaveAttribute("content", "index, follow");
+  expect(await page.content()).not.toContain(fresh.applyUrl);
+
+  // One open job: the page works, but stays out of search engines.
+  const slug = (await (await request.get(`/api/jobs/${fresh.id}`)).json()).job
+    .company_slug;
+  const companyHtml = await html(request, `/companies/${slug}`);
+  expect(companyHtml).toContain(`<title>${fresh.company} jobs | ApplyStraight`);
+  expect(companyHtml).toContain('content="noindex, follow"');
+  expect(companyHtml).toContain(fresh.title);
+  expect(companyHtml).not.toContain(fresh.applyUrl);
+  expect(companyHtml).not.toContain('"JobPosting"');
+  await page.goto(`/companies/${slug}`);
+  await appIsUp();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    `${fresh.company} jobs`,
+  );
+  await expect(page.getByText(fresh.title).first()).toBeVisible();
+  await expect(robots).toHaveAttribute("content", "noindex, follow");
+  expect(await noHorizontalOverflow(page)).toBe(true);
+});
+
+test("Google hears once about a job anyone can apply to, and about a closed one", async ({
+  browser,
+}) => {
+  const fresh = await publishJob(browser);
+  const older = await publishJob(browser, 3);
+  const closed = await publishJob(browser, 5, 0);
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const key = parseIndexingKey(
+    JSON.stringify({
+      client_email: "indexing@example.test",
+      private_key: privateKey.export({ type: "pkcs8", format: "pem" }),
+    }),
+  )!;
+  const sent: Array<{ url: string; type: string }> = [];
+  let answer = 200;
+  const google = (async (url: string, init: RequestInit) => {
+    if (url === "https://oauth2.googleapis.com/token")
+      return Response.json({ access_token: "test-token" });
+    expect(url).toBe(
+      "https://indexing.googleapis.com/v3/urlNotifications:publish",
+    );
+    expect(new Headers(init.headers).get("authorization")).toBe(
+      "Bearer test-token",
+    );
+    sent.push(JSON.parse(String(init.body)));
+    return new Response("{}", { status: answer });
+  }) as unknown as typeof fetch;
+  const run = (dailyLimit = 5000) =>
+    runGoogleIndexing({
+      pool: db,
+      origin: "https://example.test",
+      key,
+      dailyLimit,
+      fetch: google,
+    });
+  const about = (id: string) =>
+    sent.filter((item) => item.url.endsWith(id)).map((item) => item.type);
+
+  // A full quota on Google's side ends the round after one try.
+  answer = 429;
+  expect(await run()).toMatchObject({ stopped: 429, failed: 1, updated: 0 });
+  expect(sent).toHaveLength(1);
+  // Our own daily limit counts that try too.
+  expect(await run(1)).toMatchObject({ updated: 0, deleted: 0, failed: 0 });
+  expect(sent).toHaveLength(1);
+  await db.query("delete from public.google_indexing_log");
+  sent.length = 0;
+
+  answer = 200;
+  await run();
+  expect(about(older.id)).toEqual(["URL_UPDATED"]);
+  expect(about(closed.id)).toEqual(["URL_DELETED"]);
+  expect(about(fresh.id)).toEqual([]);
+  expect(
+    sent.every((item) => item.url.startsWith("https://example.test/jobs/")),
+  ).toBe(true);
+  const before = sent.length;
+  await run();
+  expect(sent).toHaveLength(before);
+
+  expect(parseIndexingKey(undefined)).toBeNull();
+  expect(() => parseIndexingKey("secret, not JSON")).toThrow(/JSON key file/);
+  expect(() => parseIndexingKey("secret, not JSON")).not.toThrow(/secret/);
 });
 
 test("A closed job keeps its page for 30 days, out of search engines, then is gone", async ({

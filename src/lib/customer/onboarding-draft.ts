@@ -86,6 +86,29 @@ export function clearOnboardingDraft(): void {
   }
 }
 
+/** Link state for Back and Edit: the answers so far stay picked. */
+export const KEEP_ANSWERS = { keepAnswers: true };
+
+let started = false;
+
+/**
+ * Called when the first question opens, with its link state. The first time
+ * in a page load it is a new start, e.g. from the homepage: nothing is picked
+ * on steps 2 and 3 (Durga, 26 Dec 2026), even if this browser kept older
+ * answers. Back and Edit keep them, and so does a refresh further on.
+ */
+export function startQuestions(linkState: unknown): void {
+  const keep = (linkState as Partial<typeof KEEP_ANSWERS> | null)?.keepAnswers;
+  if (!started && !keep)
+    saveOnboardingDraft({ workMode: undefined, preferences: undefined });
+  started = true;
+}
+
+/** Later screens: from here on, going back is not a new start. */
+export function questionsStarted(): void {
+  started = true;
+}
+
 /** The next question a signed-out visitor has not answered yet. */
 export function draftNextStep(draft: OnboardingDraft | null): OnboardingNext {
   // The role is the first question; the name is no longer asked.

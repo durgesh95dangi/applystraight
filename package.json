@@ -38,7 +38,7 @@
     "sync:health": "node --env-file-if-exists=.env scripts/sync-health.mjs",
     "sync:local": "node scripts/sync-local.mjs",
     "sync:local:health": "node scripts/sync-local.mjs --health",
-    "test:listing": "node --experimental-strip-types --test server/customer/listing-rules.test.ts",
+    "test:listing": "node --experimental-strip-types --test server/customer/listing-rules.test.ts server/customer/job-summary.test.ts",
     "test:fast-jobs": "node --experimental-strip-types scripts/verify-fast-jobs.mjs",
     "test:sync": "node --experimental-strip-types scripts/verify-sync.mjs",
     "test:scan-lanes": "node --experimental-strip-types scripts/verify-scan-lanes.mjs",

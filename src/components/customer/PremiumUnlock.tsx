@@ -5,7 +5,7 @@ import { capture } from "@/lib/analytics";
 import { usePlan } from "@/lib/customer/plan";
 import { cn } from "@/lib/utils";
 import { applyOpensIn, EARLY_APPLY_DAYS } from "@/shared/apply-access";
-import { PREMIUM_OFFER_TEXT, premiumOfferText } from "@/shared/premium-plans";
+import { FREE_TRIAL_TEXT, premiumOfferText } from "@/shared/premium-plans";
 
 /** The plans and prices this account can get, in words. */
 function useOffer() {
@@ -15,8 +15,8 @@ function useOffer() {
 /**
  * Bottom bar on job lists for a Free customer while checkout is on: the apply
  * link of a job under 2 days old is for Premium. The button opens /pricing to
- * pick a plan. In the last days of an older
- * account's free trial (`trialDaysLeft` 1 to 3) it says when the trial ends.
+ * pick a plan. In the last days of the free trial (`trialDaysLeft` 1 to 3)
+ * it says when the trial ends.
  */
 export function PremiumUnlockBar({
   trialDaysLeft = 0,
@@ -95,7 +95,7 @@ export function UnlockApplyButton({
           </Link>
         </Button>
         <p className="text-xs text-muted-foreground">
-          {opens} Premium is {PREMIUM_OFFER_TEXT}.
+          {opens} {FREE_TRIAL_TEXT}
         </p>
       </div>
     );

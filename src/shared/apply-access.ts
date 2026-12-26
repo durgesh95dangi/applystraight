@@ -13,7 +13,7 @@ export const EARLY_APPLY_DAYS = 2;
 const EARLY_APPLY_MS = EARLY_APPLY_DAYS * 86_400_000;
 
 /** When anyone can apply to the job. */
-export function applyOpensAt(firstSeen: string | Date): Date {
+function applyOpensAt(firstSeen: string | Date): Date {
   return new Date(new Date(firstSeen).getTime() + EARLY_APPLY_MS);
 }
 

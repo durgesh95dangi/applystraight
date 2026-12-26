@@ -50,6 +50,21 @@ export const setClosedDaysAgo = (db: Pool, jobId: string, days: number) =>
   moveJobDate(db, "closed_at", jobId, days);
 
 /** Clears every send and request limit so tests don't trip each other. */
+/**
+ * Ends the account's free trial (7 days from sign-up) by moving the sign-up
+ * back 20 days, which is past the 14 days older accounts get as well.
+ */
+export const endTrial = (db: Pool, email: string) =>
+  setSignedUpAt(db, email, new Date(Date.now() - 20 * 86_400_000));
+
+export async function setSignedUpAt(db: Pool, email: string, at: Date) {
+  const { rowCount } = await db.query(
+    `update directapply_auth."user" set "createdAt" = $1 where email = $2`,
+    [at, email],
+  );
+  if (rowCount !== 1) throw new Error("No account for this email.");
+}
+
 export async function clearLimits(db: Pool) {
   await db.query('delete from directapply_auth."rateLimit"');
 }
@@ -240,16 +255,15 @@ export async function chooseWorkStyle(
   // The quiz (21 Dec 2026): work type, then experience, then the matches
   // screen, whose main button leads on (sign-up for visitors, /welcome for
   // signed-in people). There is no location question any more.
+  // Picking an answer moves on (26 Dec 2026).
   await page.getByRole("radio", { name: new RegExp(`^${mode}`) }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
   await expect(
     page.getByRole("heading", { name: "How much experience do you have?" }),
   ).toBeVisible();
   await page.getByRole("radio", { name: /^3 to 5 years/ }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/onboarding\/matches/, { timeout: 20000 });
   await page
-    .getByRole("link", { name: /^(Sign up to see my jobs|Continue)$/ })
+    .getByRole("link", { name: /^(Unlock all the jobs|Continue)$/ })
     .click({ timeout: 20000 });
 }
 

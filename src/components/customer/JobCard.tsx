@@ -2,7 +2,6 @@ import {
   ArrowRight,
   BriefcaseBusiness,
   Clock3,
-  Lock,
   MapPin,
   ThumbsDown,
 } from "lucide-react";
@@ -22,7 +21,6 @@ import {
   type ApplicationSourceContext,
 } from "../../shared/customer-completion";
 import type { CustomerJobCardItem } from "../../shared/jobs-discovery";
-import { applyOpensIn } from "../../shared/apply-access";
 import { Avatar } from "./Feedback";
 import { JobDetailsContext } from "./JobDetailsContext";
 import { formatEnumLabel, formatRelativeTime } from "./Formatting";
@@ -34,15 +32,12 @@ export function JobCard({
   job,
   density = "comfortable",
   onApply,
-  preview = false,
 }: {
   job: CustomerPublicJob | CustomerJobCardItem;
   sourceContext?: ApplicationSourceContext;
   density?: "comfortable" | "compact";
   /** Called when Apply is pressed, before the details open. */
   onApply?: () => void;
-  /** Onboarding preview (MatchesPage): no button on the card. */
-  preview?: boolean;
 }) {
   const [flag, setFlag] = useState<"idle" | "saving" | "flagged" | "error">(
     "idle",
@@ -110,7 +105,6 @@ export function JobCard({
             workplace={workplace}
             employment={employment}
             date={date}
-            opensIn={job.apply_locked ? applyOpensIn(job.discovered_at) : null}
           />
           {SHOW_NOT_RELEVANT && session?.status === "authenticated" && (
             <NotRelevantButton
@@ -143,29 +137,68 @@ export function JobCard({
         </div>
         {/* Apply opens the job details first; the official apply link
             (with click tracking) lives inside the details view. */}
-        {!preview && (
-          <Button
-            asChild
-            size="sm"
-            className="w-full shrink-0 basis-full sm:w-auto sm:basis-auto"
+        <Button
+          asChild
+          size="sm"
+          className="w-full shrink-0 basis-full sm:w-auto sm:basis-auto"
+        >
+          <Link
+            to={jobPath}
+            onClick={(event) => {
+              onApply?.();
+              showDetails(event);
+            }}
+            aria-haspopup={openDetails ? "dialog" : undefined}
+            aria-label={`View job: ${job.title} at ${job.company_name}`}
           >
-            <Link
-              to={jobPath}
-              onClick={(event) => {
-                onApply?.();
-                showDetails(event);
-              }}
-              aria-haspopup={openDetails ? "dialog" : undefined}
-              aria-label={`View job: ${job.title} at ${job.company_name}`}
-            >
-              {/* Opens our job page; "Apply directly" there goes to the company. */}
-              View job
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
-        )}
+            {/* Opens our job page; "Apply directly" there goes to the company. */}
+            View job
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </Button>
       </CardContent>
     </Card>
+  );
+}
+
+/** One job as a short row, for the sign-up screens: title, then the facts. */
+export function JobRow({
+  job,
+  linked = false,
+}: {
+  job: CustomerPublicJob | CustomerJobCardItem;
+  /** Opens the job page; off while it is only a preview. */
+  linked?: boolean;
+}) {
+  const workplace = cardWorkplace(job);
+  const [first, ...rest] = cardPlaces(job, workplace === "Remote");
+  const facts = [
+    job.company_name,
+    first && shortenPlace(first) + (rest.length ? ` +${rest.length}` : ""),
+    workplace,
+    job.discovered_at && formatRelativeTime(job.discovered_at),
+  ].filter(Boolean);
+  const slug =
+    (job as Partial<CustomerJobCardItem>).slug ||
+    buildJobSlug(job.title, job.company_name, job.id);
+  return (
+    <li className="flex min-w-0 items-center gap-3 py-2.5">
+      <Avatar name={job.company_name} src={job.company_logo_url} />
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate text-base leading-snug font-semibold">
+          {linked ? (
+            <Link to={"/jobs/" + slug} className="hover:link">
+              {job.title}
+            </Link>
+          ) : (
+            job.title
+          )}
+        </h3>
+        <p className="text-sm text-muted-foreground">
+          {facts.join(" · ")}
+        </p>
+      </div>
+    </li>
   );
 }
 
@@ -289,14 +322,11 @@ function JobMeta({
   workplace,
   employment,
   date,
-  opensIn,
 }: {
   places: string[];
   workplace: string | null;
   employment: string | null;
   date: string | null;
-  /** "in 5 hours": the apply link is Premium until then. */
-  opensIn: string | null;
 }) {
   const [first, ...rest] = places;
   if (!first && !workplace && !employment && !date) return null;
@@ -339,12 +369,6 @@ function JobMeta({
           <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="sr-only">Found </span>
           {formatRelativeTime(date)}
-        </li>
-      )}
-      {opensIn && (
-        <li className={metaChip}>
-          <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">Free to apply {opensIn}</span>
         </li>
       )}
     </ul>

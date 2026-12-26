@@ -19,6 +19,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { PasswordInput } from "@/components/auth/PasswordInput";
+import { PhoneAction } from "@/components/customer/StepShell";
 import { capture } from "@/lib/analytics";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +37,7 @@ import {
   applyOnboardingDraft,
   draftComplete,
   draftNextStep,
+  KEEP_ANSWERS,
   pathAfterDraft,
   readOnboardingDraft,
 } from "@/lib/customer/onboarding-draft";
@@ -303,6 +305,7 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
                   onboardingPaths.role +
                   (next ? `?next=${encodeURIComponent(next)}` : "")
                 }
+                state={KEEP_ANSWERS}
               >
                 Change my answers
               </Link>
@@ -368,7 +371,7 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
           noValidate
           className={
             mode === "sign-up"
-              ? "animate-in duration-panel-close fade-in slide-in-from-top-2"
+              ? "animate-in pt-5 duration-panel-close fade-in"
               : undefined
           }
         >
@@ -411,16 +414,18 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
               </Link>
             </>
           )}
-          <Button type="submit" disabled={busy !== null}>
-            {mode === "sign-in"
-              ? busy === "email"
-                ? "Signing in…"
-                : "Sign in"
-              : busy === "email"
-                ? "Sending code…"
-                : "Send code"}
-            <ArrowRight size={17} />
-          </Button>
+          <PhoneAction>
+            <Button type="submit" disabled={busy !== null}>
+              {mode === "sign-in"
+                ? busy === "email"
+                  ? "Signing in…"
+                  : "Sign in"
+                : busy === "email"
+                  ? "Sending code…"
+                  : "Send code"}
+              <ArrowRight size={17} />
+            </Button>
+          </PhoneAction>
         </form>
       )}
       {mode === "sign-up" && (
@@ -683,7 +688,7 @@ export function VerifyCode() {
             }}
             onFocus={(event) => event.target.select()}
             aria-invalid={state.kind === "wrong" || undefined}
-            className="h-12 w-11 px-0 text-center text-lg font-semibold tabular-nums"
+            className="h-12 w-full max-w-11 min-w-0 px-0 text-center text-lg font-semibold tabular-nums"
           />
         ))}
       </fieldset>

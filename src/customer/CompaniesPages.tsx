@@ -55,6 +55,7 @@ import {
   fetchPublicCompanies,
   fetchPublicCompanyJobs,
 } from "@/lib/customer/discovery";
+import { readPageData } from "@/lib/customer/page-data";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import type {
   CompanyDirectoryFilters,
@@ -71,6 +72,12 @@ import {
   type CustomerSortOption,
   type DiscoveryWorkplaceFilter,
 } from "../shared/jobs-discovery";
+import {
+  companyLead,
+  companyPageDescription,
+  companyPageTitle,
+  MIN_INDEXED_COMPANY_JOBS,
+} from "../shared/seo-text";
 
 function parseCompanyUrlFilters(
   params: URLSearchParams,
@@ -573,9 +580,24 @@ export function CompanyProfilePage() {
       });
     },
   );
-  const [company, setCompany] = useState<CustomerCompanyProfile | null>(null);
-  const [feed, setFeed] = useState<CustomerFeedResponse | null>(null);
-  const [jobs, setJobs] = useState<CustomerJobCardItem[]>([]);
+  // From the page's own HTML when it was opened directly (page-data.ts). It
+  // has the unfiltered list.
+  const [first] = useState(() =>
+    searchParams.size
+      ? null
+      : readPageData<
+          CustomerFeedResponse & { company: CustomerCompanyProfile }
+        >(`/companies/${slug}`),
+  );
+  const [company, setCompany] = useState<CustomerCompanyProfile | null>(
+    first?.company ?? null,
+  );
+  const [feed, setFeed] = useState<CustomerFeedResponse | null>(first);
+  const [jobs, setJobs] = useState<CustomerJobCardItem[]>(first?.items ?? []);
+  /** When the newest job was found; only the unfiltered list knows. */
+  const [newest, setNewest] = useState(first?.items[0]?.discovered_at ?? null);
+  /** The filters the list on screen belongs to. */
+  const [shownKey, setShownKey] = useState(first ? "" : null);
   const [facets, setFacets] = useState<CustomerFilterFacets | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -604,6 +626,8 @@ export function CompanyProfilePage() {
         setCompany(res.company);
         setFeed(res);
         setJobs(res.items);
+        setShownKey(queryKey);
+        if (!queryKey) setNewest(res.items[0]?.discovered_at ?? null);
         if (slug !== res.company.slug) {
           navigate(
             `/companies/${res.company.slug}${queryKey ? `?${queryKey}` : ""}`,
@@ -634,21 +658,22 @@ export function CompanyProfilePage() {
 
   useCustomerDocumentMeta({
     title: company
-      ? company.name
+      ? companyPageTitle(company.name)
       : notFound
         ? "Company not found"
-        : nameFromSlug(slug),
+        : companyPageTitle(nameFromSlug(slug)),
     description: company
-      ? (
-          company.description?.slice(0, 155) ||
-          `Explore open jobs and company overview for ${company.name} on ApplyStraight.`
-        )
-          .replace(/\s+/g, " ")
-          .trim()
+      ? companyPageDescription(company.name, company.active_job_count)
       : "Public company profile on ApplyStraight.",
     canonicalPath: company ? `/companies/${company.slug}` : undefined,
-    // Company pages are for people using the app, not for search engines.
-    robots: notFound ? "noindex, nofollow" : "noindex, follow",
+    // While loading, or when the API doesn't answer, the server's tag stays.
+    robots: company
+      ? company.active_job_count >= MIN_INDEXED_COMPANY_JOBS
+        ? "index, follow"
+        : "noindex, follow"
+      : notFound
+        ? "noindex, nofollow"
+        : null,
   });
 
   function updateJobParams(mutator: (next: URLSearchParams) => void) {
@@ -752,7 +777,10 @@ export function CompanyProfilePage() {
             <div className="flex min-w-0 items-start gap-4">
               <Avatar name={company.name} src={company.logo_url} size="lg" />
               <div className="min-w-0 space-y-2">
-                <h1 className="page-title">{company.name}</h1>
+                <h1 className="page-title">{companyPageTitle(company.name)}</h1>
+                <p className="text-sm text-muted-foreground">
+                  {companyLead(company.name, company.active_job_count, newest)}
+                </p>
                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   {company.industry && <span>{company.industry}</span>}
                   {hq && (
@@ -945,7 +973,7 @@ export function CompanyProfilePage() {
           </CardContent>
         </Card>
 
-        {loading ? (
+        {loading && shownKey !== queryKey ? (
           <LoadingSkeleton rows={3} />
         ) : jobs.length === 0 ? (
           <EmptyState

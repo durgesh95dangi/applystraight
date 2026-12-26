@@ -14,10 +14,12 @@ import {
 } from "@/components/customer/PlanPicker";
 import {
   firstPayment,
+  FREE_TRIAL_DAYS,
   money,
   planOfferText,
   planPriceText,
   PREMIUM_PLANS,
+  WEEKLY_INTRO_ON,
   type PlanId,
 } from "@/shared/premium-plans";
 import { useCustomerSession } from "@/lib/customer/session";
@@ -152,6 +154,7 @@ type Account = {
   plan: "free" | "premium";
   introAvailable: boolean;
   paymentProblem: boolean;
+  trialEndsAt: string | null;
 };
 
 /**
@@ -262,6 +265,14 @@ function PremiumAction({
   );
 }
 
+/** "2 January" */
+function trialDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "long",
+  });
+}
+
 export function PricingPage() {
   useCustomerDocumentMeta({
     title: "Pricing",
@@ -294,6 +305,7 @@ export function PricingPage() {
           plan: res.plan,
           introAvailable: res.intro_available === true,
           paymentProblem: Boolean(res.subscription?.payment_problem),
+          trialEndsAt: res.trial_ends_at ?? null,
         });
       })
       .catch(() => {});
@@ -309,8 +321,19 @@ export function PricingPage() {
     if (params.has("plan"))
       setParams({ plan: next }, { replace: true, preventScrollReset: true });
   };
-  // Visitors can get the $1 week too; an account that had a plan can't.
-  const intro = account ? account.introAvailable : status !== "authenticated";
+  // While the $1 week is sold, visitors can get it too; an account that had
+  // a plan can't.
+  const intro =
+    WEEKLY_INTRO_ON &&
+    (account ? account.introAvailable : status !== "authenticated");
+  // The free trial, for someone without an account and while it is running.
+  const trialNote = !billing?.enabled
+    ? null
+    : status === "guest"
+      ? `New accounts get Premium free for ${FREE_TRIAL_DAYS} days, no card needed.`
+      : account?.plan === "free" && account.trialEndsAt
+        ? `Your free trial is on until ${trialDate(account.trialEndsAt)}. If you pay now, your paid plan starts today.`
+        : null;
 
   return (
     <CustomerPageContainer className="public-page max-w-4xl space-y-6">
@@ -333,6 +356,11 @@ export function PricingPage() {
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-6">
             <FeatureList items={PREMIUM_FEATURES} />
+            {trialNote && (
+              <div className="rounded-md bg-accent p-4 text-sm font-medium text-foreground">
+                {trialNote}
+              </div>
+            )}
             <PlanPicker plan={plan} onChange={choosePlan} intro={intro} />
             <PremiumAction
               billing={billing}
@@ -346,16 +374,21 @@ export function PricingPage() {
 
       <Section title="How billing works">
         <p>
+          A new account gets Premium free for {FREE_TRIAL_DAYS} days from
+          sign-up. We don’t ask for a card, and nothing is charged when the days
+          are over. You then keep the free plan, unless you choose to pay.
+        </p>
+        <p>
           Premium comes as two plans, in US dollars with tax included. Monthly
           is {planPriceText("monthly")}. Weekly is {FIRST_WEEK}. Both give you
           the same thing, and both renew until you cancel.
         </p>
         <p>
-          The {money(firstPayment("weekly", true))} first week is for your first
-          plan, once per account. Cancel during that week and you won’t be
-          charged again. You pay by card, or UPI in India (the price is shown in
-          rupees at checkout). Without Premium you still see every job and its
-          company. The apply link opens for everyone 2 days after we find a job.
+          {WEEKLY_INTRO_ON &&
+            `The ${money(firstPayment("weekly", true))} first week is for your first plan, once per account. Cancel during that week and you won’t be charged again. `}
+          You pay by card, or UPI in India (the price is shown in rupees at
+          checkout). Without Premium you still see every job and its company.
+          The apply link opens for everyone 2 days after we find a job.
         </p>
         <p>
           Payment is taken through our payment partner’s secure hosted checkout.
@@ -404,17 +437,23 @@ export function RefundPolicyPage() {
           automatically until you cancel. The prices are in US dollars with tax
           included.
         </p>
+        <p>
+          A new account gets Premium free for {FREE_TRIAL_DAYS} days from
+          sign-up, without a card. Nothing is charged when the free days end, so
+          there is nothing to cancel. Your account then moves to the free plan,
+          unless you choose to pay.
+        </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
             Monthly: {MONTHLY} when you start, then {MONTHLY} every month.
           </li>
           <li>
-            Weekly: {money(firstPayment("weekly", true))} for the first week,
-            then {WEEKLY} every week. The lower first week is once per account.
-            Without it, the first week is {WEEKLY} too.
+            {WEEKLY_INTRO_ON
+              ? `Weekly: ${money(firstPayment("weekly", true))} for the first week, then ${WEEKLY} every week. The lower first week is once per account. Without it, the first week is ${WEEKLY} too.`
+              : `Weekly: ${WEEKLY} when you start, then ${WEEKLY} every week.`}
           </li>
         </ul>
-        <p>You pay the first amount on the day you start.</p>
+        <p>You pay the first amount on the day you start a paid plan.</p>
       </Section>
 
       <Section title="How to cancel">
@@ -430,12 +469,13 @@ export function RefundPolicyPage() {
           <li>Choose cancel subscription and confirm.</li>
         </ol>
         <p>
-          Cancelling stops all future charges. If you cancel during the first
-          week of the weekly plan, the {WEEKLY} payment is never taken. Premium
-          stays active until the end of the week or month you have already paid
-          for, then your account moves to the free plan. Nothing is deleted. If
-          you can’t sign in, email {BUSINESS.contactEmail} and we will cancel it
-          for you.
+          Cancelling stops all future charges.{" "}
+          {WEEKLY_INTRO_ON &&
+            `If you cancel during the first week of the weekly plan, the ${WEEKLY} payment is never taken. `}
+          Premium stays active until the end of the week or month you have
+          already paid for, then your account moves to the free plan. Nothing is
+          deleted. If you can’t sign in, email {BUSINESS.contactEmail} and we
+          will cancel it for you.
         </p>
       </Section>
 
@@ -662,18 +702,24 @@ export function TermsPage() {
           right away.
         </p>
         <p>
-          There are two plans. Monthly is {MONTHLY} when you start, then{" "}
-          {MONTHLY} every month until you cancel. Weekly is {FIRST_WEEK} until
-          you cancel. The lower first week is for an account’s first plan only;
-          after that, weekly is {WEEKLY} from the start.
+          A new account gets Premium free for {FREE_TRIAL_DAYS} days from
+          sign-up, without a card. When the free days end, nothing is charged
+          and the account moves to the free plan, unless you choose to pay.
         </p>
         <p>
-          Premium is sold and paid through Dodo Payments, our Merchant of
-          Record, on its secure hosted checkout. Dodo Payments processes the
-          payment and handles billing and any applicable taxes. Premium starts
-          right away and renews automatically at the end of each billing period
-          until you cancel. You can cancel anytime from Profile → Your plan →
-          Manage billing. Premium stays active until the end of the paid period.
+          There are two plans. Monthly is {MONTHLY} when you start, then{" "}
+          {MONTHLY} every month until you cancel. Weekly is {FIRST_WEEK} until
+          you cancel.
+          {WEEKLY_INTRO_ON &&
+            ` The lower first week is for an account’s first plan only; after that, weekly is ${WEEKLY} from the start.`}
+        </p>
+        <p>
+          Paid Premium is sold through Dodo Payments, our Merchant of Record, on
+          its secure hosted checkout. Dodo Payments processes the payment and
+          handles billing and any applicable taxes. A paid plan starts right
+          away and renews automatically at the end of each billing period until
+          you cancel. You can cancel anytime from Profile → Your plan → Manage
+          billing. Premium stays active until the end of the paid period.
           Cancellation and refunds follow our{" "}
           <Link className="link" to="/refund-policy">
             Refund and Cancellation Policy

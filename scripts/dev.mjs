@@ -14,7 +14,8 @@ import { Pool } from "pg";
 import { toNodeHandler } from "better-auth/node";
 import { createApi } from "../server/auth.ts";
 import { isPublicSeoPath } from "../server/customer/seo.ts";
-import { notFound } from "../server/customer/seo-pages.ts";
+import { notFound, renderTestimonials } from "../server/customer/seo-pages.ts";
+import { TESTIMONIALS } from "../src/shared/reviews.ts";
 import { homeGate } from "../server/home-gate.ts";
 import { isPrivateAppPath } from "../src/shared/app-routes.ts";
 import { isAdminPath } from "../server/security.ts";
@@ -24,6 +25,15 @@ import { envFileReader, googleConfig, resendMail } from "./dev-real-mail.mjs";
 import { fakeDodo } from "./fake-dodo.mjs";
 import { billingConfiguration } from "../server/billing/dodo.ts";
 import { liveQaFetch } from "./qa-live-fetch.mjs";
+
+// Placeholders to judge the design with, on `npm run dev` only (Durga, 26 Dec
+// 2026). They live in this file because the live server never runs it, and
+// they go away once src/shared/reviews.ts has a real testimonial.
+const SAMPLE_TESTIMONIALS = [
+  "Sample testimonial text goes here. This large box is for the longest one, two or three sentences long.",
+  "Sample testimonial text goes here.",
+  "Sample testimonial text goes here.",
+].map((text) => ({ text, name: "Customer name", role: "Job role" }));
 
 const fixturePublishedAt = currentFixturePublication();
 const test = process.argv.includes("--test");
@@ -317,8 +327,15 @@ const handle = toNodeHandler(
       },
       serveHomepage: async () =>
         new Response(
-          await readFile(
-            new URL("../marketing-site/index.html", import.meta.url),
+          (
+            await readFile(
+              new URL("../marketing-site/index.html", import.meta.url),
+              "utf8",
+            )
+          ).replace("<!--testimonials-->", (marker) =>
+            test || qa || TESTIMONIALS.length
+              ? marker
+              : renderTestimonials(SAMPLE_TESTIMONIALS),
           ),
           { headers: { "Content-Type": "text/html; charset=utf-8" } },
         ),

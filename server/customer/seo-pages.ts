@@ -1,5 +1,10 @@
 import type { Pool } from "pg";
 import { buildJobSlug } from "../../src/shared/customer-completion.ts";
+import {
+  REVIEWS,
+  TESTIMONIALS,
+  type Testimonial,
+} from "../../src/shared/reviews.ts";
 import { cleanJobTitle, daysAgo } from "../../src/shared/seo-text.ts";
 import {
   capitalise,
@@ -590,7 +595,7 @@ export async function renderSeoPage(
   return article ? renderArticle(article, origin) : notFound(origin, path);
 }
 
-/** 20 pages for the homepage: design pages first, then the biggest roles. */
+/** 20 pages for llms.txt: design pages first, then the biggest roles. */
 export function topRolePages(catalogue: SeoCatalogue, limit = 20): RolePage[] {
   const pages = indexedRolePages(catalogue);
   const design = pages.filter((page) => page.role.design).slice(0, limit / 2);
@@ -598,96 +603,56 @@ export function topRolePages(catalogue: SeoCatalogue, limit = 20): RolePage[] {
   return [...design, ...rest].slice(0, limit);
 }
 
-/**
- * The job lists on the homepage are real jobs from the database, one per
- * company, and new ones in each list while there are
- * enough. Too few jobs: the file's own text stays.
- */
-function fillSampleJobs(
-  catalogue: SeoCatalogue,
-  fill: (name: string, value: string) => void,
-) {
-  const short = (job: CatalogueJob) =>
-    cleanJobTitle(job.title).length <= 44 &&
-    cataloguePlaceText(job).length <= 40;
-  const shown = new Set<CatalogueJob>();
-  const collect = (
-    count: number,
-    matches: (job: CatalogueJob) => boolean,
-    repeats: boolean,
-  ) => {
-    const companies = new Set<string>();
-    const found: CatalogueJob[] = [];
-    for (const job of catalogue.jobs) {
-      if (found.length === count) break;
-      if (companies.has(job.company_id) || !short(job) || !matches(job))
-        continue;
-      if (!repeats && shown.has(job)) continue;
-      companies.add(job.company_id);
-      found.push(job);
-    }
-    return found.length === count ? found : null;
-  };
-  const pick = (count: number, matches: (job: CatalogueJob) => boolean) => {
-    const found =
-      collect(count, matches, false) ?? collect(count, matches, true);
-    for (const job of found ?? []) shown.add(job);
-    return found;
-  };
-  const put = (
-    name: string,
-    count: number,
-    matches: (job: CatalogueJob) => boolean,
-  ) => {
-    const jobs = pick(count, matches);
-    if (jobs) fill(name, jobs.map(jobItem).join(""));
-  };
-  put("newest", 10, () => true);
-  put("source", 2, () => true);
-  put("top", 3, () => true);
-  put("names", 2, () => true);
-}
+/** Rounded down to whole thousands, so it is never more than the real count. */
+export const roundedCount = (count: number) =>
+  count >= 1000 ? `${Math.floor(count / 1000)}K+` : String(count);
 
 /**
- * Puts the live parts into the homepage file: the job count in the first
- * screen and "Browse by role". Without data the file's own text stays.
+ * Puts the careers pages checked in the last 24 hours into the homepage file:
+ * "13K+", and "15K+" by itself once 15,000 were. Without a count (a local copy
+ * that checks none, or no answer from the database) the file's own text stays.
+ * The homepage shows no jobs (Durga, 26 Dec 2026).
  */
 export function fillHomepage(html: string, catalogue: SeoCatalogue): string {
-  const facts = siteFacts(catalogue);
-  if (!facts.jobs) return html;
-  const fill = (name: string, value: string) => {
-    html = html.replace(
-      new RegExp(`<!--seo:${name}-->[\\s\\S]*?<!--/seo:${name}-->`),
-      () => value,
-    );
-  };
-  fill(
-    "count",
-    facts.week
-      ? `<strong>${facts.week.toLocaleString("en-US")}</strong> new jobs found this week`
-      : `<strong>${facts.jobs.toLocaleString("en-US")}</strong> jobs listed`,
+  const { checkedToday } = catalogue;
+  if (!checkedToday) return html;
+  return html.replace(
+    /<!--seo:count-->[\s\S]*?<!--\/seo:count-->/,
+    () =>
+      `<strong>${roundedCount(checkedToday)}</strong> pages checked in the last 24 hours`,
   );
-  fillSampleJobs(catalogue, fill);
-  const pages = topRolePages(catalogue);
-  if (pages.length)
-    fill(
-      "roles",
-      pages
-        .map(
-          (page) =>
-            `<li><a href="${esc(page.path)}">${esc(pageLabel(page))} <span>${page.jobs.length.toLocaleString("en-US")}</span></a></li>`,
-        )
-        .join(""),
-    );
-  return html;
 }
+
+const STAR =
+  '<svg viewBox="0 0 24 24"><path d="m12 2.5 2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z"/></svg>';
+
+const quoteItem = ({ stars, text, name, role }: Testimonial) =>
+  `<li>${
+    stars
+      ? `<p class="stars" role="img" aria-label="${stars} out of 5 stars">${STAR.repeat(stars)}${STAR.replace("<svg", '<svg class="off"').repeat(5 - stars)}</p>`
+      : ""
+  }<blockquote>${esc(text)}</blockquote><p class="by"><strong>${esc(name)}</strong>${role ? `<span>${esc(role)}</span>` : ""}</p></li>`;
+
+/** The review strip on the homepage; empty text while there are no reviews. */
+export const renderReviews = (reviews: Testimonial[]): string =>
+  reviews.length
+    ? `<ul class="reviews" aria-label="Reviews">${reviews.map(quoteItem).join("")}</ul>`
+    : "";
+
+/** The testimonial section; empty text while there are none. */
+export const renderTestimonials = (quotes: Testimonial[]): string =>
+  quotes.length
+    ? `<section class="head" id="testimonials"><div class="wrap"><p class="label">Testimonials</p><h2>What people say.</h2><ul class="reviews quotes">${quotes.map(quoteItem).join("")}</ul></div></section>`
+    : "";
 
 export async function renderHomepage(
   pool: Pool,
   document: Response,
 ): Promise<Response> {
   if (!document.ok) return document;
-  const html = await document.text();
+  const html = (await document.text())
+    .replace("<!--reviews-->", () => renderReviews(REVIEWS))
+    .replace("<!--testimonials-->", () => renderTestimonials(TESTIMONIALS));
   // The homepage must open even when the database doesn't answer.
   const catalogue = await Promise.race([
     getSeoCatalogue(pool).catch(() => null),

@@ -7,9 +7,9 @@ import { useOptionalCustomerSession } from "./session";
  * Free or Premium, for the paywall (19 Dec 2026): when Premium checkout is on
  * (`enabled`), a signed-in Free customer sees job cards without the company
  * (blurred) and an "Unlock" button where the apply link would be. Premium
- * customers (including the $1 first week), accounts
- * from before 21 Dec 2026 still in their 14-day no-card trial (`trial_ends_at`
- * from the server), and everyone while payments are off, see everything.
+ * customers, accounts still in their free trial (`trial_ends_at` from the
+ * server: 7 days from sign-up without a card, 14 for accounts from before 21
+ * Dec 2026), and everyone while payments are off, see everything.
  *
  * The server also leaves the company and apply link out of every job API
  * response for these accounts and for guests (server/customer/premium-access.ts).
@@ -40,7 +40,7 @@ export function loadPlan(force = false): Promise<void> {
   return pending;
 }
 
-/** Days left in the no-card trial (rounded up), or 0 when there is none. */
+/** Days left in the free trial (rounded up), or 0 when there is none. */
 export function trialDaysLeft(plan: BillingSummary | null | undefined) {
   if (!plan?.trial_ends_at) return 0;
   const ms = new Date(plan.trial_ends_at).getTime() - Date.now();

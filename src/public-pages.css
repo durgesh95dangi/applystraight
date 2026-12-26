@@ -405,16 +405,10 @@ aside .job-section h2 {
   line-height: var(--line-height-heading-tight);
 }
 .public-flow h1 + p {
-  margin-top: var(--dimension-24);
+  margin-top: var(--dimension-25);
 }
 .public-flow main > div {
   padding-top: var(--dimension-44);
-}
-.public-flow main [data-slot="card"]:has([role="progressbar"]) {
-  padding-top: 0;
-}
-.public-flow [data-slot="card"] > [data-slot="card-content"]:not(:last-child) {
-  padding-bottom: var(--dimension-20);
 }
 .public-flow :is(.text-sm, .text-xs) {
   font-size: var(--font-size-caption);
@@ -426,35 +420,24 @@ aside .job-section h2 {
   border-radius: 0;
   background-color: var(--popover);
 }
-.public-flow [data-slot="card-header"]:has([role="progressbar"]) {
-  padding-top: var(--dimension-20);
+.public-flow [data-step-header] {
+  padding-top: var(--dimension-38);
   border-bottom: var(--border-width-thin) solid var(--foreground);
   background-color: var(--press);
 }
-.public-flow
-  [data-slot="card-header"]:has([role="progressbar"])
-  .text-muted-foreground {
+.public-flow [data-step-header] .text-muted-foreground {
   color: var(--foreground);
 }
-.public-flow [aria-label="Onboarding progress"] > div:first-child {
-  font-family: var(--font-family-mono);
+.public-flow :is([data-step-header] p, [role="radio"] .text-xs) {
+  line-height: var(--line-height-snug, 1.35);
 }
 .public-flow [role="progressbar"] > span {
-  border: var(--border-width-thin) solid var(--foreground);
-  border-radius: 0;
-}
-.public-flow [role="progressbar"] > .bg-muted {
-  background-color: var(--popover);
+  font-size: var(--font-size-overline);
 }
 .public-flow :is(.bg-primary\/10, .bg-accent) {
   border-radius: var(--ds-radius-md);
   background-color: var(--accent);
 }
-.public-flow #matches-title > .text-primary {
-  font-size: var(--public-title);
-  line-height: var(--line-height-none);
-}
-
 @media (max-width: 639px) {
   .customer-shell > header [aria-label="ApplyStraight home"] {
     font-size: var(--dimension-38);
@@ -469,6 +452,35 @@ aside .job-section h2 {
     [aria-label="ApplyStraight home"]
     > span:first-child {
     display: none;
+  }
+  /* The main button of a sign-up screen stays at the bottom of the screen,
+     above the keyboard (StepShell.tsx sets --keyboard). */
+  .public-flow [data-slot="phone-action"] {
+    position: fixed;
+    inset-inline: 0;
+    bottom: var(--keyboard, 0);
+    z-index: var(--z-control);
+    padding: var(--dimension-24) var(--dimension-38)
+      calc(var(--dimension-24) + env(safe-area-inset-bottom));
+    border-top: var(--border-width-thin) solid var(--foreground);
+    background-color: var(--popover);
+  }
+  .public-flow [data-slot="phone-action"] > [data-slot="card-footer"] {
+    padding: 0;
+    border: 0;
+  }
+  .public-flow:has([data-slot="phone-action"]) {
+    padding-bottom: calc(
+      var(--dimension-26) + var(--dimension-44) + env(safe-area-inset-bottom)
+    );
+  }
+  body:has(.public-flow [data-slot="phone-action"]) [aria-label="Cookies"] {
+    bottom: calc(
+      var(--dimension-26) + var(--dimension-83) + env(safe-area-inset-bottom)
+    ) !important;
+  }
+  .public-flow main > div {
+    padding-block: var(--dimension-38);
   }
 }
 @media (min-width: 900px) {

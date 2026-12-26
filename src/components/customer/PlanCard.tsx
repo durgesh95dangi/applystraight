@@ -10,7 +10,6 @@ import { StatusIndicator } from "@/components/customer/Feedback";
 import { capture } from "@/lib/analytics";
 import { customerRequest } from "@/lib/customer/api";
 import {
-  firstPayment,
   money,
   planPriceText,
   PREMIUM_PLANS,
@@ -22,9 +21,9 @@ export type BillingSummary = {
   enabled: boolean;
   mode: "test" | "live" | null;
   plan: "free" | "premium";
-  /** Older accounts' no-card trial: when it ends. Null otherwise. */
+  /** When the free trial (without a card) ends. Null once it has. */
   trial_ends_at?: string | null;
-  /** No plan yet: the weekly plan's first week is $1. */
+  /** The weekly plan's first week is $1. False while that offer is off. */
   intro_available?: boolean;
   /** Plans checkout can sell (src/shared/premium-plans.ts). */
   plans?: PlanId[];
@@ -230,7 +229,7 @@ export function PlanCard() {
                   (sub.cancel_at_period_end || sub.status === "cancelled"
                     ? `Premium ends on ${formatDate(sub.current_period_end)}.`
                     : sub.first_period
-                      ? `You paid ${money(firstPayment(sub.plan, true))} for the first ${PREMIUM_PLANS[sub.plan].period}. The next payment is ${money(PREMIUM_PLANS[sub.plan].usd)} on ${formatDate(sub.current_period_end)}.`
+                      ? `You paid ${money((PREMIUM_PLANS[sub.plan].intro ?? PREMIUM_PLANS[sub.plan]).usd)} for the first ${PREMIUM_PLANS[sub.plan].period}. The next payment is ${money(PREMIUM_PLANS[sub.plan].usd)} on ${formatDate(sub.current_period_end)}.`
                       : `Renews on ${formatDate(sub.current_period_end)}.`)}
               </p>
             ) : trialEnd ? (

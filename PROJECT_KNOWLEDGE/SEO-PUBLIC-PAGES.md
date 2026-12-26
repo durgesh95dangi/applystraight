@@ -1,6 +1,6 @@
 # Public pages for search engines and AI assistants
 
-Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durga the same day: company names are public on job pages; jobs older than 2 days are free to apply to; **no company-specific pages**, role pages only.
+Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durga the same day: company names are public on job pages; jobs older than 2 days are free to apply to. On 26 December Durga asked for company pages too (first it was role pages only).
 
 ## Pages
 
@@ -11,6 +11,7 @@ Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durg
 | `/jobs/{role}/{place}` | 7 design roles in 16 places | `renderRolePage` |
 | `/jobs/{level}-{role}/{place}` | senior, staff, lead, junior; design roles | `renderRolePage` |
 | `/jobs/{title}-{company}-{id}` | One job: the app, with its text also in the HTML | `server/customer/seo.ts` |
+| `/companies/{slug}` | "{Company} jobs": the app, with its first page of jobs also in the HTML | `server/customer/seo.ts` |
 | `/about`, `/how-it-works`, 3 `/guides/*`, 2 `/alternatives/*` | Written pages | `server/customer/seo-content.ts` |
 | `/blog`, `/blog/remote-design-jobs-open-to-india` | Index, and a post with live numbers | `seo-pages.ts` |
 | `/pricing`, `/terms`, `/privacy`, `/refund-policy` | The React page, also sent as finished HTML | `src/prerender.tsx`, `scripts/prerender.mjs` |
@@ -24,6 +25,33 @@ Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durg
 
 Dates are in `src/shared/page-dates.ts`: the "Last updated" line and the sitemap's `lastmod` both read them. `/pricing` also sends Product data with an Offer per plan, from `premium-plans.ts`.
 
+## Job and company pages
+
+Decided by Durga on 26 December 2026.
+
+- A job page starts with our own summary, "In short": pay, where, visa, level, posted date, freshness, last day to apply when the company gives one, and up to 8 skills. Then the link to the original. The company's full text is below, folded under "Read full description", and is always in the HTML: Google asks that JobPosting data matches what the page shows.
+- The words of the summary are in `src/shared/job-summary.ts`, used by both the server and the app. The visa line is read from the company's text by fixed rules. Anything unclear says "Read that part before you apply".
+- Skills come from `job_skills` (`SKILLS_SQL` in `job-detail.ts`): the role's own first. Words that legal and benefits text puts on most jobs show only when they belong to the role.
+- For a job under 2 days old the page says when the original's link opens. The link is nowhere in the HTML.
+- `robots.txt` blocks `/api/`, so the server also puts the page's API answer in the HTML (`#page-data`, as a guest gets it). The app starts with it (`src/lib/customer/page-data.ts`), asks the API for a fresh one, and keeps the first if that fails. While nothing is known the app leaves the robots tag alone. Before this, the app could replace the page with an error and `noindex` when Google ran it.
+- A company page with fewer than 3 open jobs (`MIN_INDEXED_COMPANY_JOBS`) opens but is `noindex` and not in `/sitemaps/companies.xml`. Company pages have no JobPosting data, because Google allows it only on a page of one job.
+
+## Google Indexing API
+
+`server/customer/google-indexing.ts` runs in the Node web server every 15 minutes. It is off until there is a key, and only runs on an https address. It is not in the Cloudflare entry.
+
+- Sends `URL_UPDATED` once for a job that just became 2 days old and has JobPosting data (found in the last 14 days, newest first), and `URL_DELETED` when a job closes, after checking that its page is closed or gone. Closed jobs use at most half of the day's requests.
+- Google's limit is 200 requests a day from midnight in California. After Google approves more, set `GOOGLE_INDEXING_DAILY_LIMIT`. Every request is in `public.google_indexing_log`. When Google refuses or doesn't answer, it waits an hour; one job is tried at most once a day.
+- Logs: `google_indexing.enabled`, `.sent`, `.failed`, `.off` (a bad setting; the site still opens).
+
+Setup, by the owner of the Google account:
+
+1. In Google Cloud, make a project, turn on "Web Search Indexing API", make a service account and a JSON key for it.
+2. In Search Console, add the service account's email as an **owner** of the site.
+3. Save the key file on the server, readable only by the web service, and set `GOOGLE_INDEXING_KEY_FILE` to its path. Never put the key in the repo or in chat.
+4. Run the migration `20261226010000_google_indexing_log.sql` (`npm run db:migrate`) before the web server restarts.
+5. Ask Google for a higher limit; 200 a day is less than the new jobs of a normal day.
+
 ## Unknown addresses and private screens
 
 `src/shared/app-routes.ts` lists the app's screens. Any other address without a file is a real 404 (`notFound` in `seo-pages.ts`). Add new routes there; `tests/seo-pages.spec.ts` reads both routers and fails when one is missing. Sign-in, onboarding, `/welcome`, profile, account and `/admin` documents carry `X-Robots-Tag: noindex`. `robots.txt` no longer blocks the sign-in pages, because a search engine must open a page to read its noindex.
@@ -31,22 +59,22 @@ Dates are in `src/shared/page-dates.ts`: the "Last updated" line and the sitemap
 ## Rules
 
 - A role page with fewer than 5 jobs (`MIN_INDEXED_JOBS`) opens but is `noindex` and not in the sitemap. An unknown role or place is 404.
-- Company pages and `/explore` work for people using the app. They are `noindex`, not in the sitemap, and not linked from public pages.
-- JobPosting data is sent only once a job is 2 days old, because Google asks that visitors can apply without paying. `datePosted` is the company's date or the day we found the job. `directApply` is always false. There is no `validThrough`, because companies don't tell us the end date and Google asks to leave it out then. Every place has a country, and a remote job that names no country and no place (worldwide, a region such as EMEA, unknown) gets no JobPosting data.
+- `/companies` and `/explore` work for people using the app. They are `noindex`, not in the sitemap, and not linked from public pages.
+- JobPosting data is sent only once a job is 2 days old, because Google asks that visitors can apply without paying. `datePosted` is the company's date or the day we found the job. `directApply` is always false. `validThrough` is sent only when the company gives a last day to apply (some Greenhouse and Recruitee jobs), because Google asks to leave it out otherwise; after that day the job has no JobPosting data. Every place has a country, and a remote job that names no country and no place (worldwide, a region such as EMEA, unknown) gets no JobPosting data.
 - Closed jobs: 200, `noindex`, no JobPosting data, similar jobs for 30 days, then 410. They leave the sitemap at once.
 - Sitemap `lastmod` is a real date: the page's own, or for `/` and `/jobs` when the newest job was found.
 - Every number on a page comes from the database. Facts about other sites come from those sites, linked on the page; check them again before changing `CHECKED_ON` in `seo-content.ts`.
 - Every page in the static sitemap is linked from the homepage and from the footer of the other public pages. A new guide or post goes in `GUIDE_LINKS` (`src/shared/seo-text.ts`) and in the homepage's own footer; `tests/seo-pages.spec.ts` fails when one is missing.
 - "Popular searches" (`POPULAR_SEARCHES` in `src/shared/seo-text.ts`, and the homepage's own footer) is a fixed list. Add only pages that have plenty of jobs; `tests/public-search.spec.ts` fails when the two lists differ.
-- The homepage is `marketing-site/index.html`. Its live count, role links and job lists (newest, source, top, names) are filled in by the server; if the database doesn't answer in 3 seconds the file's own text is shown.
+- The homepage is `marketing-site/index.html`. Its live count (careers pages checked in the last 24 hours) is filled in by the server. It shows no jobs (Durga, 26 Dec 2026); if the database doesn't answer in 3 seconds the file's own text is shown. The review strip and the testimonials come from `src/shared/reviews.ts` (real ones only); each is left out while its list is empty.
 
 ## Checks
 
-`tests/seo-pages.spec.ts`, the last two tests in `tests/billing.spec.ts`, and the public page checks in `scripts/verify-production-runtime.mjs` and `scripts/test-worker.mjs`.
+`tests/seo-pages.spec.ts`, the last four tests in `tests/billing.spec.ts`, `server/customer/job-summary.test.ts` (`npm run test:listing`), and the public page checks in `scripts/verify-production-runtime.mjs` and `scripts/test-worker.mjs`.
 
 ## Not done
 
 - Monthly hiring reports: they need real January and February 2027 data.
-- Google Indexing API, Search Console and Bing: need Durga's accounts.
+- The Google Indexing API key, Search Console and Bing: need Durga's accounts.
 - Storing which page a sign-up came from: needs a database migration.
 - Engineering roles have no place or level pages yet (the plan's phase 2).

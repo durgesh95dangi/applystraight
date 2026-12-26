@@ -172,7 +172,7 @@ test("questions first, then email code sign-up, then first results, with every f
   await page.goto("/signup");
   // The role is the first question (no name screen).
   await expect(page).toHaveURL(/\/onboarding\/role$/);
-  await expect(page.getByText("Step 1 of 3")).toBeVisible();
+  await expect(page.getByRole("progressbar")).toHaveText("33%");
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   // The guard keeps a visitor on the first unanswered question.
   await page.goto("/onboarding/preferences");
@@ -572,7 +572,11 @@ test("every onboarding screen works on a 360px phone, and Remote lands on result
   await page.goto("/signup");
   await expect(page).toHaveURL(/\/onboarding\/role$/);
   expect(await noHorizontalOverflow(page)).toBe(true);
-  await expect(page.getByLabel("Search roles")).toBeFocused();
+  // Ready to type, except on a touch screen, where the keyboard would cover
+  // the popular roles.
+  if (await page.evaluate(() => matchMedia("(pointer: fine)").matches))
+    await expect(page.getByLabel("Search roles")).toBeFocused();
+  else await expect(page.getByLabel("Search roles")).not.toBeFocused();
   // A role with no match can still be used as typed.
   await page.getByLabel("Search roles").fill("Underwater basket weaver");
   await expect(page.getByText("No roles match")).toBeVisible();
@@ -592,29 +596,40 @@ test("every onboarding screen works on a 360px phone, and Remote lands on result
     expect(box!.x + box!.width, String(name)).toBeLessThanOrEqual(360);
     expect(box!.height, String(name)).toBeGreaterThanOrEqual(44);
   }
-  // Any work type leads to the experience question; Back returns.
-  // A pick stays on the question; only Continue moves on.
-  await page.getByRole("radio", { name: /^Office/ }).click();
-  await expect(page.getByRole("radio", { name: /^Office/ })).toBeChecked();
+  // Any work type leads to the experience question; Back, at the top, returns.
+  const workType = page.getByRole("heading", {
+    name: "How do you want to work?",
+  });
+  const experience = page.getByRole("heading", {
+    name: "How much experience do you have?",
+  });
+  const office = page.getByRole("radio", { name: /^Office/ });
+  await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
+  // Arrow keys never pick an answer.
+  await office.focus();
+  await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(300);
+  await expect(workType).toBeVisible();
+  // A double click answers this question only.
+  await office.dblclick();
+  await expect(experience).toBeVisible();
   await page.waitForTimeout(600);
-  await expect(
-    page.getByRole("heading", { name: "How do you want to work?" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(
-    page.getByRole("heading", { name: "How much experience do you have?" }),
-  ).toBeVisible();
+  await expect(experience).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
   expect(await noHorizontalOverflow(page)).toBe(true);
-  await page.getByRole("button", { name: "Back" }).click();
-  await expect(
-    page.getByRole("heading", { name: "How do you want to work?" }),
-  ).toBeVisible();
-  // Office is still picked, so Continue moves on (and Back again).
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(
-    page.getByRole("heading", { name: "How much experience do you have?" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Back" }).click();
+  const back = page.getByRole("button", { name: "Back" });
+  expect((await back.boundingBox())!.y).toBeLessThan(
+    (await experience.boundingBox())!.y,
+  );
+  await back.click();
+  await expect(workType).toBeVisible();
+  // Office is still picked, and picking it again moves on, also by keyboard.
+  await expect(office).toBeChecked();
+  await office.focus();
+  await page.keyboard.press("Enter");
+  await expect(experience).toBeVisible();
+  await back.click();
+  await expect(workType).toBeVisible();
   // A reload keeps the answers given so far.
   await page.reload();
   await expect(page).toHaveURL(/\/onboarding\/preferences$/);
@@ -851,7 +866,6 @@ test("email sign-up asks no password: the answers are saved and results open", a
 }) => {
   const email = makeEmail();
   await page.goto("/signup");
-  // Picking a role shows how many jobs for it we found in the last 7 days.
   await expect(page).toHaveURL(/\/onboarding\/role/);
   await page.getByLabel("Search roles").fill("Product Designer");
   await page
@@ -859,9 +873,6 @@ test("email sign-up asks no password: the answers are saved and results open", a
     .getByRole("button")
     .first()
     .click();
-  await expect(page.getByRole("status")).toContainText(
-    /found in the last 7 days|show up every week/,
-  );
   await page
     .getByRole("button", { name: /Product Designer/ })
     .first()
@@ -911,9 +922,6 @@ test("quiz answers survive clicks outside, browser Back and a refresh", async ({
 
   const hybrid = page.getByRole("radio", { name: /^Hybrid/ });
   await hybrid.click();
-  await page.reload();
-  await expect(hybrid).toBeChecked();
-  await page.getByRole("button", { name: "Continue" }).click();
   const experience = page.getByRole("heading", {
     name: "How much experience do you have?",
   });
@@ -955,42 +963,105 @@ test("profile: the role list stays, and a click outside keeps unsaved picks", as
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("role numbers count every job found so far, closed ones too", async ({
+test("the role step is short: no job numbers, notes or step name", async ({
   page,
   browser,
 }) => {
   await publishDesignJob(browser);
-  const { rows } = await db.query<{ closed: number }>(
-    `select count(*) filter (where j.source_status <> 'active'
-              and j.visibility_status = 'published')::int as closed
-     from public.jobs j
-     join public.job_role_tags t on t.job_id = j.id
-     join public.job_roles r on r.id = t.role_id
-     where r.name = 'Product Designer'`,
-  );
-  // The real answer is checked first, then a big number shows how it looks.
-  await page.route("**/api/jobs/filters", async (route) => {
-    const response = await route.fetch();
-    const facets = await response.json();
-    const role = facets.roles.find(
-      (r: { label: string }) => r.label === "Product Designer",
-    );
-    expect(facets.role_totals[role.value]).toBe(role.count + rows[0]!.closed);
-    facets.role_totals[role.value] = 1008;
-    await route.fulfill({ response, json: facets });
-  });
   await page.goto("/onboarding/role");
+  const role = page
+    .getByRole("group", { name: "Popular roles" })
+    .getByRole("button", { name: /Product Designer/ });
+  await role.click();
+  await expect(role).toHaveText("Product Designer");
+  await expect(page.getByRole("progressbar")).toHaveText("33%");
+  await expect(page.getByText("Your role", { exact: true })).toHaveCount(0);
   await expect(
-    page
+    page.getByText(/Numbers show|every week|in the last 7 days/),
+  ).toHaveCount(0);
+  if ((page.viewportSize()?.width ?? 0) > 800) {
+    const title = page.getByRole("heading", { level: 1 });
+    expect((await title.boundingBox())!.height).toBeLessThan(40);
+  }
+});
+
+test("a new start has nothing picked on steps 2 and 3; Back and Edit keep the answers", async ({
+  page,
+}) => {
+  const pickRole = async () => {
+    await expect(page).toHaveURL(/\/onboarding\/role/);
+    const role = page
       .getByRole("group", { name: "Popular roles" })
-      .getByRole("button", { name: /^Product Designer/ }),
-  ).toContainText("1,008");
+      .getByRole("button")
+      .first();
+    await expect(role).toBeVisible();
+    if ((await role.getAttribute("aria-pressed")) !== "true")
+      await role.click();
+    await page.getByRole("button", { name: "Continue" }).click();
+  };
+  const progress = page.getByRole("progressbar");
+  const picked = page.getByRole("radio", { checked: true });
+  await page.goto("/onboarding/role");
+  await pickRole();
+  await expect(progress).toHaveText("67%");
+  await expect(progress).toHaveAttribute("aria-valuetext", "Step 2 of 3");
+  await expect(picked).toHaveCount(0);
+  await page.getByRole("radio", { name: /^Hybrid/ }).click();
+  await expect(progress).toHaveText("100%");
+  await expect(picked).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await page.getByRole("radio", { name: /^5\+ years/ }).click();
+  const edit = page.getByRole("link", { name: "Edit my answers" });
+  await expect(edit).toBeVisible({ timeout: 20000 });
   await expect(
-    page.getByText(
-      "Numbers show every job found for each role so far, including closed ones.",
-    ),
-  ).toBeVisible();
-  await page.unrouteAll({ behavior: "ignoreErrors" });
+    page.getByRole("link", { name: "Unlock all the jobs" }),
+  ).toHaveAttribute("href", "/signup");
+
+  // Back opens the last question with its answer.
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("radio", { name: /^5\+ years/ })).toBeChecked();
+  await page.goForward();
+  // Edit starts at the role with every answer kept.
+  await edit.click({ timeout: 20000 });
+  await pickRole();
+  await expect(page.getByRole("radio", { name: /^Hybrid/ })).toBeChecked();
+
+  // Opened again from the homepage: a new start.
+  await page.goto("/onboarding/role");
+  await pickRole();
+  await expect(progress).toHaveText("67%");
+  await expect(picked).toHaveCount(0);
+});
+
+test("on a phone the main button stays at the bottom of the screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const atBottom = async (name: string | RegExp, role: "button" | "link") => {
+    const button = page.getByRole(role, { name });
+    await expect(button).toBeVisible({ timeout: 20000 });
+    await expect
+      .poll(async () => {
+        const box = (await button.boundingBox())!;
+        return box.y + box.height;
+      })
+      .toBeGreaterThan(600);
+    const box = (await button.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(640);
+    expect(await noHorizontalOverflow(page)).toBe(true);
+  };
+  await page.goto("/onboarding/role");
+  await page
+    .getByRole("group", { name: "Popular roles" })
+    .getByRole("button")
+    .first()
+    .click();
+  await atBottom("Continue", "button");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("radio", { name: /^Remote/ }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole("radio", { name: /^Fresher/ }).click();
+  await atBottom("Unlock all the jobs", "link");
 });
 
 test("the job panel: Back closes it and stays on the list, a refresh keeps it open", async ({

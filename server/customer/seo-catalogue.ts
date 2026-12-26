@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { companyDisplayName } from "../../src/shared/company-display.ts";
+import { MIN_INDEXED_COMPANY_JOBS } from "../../src/shared/seo-text.ts";
 import { publicDiscoveryEpoch } from "./cache.ts";
 import { customerListedSql } from "./duplicates.ts";
 import { countryNameFromCode } from "./eligibility.ts";
@@ -15,7 +16,8 @@ import { CITY_NAMES } from "./place-search.ts";
  * One query loads a light row per customer-visible job; pages, sitemap,
  * homepage and llms.txt are counted from it in memory. After five minutes, or
  * any admin change (cache.ts epoch), the next visit starts a new load and
- * still gets the last one. There are no company pages here (Durga, 22 Dec 2026).
+ * still gets the last one. Company pages (/companies/{slug}, seo.ts) are counted
+ * from the same rows.
  */
 
 const CATALOGUE_TTL_MS = 5 * 60_000;
@@ -30,6 +32,7 @@ export type CatalogueJob = {
   title: string;
   company_id: string;
   company_name: string;
+  company_slug: string;
   roles: string[];
   /** [country code, city] pairs. */
   places: Array<[string | null, string | null]>;
@@ -309,12 +312,15 @@ export type SeoCatalogue = {
   jobsByRole: Map<string, CatalogueJob[]>;
   jobById: Map<string, CatalogueJob>;
   companies: number;
+  /** Careers pages read without a failure in the last 24 hours. */
+  checkedToday: number;
 };
 
 /** Builds the indexes from the loaded rows. Exported for tests. */
 export function buildSeoCatalogue(
   jobs: CatalogueJob[],
   roleRows: Array<{ id: string; name: string; role_family: string }>,
+  checkedToday = 0,
 ): SeoCatalogue {
   const roles = new Map<string, SeoRole>();
   const jobsByRole = new Map<string, CatalogueJob[]>();
@@ -347,6 +353,7 @@ export function buildSeoCatalogue(
     jobsByRole,
     jobById: new Map(jobs.map((job) => [job.id, job])),
     companies: new Set(jobs.map((job) => job.company_id)).size,
+    checkedToday,
   };
 }
 
@@ -447,6 +454,30 @@ export function indexedRolePages(catalogue: SeoCatalogue): RolePage[] {
   );
 }
 
+/** Companies with enough open jobs for a page in search engines, by slug. */
+export function indexedCompanies(
+  catalogue: SeoCatalogue,
+): Array<{ slug: string; newest: Date }> {
+  const bySlug = new Map<
+    string,
+    { slug: string; newest: Date; count: number }
+  >();
+  // Jobs are newest first, so a company's first one is its newest.
+  for (const job of catalogue.jobs) {
+    const known = bySlug.get(job.company_slug);
+    if (known) known.count += 1;
+    else
+      bySlug.set(job.company_slug, {
+        slug: job.company_slug,
+        newest: job.first_seen_at,
+        count: 1,
+      });
+  }
+  return [...bySlug.values()]
+    .filter((item) => item.count >= MIN_INDEXED_COMPANY_JOBS)
+    .sort((a, b) => (a.slug < b.slug ? -1 : 1));
+}
+
 export const plural = (count: number, word: string) =>
   `${count.toLocaleString("en-US")} ${word}${count === 1 ? "" : "s"}`;
 
@@ -508,13 +539,14 @@ export function cataloguePlaceText(job: CatalogueJob): string {
 
 async function loadSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
   const listedSql = await customerListedSql(pool);
-  const [jobs, roles] = await Promise.all([
+  const [jobs, roles, checked] = await Promise.all([
     pool.query(`
       select
         j.id,
         e.title_normalized as title,
         j.company_id,
         c.name as company_name,
+        c.slug as company_slug,
         e.workplace_type,
         e.seniority_level,
         coalesce(e.remote_eligibility, j.remote_eligibility) as remote_eligibility,
@@ -547,6 +579,17 @@ async function loadSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
     pool.query(
       "select id, name, role_family from public.job_roles where is_enabled",
     ),
+    // Only a number on the homepage: the pages open without it.
+    pool
+      .query(
+        `
+        select count(distinct board_id)::int as total
+        from public.sync_runs
+        where completed_at > now() - interval '24 hours'
+          and status in ('completed', 'partial')
+      `,
+      )
+      .catch(() => ({ rows: [] })),
   ]);
   const list = (value: unknown) => (Array.isArray(value) ? value : []);
   return buildSeoCatalogue(
@@ -563,6 +606,7 @@ async function loadSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
       places: list(row.places),
     })) as CatalogueJob[],
     roles.rows,
+    Number(checked.rows[0]?.total ?? 0),
   );
 }
 

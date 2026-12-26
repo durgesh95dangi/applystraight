@@ -3,13 +3,13 @@
 // While payments are on, guests and Free accounts get every job with its
 // company, and without the apply link while the job is under 2 days old
 // (src/shared/apply-access.ts). From then on everyone gets the link, signed
-// in or not. Premium, a running no-card trial, admins and everyone while
+// in or not. Premium, a running free trial, admins and everyone while
 // payments are off always get it (billing/dodo.ts hasFullAccess).
 //
 // This replaces the rule of 19-20 Dec 2026, which hid the company and the
 // apply link of every job.
 import type { AuthenticatedUser } from "../authorization.ts";
-import { applyOpensAt, isEarlyJob } from "../../src/shared/apply-access.ts";
+import { isEarlyJob } from "../../src/shared/apply-access.ts";
 
 type Api = (request: Request, path: string) => Promise<Response>;
 type Json = Record<string, unknown>;
@@ -27,7 +27,6 @@ function lockJob(job: Json): Json {
   const found = job.discovered_at as string | null;
   if (!isEarlyJob(found)) return job;
   const locked: Json = { ...job, apply_url: "", apply_locked: true };
-  if (found) locked.apply_opens_at = applyOpensAt(found).toISOString();
   // The careers page lists the same job, so it waits too.
   if ("company_careers_url" in job) locked.company_careers_url = null;
   // The link can also be written inside the job text, with or without its

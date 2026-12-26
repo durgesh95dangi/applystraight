@@ -1,5 +1,13 @@
 # Project implementation and release status
 
+## 26 December 2026 · Job pages and company pages for search engines
+
+Built and tested on Durga's PC, not committed or live. Run the new migration before the web server restarts. Waiting for Durga: the Google Indexing API key and Search Console owner access. See [Public pages](SEO-PUBLIC-PAGES.md).
+
+## 26 December 2026 · Homepage hero, 7-day free trial without a card, no $1 week
+
+Built and tested on Durga's PC, not committed or live. See the [changelog](28-CHANGELOG.md) and [Payments](PAYMENTS-DODO.md). Put the homepage and the trial live together: the button text is only true with the trial.
+
 ## 24 December 2026 · One design system for the whole app
 
 Live 24 December 2026, release `20261224072729-13b45eba5447`. See the [changelog](28-CHANGELOG.md) and the [design system](19-DESIGN-SYSTEM.md).
@@ -18,7 +26,7 @@ Live 23 December 2026 09:29 UTC, release `20261223091858-6570f4d409bb`. See [Pub
 
 ## 23 December 2026 · Two plans, public role pages, answer pages, 2-day apply rule
 
-Live since 23 December 2026 05:29 UTC, release `20261223051608-28124eb10120`. Premium is $14.99 a month, or $1 for the first week, then $5 a week. See [Payments](PAYMENTS-DODO.md). See [Public pages](SEO-PUBLIC-PAGES.md) and [Payments](PAYMENTS-DODO.md). Waiting for Durga: a real India checkout of the weekly plan, and Search Console and Bing setup. The "early alerts" and "advanced matching" lines are removed because no code does either. Not built: the monthly hiring reports (they need real January and February data), the Indexing API (needs credentials) and storing where a sign-up came from (needs a migration).
+Live since 23 December 2026 05:29 UTC, release `20261223051608-28124eb10120`. Premium was $14.99 a month, or $1 for the first week, then $5 a week (changed 26 December, above). See [Public pages](SEO-PUBLIC-PAGES.md) and [Payments](PAYMENTS-DODO.md). Waiting for Durga: a real India checkout of the weekly plan, and Search Console and Bing setup. The "early alerts" and "advanced matching" lines are removed because no code does either. Not built: the monthly hiring reports (they need real January and February data), the Indexing API (needs credentials) and storing where a sign-up came from (needs a migration).
 
 ## 22 December 2026 · Board status model; Capgemini provider removed
 

@@ -6,42 +6,45 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { FilterChip, SearchInput } from "./Controls";
 
+/** How far along the questions are: a small circle with the percentage. */
 export function OnboardingProgress({
   currentStep,
   totalSteps,
-  stepTitle,
 }: {
   currentStep: number;
   totalSteps: number;
-  stepTitle: string;
 }) {
-  const safeStep = Math.max(1, Math.min(totalSteps, currentStep));
+  const percent = Math.round((currentStep / totalSteps) * 100);
   return (
-    <div className="space-y-2.5" aria-label="Onboarding progress">
-      <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
-        <span>
-          Step {safeStep} of {totalSteps}
-        </span>
-        <span className="truncate text-foreground">{stepTitle}</span>
-      </div>
-      <div
-        role="progressbar"
-        aria-valuemin={1}
-        aria-valuemax={totalSteps}
-        aria-valuenow={safeStep}
-        aria-label={`Onboarding step ${safeStep} of ${totalSteps}`}
-        className="flex gap-1.5"
+    <div
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={`Step ${currentStep} of ${totalSteps}`}
+      aria-label="Sign-up progress"
+      className="relative flex size-12 shrink-0 items-center justify-center"
+    >
+      <svg
+        viewBox="0 0 48 48"
+        className="absolute inset-0 size-full -rotate-90"
+        fill="none"
+        strokeWidth="4"
+        aria-hidden="true"
       >
-        {Array.from({ length: totalSteps }, (_, index) => (
-          <span
-            key={index}
-            className={cn(
-              "h-2 flex-1 rounded-full transition-colors",
-              index < safeStep ? "bg-primary" : "bg-muted",
-            )}
-          />
-        ))}
-      </div>
+        <circle cx="24" cy="24" r="21" className="stroke-popover" />
+        <circle
+          cx="24"
+          cy="24"
+          r="21"
+          pathLength="100"
+          strokeDasharray={`${percent} 100`}
+          className="stroke-primary"
+        />
+      </svg>
+      <span className="font-semibold tabular-nums" aria-hidden="true">
+        {percent}%
+      </span>
     </div>
   );
 }

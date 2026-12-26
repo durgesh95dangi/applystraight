@@ -133,10 +133,10 @@ export function CheckoutFootnote({
   const { usd, period, intro: first } = PREMIUM_PLANS[plan];
   return (
     <div className="space-y-2 text-center text-sm text-muted-foreground">
-      <p className="flex items-center justify-center gap-1.5">
+      <div className="flex items-center justify-center gap-1.5">
         <Lock className="size-3.5" aria-hidden="true" />
         Secure checkout by Dodo Payments
-      </p>
+      </div>
       <details className="group text-left">
         <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-1 link [&::-webkit-details-marker]:hidden">
           Billing details

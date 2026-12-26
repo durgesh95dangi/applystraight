@@ -69,18 +69,16 @@ read on a phone. Uppercase is done in css. The html keeps normal case for search
 - **Button**: 54px (62px in the closing band), 18/28 weight 600, 24px side padding, lime with an ink border. The second
   kind has no fill and the same border.
 - **Content**: the words, lists, plans and section texts are Durga's and stay as they are. A new design changes the look only. Check with `node scripts/check-homepage-text.mjs`.
-- **Hero**: live count, two-line title, lead, one lime button, four ticks, then a 1280px panel with roles and real jobs.
+- **Hero**: live count, two-line title, lead, one lime button, two notes with icons drawn as one set (`.hero-notes`: same size, 2px line, white shape with one lime part) but clearly different symbols: a card struck through, and a clock with a turn-back arrow. No job list under it (Durga, 26 Dec 2026). Under it the review strip (`.reviews`, only with real reviews), then problem and fix.
+- **Problem and fix**: two cards side by side on plain white (`.compare`, `.sides`): "Other job sites" quiet grey with red crosses, ApplyStraight with a lime head, a green edge and green checks. Red and green icons are for this section only (Durga, 26 Dec 2026). The rows line up, so keep the same number of points in the same order. Never name another site there.
 - **Frame**: dashed lines. Nothing sits on the lines (Durga, 23 December 2026).
-- **One main button** (Durga): "Find jobs" is the homepage's only call to action and opens the quiz at `/onboarding/role`. The other buttons are the two Premium plans.
-- **Why direct** (Durga): "Big job sites" is a plain paper card. ApplyStraight is larger and white, with a lime title bar, the mark and a hard 12px green shadow (8px on phones).
+- **One main button** (Durga): "Find jobs" is the homepage's call to action and opens the quiz at `/onboarding/role`; the hero button says "Start 7 days free trial" and opens the same quiz.
 - **Steps**: three in one row from 901px, stacked below that. Small `(1)` tag above the title, then text and a link. No picture. This differs from the reference (stacked, with pictures) because Durga asked for it.
-- **Card**: picture area on top, 1px line, white caption below.
-- **My rules** (the USP, so the loudest section): full-width ink band, 80px heading, lime, mint and white cards with 136px drawn icons.
-- **Hero headline**: "fresh jobs" and "Apply straight" are highlighted in lime (`mark`). Normal case, up to 64px, the only heading not in capitals. The intro is 18px and one line.
+- **Hero headline**: white text, no background highlights: a hand-drawn lime circle around "fresh jobs." (`mark.ring`) and a yellow arrow line under "Apply straight" (`mark.arrow`, `--sun` `#FFD35C`, used only there). Normal case, up to 64px, the only heading not in capitals. The intro is 18px and one line.
 - **Hero background**: dark green with thin stepped lines at the sides only, never behind text (`public/lines.svg`, drawn by `scripts/make-home-lines.mjs`).
 - **Text length**: an intro under a heading, a card, a step and a rule are one line each on a computer (Durga, 24 Dec 2026). Detail belongs in the FAQ or an article.
-- **Homepage plans**: one Premium card (no Free card, Durga 24 Dec 2026) holding weekly and monthly side by side. The "then $5 a week" line always sits right under the $1.
-- **Dark section**: stepped line pattern, three boxes, the mark in a mint square, three boxes.
+- **No prices on the homepage** (Durga, 26 Dec 2026): they are only on `/pricing`.
+- **Order** (Durga, 26 Dec 2026): hero, reviews (when there are any), problem and fix, how it works (three steps on dark green like the hero, `.how`, nothing under them), testimonials (`.quotes`, only real ones, the first is large on sage), questions, closing band. No job lists, field tags, "What you get", "Why direct" or "Our rules".
 - **Questions**: white rows with a lime square, corner brackets around the list.
 - **Closing band**: mint with a striped edge above and below.
 - **Footer**: ink, one left edge. Popular searches in four columns, then brand line, Jobs, Company, Guides and Legal, then the name across the full width. The app's `CustomerFooter` is the same.

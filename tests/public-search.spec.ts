@@ -215,7 +215,7 @@ test("search: places, copies of one job, filter counts and nothing found", async
   // 9. The tab names the company while its page is loading.
   await page.route("**/api/companies/**", () => {});
   await page.goto(`/companies/${company.slug}`);
-  await expect(page).toHaveTitle(/^Search Co .+ \| ApplyStraight$/i);
+  await expect(page).toHaveTitle(/^Search Co .+ jobs \| ApplyStraight$/i);
 });
 
 test("tab titles of the account screens", async ({ page }) => {

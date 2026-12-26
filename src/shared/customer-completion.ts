@@ -353,6 +353,10 @@ export type CustomerJobDetail = CustomerJobCardItem & {
   company_size: string | null;
   company_headquarters_city: string | null;
   company_headquarters_country: string | null;
+  /** Skills found in the job's text, most useful first. */
+  skills: string[];
+  /** The company's own end date for applications. Few companies give one. */
+  application_deadline: string | null;
 };
 
 export type CustomerClosedJobSummary = {
