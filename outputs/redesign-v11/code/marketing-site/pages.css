@@ -1,0 +1,113 @@
+/* Public pages rendered by server/customer/seo-pages.ts: job lists, guides,
+   comparisons, About and the 404 page. Uses the tokens, header, footer and
+   job list (.led) from styles.css, which must load first. */
+.pg{padding-top:24px;padding-bottom:112px}
+.pg-crumbs ol{display:flex;flex-wrap:wrap;gap:0 8px;font-size:15px;color:var(--muted)}
+.pg-crumbs li{display:flex;align-items:center;min-height:44px}
+.pg-crumbs li:not(:last-child)::after{content:"/";margin-left:8px;color:var(--line-2)}
+.pg-crumbs a{display:inline-flex;align-items:center;min-height:44px;transition:color var(--move)}
+.pg-crumbs a:hover{color:var(--blue);text-decoration:underline;text-underline-offset:4px}
+.pg-crumbs a:active{color:var(--blue-press)}
+
+/* title left, first answer and button right */
+.pg-head{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px 72px;align-items:end;padding:40px 0 56px}
+.pg-head h1{font-size:clamp(38px,5vw,68px);line-height:1.03;letter-spacing:-.035em}
+.pg-head p{font-size:18px;margin-bottom:24px}
+
+/* every section: heading left, content right, one line on top */
+.pg-sec{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:20px 72px;align-items:start;padding:40px 0 56px;border-top:1px solid var(--line)}
+.pg-head+.pg-sec,.pg-quote+.pg-sec{border-top:2px solid var(--ink)}
+.pg-sec h2{font-size:clamp(25px,2.4vw,32px);line-height:1.15;letter-spacing:-.02em}
+.pg-in{min-width:0}
+.pg-sec a:not(.led a,.pg-links a),.pg-src a{color:var(--blue);font-weight:500;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere;transition:color var(--move)}
+.pg-sec a:not(.led a,.pg-links a):hover,.pg-src a:hover{color:var(--blue-hover);text-decoration-thickness:2px}
+.pg-sec a:not(.led a,.pg-links a):active,.pg-src a:active{color:var(--blue-press)}
+
+/* role pages: the list, with the facts beside it */
+.pg-role{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:48px 72px;align-items:start;padding-bottom:72px}
+.pg-role h2{font-size:24px;line-height:1.2;letter-spacing:-.02em;margin-bottom:14px}
+.pg-role .led strong{font-size:19px}
+.pg-role .led a{padding:16px 0}
+.pg-more{margin-top:20px}
+.pg-more a{color:var(--blue);font-weight:500;text-decoration:underline;text-underline-offset:3px;transition:color var(--move)}
+.pg-more a:hover{color:var(--blue-hover)}
+.pg-more a:active{color:var(--blue-press)}
+.pg-role .pg-facts{position:sticky;top:100px}
+.pg-facts{margin:0;border-top:2px solid var(--ink)}
+.pg-facts div{padding:14px 0;border-bottom:1px solid var(--line)}
+.pg-facts dt{font-size:15px;color:var(--muted)}
+.pg-facts dd{margin:2px 0 0;font-size:18px;line-height:1.4;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.pg-row{display:grid;grid-template-columns:repeat(4,1fr);gap:0 32px;margin-bottom:56px}
+.pg-row dd{font-family:var(--display);font-size:40px;line-height:1.1;letter-spacing:-.03em}
+.pg-row div{border:0}
+
+/* link lists */
+.pg-links{columns:2;column-gap:40px;margin-top:-10px}
+.pg-links li{break-inside:avoid}
+.pg-links a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:9px 0;border-bottom:1px solid var(--line);line-height:1.35;font-weight:500;color:var(--ink);transition:color var(--move)}
+.pg-links a:hover{color:var(--blue);text-decoration:underline;text-underline-offset:4px}
+.pg-links a:active{color:var(--blue-press)}
+.pg-links span{color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+
+/* articles */
+.pg-text p+p,.pg-text ul+p,.pg-text p+ul{margin-top:16px}
+.pg-text .pg-in{font-size:18px}
+.pg-text ul{max-width:64ch}
+.pg-text li{padding:11px 0;border-top:1px solid var(--line)}
+.pg-text li:last-child{border-bottom:1px solid var(--line)}
+.pg-quote{max-width:none;margin:0 0 56px;padding:0;font-family:var(--display);font-size:clamp(22px,2.6vw,32px);line-height:1.32;letter-spacing:-.02em;color:var(--ink);text-wrap:pretty}
+.pg-table{overflow-x:auto}
+.pg-table table{width:100%;border-collapse:collapse;font-size:16px;line-height:1.5}
+.pg-table th,.pg-table td{text-align:left;vertical-align:top;padding:14px 24px 14px 0;border-bottom:1px solid var(--line)}
+.pg-table th:last-child,.pg-table td:last-child{padding-right:0}
+.pg-table thead>tr>*{padding-top:0;border-bottom:2px solid var(--ink);font-weight:700;color:var(--ink)}
+.pg-table tbody th{width:26%;font-weight:700;color:var(--ink)}
+.pg-src{padding:28px 0;border-top:1px solid var(--line);font-size:16px;color:var(--muted)}
+.pg-src ul{margin:8px 0 12px;display:grid;gap:6px}
+.pg-updated{padding:20px 0;font-size:15px;color:var(--muted)}
+.pg-list .led time{grid-column:2}
+.pg-list .led span{font-size:16px;max-width:64ch}
+.pg-list .led strong{font-size:20px}
+.pg-list .led a{padding:18px 0}
+
+/* questions */
+.pg-faq{display:grid;gap:28px}
+.pg-faq h3{margin-bottom:6px}
+
+/* header with the search box on job lists; works like the app's own */
+.pg-top{position:sticky;top:0;z-index:50;background:var(--paper);border-bottom:1px solid var(--line)}
+.pg-top-in{display:flex;align-items:center;gap:20px;min-height:68px}
+.pg-top .brand{flex-shrink:0}
+.pg-search{position:relative;flex:1;min-width:0;max-width:520px;margin:0 auto}
+.pg-search svg{position:absolute;left:13px;top:50%;width:18px;height:18px;transform:translateY(-50%);fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;pointer-events:none}
+.pg-search input{width:100%;height:44px;padding:0 14px 0 40px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line-2);border-radius:var(--r);transition:border-color var(--move)}
+.pg-search input::placeholder{color:var(--muted);opacity:1}
+.pg-search input:hover{border-color:var(--ink)}
+.pg-search input:focus-visible{outline:2px solid var(--blue);outline-offset:0;border-color:var(--blue);border-radius:var(--r)}
+.pg-top-cta{display:flex;align-items:center;gap:20px;flex-shrink:0}
+
+@media (max-width:900px){
+  .pg-head,.pg-sec,.pg-role{grid-template-columns:minmax(0,1fr)}
+  .pg-head{padding:24px 0 44px}
+  .pg-sec{padding:32px 0 44px}
+  .pg-role{padding-bottom:56px}
+  .pg-role .pg-facts{position:static}
+  .pg-row{grid-template-columns:1fr 1fr}
+  .pg-links{margin-top:0}
+}
+@media (max-width:640px){
+  .pg{padding-top:12px;padding-bottom:72px}
+  .pg-head .btn{width:100%}
+  .pg-links{columns:1}
+  .pg-src ul{gap:0}
+  .pg-src li a{display:inline-flex;align-items:center;min-height:44px}
+  .pg-top-in{flex-wrap:wrap;gap:8px 12px;padding-top:8px;padding-bottom:10px}
+  .pg-top-cta{margin-left:auto;gap:12px}
+  .pg-top .btn{padding:8px 12px;font-size:15px}
+  .pg-top .logo{display:none}
+  .pg-search{order:3;flex-basis:100%;max-width:none}
+  .pg-role .led time,.pg-list .led time{font-size:15px}
+  .pg-table table{font-size:15px}
+  .pg-table th,.pg-table td{padding-right:14px}
+  .pg-table table:has(th:nth-child(4)){min-width:560px}
+}

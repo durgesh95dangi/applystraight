@@ -1,0 +1,3057 @@
+diff --git a/.env.example b/.env.example
+index 278aceb..cf572ed 100644
+--- a/.env.example
++++ b/.env.example
+@@ -17,7 +17,13 @@ DODO_PAYMENTS_PRODUCT_ID_MONTHLY=YOUR_DODO_MONTHLY_PRODUCT_ID
+ DODO_PAYMENTS_PRODUCT_ID_WEEKLY=YOUR_DODO_WEEKLY_PRODUCT_ID
+ # One Dodo subscription product per plan, tax included, at the prices in
+ # src/shared/premium-plans.ts: the amount charged is the one on the product.
+-# The weekly product has a 7-day trial with trial amount $1.
++# The weekly product keeps a 7-day trial with trial amount $1: checkout turns
++# it off while the $1 week isn't sold (WEEKLY_INTRO_ENDED_AT in that file).
++# Optional. Tells Google about new and closed job pages (Indexing API): the
++# service account's JSON key, or GOOGLE_INDEXING_KEY_FILE with its path.
++# Setup: PROJECT_KNOWLEDGE/SEO-PUBLIC-PAGES.md
++# GOOGLE_INDEXING_KEY_FILE=PATH_TO_THE_KEY_FILE
++# GOOGLE_INDEXING_DAILY_LIMIT=200
+ SYNC_DATABASE_URL=YOUR_PRIVATE_DEDICATED_WORKER_POSTGRES_CONNECTION_STRING
+ # npm start serves dist and /api together; TLS may terminate at a local reverse proxy.
+ NODE_ENV=production
+diff --git a/PROJECT_KNOWLEDGE/23-PROJECT-STATUS.md b/PROJECT_KNOWLEDGE/23-PROJECT-STATUS.md
+index 8b9466b..0d8d3ef 100644
+--- a/PROJECT_KNOWLEDGE/23-PROJECT-STATUS.md
++++ b/PROJECT_KNOWLEDGE/23-PROJECT-STATUS.md
+@@ -1,5 +1,13 @@
+ # Project implementation and release status
+ 
++## 26 December 2026 · Job pages and company pages for search engines
++
++Built and tested on Durga's PC, not committed or live. Run the new migration before the web server restarts. Waiting for Durga: the Google Indexing API key and Search Console owner access. See [Public pages](SEO-PUBLIC-PAGES.md).
++
++## 26 December 2026 · Homepage hero, 7-day free trial without a card, no $1 week
++
++Built and tested on Durga's PC, not committed or live. See the [changelog](28-CHANGELOG.md) and [Payments](PAYMENTS-DODO.md). Put the homepage and the trial live together: the button text is only true with the trial.
++
+ ## 24 December 2026 · One design system for the whole app
+ 
+ Live 24 December 2026, release `20261224072729-13b45eba5447`. See the [changelog](28-CHANGELOG.md) and the [design system](19-DESIGN-SYSTEM.md).
+@@ -18,7 +26,7 @@ Live 23 December 2026 09:29 UTC, release `20261223091858-6570f4d409bb`. See [Pub
+ 
+ ## 23 December 2026 · Two plans, public role pages, answer pages, 2-day apply rule
+ 
+-Live since 23 December 2026 05:29 UTC, release `20261223051608-28124eb10120`. Premium is $14.99 a month, or $1 for the first week, then $5 a week. See [Payments](PAYMENTS-DODO.md). See [Public pages](SEO-PUBLIC-PAGES.md) and [Payments](PAYMENTS-DODO.md). Waiting for Durga: a real India checkout of the weekly plan, and Search Console and Bing setup. The "early alerts" and "advanced matching" lines are removed because no code does either. Not built: the monthly hiring reports (they need real January and February data), the Indexing API (needs credentials) and storing where a sign-up came from (needs a migration).
++Live since 23 December 2026 05:29 UTC, release `20261223051608-28124eb10120`. Premium was $14.99 a month, or $1 for the first week, then $5 a week (changed 26 December, above). See [Public pages](SEO-PUBLIC-PAGES.md) and [Payments](PAYMENTS-DODO.md). Waiting for Durga: a real India checkout of the weekly plan, and Search Console and Bing setup. The "early alerts" and "advanced matching" lines are removed because no code does either. Not built: the monthly hiring reports (they need real January and February data), the Indexing API (needs credentials) and storing where a sign-up came from (needs a migration).
+ 
+ ## 22 December 2026 · Board status model; Capgemini provider removed
+ 
+diff --git a/PROJECT_KNOWLEDGE/28-CHANGELOG.md b/PROJECT_KNOWLEDGE/28-CHANGELOG.md
+index a32d4fc..591fb34 100644
+--- a/PROJECT_KNOWLEDGE/28-CHANGELOG.md
++++ b/PROJECT_KNOWLEDGE/28-CHANGELOG.md
+@@ -1,5 +1,34 @@
+ # Evidence-based changelog
+ 
++## 26 December 2026 · Job pages and company pages for search engines
++
++Built, not committed or live. Details: [Public pages](SEO-PUBLIC-PAGES.md).
++
++- Job pages (Durga): our own summary first ("In short", with skills, posted date and a link to the original), then the company's full text folded under "Read full description". Both are in the server's HTML. The same in the job panel over a list. This shows the company's posted date to customers again on the job page (it was admin-only since 16 December); job lists still show only the found date.
++- Fixed: when Google ran the page's scripts, the app could replace the job with an error and `noindex`, because `robots.txt` blocks `/api/`. The page now carries its own data.
++- JobPosting: `validThrough` when the company gives a last day to apply, and no data after that day.
++- Company pages (Durga): "{Company} jobs" with a first line about its open jobs, in search engines and `/sitemaps/companies.xml` from 3 open jobs. Visitors who are not signed in now get links to company pages too.
++- Google Indexing API for new and closed jobs, off until there is a key. New table `google_indexing_log`.
++- Tests that were out of date and are corrected: pay text with a dash and two job titles that the role rule doesn't list (`tests/customer-completion.spec.ts`, `scripts/verify-production-runtime.mjs`). The first test in `customer-completion.spec.ts` still fails at its last part: it expects the job page right after sign-in, but the app opens the quiz first.
++
++## 26 December 2026 · Homepage hero
++
++Built, not committed or live.
++
++- The Live badge says "13K+ pages checked in the last 24 hours" (`roundedCount`, rounded down to whole thousands, so it turns into "15K+" by itself once 15,000 are checked) instead of the new jobs of the week (Durga). The number is real: different boards in `sync_runs` with a completed or partial run in the last 24 hours, counted when the public job data reloads (about every 5 minutes) in `server/customer/seo-catalogue.ts`. On 26 December that was 13,460 of 13,587 active boards. The badge never shows a job count (Durga). If none were checked (a local copy) or the count fails, the file's own "13K+" text shows, so keep that number true.
++- The headline has no background highlights any more: "fresh jobs." has a hand-drawn lime circle and "Apply straight" a yellow arrow line under it (`--sun`, `#ffd35c`, used only there). Same words (Durga).
++- The hero button says "Start 7 days free trial" (was "See jobs for my role") and still opens the quiz. Under it, "No credit card" and "Cancel anytime" have clearly different icons in place of the three ticks: a card with a small cross, and a clock with a turn-back arrow (Durga).
++- **Free trial (Durga):** a new account gets Premium for 7 days from sign-up, without a card, then moves to the free plan. Accounts from before 21 December 2026 13:00 UTC keep their 14 days. Accounts made between then and the launch count 7 days from their own sign-up. `FREE_TRIAL_DAYS` in `src/shared/premium-plans.ts`, `trialEndsAt` in `server/billing/dodo.ts`.
++- **The $1 first week is off for now (Durga):** weekly is $5 from the first payment. One switch, `WEEKLY_INTRO_ENDED_AT`, brings it back. Checkout sends `trial_period_days: 0` for everyone; the Dodo product is unchanged.
++- Texts that follow from this: homepage pricing and "Is it free?", `/pricing`, Terms, Refund policy, `/welcome`, the note under "Apply with Premium" for visitors, the guides' FAQ answer, `llms.txt` and the pricing description for search engines.
++- The panel under the hero ("Browse jobs by role" with 20 role links, "See all roles", and 10 newest jobs) is gone, and nothing replaces it (Durga: "remove this cards no dynamic jobs"). "What you get" ("One list of open jobs, newest on top.", 5 cards with real job samples) and its menu link are gone too (Durga), so the homepage shows no jobs at all; the live count stays.
++- "Why direct" ("Why not just use the big job sites?") and its menu link are gone (Durga): the new comparison says the same. The menu is now How it works, Pricing, FAQ.
++- "Our rules" ("How we run ApplyStraight.", 3 cards) is gone, and so are the two checks and the "Find jobs" button under the three steps (Durga).
++- "The problem" is now "The problem, and our fix" (Durga): two cards side by side, "Other job sites" with a cross on each of the three problems and "ApplyStraight" with a check mark on each fix, in the same order. The trial button is below them. The section is plain white, with red crosses and green checks (Durga). The three small drawings (late job, same job three times, You/Agency/Company) are gone. Fixes: "See it while it’s new", "One job, shown once", "Straight to the company".
++- The strip "Tech and design jobs, read from company careers pages" with the 8 field tags is gone (Durga). The tags were not links; the FAQ still names the fields.
++- Review strip with stars under the hero (Durga), empty for now: add real reviews to `src/shared/reviews.ts` and it appears. Never put made-up reviews, names or ratings there.
++- 5 role pages were linked only from that panel (data analyst, security engineer, engineering manager, forward deployed engineer, systems engineer). The first three are now in "Popular searches" in the footer of every public page. The last two exist only in the live role list (added in admin), so they are reached from "All roles" (`/jobs`).
++
+ ## 24 December 2026 · One design system for the whole app
+ 
+ Live 24 December 2026, release `20261224072729-13b45eba5447`.
+diff --git a/PROJECT_KNOWLEDGE/SEO-PUBLIC-PAGES.md b/PROJECT_KNOWLEDGE/SEO-PUBLIC-PAGES.md
+index f44099d..8d48d7f 100644
+--- a/PROJECT_KNOWLEDGE/SEO-PUBLIC-PAGES.md
++++ b/PROJECT_KNOWLEDGE/SEO-PUBLIC-PAGES.md
+@@ -1,6 +1,6 @@
+ # Public pages for search engines and AI assistants
+ 
+-Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durga the same day: company names are public on job pages; jobs older than 2 days are free to apply to; **no company-specific pages**, role pages only.
++Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durga the same day: company names are public on job pages; jobs older than 2 days are free to apply to. On 26 December Durga asked for company pages too (first it was role pages only).
+ 
+ ## Pages
+ 
+@@ -11,6 +11,7 @@ Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durg
+ | `/jobs/{role}/{place}` | 7 design roles in 16 places | `renderRolePage` |
+ | `/jobs/{level}-{role}/{place}` | senior, staff, lead, junior; design roles | `renderRolePage` |
+ | `/jobs/{title}-{company}-{id}` | One job: the app, with its text also in the HTML | `server/customer/seo.ts` |
++| `/companies/{slug}` | "{Company} jobs": the app, with its first page of jobs also in the HTML | `server/customer/seo.ts` |
+ | `/about`, `/how-it-works`, 3 `/guides/*`, 2 `/alternatives/*` | Written pages | `server/customer/seo-content.ts` |
+ | `/blog`, `/blog/remote-design-jobs-open-to-india` | Index, and a post with live numbers | `seo-pages.ts` |
+ | `/pricing`, `/terms`, `/privacy`, `/refund-policy` | The React page, also sent as finished HTML | `src/prerender.tsx`, `scripts/prerender.mjs` |
+@@ -24,6 +25,33 @@ Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durg
+ 
+ Dates are in `src/shared/page-dates.ts`: the "Last updated" line and the sitemap's `lastmod` both read them. `/pricing` also sends Product data with an Offer per plan, from `premium-plans.ts`.
+ 
++## Job and company pages
++
++Decided by Durga on 26 December 2026.
++
++- A job page starts with our own summary, "In short": pay, where, visa, level, posted date, freshness, last day to apply when the company gives one, and up to 8 skills. Then the link to the original. The company's full text is below, folded under "Read full description", and is always in the HTML: Google asks that JobPosting data matches what the page shows.
++- The words of the summary are in `src/shared/job-summary.ts`, used by both the server and the app. The visa line is read from the company's text by fixed rules. Anything unclear says "Read that part before you apply".
++- Skills come from `job_skills` (`SKILLS_SQL` in `job-detail.ts`): the role's own first. Words that legal and benefits text puts on most jobs show only when they belong to the role.
++- For a job under 2 days old the page says when the original's link opens. The link is nowhere in the HTML.
++- `robots.txt` blocks `/api/`, so the server also puts the page's API answer in the HTML (`#page-data`, as a guest gets it). The app starts with it (`src/lib/customer/page-data.ts`), asks the API for a fresh one, and keeps the first if that fails. While nothing is known the app leaves the robots tag alone. Before this, the app could replace the page with an error and `noindex` when Google ran it.
++- A company page with fewer than 3 open jobs (`MIN_INDEXED_COMPANY_JOBS`) opens but is `noindex` and not in `/sitemaps/companies.xml`. Company pages have no JobPosting data, because Google allows it only on a page of one job.
++
++## Google Indexing API
++
++`server/customer/google-indexing.ts` runs in the Node web server every 15 minutes. It is off until there is a key, and only runs on an https address. It is not in the Cloudflare entry.
++
++- Sends `URL_UPDATED` once for a job that just became 2 days old and has JobPosting data (found in the last 14 days, newest first), and `URL_DELETED` when a job closes, after checking that its page is closed or gone. Closed jobs use at most half of the day's requests.
++- Google's limit is 200 requests a day from midnight in California. After Google approves more, set `GOOGLE_INDEXING_DAILY_LIMIT`. Every request is in `public.google_indexing_log`. When Google refuses or doesn't answer, it waits an hour; one job is tried at most once a day.
++- Logs: `google_indexing.enabled`, `.sent`, `.failed`, `.off` (a bad setting; the site still opens).
++
++Setup, by the owner of the Google account:
++
++1. In Google Cloud, make a project, turn on "Web Search Indexing API", make a service account and a JSON key for it.
++2. In Search Console, add the service account's email as an **owner** of the site.
++3. Save the key file on the server, readable only by the web service, and set `GOOGLE_INDEXING_KEY_FILE` to its path. Never put the key in the repo or in chat.
++4. Run the migration `20261226010000_google_indexing_log.sql` (`npm run db:migrate`) before the web server restarts.
++5. Ask Google for a higher limit; 200 a day is less than the new jobs of a normal day.
++
+ ## Unknown addresses and private screens
+ 
+ `src/shared/app-routes.ts` lists the app's screens. Any other address without a file is a real 404 (`notFound` in `seo-pages.ts`). Add new routes there; `tests/seo-pages.spec.ts` reads both routers and fails when one is missing. Sign-in, onboarding, `/welcome`, profile, account and `/admin` documents carry `X-Robots-Tag: noindex`. `robots.txt` no longer blocks the sign-in pages, because a search engine must open a page to read its noindex.
+@@ -31,22 +59,22 @@ Dates are in `src/shared/page-dates.ts`: the "Last updated" line and the sitemap
+ ## Rules
+ 
+ - A role page with fewer than 5 jobs (`MIN_INDEXED_JOBS`) opens but is `noindex` and not in the sitemap. An unknown role or place is 404.
+-- Company pages and `/explore` work for people using the app. They are `noindex`, not in the sitemap, and not linked from public pages.
+-- JobPosting data is sent only once a job is 2 days old, because Google asks that visitors can apply without paying. `datePosted` is the company's date or the day we found the job. `directApply` is always false. There is no `validThrough`, because companies don't tell us the end date and Google asks to leave it out then. Every place has a country, and a remote job that names no country and no place (worldwide, a region such as EMEA, unknown) gets no JobPosting data.
++- `/companies` and `/explore` work for people using the app. They are `noindex`, not in the sitemap, and not linked from public pages.
++- JobPosting data is sent only once a job is 2 days old, because Google asks that visitors can apply without paying. `datePosted` is the company's date or the day we found the job. `directApply` is always false. `validThrough` is sent only when the company gives a last day to apply (some Greenhouse and Recruitee jobs), because Google asks to leave it out otherwise; after that day the job has no JobPosting data. Every place has a country, and a remote job that names no country and no place (worldwide, a region such as EMEA, unknown) gets no JobPosting data.
+ - Closed jobs: 200, `noindex`, no JobPosting data, similar jobs for 30 days, then 410. They leave the sitemap at once.
+ - Sitemap `lastmod` is a real date: the page's own, or for `/` and `/jobs` when the newest job was found.
+ - Every number on a page comes from the database. Facts about other sites come from those sites, linked on the page; check them again before changing `CHECKED_ON` in `seo-content.ts`.
+ - Every page in the static sitemap is linked from the homepage and from the footer of the other public pages. A new guide or post goes in `GUIDE_LINKS` (`src/shared/seo-text.ts`) and in the homepage's own footer; `tests/seo-pages.spec.ts` fails when one is missing.
+ - "Popular searches" (`POPULAR_SEARCHES` in `src/shared/seo-text.ts`, and the homepage's own footer) is a fixed list. Add only pages that have plenty of jobs; `tests/public-search.spec.ts` fails when the two lists differ.
+-- The homepage is `marketing-site/index.html`. Its live count, role links and job lists (newest, source, top, names) are filled in by the server; if the database doesn't answer in 3 seconds the file's own text is shown.
++- The homepage is `marketing-site/index.html`. Its live count (careers pages checked in the last 24 hours) is filled in by the server. It shows no jobs (Durga, 26 Dec 2026); if the database doesn't answer in 3 seconds the file's own text is shown. The review strip comes from `src/shared/reviews.ts` (real reviews only) and is left out while that list is empty.
+ 
+ ## Checks
+ 
+-`tests/seo-pages.spec.ts`, the last two tests in `tests/billing.spec.ts`, and the public page checks in `scripts/verify-production-runtime.mjs` and `scripts/test-worker.mjs`.
++`tests/seo-pages.spec.ts`, the last four tests in `tests/billing.spec.ts`, `server/customer/job-summary.test.ts` (`npm run test:listing`), and the public page checks in `scripts/verify-production-runtime.mjs` and `scripts/test-worker.mjs`.
+ 
+ ## Not done
+ 
+ - Monthly hiring reports: they need real January and February 2027 data.
+-- Google Indexing API, Search Console and Bing: need Durga's accounts.
++- The Google Indexing API key, Search Console and Bing: need Durga's accounts.
+ - Storing which page a sign-up came from: needs a database migration.
+ - Engineering roles have no place or level pages yet (the plan's phase 2).
+diff --git a/package.json b/package.json
+index af458fe..b94ba86 100644
+--- a/package.json
++++ b/package.json
+@@ -38,7 +38,7 @@
+     "sync:health": "node --env-file-if-exists=.env scripts/sync-health.mjs",
+     "sync:local": "node scripts/sync-local.mjs",
+     "sync:local:health": "node scripts/sync-local.mjs --health",
+-    "test:listing": "node --experimental-strip-types --test server/customer/listing-rules.test.ts",
++    "test:listing": "node --experimental-strip-types --test server/customer/listing-rules.test.ts server/customer/job-summary.test.ts",
+     "test:fast-jobs": "node --experimental-strip-types scripts/verify-fast-jobs.mjs",
+     "test:sync": "node --experimental-strip-types scripts/verify-sync.mjs",
+     "test:scan-lanes": "node --experimental-strip-types scripts/verify-scan-lanes.mjs",
+diff --git a/scripts/migrate.mjs b/scripts/migrate.mjs
+index 0e9a903..ad6f143 100644
+--- a/scripts/migrate.mjs
++++ b/scripts/migrate.mjs
+@@ -159,6 +159,10 @@ export async function migrate(pool) {
+       "subscription_started_at_v1",
+       "20261223010000_subscription_started_at.sql",
+     ]);
++    migrations.push([
++      "google_indexing_log_v1",
++      "20261226010000_google_indexing_log.sql",
++    ]);
+     for (const [version, file] of migrations) {
+       if (result.rows[0].history || version !== "better_auth_v1") {
+         const applied = await client.query(
+diff --git a/scripts/verify-production-runtime.mjs b/scripts/verify-production-runtime.mjs
+index 6c22bd9..2ea6e06 100644
+--- a/scripts/verify-production-runtime.mjs
++++ b/scripts/verify-production-runtime.mjs
+@@ -344,7 +344,7 @@ try {
+     {
+       company_id: company.id,
+       input: {
+-        title: "Standalone Product Engineer",
++        title: "Standalone Software Engineer",
+         description_html:
+           "<p>Build core PostgreSQL pipelines.<script>window.__xss=1</script></p>",
+         location_raw: "Austin, United States",
+diff --git a/server/customer/job-detail.ts b/server/customer/job-detail.ts
+index 670267a..bd755a7 100644
+--- a/server/customer/job-detail.ts
++++ b/server/customer/job-detail.ts
+@@ -67,6 +67,68 @@ export const CARD_PROJECTION_SQL = `
+   e.data->>'apply_url' as apply_url
+ `;
+ 
++/**
++ * Skills that legal and benefits text mentions on almost every job ("C" also
++ * comes from "C-suite"). Shown only when they belong to the job's role.
++ */
++const BOILERPLATE_SKILLS = [
++  "C",
++  "R",
++  "Accessibility",
++  "Compensation and Benefits",
++  "GDPR",
++  "Learning and Development",
++  "Networking",
++  "Payroll",
++  "Recruitment",
++  "Talent Acquisition",
++];
++const MAX_SKILLS = 8;
++
++/** Up to 8 skills: the role's own first, then the ones the text asks for. */
++const SKILLS_SQL = `
++  (
++    select coalesce(json_agg(s.name order by s.of_role desc, s.asked, s.name), '[]')
++    from (
++      select k.name, rs.skill_id is not null as of_role,
++        case js.requirement when 'required' then 0 when 'preferred' then 1 else 2 end as asked
++      from public.job_skills js
++      join public.skills k on k.id = js.skill_id and k.is_enabled
++      left join public.role_skills rs
++        on rs.skill_id = js.skill_id
++        and rs.role_id = e.normalized_role_id
++        and rs.is_enabled
++        and rs.indicator <> 'negative'
++      where js.job_id = j.id
++        and (
++          rs.skill_id is not null
++          or (k.skill_type in ('technical', 'method', 'tool') and k.name <> all($2::text[]))
++        )
++      order by of_role desc, asked, k.name
++      limit ${MAX_SKILLS}
++    ) s
++  )
++`;
++
++/** The date a company gave as the last day to apply, from its own job data. */
++const DEADLINE_SQL = `
++  (
++    select case p.source_provider
++      when 'greenhouse' then p.raw_source_data->>'application_deadline'
++      when 'recruitee' then p.raw_source_data->>'close_at'
++    end
++    from directapply_auth.job_source_payloads p
++    where p.job_id = j.id
++  )
++`;
++
++/** "2027-01-04 22:59:59 UTC" and ISO dates to ISO; anything else to null. */
++export function parseDeadline(raw: unknown): string | null {
++  if (typeof raw !== "string") return null;
++  const time = Date.parse(raw.trim().replace(/^(\S+) (\S+) UTC$/, "$1T$2Z"));
++  return Number.isNaN(time) ? null : new Date(time).toISOString();
++}
++
+ export async function getPublicJobDetail(
+   pool: Pool,
+   idOrSlug: string,
+@@ -111,7 +173,9 @@ export async function getPublicJobDetail(
+       c.industry as company_industry,
+       c.company_size as company_size,
+       c.headquarters_city as company_headquarters_city,
+-      c.headquarters_country as company_headquarters_country
++      c.headquarters_country as company_headquarters_country,
++      ${SKILLS_SQL} as skills,
++      ${DEADLINE_SQL} as application_deadline
+     from public.jobs j
+     join public.companies c on c.id = j.company_id
+     join public.job_effective_values e on e.job_id = j.id
+@@ -120,7 +184,7 @@ export async function getPublicJobDetail(
+     where j.id = $1
+       and ${CUSTOMER_ELIGIBLE_SQL}
+     `,
+-    [jobId],
++    [jobId, BOILERPLATE_SKILLS],
+   );
+ 
+   const row = rows[0];
+@@ -376,6 +440,8 @@ export async function getPublicJobDetail(
+       typeof row.company_headquarters_country === "string"
+         ? row.company_headquarters_country
+         : null,
++    skills: Array.isArray(row.skills) ? row.skills.map(String) : [],
++    application_deadline: parseDeadline(row.application_deadline),
+   };
+ 
+   const moreCompanyJobs = moreCompanyRes.rows.map(mapRowToCustomerJobCard);
+diff --git a/server/customer/seo-catalogue.ts b/server/customer/seo-catalogue.ts
+index 859191d..9e8d577 100644
+--- a/server/customer/seo-catalogue.ts
++++ b/server/customer/seo-catalogue.ts
+@@ -1,5 +1,6 @@
+ import type { Pool } from "pg";
+ import { companyDisplayName } from "../../src/shared/company-display.ts";
++import { MIN_INDEXED_COMPANY_JOBS } from "../../src/shared/seo-text.ts";
+ import { publicDiscoveryEpoch } from "./cache.ts";
+ import { customerListedSql } from "./duplicates.ts";
+ import { countryNameFromCode } from "./eligibility.ts";
+@@ -15,7 +16,8 @@ import { CITY_NAMES } from "./place-search.ts";
+  * One query loads a light row per customer-visible job; pages, sitemap,
+  * homepage and llms.txt are counted from it in memory. After five minutes, or
+  * any admin change (cache.ts epoch), the next visit starts a new load and
+- * still gets the last one. There are no company pages here (Durga, 22 Dec 2026).
++ * still gets the last one. Company pages (/companies/{slug}, seo.ts) are counted
++ * from the same rows.
+  */
+ 
+ const CATALOGUE_TTL_MS = 5 * 60_000;
+@@ -30,6 +32,7 @@ export type CatalogueJob = {
+   title: string;
+   company_id: string;
+   company_name: string;
++  company_slug: string;
+   roles: string[];
+   /** [country code, city] pairs. */
+   places: Array<[string | null, string | null]>;
+@@ -309,12 +312,15 @@ export type SeoCatalogue = {
+   jobsByRole: Map<string, CatalogueJob[]>;
+   jobById: Map<string, CatalogueJob>;
+   companies: number;
++  /** Careers pages read without a failure in the last 24 hours. */
++  checkedToday: number;
+ };
+ 
+ /** Builds the indexes from the loaded rows. Exported for tests. */
+ export function buildSeoCatalogue(
+   jobs: CatalogueJob[],
+   roleRows: Array<{ id: string; name: string; role_family: string }>,
++  checkedToday = 0,
+ ): SeoCatalogue {
+   const roles = new Map<string, SeoRole>();
+   const jobsByRole = new Map<string, CatalogueJob[]>();
+@@ -347,6 +353,7 @@ export function buildSeoCatalogue(
+     jobsByRole,
+     jobById: new Map(jobs.map((job) => [job.id, job])),
+     companies: new Set(jobs.map((job) => job.company_id)).size,
++    checkedToday,
+   };
+ }
+ 
+@@ -447,6 +454,30 @@ export function indexedRolePages(catalogue: SeoCatalogue): RolePage[] {
+   );
+ }
+ 
++/** Companies with enough open jobs for a page in search engines, by slug. */
++export function indexedCompanies(
++  catalogue: SeoCatalogue,
++): Array<{ slug: string; newest: Date }> {
++  const bySlug = new Map<
++    string,
++    { slug: string; newest: Date; count: number }
++  >();
++  // Jobs are newest first, so a company's first one is its newest.
++  for (const job of catalogue.jobs) {
++    const known = bySlug.get(job.company_slug);
++    if (known) known.count += 1;
++    else
++      bySlug.set(job.company_slug, {
++        slug: job.company_slug,
++        newest: job.first_seen_at,
++        count: 1,
++      });
++  }
++  return [...bySlug.values()]
++    .filter((item) => item.count >= MIN_INDEXED_COMPANY_JOBS)
++    .sort((a, b) => (a.slug < b.slug ? -1 : 1));
++}
++
+ export const plural = (count: number, word: string) =>
+   `${count.toLocaleString("en-US")} ${word}${count === 1 ? "" : "s"}`;
+ 
+@@ -508,13 +539,14 @@ export function cataloguePlaceText(job: CatalogueJob): string {
+ 
+ async function loadSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
+   const listedSql = await customerListedSql(pool);
+-  const [jobs, roles] = await Promise.all([
++  const [jobs, roles, checked] = await Promise.all([
+     pool.query(`
+       select
+         j.id,
+         e.title_normalized as title,
+         j.company_id,
+         c.name as company_name,
++        c.slug as company_slug,
+         e.workplace_type,
+         e.seniority_level,
+         coalesce(e.remote_eligibility, j.remote_eligibility) as remote_eligibility,
+@@ -547,6 +579,17 @@ async function loadSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
+     pool.query(
+       "select id, name, role_family from public.job_roles where is_enabled",
+     ),
++    // Only a number on the homepage: the pages open without it.
++    pool
++      .query(
++        `
++        select count(distinct board_id)::int as total
++        from public.sync_runs
++        where completed_at > now() - interval '24 hours'
++          and status in ('completed', 'partial')
++      `,
++      )
++      .catch(() => ({ rows: [] })),
+   ]);
+   const list = (value: unknown) => (Array.isArray(value) ? value : []);
+   return buildSeoCatalogue(
+@@ -563,6 +606,7 @@ async function loadSeoCatalogue(pool: Pool): Promise<SeoCatalogue> {
+       places: list(row.places),
+     })) as CatalogueJob[],
+     roles.rows,
++    Number(checked.rows[0]?.total ?? 0),
+   );
+ }
+ 
+diff --git a/server/customer/seo.ts b/server/customer/seo.ts
+index 386e9e1..2860019 100644
+--- a/server/customer/seo.ts
++++ b/server/customer/seo.ts
+@@ -3,16 +3,32 @@ import { CustomerError } from "../../src/shared/customer.ts";
+ import { isEarlyJob } from "../../src/shared/apply-access.ts";
+ import {
+   buildJobSlug,
++  type CustomerCompanyProfile,
+   type CustomerJobDetail,
+   type CustomerJobDetailResponse,
+ } from "../../src/shared/customer-completion.ts";
++import {
++  deadlinePassed,
++  FULL_DESCRIPTION_LABEL,
++  jobSummary,
++  originalLaterText,
++  originalLinkText,
++} from "../../src/shared/job-summary.ts";
++import {
++  parseCustomerSearchParams,
++  type CustomerFeedResponse,
++} from "../../src/shared/jobs-discovery.ts";
+ import {
+   cleanJobTitle,
++  companyLead,
++  companyPageDescription,
++  companyPageTitle,
+   daysAgo,
+   jobPageDescription,
+   jobPageTitle,
+   jobPlaceText,
+   GUIDE_LINKS,
++  MIN_INDEXED_COMPANY_JOBS,
+   POPULAR_SEARCHES,
+   PRICING_DESCRIPTION,
+ } from "../../src/shared/seo-text.ts";
+@@ -28,7 +44,12 @@ import {
+   PREMIUM_PLANS,
+ } from "../../src/shared/premium-plans.ts";
+ import { lockEarlyJobs } from "./premium-access.ts";
+-import { getSeoCatalogue, indexedRolePages } from "./seo-catalogue.ts";
++import { searchPublicJobs } from "./search.ts";
++import {
++  getSeoCatalogue,
++  indexedCompanies,
++  indexedRolePages,
++} from "./seo-catalogue.ts";
+ import { CONTENT_UPDATED } from "./seo-content.ts";
+ import {
+   breadcrumbJsonLd,
+@@ -116,8 +137,8 @@ const SALARY_UNIT_MAP: Record<string, string> = {
+  * known, and only once the job is 2 days old: before that the apply link is
+  * Premium, and Google asks that visitors can apply without paying.
+  * datePosted is the company's own date, or the day we first found the job.
+- * There is no validThrough: companies don't tell us when a job ends, and
+- * Google asks to leave it out then. A closed job loses this data instead.
++ * validThrough only when the company gave a last day to apply; Google asks to
++ * leave it out otherwise. A closed job, and one past that day, has no data.
+  */
+ export function buildJobPostingJsonLd(
+   job: CustomerJobDetail,
+@@ -127,7 +148,9 @@ export function buildJobPostingJsonLd(
+     !job.title.trim() ||
+     !job.company_name.trim() ||
+     !job.description_text?.trim() ||
+-    isEarlyJob(job.discovered_at)
++    isEarlyJob(job.discovered_at) ||
++    !job.apply_url ||
++    deadlinePassed(job)
+   ) {
+     return null;
+   }
+@@ -178,6 +201,9 @@ export function buildJobPostingJsonLd(
+     title: cleanJobTitle(job.title),
+     description: job.description_html || job.description_text,
+     datePosted: job.source_published_at ?? job.discovered_at,
++    ...(job.application_deadline
++      ? { validThrough: job.application_deadline }
++      : {}),
+     directApply: false,
+     url: `${origin}/jobs/${job.slug}`,
+     identifier: {
+@@ -282,59 +308,64 @@ const popularLinks = () =>
+ const shell = (content: string) =>
+   `<div class="public-site min-h-screen bg-background text-foreground"><main class="mx-auto max-w-6xl space-y-6 px-4 py-6">${content}${popularLinks()}</main></div>`;
+ 
++type AvailableJob = Extract<
++  CustomerJobDetailResponse,
++  { availability: "available" }
++>;
++
+ /**
+  * The job page as plain HTML inside the app's root element, for readers that
+- * don't run scripts. The app replaces it with the same facts. The apply link
+- * of a job under 2 days old is never in it.
++ * don't run scripts. The app replaces it with the same words: our summary,
++ * then the company's full text folded under it. `detail` must be locked
++ * (lockEarlyJobs): the apply link of a job under 2 days old is never in it.
+  */
+-function jobBodyHtml(
+-  detail: Extract<CustomerJobDetailResponse, { availability: "available" }>,
+-): string {
+-  const { job, related_jobs, more_company_jobs, role_page } = lockEarlyJobs(
+-    detail,
+-  ) as typeof detail;
+-  const pay = job.salary_ranges
+-    .filter((item) => item.min != null || item.max != null)
+-    .map((item) =>
+-      [
+-        item.currency,
+-        [item.min, item.max]
+-          .filter((value) => value != null)
+-          .map((value) => Number(value).toLocaleString("en-US"))
+-          .join(" to "),
+-        item.period && item.period !== "unknown" ? `(${item.period})` : null,
+-      ]
+-        .filter(Boolean)
+-        .join(" "),
+-    );
+-  const facts: Array<[string, string]> = [
+-    ["Company", job.company_name],
+-    ["Place", jobPlaceText(job)],
+-    ["Role", job.normalized_role_name ?? ""],
+-    ["Level", job.seniority_level === "unknown" ? "" : job.seniority_level],
+-    ["Pay", pay.join(", ")],
+-    [
+-      "Dates",
+-      `Found ${daysAgo(job.discovered_at)}, last checked ${daysAgo(job.last_checked_at)}`,
+-    ],
++function jobBodyHtml(detail: AvailableJob): string {
++  const { job, related_jobs, more_company_jobs, role_page } = detail;
++  const facts = [
++    ...(job.normalized_role_name
++      ? [{ term: "Role", value: job.normalized_role_name }]
++      : []),
++    ...jobSummary(job),
++    ...(job.skills.length
++      ? [{ term: "Skills", value: job.skills.join(", ") }]
++      : []),
+   ];
+   const others = [...related_jobs, ...more_company_jobs];
+   return shell(`
+ <nav aria-label="Breadcrumb">${link("/", "Home")} / ${link("/jobs", "Jobs")}${role_page ? ` / ${link(role_page.path, role_page.label)}` : ""}</nav>
+ <h1 class="text-2xl font-semibold">${escapeHtmlAttr(job.title)}</h1>
++<p>${link(`/companies/${job.company_slug}`, job.company_name)}${jobPlaceText(job) ? `, ${escapeHtmlAttr(jobPlaceText(job))}` : ""}</p>
++<section><h2 class="text-lg font-semibold">In short</h2>
+ <dl>${facts
+-    .filter(([, value]) => value)
+     .map(
+-      ([term, value]) =>
++      ({ term, value }) =>
+         `<dt class="font-semibold">${term}</dt><dd>${escapeHtmlAttr(value)}</dd>`,
+     )
+     .join("")}</dl>
++${job.apply_url ? `<p><a class="underline" rel="noopener noreferrer" href="${escapeHtmlAttr(job.apply_url)}">${escapeHtmlAttr(originalLinkText(job.company_name))}</a></p>` : `<p>${escapeHtmlAttr(originalLaterText(job))}</p>`}</section>
+ ${role_page ? `<p>${link(role_page.path, `${role_page.label}: ${role_page.count.toLocaleString("en-US")} listed`)}</p>` : ""}
+-${job.apply_url ? `<p><a class="underline" rel="noopener noreferrer" href="${escapeHtmlAttr(job.apply_url)}">Apply on ${escapeHtmlAttr(job.company_name)}’s site</a></p>` : `<p>The apply link opens for everyone 2 days after we find a job.</p>`}
+-<article class="space-y-3"><h2 class="text-lg font-semibold">Job description</h2>${job.description_html ?? `<p>${escapeHtmlAttr(job.description_text ?? "")}</p>`}</article>
++${job.apply_url ? `<p><a class="underline" rel="noopener noreferrer" href="${escapeHtmlAttr(job.apply_url)}">Apply on ${escapeHtmlAttr(job.company_name)}’s site</a></p>` : ""}
++<section><h2 class="text-lg font-semibold">Job description</h2><details><summary>${FULL_DESCRIPTION_LABEL}</summary><article class="space-y-3">${job.description_html ?? `<p>${escapeHtmlAttr(job.description_text ?? "")}</p>`}</article></details></section>
+ ${others.length ? `<section><h2 class="font-semibold">Similar jobs</h2><ul>${others.map((item) => `<li>${link(`/jobs/${item.slug}`, jobPageTitle(item.title, item.company_name))}</li>`).join("")}</ul></section>` : ""}`);
+ }
+ 
++/** A company page as plain HTML: who is hiring, and its open jobs. */
++function companyBodyHtml(
++  company: CustomerCompanyProfile,
++  feed: CustomerFeedResponse,
++): string {
++  const rows = feed.items.map((job) => {
++    const place = jobPlaceText(job);
++    return `<li>${link(`/jobs/${job.slug}`, cleanJobTitle(job.title))}${place ? `, ${escapeHtmlAttr(place)}` : ""}. Found ${daysAgo(job.discovered_at)}</li>`;
++  });
++  return shell(`
++<nav aria-label="Breadcrumb">${link("/", "Home")} / ${link("/jobs", "Jobs")}</nav>
++<h1 class="text-2xl font-semibold">${escapeHtmlAttr(companyPageTitle(company.name))}</h1>
++<p>${escapeHtmlAttr(companyLead(company.name, company.active_job_count, feed.items[0]?.discovered_at))}</p>
++${company.description ? `<p>${escapeHtmlAttr(company.description)}</p>` : ""}
++${rows.length ? `<section><h2 class="font-semibold">Open roles at ${escapeHtmlAttr(company.name)}</h2><ul>${rows.join("")}</ul></section>` : ""}`);
++}
++
+ export function injectDocumentSeoHtml(
+   baseHtml: string,
+   meta: {
+@@ -346,6 +377,13 @@ export function injectDocumentSeoHtml(
+     jsonLd?: Array<Record<string, unknown> | null>;
+     /** Goes inside the app's root element. */
+     body?: string;
++    /**
++     * The API answer the page is made of, for the app's first screen
++     * (src/lib/customer/page-data.ts). Search engines may not open /api/, so
++     * without it the app would replace this page with an error. Only what a
++     * guest may see: lock early jobs first.
++     */
++    data?: { path: string; value: unknown };
+   },
+ ): string {
+   let html = baseHtml.replace(
+@@ -384,6 +422,10 @@ export function injectDocumentSeoHtml(
+       extraTags.push(
+         `<script type="application/ld+json">${safeJsonLd({ "@context": "https://schema.org", ...data })}</script>`,
+       );
++  if (meta.data)
++    extraTags.push(
++      `<script type="application/json" id="page-data">${safeJsonLd(meta.data)}</script>`,
++    );
+   if (meta.body)
+     html = html.replace(
+       '<div id="root"></div>',
+@@ -436,8 +478,12 @@ export async function renderPublicSeoHtmlResponse(
+           canonicalUrl: `${origin}/jobs/${detail.canonical_slug}`,
+           ogType: "website",
+           robots: "noindex, follow",
++          data: {
++            path: `/jobs/${detail.canonical_slug}`,
++            value: lockEarlyJobs(detail),
++          },
+           body: shell(
+-            `<h1 class="text-2xl font-semibold">${escapeHtmlAttr(job.title)}</h1><p>${escapeHtmlAttr(job.company_name)}</p><p>This job has closed.</p>${alternative_jobs.length ? `<h2 class="font-semibold">Similar open jobs</h2><ul>${alternative_jobs.map((item) => `<li>${link(`/jobs/${item.slug}`, jobPageTitle(item.title, item.company_name))}</li>`).join("")}</ul>` : ""}`,
++            `<h1 class="text-2xl font-semibold">${escapeHtmlAttr(job.title)}</h1><p>${link(`/companies/${job.company_slug}`, job.company_name)}</p><p>This job has closed.${job.closed_at ? ` It left the company’s careers page ${daysAgo(job.closed_at)}.` : ""}</p>${alternative_jobs.length ? `<h2 class="font-semibold">Similar open jobs</h2><ul>${alternative_jobs.map((item) => `<li>${link(`/jobs/${item.slug}`, jobPageTitle(item.title, item.company_name))}</li>`).join("")}</ul>` : ""}`,
+           ),
+         });
+         return new Response(closedHtml, {
+@@ -450,6 +496,7 @@ export async function renderPublicSeoHtmlResponse(
+       }
+ 
+       const job = detail.job;
++      const locked = lockEarlyJobs(detail) as AvailableJob;
+       const canonicalPath = `/jobs/${detail.canonical_slug}`;
+       const html = injectDocumentSeoHtml(baseHtml, {
+         title: `${jobPageTitle(job.title, job.company_name)} | ApplyStraight`,
+@@ -476,7 +523,8 @@ export async function renderPublicSeoHtmlResponse(
+             origin,
+           ),
+         ],
+-        body: jobBodyHtml(detail),
++        body: jobBodyHtml(locked),
++        data: { path: canonicalPath, value: locked },
+       });
+ 
+       return new Response(html, {
+@@ -516,20 +564,39 @@ export async function renderPublicSeoHtmlResponse(
+           301,
+         );
+       }
+-      const desc = (
+-        company.description?.slice(0, 155) ||
+-        `Explore public openings and official career information for ${company.name} on ApplyStraight.`
+-      )
+-        .replace(/\s+/g, " ")
+-        .trim();
++      const filters = parseCustomerSearchParams(new URLSearchParams());
++      filters.companies = [company.slug];
++      // The same answer as /api/companies/{slug}/jobs, as a guest gets it.
++      const page = lockEarlyJobs({
++        company,
++        ...(await searchPublicJobs(pool, filters)),
++      }) as { company: CustomerCompanyProfile } & CustomerFeedResponse;
++      const canonicalPath = `/companies/${company.slug}`;
+       const html = injectDocumentSeoHtml(baseHtml, {
+-        title: `${company.name} | ApplyStraight`,
+-        description: desc,
+-        canonicalUrl: `${origin}/companies/${company.slug}`,
++        title: `${companyPageTitle(company.name)} | ApplyStraight`,
++        description: companyPageDescription(
++          company.name,
++          company.active_job_count,
++        ),
++        canonicalUrl: `${origin}${canonicalPath}`,
+         ogType: "website",
+-        // For people using the app. Company pages stay out of search
+-        // engines and the sitemap (Durga, 22 Dec 2026).
+-        robots: "noindex, follow",
++        robots:
++          company.active_job_count >= MIN_INDEXED_COMPANY_JOBS
++            ? "index, follow"
++            : "noindex, follow",
++        // No JobPosting here: Google allows it only on a page of one job.
++        jsonLd: [
++          breadcrumbJsonLd(
++            [
++              { name: "Home", path: "/" },
++              { name: "Jobs", path: "/jobs" },
++              { name: companyPageTitle(company.name), path: canonicalPath },
++            ],
++            origin,
++          ),
++        ],
++        body: companyBodyHtml(company, page),
++        data: { path: canonicalPath, value: page },
+       });
+       return new Response(html, {
+         status: 200,
+@@ -608,9 +675,9 @@ const urlset = (urls: string[]) =>
+   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+ 
+ /**
+- * /sitemap.xml lists three kinds of files: static pages, role pages and jobs.
+- * Only open jobs and pages meant for search engines are in them. Company pages
+- * and /explore are left out on purpose.
++ * /sitemap.xml lists four kinds of files: static pages, role pages, company
++ * pages and jobs. Only open jobs and pages meant for search engines are in
++ * them. /explore and the company directory are left out on purpose.
+  */
+ export async function renderDynamicSitemapResponse(
+   pool: Pool,
+@@ -661,6 +728,15 @@ export async function renderDynamicSitemapResponse(
+       ),
+     );
+ 
++  if (path === "/sitemaps/companies.xml")
++    return send(
++      urlset(
++        indexedCompanies(await getSeoCatalogue(pool)).map((company) =>
++          sitemapUrl(origin, `/companies/${company.slug}`, company.newest),
++        ),
++      ),
++    );
++
+   const jobsShardMatch = /^\/sitemaps\/jobs-(\d+)\.xml$/i.exec(path);
+   if (jobsShardMatch) {
+     const pageNum = Number(jobsShardMatch[1]);
+@@ -719,6 +795,7 @@ export async function renderDynamicSitemapResponse(
+   const files = [
+     "static",
+     "roles",
++    "companies",
+     ...Array.from({ length: jobFiles }, (_, index) => `jobs-${index + 1}`),
+   ];
+   return send(
+diff --git a/server/web-runtime.mjs b/server/web-runtime.mjs
+index 4349ba3..82d572b 100644
+--- a/server/web-runtime.mjs
++++ b/server/web-runtime.mjs
+@@ -18,9 +18,15 @@ import {
+ import { isPublicSeoPath } from "./customer/seo.ts";
+ import { peekSeoCatalogue } from "./customer/seo-catalogue.ts";
+ import { notFound } from "./customer/seo-pages.ts";
++import {
++  DEFAULT_DAILY_LIMIT,
++  parseIndexingKey,
++  startGoogleIndexing,
++} from "./customer/google-indexing.ts";
+ import { isPrivateAppPath } from "../src/shared/app-routes.ts";
+ import { HOME_DOCUMENT_PATH, exploreRedirect, homeGate } from "./home-gate.ts";
+ import {
++  boundedInteger,
+   environmentValue,
+   webConfiguration,
+   operationalLog,
+@@ -374,6 +380,36 @@ export async function startWebRuntime({
+   log("web", "started", { port: config.port });
+   // Loads the role page catalogue in the background; health checks don't wait.
+   peekSeoCatalogue(pool);
++  // Google's Indexing API, only with a key and on the real site. A bad setting
++  // is logged and leaves it off: the site must open without it.
++  let stopIndexing = async () => {};
++  try {
++    const key = parseIndexingKey(environmentValue(env, "GOOGLE_INDEXING_KEY"));
++    if (key && config.origin.startsWith("https:")) {
++      stopIndexing = startGoogleIndexing({
++        pool,
++        origin: config.origin,
++        key,
++        dailyLimit: boundedInteger(
++          env,
++          "GOOGLE_INDEXING_DAILY_LIMIT",
++          DEFAULT_DAILY_LIMIT,
++          1,
++          100000,
++        ),
++        log,
++      });
++      log("web", "google_indexing.enabled");
++    }
++  } catch (error) {
++    log(
++      "web",
++      "google_indexing.off",
++      // A file error names the path, not what is in the file.
++      { message: error.message },
++      "error",
++    );
++  }
+   let closing = false;
+   return {
+     server,
+@@ -382,12 +418,14 @@ export async function startWebRuntime({
+     async close() {
+       if (closing) return;
+       closing = true;
++      const indexingStopped = stopIndexing();
+       const timer = setTimeout(
+         () => server.closeAllConnections(),
+         config.shutdownSeconds * 1000,
+       ).unref();
+       await new Promise((done) => server.close(done));
+       clearTimeout(timer);
++      await indexingStopped;
+       await pool.end();
+       log("web", "stopped");
+     },
+diff --git a/src/customer/CompaniesPages.tsx b/src/customer/CompaniesPages.tsx
+index 91215c6..c44b0a3 100644
+--- a/src/customer/CompaniesPages.tsx
++++ b/src/customer/CompaniesPages.tsx
+@@ -55,6 +55,7 @@ import {
+   fetchPublicCompanies,
+   fetchPublicCompanyJobs,
+ } from "@/lib/customer/discovery";
++import { readPageData } from "@/lib/customer/page-data";
+ import { useCustomerDocumentMeta } from "@/lib/customer/seo";
+ import type {
+   CompanyDirectoryFilters,
+@@ -71,6 +72,12 @@ import {
+   type CustomerSortOption,
+   type DiscoveryWorkplaceFilter,
+ } from "../shared/jobs-discovery";
++import {
++  companyLead,
++  companyPageDescription,
++  companyPageTitle,
++  MIN_INDEXED_COMPANY_JOBS,
++} from "../shared/seo-text";
+ 
+ function parseCompanyUrlFilters(
+   params: URLSearchParams,
+@@ -573,9 +580,24 @@ export function CompanyProfilePage() {
+       });
+     },
+   );
+-  const [company, setCompany] = useState<CustomerCompanyProfile | null>(null);
+-  const [feed, setFeed] = useState<CustomerFeedResponse | null>(null);
+-  const [jobs, setJobs] = useState<CustomerJobCardItem[]>([]);
++  // From the page's own HTML when it was opened directly (page-data.ts). It
++  // has the unfiltered list.
++  const [first] = useState(() =>
++    searchParams.size
++      ? null
++      : readPageData<
++          CustomerFeedResponse & { company: CustomerCompanyProfile }
++        >(`/companies/${slug}`),
++  );
++  const [company, setCompany] = useState<CustomerCompanyProfile | null>(
++    first?.company ?? null,
++  );
++  const [feed, setFeed] = useState<CustomerFeedResponse | null>(first);
++  const [jobs, setJobs] = useState<CustomerJobCardItem[]>(first?.items ?? []);
++  /** When the newest job was found; only the unfiltered list knows. */
++  const [newest, setNewest] = useState(first?.items[0]?.discovered_at ?? null);
++  /** The filters the list on screen belongs to. */
++  const [shownKey, setShownKey] = useState(first ? "" : null);
+   const [facets, setFacets] = useState<CustomerFilterFacets | null>(null);
+   const [loading, setLoading] = useState(true);
+   const [loadingMore, setLoadingMore] = useState(false);
+@@ -604,6 +626,8 @@ export function CompanyProfilePage() {
+         setCompany(res.company);
+         setFeed(res);
+         setJobs(res.items);
++        setShownKey(queryKey);
++        if (!queryKey) setNewest(res.items[0]?.discovered_at ?? null);
+         if (slug !== res.company.slug) {
+           navigate(
+             `/companies/${res.company.slug}${queryKey ? `?${queryKey}` : ""}`,
+@@ -634,21 +658,22 @@ export function CompanyProfilePage() {
+ 
+   useCustomerDocumentMeta({
+     title: company
+-      ? company.name
++      ? companyPageTitle(company.name)
+       : notFound
+         ? "Company not found"
+-        : nameFromSlug(slug),
++        : companyPageTitle(nameFromSlug(slug)),
+     description: company
+-      ? (
+-          company.description?.slice(0, 155) ||
+-          `Explore open jobs and company overview for ${company.name} on ApplyStraight.`
+-        )
+-          .replace(/\s+/g, " ")
+-          .trim()
++      ? companyPageDescription(company.name, company.active_job_count)
+       : "Public company profile on ApplyStraight.",
+     canonicalPath: company ? `/companies/${company.slug}` : undefined,
+-    // Company pages are for people using the app, not for search engines.
+-    robots: notFound ? "noindex, nofollow" : "noindex, follow",
++    // While loading, or when the API doesn't answer, the server's tag stays.
++    robots: company
++      ? company.active_job_count >= MIN_INDEXED_COMPANY_JOBS
++        ? "index, follow"
++        : "noindex, follow"
++      : notFound
++        ? "noindex, nofollow"
++        : null,
+   });
+ 
+   function updateJobParams(mutator: (next: URLSearchParams) => void) {
+@@ -752,7 +777,10 @@ export function CompanyProfilePage() {
+             <div className="flex min-w-0 items-start gap-4">
+               <Avatar name={company.name} src={company.logo_url} size="lg" />
+               <div className="min-w-0 space-y-2">
+-                <h1 className="page-title">{company.name}</h1>
++                <h1 className="page-title">{companyPageTitle(company.name)}</h1>
++                <p className="text-sm text-muted-foreground">
++                  {companyLead(company.name, company.active_job_count, newest)}
++                </p>
+                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                   {company.industry && <span>{company.industry}</span>}
+                   {hq && (
+@@ -945,7 +973,7 @@ export function CompanyProfilePage() {
+           </CardContent>
+         </Card>
+ 
+-        {loading ? (
++        {loading && shownKey !== queryKey ? (
+           <LoadingSkeleton rows={3} />
+         ) : jobs.length === 0 ? (
+           <EmptyState
+diff --git a/src/customer/JobDetailPage.tsx b/src/customer/JobDetailPage.tsx
+index 073b3dc..ce747b3 100644
+--- a/src/customer/JobDetailPage.tsx
++++ b/src/customer/JobDetailPage.tsx
+@@ -4,6 +4,7 @@ import {
+   BriefcaseBusiness,
+   Building2,
+   Check,
++  ChevronDown,
+   ChevronRight,
+   Clock3,
+   ExternalLink,
+@@ -28,6 +29,7 @@ import {
+ } from "@/components/ui/dialog";
+ import { Label } from "@/components/ui/label";
+ import { SelectField, SelectOption } from "@/components/ui/select-field";
++import { Skeleton } from "@/components/ui/skeleton";
+ import { Textarea } from "@/components/ui/textarea";
+ import {
+   Avatar,
+@@ -59,6 +61,7 @@ import {
+   trackJobApplyClick,
+ } from "@/lib/customer/discovery";
+ import { capture } from "@/lib/analytics";
++import { readPageData } from "@/lib/customer/page-data";
+ import { useCustomerDocumentMeta } from "@/lib/customer/seo";
+ import {
+   jobReportReasonLabels,
+@@ -66,6 +69,12 @@ import {
+   type CustomerJobDetailResponse,
+   type JobReportReason,
+ } from "../shared/customer-completion";
++import {
++  FULL_DESCRIPTION_LABEL,
++  jobSummary,
++  originalLaterText,
++  originalLinkText,
++} from "../shared/job-summary";
+ import { jobPageDescription, jobPageTitle } from "../shared/seo-text";
+ 
+ export function JobDetailPage() {
+@@ -84,7 +93,10 @@ export function JobDetailContent({
+   const navigate = useNavigate();
+   const guest = useOptionalCustomerSession()?.status !== "authenticated";
+ 
+-  const [detail, setDetail] = useState<CustomerJobDetailResponse | null>(null);
++  // From the page's own HTML when it was opened directly (page-data.ts).
++  const [detail, setDetail] = useState<CustomerJobDetailResponse | null>(() =>
++    embedded ? null : readPageData(`/jobs/${slug}`),
++  );
+   const [loading, setLoading] = useState(true);
+   const [notFound, setNotFound] = useState(false);
+   const [error, setError] = useState<string | null>(null);
+@@ -173,7 +185,15 @@ export function JobDetailContent({
+       : closedJob
+         ? `/jobs/${closedJob.slug}`
+         : undefined,
+-    noindex: !activeJob,
++    // While loading, or when the API doesn't answer, the server's own tag
++    // stays: a "noindex" here would take open jobs out of search engines.
++    robots: activeJob
++      ? "index, follow"
++      : closedJob
++        ? "noindex, follow"
++        : notFound
++          ? "noindex, nofollow"
++          : null,
+     ogType: activeJob ? "article" : "website",
+   });
+ 
+@@ -249,7 +269,7 @@ export function JobDetailContent({
+     }
+   }
+ 
+-  if (loading) {
++  if (loading && !detail) {
+     return (
+       <CustomerPageContainer className="space-y-6">
+         <LoadingSkeleton rows={4} />
+@@ -292,7 +312,7 @@ export function JobDetailContent({
+     );
+   }
+ 
+-  if (error) {
++  if (error && !detail) {
+     return (
+       <CustomerPageContainer className="space-y-6">
+         <ErrorState
+@@ -400,6 +420,9 @@ export function JobDetailContent({
+ 
+   const job = detail.job;
+   const applyHref = safeExternalUrl(job.apply_url);
++  // The page's own data is a guest's. Premium may have the link: wait for the
++  // API before offering Premium to someone who already has it.
++  const checkingAccess = applyLocked && loading;
+   const companyWebsite = safeExternalUrl(job.company_website_url);
+   // Left out by the server while the apply link is locked.
+   const companyCareers = safeExternalUrl(job.company_careers_url);
+@@ -414,8 +437,8 @@ export function JobDetailContent({
+     .map((s) => formatSalaryRange(s, true))
+     .filter((s): s is string => Boolean(s));
+ 
+-  // Customers see only the date we found the job; the company's own posted
+-  // date is admin-only (removed for customers 16 Dec 2026).
++  // The date we found the job. The company's own posted date is in the summary
++  // (Durga, 26 Dec 2026); job lists still show only the found date.
+   const discoveredText = `Found ${formatRelativeTime(job.discovered_at)}`;
+   const checkedText = formatLastCheckedLabel(job.last_checked_at);
+ 
+@@ -500,41 +523,28 @@ export function JobDetailContent({
+           {/* Job Header Card */}
+           <Card className="job-head">
+             <CardContent className="space-y-5 p-5 sm:p-6">
+-              {guest ? (
+-                <div className="flex items-center gap-3">
+-                  <Avatar
+-                    name={job.company_name}
+-                    src={job.company_logo_url}
+-                    size="default"
+-                  />
+-                  <p className="min-w-0 truncate font-semibold text-foreground">
++              <Link
++                to={`/companies/${job.company_slug}`}
++                className="flex items-center gap-3 rounded-md border border-input p-3 transition-colors hover:border-line hover:bg-accent active:bg-press"
++              >
++                <Avatar
++                  name={job.company_name}
++                  src={job.company_logo_url}
++                  size="default"
++                />
++                <div className="min-w-0 flex-1">
++                  <p className="truncate font-semibold text-foreground">
+                     {job.company_name}
+                   </p>
++                  <p className="text-xs text-muted-foreground">
++                    View company profile
++                  </p>
+                 </div>
+-              ) : (
+-                <Link
+-                  to={`/companies/${job.company_slug}`}
+-                  className="flex items-center gap-3 rounded-md border border-input p-3 transition-colors hover:border-line hover:bg-accent active:bg-press"
+-                >
+-                  <Avatar
+-                    name={job.company_name}
+-                    src={job.company_logo_url}
+-                    size="default"
+-                  />
+-                  <div className="min-w-0 flex-1">
+-                    <p className="truncate font-semibold text-foreground">
+-                      {job.company_name}
+-                    </p>
+-                    <p className="text-xs text-muted-foreground">
+-                      View company profile
+-                    </p>
+-                  </div>
+-                  <ChevronRight
+-                    className="size-4 shrink-0 text-muted-foreground"
+-                    aria-hidden="true"
+-                  />
+-                </Link>
+-              )}
++                <ChevronRight
++                  className="size-4 shrink-0 text-muted-foreground"
++                  aria-hidden="true"
++                />
++              </Link>
+ 
+               <div className="space-y-3">
+                 <h1 className="text-2xl leading-tight font-semibold tracking-tight text-foreground sm:text-3xl">
+@@ -602,44 +612,117 @@ export function JobDetailContent({
+             </CardContent>
+           </Card>
+ 
+-          {/* Complete Sanitized Job Description */}
++          {/* Our own summary (src/shared/job-summary.ts), also in the HTML */}
+           <Card className="job-section">
+             <CardHeader divided>
+               <CardTitle className="text-lg">
+-                <h2>Job description</h2>
++                <h2>In short</h2>
+               </CardTitle>
+             </CardHeader>
+-            <CardContent className="space-y-6 p-5 sm:p-6">
+-              {job.description_html ? (
+-                <article
+-                  className={cn(
+-                    "max-w-prose space-y-3 text-sm leading-relaxed text-foreground sm:text-base",
+-                    "[overflow-wrap:anywhere]",
+-                    "[&_h1]:pt-3 [&_h1]:text-xl [&_h1]:font-semibold",
+-                    "[&_h2]:pt-3 [&_h2]:text-lg [&_h2]:font-semibold",
+-                    "[&_h3]:pt-2 [&_h3]:text-base [&_h3]:font-semibold",
+-                    "[&_h4]:pt-2 [&_h4]:text-sm [&_h4]:font-semibold",
+-                    "[&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5",
+-                    "[&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5",
+-                    "[&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground",
+-                    "[&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2",
+-                    "[&_table]:my-3 [&_table]:block [&_table]:w-full [&_table]:border-collapse [&_table]:overflow-x-auto",
+-                    "[&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold",
+-                    "[&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:text-xs",
+-                    "[&_hr]:my-4 [&_hr]:border-border",
+-                  )}
+-                  // Strictly pre-sanitized server-side via sanitize-html allowlist
+-                  dangerouslySetInnerHTML={{ __html: job.description_html }}
+-                />
+-              ) : job.description_text ? (
+-                <div className="max-w-prose space-y-3 text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-foreground sm:text-base">
+-                  {job.description_text}
+-                </div>
++            <CardContent className="space-y-4 p-5 sm:p-6">
++              <dl className="space-y-3 text-sm">
++                {jobSummary(job).map((row) => (
++                  <div key={row.term}>
++                    <dt className="text-xs font-medium text-muted-foreground">
++                      {row.term}
++                    </dt>
++                    <dd className="[overflow-wrap:anywhere] text-foreground">
++                      {row.value}
++                    </dd>
++                  </div>
++                ))}
++                {job.skills.length > 0 && (
++                  <div>
++                    <dt className="text-xs font-medium text-muted-foreground">
++                      Skills
++                    </dt>
++                    <dd>
++                      <ul className="flex flex-wrap gap-1.5">
++                        {job.skills.map((skill) => (
++                          <li key={skill}>
++                            <Badge variant="outline">{skill}</Badge>
++                          </li>
++                        ))}
++                      </ul>
++                    </dd>
++                  </div>
++                )}
++              </dl>
++              {applyHref ? (
++                <a
++                  href={applyHref}
++                  target="_blank"
++                  rel="noopener noreferrer"
++                  onClick={() =>
++                    void trackJobApplyClick(job.id, "job_detail", {
++                      job_title: job.title,
++                      company_name: job.company_name,
++                    })
++                  }
++                  className="inline-flex min-h-11 items-center gap-1.5 text-sm link"
++                >
++                  {originalLinkText(job.company_name)}
++                  <ExternalLink className="size-3.5" aria-hidden="true" />
++                </a>
+               ) : (
+-                <p className="text-sm text-muted-foreground">
+-                  No full job description text is available for this listing.
+-                </p>
++                applyLocked &&
++                !checkingAccess && (
++                  <p className="text-sm text-muted-foreground">
++                    {originalLaterText(job)}
++                  </p>
++                )
+               )}
++            </CardContent>
++          </Card>
++
++          {/* The company's own full text, sanitized. Folded, but always in the
++              page: Google asks that JobPosting data matches it. */}
++          <Card className="job-section">
++            <CardHeader divided>
++              <CardTitle className="text-lg">
++                <h2>Job description</h2>
++              </CardTitle>
++            </CardHeader>
++            <CardContent className="space-y-6 p-5 sm:p-6">
++              <details className="group">
++                <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 link [&::-webkit-details-marker]:hidden">
++                  {FULL_DESCRIPTION_LABEL}
++                  <ChevronDown
++                    className="size-4 transition-transform group-open:rotate-180"
++                    aria-hidden="true"
++                  />
++                </summary>
++                {job.description_html ? (
++                  <article
++                    className={cn(
++                      "mt-4 max-w-prose space-y-3 text-sm leading-relaxed text-foreground sm:text-base",
++                      "[overflow-wrap:anywhere]",
++                      "[&_h1]:pt-3 [&_h1]:text-xl [&_h1]:font-semibold",
++                      "[&_h2]:pt-3 [&_h2]:text-lg [&_h2]:font-semibold",
++                      "[&_h3]:pt-2 [&_h3]:text-base [&_h3]:font-semibold",
++                      "[&_h4]:pt-2 [&_h4]:text-sm [&_h4]:font-semibold",
++                      "[&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5",
++                      "[&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5",
++                      "[&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground",
++                      "[&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2",
++                      "[&_table]:my-3 [&_table]:block [&_table]:w-full [&_table]:border-collapse [&_table]:overflow-x-auto",
++                      "[&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold",
++                      "[&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:text-xs",
++                      "[&_hr]:my-4 [&_hr]:border-border",
++                    )}
++                    // Strictly pre-sanitized server-side via sanitize-html allowlist
++                    dangerouslySetInnerHTML={{ __html: job.description_html }}
++                  />
++                ) : job.description_text ? (
++                  <div className="mt-4 max-w-prose space-y-3 text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-foreground sm:text-base">
++                    {job.description_text}
++                  </div>
++                ) : (
++                  <p className="mt-4 text-sm text-muted-foreground">
++                    No full job description text is available for this listing.
++                  </p>
++                )}
++              </details>
+ 
+               <div className="border-t border-border pt-4">
+                 <Button
+@@ -668,7 +751,9 @@ export function JobDetailContent({
+         >
+           <Card className={cn("job-section hidden", !embedded && "lg:block")}>
+             <CardContent className="space-y-4 p-5">
+-              {applyLocked ? (
++              {checkingAccess ? (
++                <Skeleton className="h-12" />
++              ) : applyLocked ? (
+                 <div className="space-y-4">
+                   <UnlockApplyButton
+                     signupHref={unlockHref}
+@@ -820,19 +905,17 @@ export function JobDetailContent({
+                 </div>
+ 
+                 <div className="flex flex-col gap-2 pt-1">
+-                  {!guest && (
+-                    <Button
+-                      asChild
+-                      variant="outline"
+-                      className="min-h-11 w-full justify-between"
+-                    >
+-                      <Link to={`/companies/${job.company_slug}`}>
+-                        <span>View company profile</span>
+-                        <ChevronRight className="size-4" aria-hidden="true" />
+-                      </Link>
+-                    </Button>
+-                  )}
+-                  {!guest && detail.company_open_job_count > 1 && (
++                  <Button
++                    asChild
++                    variant="outline"
++                    className="min-h-11 w-full justify-between"
++                  >
++                    <Link to={`/companies/${job.company_slug}`}>
++                      <span>View company profile</span>
++                      <ChevronRight className="size-4" aria-hidden="true" />
++                    </Link>
++                  </Button>
++                  {detail.company_open_job_count > 1 && (
+                     <Button
+                       asChild
+                       variant="ghost"
+@@ -888,13 +971,11 @@ export function JobDetailContent({
+             title={`More jobs at ${job.company_name}`}
+             description="Also on its careers page right now."
+             action={
+-              guest ? undefined : (
+-                <Button asChild variant="outline" size="sm">
+-                  <Link to={`/companies/${job.company_slug}`}>
+-                    View all company jobs
+-                  </Link>
+-                </Button>
+-              )
++              <Button asChild variant="outline" size="sm">
++                <Link to={`/companies/${job.company_slug}`}>
++                  View all company jobs
++                </Link>
++              </Button>
+             }
+           />
+           <div className="space-y-4">
+@@ -937,7 +1018,9 @@ export function JobDetailContent({
+         aria-label="Apply action bar"
+       >
+         {/* Share on the left edge, Apply on the right edge, space between. */}
+-        {applyLocked ? (
++        {checkingAccess ? (
++          <Skeleton className="h-12" />
++        ) : applyLocked ? (
+           <div className="flex items-start justify-between gap-3">
+             {shareButton}
+             <div className="min-w-0">
+diff --git a/src/lib/customer/seo.ts b/src/lib/customer/seo.ts
+index af6d464..ff49eda 100644
+--- a/src/lib/customer/seo.ts
++++ b/src/lib/customer/seo.ts
+@@ -6,7 +6,8 @@ type DocumentMetaInput = {
+   description: string;
+   canonicalPath?: string;
+   noindex?: boolean;
+-  robots?: string;
++  /** null leaves the page's robots tag as it is: nothing is known yet. */
++  robots?: string | null;
+   ogType?: "website" | "article";
+   jsonLd?: Record<string, unknown> | null;
+ };
+@@ -43,11 +44,12 @@ export function useCustomerDocumentMeta({
+     upsertMeta("property", "og:title", `${title} | ApplyStraight`);
+     upsertMeta("property", "og:description", description);
+     upsertMeta("property", "og:type", ogType);
+-    upsertMeta(
+-      "name",
+-      "robots",
+-      robots ?? (noindex ? "noindex, nofollow" : "index, follow"),
+-    );
++    if (robots !== null)
++      upsertMeta(
++        "name",
++        "robots",
++        robots ?? (noindex ? "noindex, nofollow" : "index, follow"),
++      );
+ 
+     if (canonicalPath) {
+       let canonical = document.head.querySelector<HTMLLinkElement>(
+diff --git a/src/main.tsx b/src/main.tsx
+index 4b71826..30d62b3 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -10,9 +10,13 @@ import "./public-pages.css";
+ startAnalytics();
+ 
+ const root = document.getElementById("root")!;
+-// The pricing and policy pages arrive as finished HTML (src/prerender.tsx).
+-// It stays on screen until the app can draw the same page.
+-if (root.querySelector(".customer-shell"))
++// The pricing and policy pages arrive as finished HTML (src/prerender.tsx),
++// job and company pages as plain HTML with their data (page-data.ts). It stays
++// on screen until the app can draw the same page.
++if (
++  root.querySelector(".customer-shell") ||
++  document.getElementById("page-data")
++)
+   await preloadCustomerApp().catch(() => {});
+ 
+ createRoot(root).render(
+diff --git a/src/shared/customer-completion.ts b/src/shared/customer-completion.ts
+index a2c663d..8a5bc11 100644
+--- a/src/shared/customer-completion.ts
++++ b/src/shared/customer-completion.ts
+@@ -353,6 +353,10 @@ export type CustomerJobDetail = CustomerJobCardItem & {
+   company_size: string | null;
+   company_headquarters_city: string | null;
+   company_headquarters_country: string | null;
++  /** Skills found in the job's text, most useful first. */
++  skills: string[];
++  /** The company's own end date for applications. Few companies give one. */
++  application_deadline: string | null;
+ };
+ 
+ export type CustomerClosedJobSummary = {
+diff --git a/src/shared/seo-text.ts b/src/shared/seo-text.ts
+index 2db5669..d73be03 100644
+--- a/src/shared/seo-text.ts
++++ b/src/shared/seo-text.ts
+@@ -2,7 +2,7 @@
+  * Titles and descriptions for public pages, shared by the server HTML
+  * (server/customer/seo.ts) and the app screens, so both always say the same.
+  */
+-import { PREMIUM_OFFER_TEXT } from "./premium-plans.ts";
++import { FREE_TRIAL_DAYS, PREMIUM_OFFER_TEXT } from "./premium-plans.ts";
+ 
+ type JobText = {
+   title: string;
+@@ -18,7 +18,7 @@ type JobText = {
+   discovered_at: string;
+ };
+ 
+-export const PRICING_DESCRIPTION = `Premium is ${PREMIUM_OFFER_TEXT}. Apply to new jobs on day one. Looking through jobs is free.`;
++export const PRICING_DESCRIPTION = `Try Premium free for ${FREE_TRIAL_DAYS} days, no card needed. Then it’s ${PREMIUM_OFFER_TEXT}. Looking through jobs is free.`;
+ 
+ /**
+  * The guides, comparisons and blog posts, by their own headings. Linked from
+@@ -81,6 +81,9 @@ export const POPULAR_SEARCHES: ReadonlyArray<readonly [string, string]> = [
+   ["/jobs/data-engineer", "Data engineer jobs"],
+   ["/jobs/data-scientist", "Data scientist jobs"],
+   ["/jobs/ai-engineer", "AI engineer jobs"],
++  ["/jobs/data-analyst", "Data analyst jobs"],
++  ["/jobs/security-engineer", "Security engineer jobs"],
++  ["/jobs/engineering-manager", "Engineering manager jobs"],
+ ];
+ 
+ /** "Product Designer (REQ-1234)" -> "Product Designer". */
+@@ -135,6 +138,33 @@ export function jobPageTitle(title: string, company: string): string {
+   return company ? `${clean} at ${company}` : clean;
+ }
+ 
++/**
++ * Company pages ("AcuityMD jobs"). With fewer open jobs than this the page
++ * works, but search engines are asked to leave it out: a list of one or two
++ * jobs says little that the job pages don't.
++ */
++export const MIN_INDEXED_COMPANY_JOBS = 3;
++
++export const companyPageTitle = (company: string) => `${company} jobs`;
++
++/** The first line of a company page. */
++export function companyLead(
++  company: string,
++  jobs: number,
++  newestFoundAt?: string | null,
++): string {
++  if (!jobs)
++    return `We found no open tech or design jobs on ${company}’s careers page today. New ones show up here as soon as we find them.`;
++  return `${jobs.toLocaleString("en-US")} open ${jobs === 1 ? "job" : "jobs"}, read straight from ${company}’s careers page.${newestFoundAt ? ` The newest was found ${daysAgo(newestFoundAt)}.` : ""}`;
++}
++
++export const companyPageDescription = (company: string, jobs: number) =>
++  cutText(
++    jobs
++      ? `${jobs.toLocaleString("en-US")} open ${jobs === 1 ? "job" : "jobs"} at ${company}, straight from its careers page. Newest first, updated every day. You apply on the company’s site.`
++      : companyLead(company, 0),
++  );
++
+ export function jobPageDescription(job: JobText): string {
+   const place = jobPlaceText(job);
+   return cutText(
+diff --git a/tests/billing.spec.ts b/tests/billing.spec.ts
+index b9b9749..881f887 100644
+--- a/tests/billing.spec.ts
++++ b/tests/billing.spec.ts
+@@ -1,31 +1,52 @@
+-import { createHmac, randomUUID } from "node:crypto";
++import { createHmac, generateKeyPairSync, randomUUID } from "node:crypto";
+ import {
+   expect,
+   test,
+   type APIRequestContext,
+   type Browser,
+ } from "@playwright/test";
++import {
++  parseIndexingKey,
++  runGoogleIndexing,
++} from "../server/customer/google-indexing";
+ import { testOrigin } from "./qa-env";
+ import {
+   chooseWorkStyle,
+   clearLimits,
+   completeOnboarding,
++  endTrial,
+   enterCode,
+   makeEmail,
+   noHorizontalOverflow,
+   setClosedDaysAgo,
+   setFoundDaysAgo,
+   setOnboardingPassword,
++  setSignedUpAt,
+   signUpWithCode,
+   testDb,
+   waitForCode,
+ } from "./code-auth";
+ import { FAKE_DODO_WEBHOOK_SECRET } from "../scripts/fake-dodo.mjs";
++import {
++  FREE_TRIAL_DAYS,
++  PREMIUM_OFFER_TEXT,
++  WEEKLY_INTRO_ENDED_AT,
++  WEEKLY_INTRO_ON,
++} from "../src/shared/premium-plans";
+ 
+ // Premium through Dodo Payments in test mode. The test server answers Dodo
+ // calls with scripts/fake-dodo.mjs, so nothing leaves the machine; webhooks
+ // are signed here with the same test secret.
+ const db = testDb();
++const DAY = 86_400_000;
++/** Accounts created before this keep 14 free days (server/billing/dodo.ts). */
++const OLD_TRIAL_CUTOFF = Date.parse("2026-12-21T13:00:00Z");
++
++// The $1 first week is off for now (src/shared/premium-plans.ts). These follow
++// the switch, so the same tests hold when it is sold again.
++const weeklyFirstPay = WEEKLY_INTRO_ON ? "Start for $1" : "Get Premium for $5";
++/** What a first weekly checkout tells Dodo: 0 turns the product's trial off. */
++const weeklyFirstTrial = WEEKLY_INTRO_ON ? undefined : { trial_period_days: 0 };
+ 
+ test.beforeEach(async () => {
+   await clearLimits(db);
+@@ -126,8 +147,18 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
+     page.getByRole("link", { name: "Get Premium for $14.99" }),
+   ).toBeVisible();
+   await page.getByRole("radio", { name: /^Weekly/ }).click();
+-  await expect(page.getByText("Then $5 a week", { exact: true })).toBeVisible();
+-  await expect(page.getByRole("link", { name: "Start for $1" })).toBeVisible();
++  await expect(
++    page.getByText(WEEKLY_INTRO_ON ? "Then $5 a week" : "Renews every week", {
++      exact: true,
++    }),
++  ).toBeVisible();
++  await expect(page.getByRole("link", { name: weeklyFirstPay })).toBeVisible();
++  // A visitor reads about the free trial.
++  await expect(
++    page.getByText(
++      `New accounts get Premium free for ${FREE_TRIAL_DAYS} days, no card needed.`,
++    ),
++  ).toBeVisible();
+   await expect(
+     page.getByText("Secure checkout by Dodo Payments"),
+   ).toBeVisible();
+@@ -142,14 +173,14 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
+     skipPreferences: true,
+   });
+ 
++  await endTrial(db, email);
+   const before = await (await page.request.get("/api/customer/billing")).json();
+   expect(before).toMatchObject({
+     enabled: true,
+     mode: "test",
+     plan: "free",
+-    // No plan yet: the first week of the weekly plan is $1.
+     trial_ends_at: null,
+-    intro_available: true,
++    intro_available: WEEKLY_INTRO_ON,
+     plans: ["monthly", "weekly"],
+     subscription: null,
+   });
+@@ -164,14 +195,15 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
+   // The plan picked before signing up is still picked.
+   await page.goto("/pricing");
+   await expect(page.getByRole("radio", { name: /^Weekly/ })).toBeChecked();
+-  await page.getByRole("button", { name: "Start for $1" }).click();
++  await page.getByRole("button", { name: weeklyFirstPay }).click();
+   await expect(page).toHaveURL(/fake_checkout=sub_fake_\d+/);
+   const subscriptionId = new URL(page.url()).searchParams.get("fake_checkout")!;
+   const sent = await (
+     await page.request.get("/__fake-dodo/last-checkout")
+   ).json();
+-  // The $1 week is set on the weekly product: checkout must not replace it.
+-  expect(sent.subscription_data).toBeUndefined();
++  // The $1 week is set on the weekly product, so checkout turns it off while
++  // it isn't sold, and must not replace it when it is.
++  expect(sent.subscription_data).toEqual(weeklyFirstTrial);
+   expect(sent.discount_codes).toBeUndefined();
+   expect(sent.product_cart).toEqual([
+     { product_id: "pdt_test_weekly", quantity: 1 },
+@@ -217,7 +249,7 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
+     status: "active",
+     cancel_at_period_end: false,
+     can_manage: true,
+-    first_period: true,
++    first_period: WEEKLY_INTRO_ON,
+     plan: "weekly",
+   });
+   expect(after.intro_available).toBe(false);
+@@ -242,7 +274,9 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
+   await expect(plan.getByText("Your plan: Premium, weekly")).toBeVisible();
+   await expect(
+     plan.getByText(
+-      /You paid \$1 for the first week\. The next payment is \$5 on /,
++      WEEKLY_INTRO_ON
++        ? /You paid \$1 for the first week\. The next payment is \$5 on /
++        : /Renews on /,
+     ),
+   ).toBeVisible();
+   await expect(
+@@ -329,6 +363,127 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
+   );
+ });
+ 
++test("The free trial: 7 days from sign-up without a card, then the free plan", async ({
++  page,
++}) => {
++  const email = makeEmail();
++  await signUpWithCode(page, email);
++  await expect(page).toHaveURL(/\/onboarding\/role/);
++  await page.getByLabel("Search roles").fill("Software Engineer");
++  await page
++    .getByRole("group", { name: "Matching roles" })
++    .getByRole("button")
++    .first()
++    .click();
++  await page.getByRole("button", { name: "Continue" }).click();
++  await setOnboardingPassword(page);
++  await chooseWorkStyle(page, "Remote");
++  await expect(page).toHaveURL(/\/welcome$/, { timeout: 20000 });
++
++  const billing = async () =>
++    (await page.request.get("/api/customer/billing")).json();
++  const started = await billing();
++  expect(started).toMatchObject({ plan: "free", subscription: null });
++  const left = Date.parse(started.trial_ends_at) - Date.now();
++  expect(left).toBeGreaterThan(FREE_TRIAL_DAYS * DAY - 10 * 60_000);
++  expect(left).toBeLessThanOrEqual(FREE_TRIAL_DAYS * DAY);
++
++  // Right after sign-up: the trial is on, no plan to pick, nothing to pay.
++  await expect(page.getByText("Your free trial is on")).toBeVisible();
++  await expect(page.getByText(/nothing is charged when it ends/)).toBeVisible();
++  await expect(page.getByRole("radio")).toHaveCount(0);
++  expect(await noHorizontalOverflow(page)).toBe(true);
++  await page.getByRole("link", { name: "See all my jobs" }).click();
++  await expect(page).toHaveURL(/\/explore/);
++  const bar = page.getByRole("region", { name: "Get Premium" });
++  await expect(
++    page.getByRole("region", { name: "Job search results" }),
++  ).toBeVisible();
++  await expect(bar).toHaveCount(0);
++  await page.goto("/profile#plan");
++  const plan = page.locator("#plan");
++  await expect(plan.getByText("Your plan: Free trial")).toBeVisible();
++
++  // Someone who pays during the trial is told that the plan starts today.
++  await page.goto("/pricing");
++  await expect(page.getByText(/Your free trial is on until/)).toBeVisible();
++  await expect(page.getByText(/your paid plan starts today/)).toBeVisible();
++
++  // The last days: a reminder. Then the free plan, with nothing charged.
++  await setSignedUpAt(
++    db,
++    email,
++    new Date(Date.now() - (FREE_TRIAL_DAYS - 1.5) * DAY),
++  );
++  await page.goto("/explore");
++  // 14 days for accounts from before the old cutoff, so no reminder there yet.
++  if (Date.now() - (FREE_TRIAL_DAYS - 1.5) * DAY >= OLD_TRIAL_CUTOFF)
++    await expect(bar.getByText(/Your free trial ends in 2 days/)).toBeVisible();
++  await endTrial(db, email);
++  expect(await billing()).toMatchObject({
++    plan: "free",
++    trial_ends_at: null,
++    subscription: null,
++  });
++  await page.goto("/explore");
++  await expect(bar.getByText(/Premium gets the apply link/)).toBeVisible();
++  await page.goto("/profile#plan");
++  await expect(plan.getByText(/Your plan: Free(?! trial)/)).toBeVisible();
++});
++
++test("Accounts from before 21 Dec 2026 keep their 14 days, and a $1 week bought before keeps its first week", async ({
++  page,
++}) => {
++  const email = makeEmail();
++  await signUpWithCode(page, email);
++  const billing = async () =>
++    (await page.request.get("/api/customer/billing")).json();
++  const lastOld = new Date(OLD_TRIAL_CUTOFF - 1000);
++  await setSignedUpAt(db, email, lastOld);
++  const oldEnd = lastOld.getTime() + 14 * DAY;
++  expect((await billing()).trial_ends_at).toBe(
++    oldEnd > Date.now() ? new Date(oldEnd).toISOString() : null,
++  );
++  // One second later: 7 days from sign-up.
++  await setSignedUpAt(db, email, new Date(OLD_TRIAL_CUTOFF));
++  const newEnd = OLD_TRIAL_CUTOFF + FREE_TRIAL_DAYS * DAY;
++  expect((await billing()).trial_ends_at).toBe(
++    newEnd > Date.now() ? new Date(newEnd).toISOString() : null,
++  );
++
++  test.skip(!WEEKLY_INTRO_ENDED_AT, "The $1 week is on sale again.");
++  const ended = WEEKLY_INTRO_ENDED_AT!.getTime();
++  const weekly = async (startedAt: number) => {
++    await db.query(
++      `insert into public.customer_subscriptions
++         (user_id, mode, provider_customer_id, provider_subscription_id,
++          product_id, status, current_period_end, started_at)
++       select id, 'test', 'cus_w_' || id, 'sub_w_' || id, 'pdt_test_weekly',
++              'active', $2, $3
++         from directapply_auth."user" where email = $1
++       on conflict (user_id, mode) do update set
++         current_period_end = excluded.current_period_end,
++         started_at = excluded.started_at`,
++      [email, new Date(startedAt + 7 * DAY), new Date(startedAt)],
++    );
++    return (await billing()).subscription.first_period;
++  };
++  expect(await weekly(ended + 60_000)).toBe(false);
++  expect(await weekly(ended - DAY)).toBe(true);
++  await page.request.post("/api/customer/onboarding/complete", {
++    headers: { origin: new URL(testOrigin).origin },
++    data: { open_to_any_role: true, open_to_any_location: true },
++  });
++  await page.goto("/profile#plan");
++  await expect(
++    page
++      .locator("#plan")
++      .getByText(
++        /You paid \$1 for the first week\. The next payment is \$5 on /,
++      ),
++  ).toBeVisible();
++});
++
+ test("Only the two plans give Premium: another product, or none, never does", async ({
+   page,
+ }, testInfo) => {
+@@ -339,9 +494,14 @@ test("Only the two plans give Premium: another product, or none, never does", as
+     roleSearch: "Software Engineer",
+     skipPreferences: true,
+   });
++  await endTrial(db, email);
+   const billing = async () =>
+     (await page.request.get("/api/customer/billing")).json();
+-  const free = { plan: "free", subscription: null, intro_available: true };
++  const free = {
++    plan: "free",
++    subscription: null,
++    intro_available: WEEKLY_INTRO_ON,
++  };
+   const checkout = await page.request.post("/api/customer/billing/checkout", {
+     headers: { origin: new URL(testOrigin).origin },
+     data: { plan: "weekly" },
+@@ -403,7 +563,7 @@ test("Only the two plans give Premium: another product, or none, never does", as
+   expect(await rows()).toEqual([{ product_id: "pdt_test_weekly" }]);
+ });
+ 
+-test("The $1 week survives a failed first payment, not a plan that ran", async ({
++test("A failed first payment leaves the first offer open, a plan that ran closes it", async ({
+   page,
+ }, testInfo) => {
+   const email = `billing-failed-${testInfo.project.name}-${Date.now()}@example.com`;
+@@ -413,6 +573,7 @@ test("The $1 week survives a failed first payment, not a plan that ran", async (
+     roleSearch: "Software Engineer",
+     skipPreferences: true,
+   });
++  await endTrial(db, email);
+   const billing = async () =>
+     (await page.request.get("/api/customer/billing")).json();
+   /** Starts a weekly checkout; returns its id and what we sent to Dodo. */
+@@ -442,27 +603,27 @@ test("The $1 week survives a failed first payment, not a plan that ran", async (
+     expect(sent.status()).toBe(200);
+   };
+ 
+-  // The first payment fails: still Free, still $1, and free to try again.
++  // The first payment fails: still Free, the same price, free to try again.
+   const first = await checkout();
+-  expect(first.sent.subscription_data).toBeUndefined();
++  expect(first.sent.subscription_data).toEqual(weeklyFirstTrial);
+   await deliver(first.id, "failed");
+   expect(await billing()).toMatchObject({
+     plan: "free",
+-    intro_available: true,
++    intro_available: WEEKLY_INTRO_ON,
+     subscription: { status: "failed", payment_problem: false },
+   });
+   await page.goto("/profile#plan");
+   const plan = page.locator("#plan");
+   await expect(plan.getByText("Your plan: Free")).toBeVisible();
+-  await expect(plan.getByText(/\$1 for the first week/)).toBeVisible();
++  await expect(plan.getByText(PREMIUM_OFFER_TEXT)).toBeVisible();
+   await expect(plan.getByRole("link", { name: "Get Premium" })).toBeVisible();
+   await page.goto("/pricing");
+   await page.getByRole("radio", { name: /^Weekly/ }).click();
+   await expect(
+-    page.getByRole("button", { name: "Start for $1" }),
++    page.getByRole("button", { name: weeklyFirstPay }),
+   ).toBeVisible();
+ 
+-  // The second try works, days after the first: a normal $1 week.
++  // The second try works, days after the first: a normal first week.
+   await db.query(
+     `update public.customer_subscriptions
+         set created_at = now() - interval '30 days'
+@@ -470,12 +631,12 @@ test("The $1 week survives a failed first payment, not a plan that ran", async (
+     [email],
+   );
+   const second = await checkout();
+-  expect(second.sent.subscription_data).toBeUndefined();
++  expect(second.sent.subscription_data).toEqual(weeklyFirstTrial);
+   await deliver(second.id, "active");
+   expect(await billing()).toMatchObject({
+     plan: "premium",
+     intro_available: false,
+-    subscription: { plan: "weekly", first_period: true },
++    subscription: { plan: "weekly", first_period: WEEKLY_INTRO_ON },
+   });
+ 
+   // That plan ends, then a new payment fails. The status is "failed" again,
+@@ -505,7 +666,7 @@ test("The plan a visitor picks is still picked after sign-up", async ({
+ }) => {
+   await page.goto("/pricing");
+   await page.getByRole("radio", { name: /^Weekly/ }).click();
+-  await page.getByRole("link", { name: "Start for $1" }).click();
++  await page.getByRole("link", { name: weeklyFirstPay }).click();
+   await completeOnboarding(page, {
+     roleSearch: "Software Engineer",
+     skipPreferences: true,
+@@ -523,7 +684,7 @@ test("The plan a visitor picks is still picked after sign-up", async ({
+   await expect(page).toHaveURL(/\/pricing\?plan=weekly$/, { timeout: 20000 });
+   await expect(page.getByRole("radio", { name: /^Weekly/ })).toBeChecked();
+   await expect(
+-    page.getByRole("button", { name: "Start for $1" }),
++    page.getByRole("button", { name: weeklyFirstPay }),
+   ).toBeVisible();
+   // Another pick is kept too, also after a reload.
+   await page.getByRole("radio", { name: /^Monthly/ }).click();
+@@ -545,6 +706,7 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
+     roleSearch: "Software Engineer",
+     skipPreferences: true,
+   });
++  await endTrial(db, email);
+ 
+   // A buyer in India: checkout opens with India as the billing country, UPI
+   // offered next to cards, and a small card-mandate ceiling.
+@@ -714,6 +876,7 @@ test("Free customers: open jobs on /welcome, the two plans, then every job with
+ }) => {
+   const email = makeEmail();
+   await signUpWithCode(page, email);
++  await endTrial(db, email);
+   // Onboarding without leaving /welcome: role, Remote, then the password.
+   await expect(page).toHaveURL(/\/onboarding\/role/);
+   await page.getByLabel("Search roles").fill("Software Engineer");
+@@ -735,7 +898,7 @@ test("Free customers: open jobs on /welcome, the two plans, then every job with
+   ).toBeVisible();
+   await page.getByRole("radio", { name: /^Weekly/ }).click();
+   await expect(
+-    page.getByRole("button", { name: "Start for $1" }),
++    page.getByRole("button", { name: weeklyFirstPay }),
+   ).toBeVisible();
+   await page.getByRole("radio", { name: /^Monthly/ }).click();
+   await expect(
+@@ -748,11 +911,7 @@ test("Free customers: open jobs on /welcome, the two plans, then every job with
+   await expect(page).toHaveURL(/\/explore/);
+   const bar = page.getByRole("region", { name: "Get Premium" });
+   await expect(bar).toBeVisible();
+-  await expect(
+-    bar.getByText(
+-      /\$14\.99 a month, or \$1 for the first week, then \$5 a week/,
+-    ),
+-  ).toBeVisible();
++  await expect(bar.getByText(PREMIUM_OFFER_TEXT)).toBeVisible();
+   const results = page.getByRole("region", { name: "Job search results" });
+   if ((await results.getByRole("heading").count()) > 0)
+     await expect(
+@@ -784,6 +943,7 @@ test("The Premium bar: there before paying, gone after, back when the plan ends"
+ }) => {
+   const email = makeEmail();
+   await signUpWithCode(page, email);
++  await endTrial(db, email);
+   await page.request.post("/api/customer/onboarding/complete", {
+     headers: { origin: new URL(testOrigin).origin },
+     data: { open_to_any_role: true, open_to_any_location: true },
+@@ -798,7 +958,7 @@ test("The Premium bar: there before paying, gone after, back when the plan ends"
+   expect(billing).toMatchObject({
+     plan: "free",
+     trial_ends_at: null,
+-    intro_available: true,
++    intro_available: WEEKLY_INTRO_ON,
+   });
+ 
+   // A plan we don't sell is refused; no plan means the monthly one.
+@@ -992,9 +1152,22 @@ test("Company names are public; the apply link is Premium for 2 days, then free
+ 
+   // The page search engines read follows the same rule.
+   const freshHtml = await html(request, `/jobs/${guestFresh.canonical_slug}`);
++  const olderHtmlOf = (detail: { canonical_slug: string }) =>
++    html(request, `/jobs/${detail.canonical_slug}`);
+   expect(freshHtml).toContain(fresh.company);
+   expect(freshHtml).not.toContain(fresh.applyUrl);
+   expect(freshHtml).not.toContain('"JobPosting"');
++  expect(freshHtml).toContain('content="index, follow"');
++  // Our summary first, then the company's full text folded under it.
++  for (const page of [freshHtml, olderHtmlOf(guestOlder)]) {
++    const body = (await page).slice((await page).indexOf('<div id="root">'));
++    const at = ["In short", "Visa", "Posted", "Read full description"].map(
++      (text) => body.indexOf(text),
++    );
++    expect(at).toEqual([...at].sort((a, b) => a - b));
++    expect(at[0]).toBeGreaterThan(0);
++    expect(body.indexOf("and do useful work", at[3])).toBeGreaterThan(at[3]);
++  }
+   const olderHtml = await html(request, `/jobs/${guestOlder.canonical_slug}`);
+   expect(olderHtml).toContain('"JobPosting"');
+   expect(olderHtml).toContain('"directApply":false');
+@@ -1013,7 +1186,10 @@ test("Company names are public; the apply link is Premium for 2 days, then free
+   await expect(
+     guestPage.locator("a:visible", { hasText: "Apply with Premium" }).first(),
+   ).toBeVisible();
+-  await expect(guestPage.locator('a[href^="/companies/"]')).toHaveCount(0);
++  // Company names are public, and so are their pages.
++  await expect(
++    guestPage.locator('a[href^="/companies/"]:visible').first(),
++  ).toBeVisible();
+   await guestPage.goto(`/jobs/${older.id}`);
+   await expect(
+     guestPage.locator(`a[href="${older.applyUrl}"]:visible`).first(),
+@@ -1023,6 +1199,13 @@ test("Company names are public; the apply link is Premium for 2 days, then free
+   // Premium gets the new job's link right away, and loses it with the plan.
+   const email = makeEmail();
+   await signUpWithCode(page, email);
++  // The free trial gives the link too, and takes it back when it ends.
++  const viewer = async () =>
++    (await (await page.request.get(`/api/jobs/${fresh.id}`)).json()).job
++      .apply_url;
++  expect(await viewer()).toBe(fresh.applyUrl);
++  await endTrial(db, email);
++  expect(await viewer()).toBe("");
+   await buyPremium(page.request);
+   const paid = await (await page.request.get(`/api/jobs/${fresh.id}`)).json();
+   expect(paid.job.apply_url).toBe(fresh.applyUrl);
+@@ -1031,6 +1214,131 @@ test("Company names are public; the apply link is Premium for 2 days, then free
+   expect(ended.job.apply_url).toBe("");
+ });
+ 
++test("Job and company pages work for a reader that can't open /api/", async ({
++  page,
++  request,
++  browser,
++}) => {
++  const fresh = await publishJob(browser);
++  const older = await publishJob(browser, 3);
++  // What Google sees when it runs our scripts: robots.txt blocks /api/.
++  await page.route("**/api/**", (route) => route.abort());
++  const robots = page.locator('meta[name="robots"]');
++  const appIsUp = () =>
++    page.waitForFunction(() => {
++      const first = document.querySelector("#root > *");
++      return (
++        first && Object.keys(first).some((key) => key.startsWith("__react"))
++      );
++    });
++
++  await page.goto(`/jobs/${older.id}`);
++  await appIsUp();
++  await expect(page.getByRole("heading", { level: 1 })).toHaveText(older.title);
++  await expect(page.getByRole("heading", { name: "In short" })).toBeVisible();
++  await expect(
++    page.locator(`a[href="${older.applyUrl}"]:visible`).first(),
++  ).toBeVisible();
++  const text = page.getByText("and do useful work").first();
++  await expect(text).toBeHidden();
++  await page.getByText("Read full description", { exact: true }).click();
++  await expect(text).toBeVisible();
++  await expect(robots).toHaveAttribute("content", "index, follow");
++  expect(await noHorizontalOverflow(page)).toBe(true);
++
++  await page.goto(`/jobs/${fresh.id}`);
++  await appIsUp();
++  await expect(page.getByRole("heading", { level: 1 })).toHaveText(fresh.title);
++  await expect(
++    page.locator("a:visible", { hasText: "Apply with Premium" }).first(),
++  ).toBeVisible();
++  await expect(robots).toHaveAttribute("content", "index, follow");
++  expect(await page.content()).not.toContain(fresh.applyUrl);
++
++  // One open job: the page works, but stays out of search engines.
++  const slug = (await (await request.get(`/api/jobs/${fresh.id}`)).json()).job
++    .company_slug;
++  const companyHtml = await html(request, `/companies/${slug}`);
++  expect(companyHtml).toContain(`<title>${fresh.company} jobs | ApplyStraight`);
++  expect(companyHtml).toContain('content="noindex, follow"');
++  expect(companyHtml).toContain(fresh.title);
++  expect(companyHtml).not.toContain(fresh.applyUrl);
++  expect(companyHtml).not.toContain('"JobPosting"');
++  await page.goto(`/companies/${slug}`);
++  await appIsUp();
++  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
++    `${fresh.company} jobs`,
++  );
++  await expect(page.getByText(fresh.title).first()).toBeVisible();
++  await expect(robots).toHaveAttribute("content", "noindex, follow");
++  expect(await noHorizontalOverflow(page)).toBe(true);
++});
++
++test("Google hears once about a job anyone can apply to, and about a closed one", async ({
++  browser,
++}) => {
++  const fresh = await publishJob(browser);
++  const older = await publishJob(browser, 3);
++  const closed = await publishJob(browser, 5, 0);
++  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
++  const key = parseIndexingKey(
++    JSON.stringify({
++      client_email: "indexing@example.test",
++      private_key: privateKey.export({ type: "pkcs8", format: "pem" }),
++    }),
++  )!;
++  const sent: Array<{ url: string; type: string }> = [];
++  let answer = 200;
++  const google = (async (url: string, init: RequestInit) => {
++    if (url === "https://oauth2.googleapis.com/token")
++      return Response.json({ access_token: "test-token" });
++    expect(url).toBe(
++      "https://indexing.googleapis.com/v3/urlNotifications:publish",
++    );
++    expect(new Headers(init.headers).get("authorization")).toBe(
++      "Bearer test-token",
++    );
++    sent.push(JSON.parse(String(init.body)));
++    return new Response("{}", { status: answer });
++  }) as unknown as typeof fetch;
++  const run = (dailyLimit = 5000) =>
++    runGoogleIndexing({
++      pool: db,
++      origin: "https://example.test",
++      key,
++      dailyLimit,
++      fetch: google,
++    });
++  const about = (id: string) =>
++    sent.filter((item) => item.url.endsWith(id)).map((item) => item.type);
++
++  // A full quota on Google's side ends the round after one try.
++  answer = 429;
++  expect(await run()).toMatchObject({ stopped: 429, failed: 1, updated: 0 });
++  expect(sent).toHaveLength(1);
++  // Our own daily limit counts that try too.
++  expect(await run(1)).toMatchObject({ updated: 0, deleted: 0, failed: 0 });
++  expect(sent).toHaveLength(1);
++  await db.query("delete from public.google_indexing_log");
++  sent.length = 0;
++
++  answer = 200;
++  await run();
++  expect(about(older.id)).toEqual(["URL_UPDATED"]);
++  expect(about(closed.id)).toEqual(["URL_DELETED"]);
++  expect(about(fresh.id)).toEqual([]);
++  expect(
++    sent.every((item) => item.url.startsWith("https://example.test/jobs/")),
++  ).toBe(true);
++  const before = sent.length;
++  await run();
++  expect(sent).toHaveLength(before);
++
++  expect(parseIndexingKey(undefined)).toBeNull();
++  expect(() => parseIndexingKey("secret, not JSON")).toThrow(/JSON key file/);
++  expect(() => parseIndexingKey("secret, not JSON")).not.toThrow(/secret/);
++});
++
+ test("A closed job keeps its page for 30 days, out of search engines, then is gone", async ({
+   request,
+   browser,
+diff --git a/tests/customer-completion.spec.ts b/tests/customer-completion.spec.ts
+index b69d17d..3a388d0 100644
+--- a/tests/customer-completion.spec.ts
++++ b/tests/customer-completion.spec.ts
+@@ -240,6 +240,8 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
+       const feedUrl = page.url();
+       await jobLink.click();
+       const jobPanel = page.getByRole("dialog", { name: jobTitle });
++      const readMore = "Read full description";
++      await jobPanel.getByText(readMore, { exact: true }).click();
+       await expect(
+         jobPanel.getByRole("heading", { name: "Responsibilities" }),
+       ).toBeVisible();
+@@ -257,6 +259,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
+       await expect(
+         page.getByRole("heading", { name: jobTitle, exact: true }),
+       ).toBeVisible();
++      await page.getByText(readMore, { exact: true }).click();
+       await expect(
+         page.getByRole("heading", { name: "Responsibilities" }),
+       ).toBeVisible();
+@@ -266,7 +269,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
+       await expect(
+         page.evaluate(() => (window as any).__xss),
+       ).resolves.toBeUndefined();
+-      await expect(page.getByText("150,000–190,000").first()).toBeVisible();
++      await expect(page.getByText("150,000 to 190,000").first()).toBeVisible();
+       await expect(
+         page.getByRole("link", { name: peerTitle }).first(),
+       ).toBeVisible();
+@@ -326,12 +329,16 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
+       expect(clickRes.status()).toBe(202);
+ 
+       // 5. Company Profile & Company Directory checks
+-      // Guests see the company's name as text; its page is for app users.
+-      await expect(page.getByText("View company profile")).toHaveCount(0);
++      await expect(
++        page.getByText("View company profile").first(),
++      ).toBeVisible();
+       await page.goto(`/companies/${coActive.slug}`);
+       await expect(page).toHaveURL(new RegExp(`/companies/${coActive.slug}`));
+       await expect(
+-        page.getByRole("heading", { name: coActive.name, exact: true }),
++        page.getByRole("heading", {
++          name: `${coActive.name} jobs`,
++          exact: true,
++        }),
+       ).toBeVisible();
+       await expect(
+         page.getByRole("heading", { name: jobTitle, exact: true }),
+@@ -424,8 +431,8 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
+ 
+     const tag = randomUUID().slice(0, 6);
+     const co = await adminCreateCompany(adminCtx, `Lifecycle15 Co ${tag}`);
+-    const titleOrig = `Lifecycle15 Designer ${tag}`;
+-    const titleOverride = `Lifecycle15 Lead Designer ${tag}`;
++    const titleOrig = `Product Designer Lifecycle15 ${tag}`;
++    const titleOverride = `Lead Product Designer Lifecycle15 ${tag}`;
+ 
+     const job1 = await adminCreateJob(adminCtx, {
+       companyId: co.id,
+diff --git a/tests/public-search.spec.ts b/tests/public-search.spec.ts
+index d253311..97d56cb 100644
+--- a/tests/public-search.spec.ts
++++ b/tests/public-search.spec.ts
+@@ -215,7 +215,7 @@ test("search: places, copies of one job, filter counts and nothing found", async
+   // 9. The tab names the company while its page is loading.
+   await page.route("**/api/companies/**", () => {});
+   await page.goto(`/companies/${company.slug}`);
+-  await expect(page).toHaveTitle(/^Search Co .+ \| ApplyStraight$/i);
++  await expect(page).toHaveTitle(/^Search Co .+ jobs \| ApplyStraight$/i);
+ });
+ 
+ test("tab titles of the account screens", async ({ page }) => {
+diff --git a/tests/seo-pages.spec.ts b/tests/seo-pages.spec.ts
+index 2d33eba..e83bc24 100644
+--- a/tests/seo-pages.spec.ts
++++ b/tests/seo-pages.spec.ts
+@@ -1,17 +1,23 @@
+ import { readFile } from "node:fs/promises";
+ import { expect, test, type APIRequestContext } from "@playwright/test";
+ import { buildJobPostingJsonLd } from "../server/customer/seo";
++import { renderReviews, roundedCount } from "../server/customer/seo-pages";
+ import { ACCOUNT_ROUTES, CUSTOMER_ROUTES } from "../src/shared/app-routes";
+ import { onboardingPaths } from "../src/shared/customer";
+ import { longDate, PAGE_UPDATED } from "../src/shared/page-dates";
++import { REVIEWS } from "../src/shared/reviews";
+ import { GUIDE_LINKS } from "../src/shared/seo-text";
+ import { noHorizontalOverflow } from "./code-auth";
+ import { testOrigin } from "./qa-env";
+ import {
++  FREE_TRIAL_DAYS,
++  FREE_TRIAL_TEXT,
++  PLAN_IDS,
+   planOfferText,
+   planPriceText,
+   PREMIUM_OFFER_TEXT,
+   PREMIUM_PLANS,
++  WEEKLY_INTRO_ON,
+ } from "../src/shared/premium-plans";
+ 
+ // The server-rendered public pages (server/customer/seo-pages.ts).
+@@ -67,7 +73,11 @@ test("public pages: one title, description and canonical each, in the sitemap, n
+   expect(titles.size).toBe(CONTENT_PAGES.length);
+   expect(sitemap).not.toContain("/companies");
+   expect(sitemap).not.toContain("/explore");
+-  expect((await request.get("/sitemaps/companies.xml")).status()).toBe(404);
++  const index = await (await request.get("/sitemap.xml")).text();
++  expect(index).toContain(`<loc>${testOrigin}/sitemaps/companies.xml</loc>`);
++  const companies = await request.get("/sitemaps/companies.xml");
++  expect(companies.status()).toBe(200);
++  expect(await companies.text()).toContain("<urlset");
+ });
+ 
+ test("role pages: thin ones are not indexed, wrong addresses are 404, old forms redirect", async ({
+@@ -131,15 +141,21 @@ test("homepage: FAQ data equals the visible answers, role links and live count a
+   // src/shared/premium-plans.ts. Twice: the FAQ data and the visible answer.
+   expect(html.split(PREMIUM_OFFER_TEXT)).toHaveLength(3);
+   expect(html).toContain(`Premium is ${planPriceText("monthly")}.`);
+-  // The weekly and monthly boxes: "$1 for the first week", "Then $5 a week".
++  // The weekly and monthly boxes: "$5 a week". With the $1 week on sale:
++  // "$1 for the first week", "Then $5 a week".
+   const [first, then] = planOfferText("weekly", true).split(", then ");
+   const pricing = html
+     .slice(html.indexOf('id="pricing"'), html.indexOf('id="faq"'))
+     .replace(/<[^>]+>/g, "");
+   expect(pricing).toContain(first);
+-  expect(pricing).toContain(`Then ${then}`);
++  if (then) expect(pricing).toContain(`Then ${then}`);
++  expect(pricing).toContain(`free for ${FREE_TRIAL_DAYS} days`);
++  expect(html.split(FREE_TRIAL_TEXT)).toHaveLength(3);
+   expect(pricing).toContain(planPriceText("monthly"));
+-  const known = ["$0", "$1", "$5", planPriceText("monthly").split(" ")[0]];
++  const known = [
++    ...(WEEKLY_INTRO_ON ? ["$1"] : []),
++    ...PLAN_IDS.map((id) => planPriceText(id).split(" ")[0]),
++  ];
+   for (const [price] of html.matchAll(/\$\d+(?:\.\d\d)?/g))
+     expect(known).toContain(price);
+ 
+@@ -166,6 +182,29 @@ test("homepage: FAQ data equals the visible answers, role links and live count a
+   }
+ });
+ 
++test("homepage: reviews show only when there are real ones, every problem has a fix", async ({
++  page,
++}) => {
++  await page.goto("/");
++  await expect(page.locator(".reviews li")).toHaveCount(REVIEWS.length);
++  await expect(page.locator(".side-no li")).toHaveCount(3);
++  await expect(page.locator(".side-yes li")).toHaveCount(3);
++  await expect(page.locator(".live")).toContainText(
++    /pages? checked in the last 24 hours/,
++  );
++  expect([640, 13_460, 14_999, 15_000].map(roundedCount)).toEqual([
++    "640",
++    "13K+",
++    "14K+",
++    "15K+",
++  ]);
++  expect(renderReviews([])).toBe("");
++  const strip = renderReviews([{ stars: 4, text: "<b>Test</b>", name: "A" }]);
++  expect(strip).toContain('aria-label="4 out of 5 stars"');
++  expect(strip.match(/class="off"/g)).toHaveLength(1);
++  expect(strip).toContain("&lt;b&gt;Test");
++});
++
+ test("homepage: every button for finding jobs opens the quiz", async ({
+   page,
+ }) => {
+@@ -177,7 +216,10 @@ test("homepage: every button for finding jobs opens the quiz", async ({
+   expect(new Set(targets)).toEqual(new Set(["/onboarding/role"]));
+   await page
+     .locator(".hero")
+-    .getByRole("link", { name: "See jobs for my role", exact: true })
++    .getByRole("link", {
++      name: `Start ${FREE_TRIAL_DAYS} days free trial`,
++      exact: true,
++    })
+     .click();
+   await expect(page).toHaveURL(/\/onboarding\/role$/);
+   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+@@ -380,6 +422,8 @@ test("JobPosting data: every place has a country, and no end date is made up", (
+         company_logo_url: null,
+         description_text: "Design things.",
+         description_html: null,
++        apply_url: "https://example.test/apply",
++        application_deadline: null,
+         discovered_at: new Date(Date.now() - days * 86_400_000).toISOString(),
+         last_checked_at: new Date().toISOString(),
+         source_published_at: "2026-12-01T00:00:00.000Z",
+@@ -404,6 +448,13 @@ test("JobPosting data: every place has a country, and no end date is made up", (
+   ])
+     expect(office[field], field).toBeTruthy();
+   expect(office).not.toHaveProperty("validThrough");
++  // The company's own last day to apply, and nothing once it has passed.
++  expect(
++    build({ application_deadline: "2999-01-04T22:59:59.000Z" }),
++  ).toMatchObject({ validThrough: "2999-01-04T22:59:59.000Z" });
++  expect(
++    build({ application_deadline: "2020-01-04T22:59:59.000Z" }),
++  ).toBeNull();
+   expect(build({}, 1)).toBeNull();
+   expect(build({ locations: [place("London", null)] })).toBeNull();
+ 
+diff --git a/database/migrations/20261226010000_google_indexing_log.sql b/database/migrations/20261226010000_google_indexing_log.sql
+new file mode 100644
+index 0000000..a5ad13c
+--- /dev/null
++++ b/database/migrations/20261226010000_google_indexing_log.sql
+@@ -0,0 +1,33 @@
++-- What we told Google's Indexing API (server/customer/google-indexing.ts).
++-- One row per request, so each job page is sent once, a closed one is taken
++-- back, and the daily limit holds across restarts. No reference to
++-- public.jobs: a deleted job's requests still count for the day.
++
++create table public.google_indexing_log (
++  id bigint generated always as identity primary key,
++  job_id uuid not null,
++  url text not null check (length(url) between 1 and 2048),
++  type text not null check (type in ('URL_UPDATED', 'URL_DELETED')),
++  -- Google's HTTP answer; null when there was none.
++  http_status smallint,
++  sent_at timestamptz not null default now()
++);
++create index google_indexing_log_job on public.google_indexing_log (job_id, sent_at desc);
++create index google_indexing_log_sent on public.google_indexing_log (sent_at);
++
++alter table public.google_indexing_log enable row level security;
++revoke all on public.google_indexing_log from public;
++do $$
++begin
++  if exists (select 1 from pg_roles where rolname = 'anon') then
++    revoke all on public.google_indexing_log from anon;
++  end if;
++  if exists (select 1 from pg_roles where rolname = 'authenticated') then
++    revoke all on public.google_indexing_log from authenticated;
++  end if;
++end $$;
++grant select, insert on public.google_indexing_log to directapply_server;
++create policy google_indexing_log_server on public.google_indexing_log
++  for all to directapply_server using (true) with check (true);
++
++insert into directapply_auth.schema_migrations values ('google_indexing_log_v1');
+diff --git a/server/customer/google-indexing.ts b/server/customer/google-indexing.ts
+new file mode 100644
+index 0000000..3363f6e
+--- /dev/null
++++ b/server/customer/google-indexing.ts
+@@ -0,0 +1,368 @@
++/**
++ * Tells Google about job pages through its Indexing API: a page that just got
++ * JobPosting data (the job is 2 days old, so anyone can apply), and a job that
++ * closed. Off until GOOGLE_INDEXING_KEY is set (PROJECT_KNOWLEDGE/
++ * SEO-PUBLIC-PAGES.md has the setup). Google gives 200 requests a day, both
++ * kinds together, from midnight in California.
++ */
++import { createSign } from "node:crypto";
++import type { Pool, PoolClient } from "pg";
++import { EARLY_APPLY_DAYS } from "../../src/shared/apply-access.ts";
++import { buildJobSlug } from "../../src/shared/customer-completion.ts";
++import { CustomerError } from "../../src/shared/customer.ts";
++import { customerListedSql } from "./duplicates.ts";
++import { CUSTOMER_ELIGIBLE_SQL } from "./eligibility.ts";
++import { getPublicJobDetail } from "./job-detail.ts";
++import { buildJobPostingJsonLd } from "./seo.ts";
++
++const PUBLISH_URL =
++  "https://indexing.googleapis.com/v3/urlNotifications:publish";
++const TOKEN_URL = "https://oauth2.googleapis.com/token";
++const SCOPE = "https://www.googleapis.com/auth/indexing";
++export const DEFAULT_DAILY_LIMIT = 200;
++const EVERY_MS = 15 * 60_000;
++/** After Google says no (quota, permission) or doesn't answer. */
++const PAUSE_MS = 60 * 60_000;
++/** Older jobs are left to the sitemap. */
++const NEW_JOB_DAYS = 14;
++/** Any number, the same in every process: only one sends at a time. */
++const LOCK_ID = 7_261_226;
++
++type Key = { client_email: string; private_key: string };
++type Kind = "URL_UPDATED" | "URL_DELETED";
++type Fetch = typeof fetch;
++
++/** The service account file Google gives. Never put its text in an error. */
++export function parseIndexingKey(raw: string | undefined): Key | null {
++  if (!raw?.trim() || /^YOUR_/.test(raw)) return null;
++  let key: Partial<Key>;
++  try {
++    key = JSON.parse(raw) as Partial<Key>;
++  } catch {
++    throw new Error("GOOGLE_INDEXING_KEY must be the JSON key file's text.");
++  }
++  if (
++    typeof key?.client_email !== "string" ||
++    typeof key.private_key !== "string"
++  )
++    throw new Error(
++      "GOOGLE_INDEXING_KEY needs client_email and private_key (a service account key).",
++    );
++  return { client_email: key.client_email, private_key: key.private_key };
++}
++
++async function accessToken(key: Key, send: Fetch): Promise<string> {
++  const part = (value: unknown) =>
++    Buffer.from(JSON.stringify(value)).toString("base64url");
++  const now = Math.floor(Date.now() / 1000);
++  const claim = `${part({ alg: "RS256", typ: "JWT" })}.${part({
++    iss: key.client_email,
++    scope: SCOPE,
++    aud: TOKEN_URL,
++    iat: now,
++    exp: now + 3600,
++  })}`;
++  const signature = createSign("RSA-SHA256")
++    .update(claim)
++    .sign(key.private_key, "base64url");
++  const response = await send(TOKEN_URL, {
++    method: "POST",
++    signal: AbortSignal.timeout(15_000),
++    body: new URLSearchParams({
++      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
++      assertion: `${claim}.${signature}`,
++    }),
++  });
++  if (!response.ok)
++    throw new Error(`Google sign-in failed (HTTP ${response.status}).`);
++  const { access_token } = (await response.json()) as { access_token?: string };
++  if (!access_token) throw new Error("Google sign-in gave no token.");
++  return access_token;
++}
++
++/** The last request Google accepted for a job; null when there is none. */
++const LAST_OK = (column: string) => `
++  (
++    select l.${column} from public.google_indexing_log l
++    where l.job_id = j.id and l.http_status = 200
++    order by l.sent_at desc, l.id desc
++    limit 1
++  )`;
++/** One try a day for each job, whatever Google answered. */
++const NOT_TRIED_TODAY = (kind: Kind) => `
++  not exists (
++    select 1 from public.google_indexing_log t
++    where t.job_id = j.id and t.type = '${kind}'
++      and t.sent_at > now() - interval '1 day'
++  )`;
++
++/** Closed pages: first those Google heard of from us, then the newest. */
++async function closedJobs(client: PoolClient, limit: number) {
++  const { rows } = await client.query(
++    `
++    select j.id, e.title_normalized as title, c.name as company_name,
++      ${LAST_OK("url")} as sent_url
++    from public.jobs j
++    join public.companies c on c.id = j.company_id
++    join public.job_effective_values e on e.job_id = j.id
++    where not (${CUSTOMER_ELIGIBLE_SQL})
++      and (
++        ${LAST_OK("type")} = 'URL_UPDATED'
++        or (
++          ${LAST_OK("type")} is null
++          and j.source_status = 'closed'
++          and j.visibility_status = 'published'
++          and j.closed_at > now() - interval '${NEW_JOB_DAYS} days'
++          and j.closed_at > j.first_seen_at + interval '${EARLY_APPLY_DAYS} days'
++        )
++      )
++      and ${NOT_TRIED_TODAY("URL_DELETED")}
++    order by ${LAST_OK("type")} is null, j.closed_at desc nulls last
++    limit $1
++    `,
++    [limit],
++  );
++  return rows;
++}
++
++/** Listed jobs anyone can apply to since a short time, newest first. */
++async function openJobs(
++  client: PoolClient,
++  pool: Pool,
++  limit: number,
++  skip: string[],
++) {
++  const { rows } = await client.query(
++    `
++    select j.id
++    from public.jobs j
++    join public.companies c on c.id = j.company_id
++    join public.job_effective_values e on e.job_id = j.id
++    where ${await customerListedSql(pool)}
++      and j.first_seen_at <= now() - interval '${EARLY_APPLY_DAYS} days'
++      and j.first_seen_at > now() - interval '${NEW_JOB_DAYS} days'
++      and ${LAST_OK("type")} is distinct from 'URL_UPDATED'
++      and ${NOT_TRIED_TODAY("URL_UPDATED")}
++      and j.id <> all($2::uuid[])
++    order by j.first_seen_at desc
++    limit $1
++    `,
++    [limit, skip],
++  );
++  return rows;
++}
++
++export type IndexingRun = {
++  updated: number;
++  deleted: number;
++  failed: number;
++  /** Google's answer that ended the run early, or "no_answer". */
++  stopped: number | "no_answer" | null;
++};
++
++/**
++ * One round. Closed jobs may use up to half of the day's requests, so a busy
++ * day of closings can't keep new jobs out. `skip` collects open jobs without
++ * JobPosting data (no country, for example), so they are looked at once.
++ */
++export async function runGoogleIndexing(options: {
++  pool: Pool;
++  origin: string;
++  key: Key;
++  dailyLimit?: number;
++  skip?: Set<string>;
++  fetch?: Fetch;
++  stopping?: () => boolean;
++}): Promise<IndexingRun | null> {
++  const { pool, origin, key } = options;
++  const limit = options.dailyLimit ?? DEFAULT_DAILY_LIMIT;
++  const skip = options.skip ?? new Set<string>();
++  const send = options.fetch ?? fetch;
++  const run: IndexingRun = { updated: 0, deleted: 0, failed: 0, stopped: null };
++  const client = await pool.connect();
++  let locked = false;
++  try {
++    locked = (
++      await client.query("select pg_try_advisory_lock($1) as locked", [LOCK_ID])
++    ).rows[0].locked;
++    if (!locked) return null;
++    const { rows } = await client.query(`
++      select count(*)::int as used,
++        count(*) filter (where type = 'URL_DELETED')::int as used_deleted
++      from public.google_indexing_log
++      where sent_at >= date_trunc('day', now() at time zone 'America/Los_Angeles')
++        at time zone 'America/Los_Angeles'
++    `);
++    let left = limit - rows[0].used;
++    let leftDeleted = Math.min(
++      left,
++      Math.ceil(limit / 2) - rows[0].used_deleted,
++    );
++    if (left <= 0) return run;
++
++    let token: string | null = null;
++    /** False ends the run. */
++    const notify = async (jobId: string, url: string, type: Kind) => {
++      token ??= await accessToken(key, send);
++      let status: number | null = null;
++      try {
++        const response = await send(PUBLISH_URL, {
++          method: "POST",
++          signal: AbortSignal.timeout(15_000),
++          headers: {
++            Authorization: `Bearer ${token}`,
++            "Content-Type": "application/json",
++          },
++          body: JSON.stringify({ url, type }),
++        });
++        status = response.status;
++        await response.body?.cancel();
++      } catch {
++        // Logged below without a status.
++      }
++      await client.query(
++        `insert into public.google_indexing_log (job_id, url, type, http_status)
++         values ($1, $2, $3, $4)`,
++        [jobId, url, type, status],
++      );
++      left -= 1;
++      if (status === 200) {
++        run[type === "URL_UPDATED" ? "updated" : "deleted"] += 1;
++        return true;
++      }
++      run.failed += 1;
++      // A bad address concerns one page; anything else concerns all of them.
++      if (status === 400) return true;
++      run.stopped = status ?? "no_answer";
++      return false;
++    };
++    const mayGoOn = () => left > 0 && !options.stopping?.();
++
++    if (leftDeleted > 0)
++      for (const job of await closedJobs(client, leftDeleted)) {
++        if (!mayGoOn() || leftDeleted <= 0) break;
++        // Google wants the page itself to be gone or noindex first.
++        const gone = await getPublicJobDetail(pool, String(job.id)).then(
++          (detail) => detail.availability === "closed",
++          (error: unknown) => {
++            if (error instanceof CustomerError && error.status === 404)
++              return true;
++            throw error;
++          },
++        );
++        if (!gone) continue;
++        const url =
++          job.sent_url ??
++          `${origin}/jobs/${buildJobSlug(String(job.title), String(job.company_name), String(job.id))}`;
++        leftDeleted -= 1;
++        if (!(await notify(String(job.id), url, "URL_DELETED"))) return run;
++      }
++
++    while (mayGoOn()) {
++      const jobs = await openJobs(client, pool, Math.min(left, 50), [...skip]);
++      if (!jobs.length) break;
++      for (const { id } of jobs) {
++        if (!mayGoOn()) break;
++        // Each job is looked at once in this process, sent or not.
++        skip.add(String(id));
++        const detail = await getPublicJobDetail(pool, String(id)).catch(
++          (error: unknown) => {
++            if (error instanceof CustomerError) return null;
++            throw error;
++          },
++        );
++        if (
++          detail?.availability !== "available" ||
++          !buildJobPostingJsonLd(detail.job, origin)
++        )
++          continue;
++        const url = `${origin}/jobs/${detail.canonical_slug}`;
++        if (!(await notify(String(id), url, "URL_UPDATED"))) {
++          // Not this job's fault: try it again later.
++          skip.delete(String(id));
++          return run;
++        }
++      }
++    }
++    return run;
++  } finally {
++    if (locked)
++      await client
++        .query("select pg_advisory_unlock($1)", [LOCK_ID])
++        .catch(() => {});
++    client.release();
++  }
++}
++
++/** Starts the rounds in the web process. The answer stops them. */
++export function startGoogleIndexing(options: {
++  pool: Pool;
++  origin: string;
++  key: Key;
++  dailyLimit: number;
++  log: (
++    service: string,
++    event: string,
++    fields?: Record<string, unknown>,
++    level?: string,
++  ) => void;
++}): () => Promise<void> {
++  const { log } = options;
++  let skip = new Set<string>();
++  let skipSince = Date.now();
++  let stopping = false;
++  let pausedUntil = 0;
++  let current: Promise<void> | null = null;
++
++  const round = async () => {
++    if (Date.now() < pausedUntil) return;
++    // A job's data can improve: look at the skipped ones again each day.
++    if (Date.now() - skipSince > 86_400_000) {
++      skip = new Set();
++      skipSince = Date.now();
++    }
++    try {
++      const run = await runGoogleIndexing({
++        ...options,
++        skip,
++        stopping: () => stopping,
++      });
++      if (!run) return;
++      if (run.stopped !== null) pausedUntil = Date.now() + PAUSE_MS;
++      if (run.updated || run.deleted || run.failed)
++        log(
++          "web",
++          "google_indexing.sent",
++          { ...run },
++          run.failed ? "warn" : "info",
++        );
++    } catch (error) {
++      pausedUntil = Date.now() + PAUSE_MS;
++      log(
++        "web",
++        "google_indexing.failed",
++        {
++          code: (error as { code?: string } | null)?.code ?? "UNKNOWN",
++          message: error instanceof Error ? error.message : undefined,
++        },
++        "error",
++      );
++    }
++  };
++  const tick = () => {
++    if (stopping || current) return;
++    current = round().finally(() => {
++      current = null;
++    });
++  };
++  const first = setTimeout(tick, 60_000);
++  const timer = setInterval(tick, EVERY_MS);
++  first.unref();
++  timer.unref();
++  return async () => {
++    stopping = true;
++    clearTimeout(first);
++    clearInterval(timer);
++    await current;
++  };
++}
+diff --git a/server/customer/job-summary.test.ts b/server/customer/job-summary.test.ts
+new file mode 100644
+index 0000000..8be2d57
+--- /dev/null
++++ b/server/customer/job-summary.test.ts
+@@ -0,0 +1,106 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { CustomerJobDetail } from "../../src/shared/customer-completion.ts";
++import {
++  deadlinePassed,
++  jobSummary,
++  visaAnswer,
++} from "../../src/shared/job-summary.ts";
++import { parseDeadline } from "./job-detail.ts";
++
++// The words are from real job posts (names left out).
++test("the visa line: a clear yes, a clear no, and nothing in between", () => {
++  const cases: Array<[ReturnType<typeof visaAnswer>, string]> = [
++    ["yes", "Compensation & Benefits. Visa sponsorship is available."],
++    ["yes", "Visa sponsorship: Yes, we sponsor visas."],
++    ["no", "We are not able to sponsor visas for this position."],
++    ["no", "Visa sponsorship is not available for this role."],
++    ["no", "UK visa sponsorship is unavailable for this role."],
++    ["no", "This role is not eligible for visa sponsorship."],
++    ["no", "We are unable to provide a work permit for this position"],
++    [
++      "no",
++      "Must be authorized to work in the United States without sponsorship.",
++    ],
++    [
++      "mentioned",
++      "We do sponsor visas! However, we aren't able to successfully sponsor visas for every role and every candidate.",
++    ],
++    [
++      "mentioned",
++      "Visa sponsorship: We sponsor visas on a case-by-case basis.",
++    ],
++    ["mentioned", "Will you now or in the future require visa sponsorship?"],
++    ["unsaid", "Health and vision benefits. Employer-sponsored 401(k)."],
++    ["unsaid", "Build trust with executive sponsors and stakeholders."],
++    [
++      "unsaid",
++      "Authorization to receive software controlled under U.S. export laws without sponsorship for an export license.",
++    ],
++    ["unsaid", "We do not discriminate by citizenship or immigration status."],
++    ["unsaid", ""],
++  ];
++  for (const [expected, text] of cases)
++    assert.equal(visaAnswer(text), expected, text);
++});
++
++test("a company's last day to apply", () => {
++  assert.equal(
++    parseDeadline("2027-01-04 22:59:59 UTC"),
++    "2027-01-04T22:59:59.000Z",
++  );
++  assert.equal(
++    parseDeadline("2027-01-04T23:59:00-05:00"),
++    "2027-01-05T04:59:00.000Z",
++  );
++  for (const nothing of [null, undefined, "", "soon", 5])
++    assert.equal(parseDeadline(nothing), null);
++  assert.equal(
++    deadlinePassed({ application_deadline: "2020-01-01T00:00:00.000Z" }),
++    true,
++  );
++  assert.equal(
++    deadlinePassed({ application_deadline: "2999-01-01T00:00:00.000Z" }),
++    false,
++  );
++  assert.equal(deadlinePassed({ application_deadline: null }), false);
++});
++
++test("the summary has every line, also when the company says little", () => {
++  const job = {
++    title: "Designer",
++    company_name: "Example",
++    salary_ranges: [],
++    locations: [],
++    workplace_type: "unknown",
++    remote_eligibility: "unknown",
++    remote_eligible_countries: [],
++    remote_eligible_regions: [],
++    seniority_level: "unknown",
++    description_text: "Design things.",
++    source_published_at: "2026-12-01T00:00:00.000Z",
++    discovered_at: "2026-12-02T00:00:00.000Z",
++    last_checked_at: "2026-12-25T00:00:00.000Z",
++    application_deadline: null,
++  } as unknown as CustomerJobDetail;
++  const terms = jobSummary(job).map((row) => row.term);
++  assert.deepEqual(terms, [
++    "Pay",
++    "Where",
++    "Visa",
++    "Level",
++    "Posted",
++    "Freshness",
++  ]);
++  for (const row of jobSummary(job)) {
++    assert.ok(row.value.trim(), row.term);
++    assert.doesNotMatch(row.value, /unknown|null|undefined|NaN/, row.term);
++  }
++  const more = jobSummary({
++    ...job,
++    source_published_at: null,
++    application_deadline: "2027-01-04T22:59:59.000Z",
++  }).map((row) => row.term);
++  assert.ok(!more.includes("Posted"));
++  assert.ok(more.includes("Apply by"));
++});
+diff --git a/src/lib/customer/page-data.ts b/src/lib/customer/page-data.ts
+new file mode 100644
+index 0000000..a7381af
+--- /dev/null
++++ b/src/lib/customer/page-data.ts
+@@ -0,0 +1,17 @@
++/**
++ * The API answer a job or company page was made of, sent inside its HTML by
++ * the server (injectDocumentSeoHtml in server/customer/seo.ts). The screen
++ * starts with it and then asks the API for a fresh one, which also knows who
++ * is signed in. Search engines may not open /api/, so for them this is the
++ * only answer.
++ */
++export function readPageData<T>(path: string): T | null {
++  const text = document.getElementById("page-data")?.textContent;
++  if (!text) return null;
++  try {
++    const data = JSON.parse(text) as { path: string; value: T };
++    return data.path === path ? data.value : null;
++  } catch {
++    return null;
++  }
++}
+diff --git a/src/shared/job-summary.ts b/src/shared/job-summary.ts
+new file mode 100644
+index 0000000..7f32f1f
+--- /dev/null
++++ b/src/shared/job-summary.ts
+@@ -0,0 +1,220 @@
++/**
++ * Our own short summary of a job, shown above the company's full text. Shared
++ * by the server HTML (server/customer/seo.ts) and the job page, so both say
++ * the same. Every line comes from the job's fields or from what its text says;
++ * when the company doesn't say, the line says that.
++ */
++import { applyOpensIn } from "./apply-access.ts";
++import type { CustomerJobDetail } from "./customer-completion.ts";
++import { daysAgo } from "./seo-text.ts";
++
++export type VisaAnswer = "yes" | "no" | "mentioned" | "unsaid";
++
++/** Sentences about working permission, not "Visa card" or "event sponsor". */
++const VISA_TOPIC = [
++  /\b(visas?|immigration|h-?1b|work permits?|work authori[sz]ation|employment)\b[^.]{0,60}\bsponsor/i,
++  /\bsponsor(s|ed|ing|ship)?\b[^.]{0,60}\b(visas?|immigration|h-?1b|work permits?|work authori[sz]ation|employment authori[sz]ation)\b/i,
++  /\b(without|require|requires|requiring|need|needs|needing)\b[^.]{0,40}\bsponsorship\b/i,
++  /\bsponsorship\b[^.]{0,40}\b(to work|for this (role|position|job))\b/i,
++  /\b(provide|provides|offer|offers|support|supports)\b[^.]{0,40}\b(work permits?|visas?|sponsorship)\b/i,
++  /\b(work|working|student) visas?\b/i,
++  /\b(your|the) visa\b/i,
++  /\bvisa (process|support|requirements?|applications?|assistance)\b/i,
++];
++/** Other kinds of sponsor: a licence, a project, a sports deal. */
++const NOT_VISA =
++  /\bexport (control|licen[cs]e|law)|\b(executive|event|brand|project|c-suite) sponsor|\bsponsorship (rights|programs?|deals?)\b/i;
++const VISA_NO =
++  /\b(not|unable|unavailable|cannot|can't|won't|don't|doesn't|isn't|aren't|no|without|never|neither|nor)\b/i;
++/** "for some roles", "case by case": neither a yes nor a no. */
++const VISA_DEPENDS =
++  /\?|\b(may|might|could|case[- ]by[- ]case|depend(s|ing)?|some|certain|every|all|guarantee[ds]?|unless|except|exceptional|if|whether|(?<!not )eligible (applicants?|candidates?)|only|limited|where possible)\b/i;
++const VISA_YES = [
++  /\b(we|company|team)\b[^.]{0,40}\b(can|do|will|offer|offers|provide|provides|support|supports|able to|happy to)\b[^.]{0,40}\bsponsor/i,
++  /\bwe sponsor\b/i,
++  /\b(visa|immigration|work permit)\b[^.]{0,30}\bsponsorship\b[^.]{0,20}\b(available|offered|provided|possible|included)\b/i,
++  /\b(offer|offers|offering|provide|provides|providing)\b[^.]{0,30}\b(visa|immigration|work permit)\b[^.]{0,20}\bsponsorship\b/i,
++];
++
++/**
++ * What the job's text says about visa sponsorship. Careful on purpose: a yes
++ * or a no only when a sentence says it plainly and no other one disagrees.
++ */
++export function visaAnswer(text: string | null | undefined): VisaAnswer {
++  if (!text) return "unsaid";
++  const sentences = text
++    .replace(/[’‘]/g, "'")
++    .replace(/\bU\.\s?S\.(\s?A\.)?/g, "US")
++    .replace(/\bU\.\s?K\./g, "UK")
++    .replace(/\be\.g\./gi, "eg")
++    .split(/(?<=[.!?])\s+|[\n;•]+/);
++  let yes = false;
++  let no = false;
++  let depends = false;
++  let mentioned = false;
++  for (const sentence of sentences) {
++    if (
++      NOT_VISA.test(sentence) ||
++      !VISA_TOPIC.some((topic) => topic.test(sentence))
++    )
++      continue;
++    mentioned = true;
++    if (VISA_DEPENDS.test(sentence)) depends = true;
++    else if (VISA_NO.test(sentence)) no = true;
++    else if (VISA_YES.some((says) => says.test(sentence))) yes = true;
++  }
++  if (no && !yes) return "no";
++  // "We sponsor visas, but not for every role" is not a yes.
++  if (yes && !no && !depends) return "yes";
++  return mentioned ? "mentioned" : "unsaid";
++}
++
++const VISA_TEXT: Record<VisaAnswer, string> = {
++  yes: "Sponsorship is offered, going by the company’s text",
++  no: "No sponsorship, going by the company’s text",
++  mentioned:
++    "The company’s text talks about it. Read that part before you apply",
++  unsaid: "We found nothing about visas in the company’s text",
++};
++
++const PAY_PERIOD: Record<string, string> = {
++  hourly: " an hour",
++  daily: " a day",
++  weekly: " a week",
++  monthly: " a month",
++  annual: " a year",
++};
++
++function payText(ranges: CustomerJobDetail["salary_ranges"]): string {
++  const texts = ranges
++    .filter((item) => item.min != null || item.max != null)
++    .map((item) => {
++      const amounts = [...new Set([item.min, item.max])]
++        .filter((value) => value != null)
++        .map((value) =>
++          Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 }),
++        );
++      return `${item.currency ? `${item.currency} ` : ""}${amounts.join(" to ")}${PAY_PERIOD[item.period] ?? ""}${item.location ? ` (${item.location})` : ""}`;
++    });
++  return [...new Set(texts)].join(", ") || "The company doesn’t say";
++}
++
++const joinNames = (names: string[]) =>
++  names.length < 2
++    ? (names[0] ?? "")
++    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
++
++const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
++/** "people in the United States", but "people in Spain". */
++const WITH_THE = ["AE", "CZ", "DO", "GB", "NL", "PH", "US"];
++function countryName(code: string): string {
++  try {
++    const name = regionNames.of(code.toUpperCase()) ?? code;
++    return WITH_THE.includes(code.toUpperCase()) ? `the ${name}` : name;
++  } catch {
++    return code;
++  }
++}
++
++/** Where people work, and for remote jobs where they may live. */
++function whereText(job: CustomerJobDetail): string {
++  const names = [
++    ...new Set(
++      job.locations
++        .map(
++          (place) =>
++            [place.city, place.country].filter(Boolean).join(", ") ||
++            place.original_location,
++        )
++        .filter(Boolean),
++    ),
++  ];
++  // Some jobs list 40 offices.
++  const places =
++    names.length > 4
++      ? `${names.slice(0, 3).join("; ")} and ${names.length - 3} more places`
++      : names.join("; ");
++  if (job.workplace_type === "hybrid")
++    return places ? `Hybrid: ${places}` : "Hybrid";
++  if (job.workplace_type === "onsite")
++    return places ? `On site: ${places}` : "On site";
++  if (job.workplace_type !== "remote")
++    return places || "The company doesn’t say";
++  if (job.remote_eligibility === "worldwide") return "Remote, from any country";
++  const allowed =
++    job.remote_eligibility === "country_restricted"
++      ? job.remote_eligible_countries.map(countryName)
++      : job.remote_eligibility === "region_restricted"
++        ? job.remote_eligible_regions
++        : [];
++  if (allowed.length)
++    return `Remote, only for people in ${
++      allowed.length > 6
++        ? `${allowed.slice(0, 5).join(", ")} and ${allowed.length - 5} more places`
++        : joinNames(allowed)
++    }`;
++  return places
++    ? `Remote. The company lists ${places}`
++    : "Remote. The company doesn’t say from which countries";
++}
++
++const LEVELS: Record<string, string> = {
++  internship: "Internship",
++  entry: "Entry level",
++  junior: "Junior",
++  mid: "Mid level",
++  senior: "Senior",
++  staff: "Staff",
++  lead: "Lead",
++  principal: "Principal",
++  manager: "Manager",
++  director: "Director",
++  executive: "Executive",
++};
++
++const day = (date: string) =>
++  new Intl.DateTimeFormat("en-GB", {
++    day: "numeric",
++    month: "long",
++    year: "numeric",
++    timeZone: "UTC",
++  }).format(new Date(date));
++
++/** The company's own end date has passed, though the job is still listed. */
++export const deadlinePassed = (
++  job: Pick<CustomerJobDetail, "application_deadline">,
++  now = Date.now(),
++) => !!job.application_deadline && Date.parse(job.application_deadline) <= now;
++
++export type JobSummaryRow = { term: string; value: string };
++
++export function jobSummary(job: CustomerJobDetail): JobSummaryRow[] {
++  const rows: JobSummaryRow[] = [
++    { term: "Pay", value: payText(job.salary_ranges) },
++    { term: "Where", value: whereText(job) },
++    { term: "Visa", value: VISA_TEXT[visaAnswer(job.description_text)] },
++    {
++      term: "Level",
++      value: LEVELS[job.seniority_level] ?? "The company doesn’t say",
++    },
++  ];
++  if (job.source_published_at)
++    rows.push({ term: "Posted", value: day(job.source_published_at) });
++  rows.push({
++    term: "Freshness",
++    value: `We found it ${daysAgo(job.discovered_at)} and last saw it on the company’s careers page ${daysAgo(job.last_checked_at)}`,
++  });
++  if (job.application_deadline)
++    rows.push({
++      term: "Apply by",
++      value: `${day(job.application_deadline)}${deadlinePassed(job) ? ". This date has passed, but the job is still on the careers page" : ""}`,
++    });
++  return rows;
++}
++
++/** In place of the original's link while it is Premium. */
++export const originalLaterText = (job: { discovered_at: string }) =>
++  `The link to the original opens for everyone ${applyOpensIn(job.discovered_at)}`;
++export const originalLinkText = (company: string) =>
++  `See the original on ${company}’s site`;
++export const FULL_DESCRIPTION_LABEL = "Read full description";

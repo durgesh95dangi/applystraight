@@ -409,6 +409,8 @@ const PUBLIC_SITE_PATHS =
 
 /** The quiz, its results and the plan screen: the same look, signed in or not. */
 const FLOW_PATHS = /^\/(onboarding|welcome)(\/|$)/;
+/** The quiz and its results have no footer; the plan screen keeps it. */
+const ONBOARDING_PATHS = /^\/onboarding(\/|$)/;
 
 export function CustomerLayout({
   session,
@@ -469,7 +471,9 @@ export function CustomerLayout({
       >
         {children}
       </main>
-      <CustomerFooter signedIn={Boolean(session)} />
+      {!ONBOARDING_PATHS.test(pathname) && (
+        <CustomerFooter signedIn={Boolean(session)} />
+      )}
       {showUnlockBar && (
         <PremiumUnlockBar trialDaysLeft={trialEnding ? trialDays : 0} />
       )}
@@ -483,7 +487,8 @@ type FooterLink = readonly [href: string, label: string];
  * The same footer as the homepage and the job pages (marketing-site and
  * server/customer/seo-html.ts): popular searches, then the brand beside four
  * columns, then the name in large type. Pricing, policy and contact links must
- * stay on every customer page (Dodo Payments website review).
+ * stay on every customer page (Dodo Payments website review), except the
+ * onboarding screens, which sell nothing (Durga, 26 Dec 2026).
  */
 export function CustomerFooter({ signedIn = false }: { signedIn?: boolean }) {
   const columns: ReadonlyArray<

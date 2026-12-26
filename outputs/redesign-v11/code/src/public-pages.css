@@ -1,0 +1,396 @@
+/* Pages a visitor reads before signing up: pricing, terms, privacy, refunds
+   and job pages. CustomerLayout adds .public-site only while nobody is signed
+   in, so the app keeps its own look. Colours and sizes come from theme.css,
+   the design from marketing-site/DESIGN.md. */
+@font-face {
+  font-family: "Zodiak";
+  font-style: normal;
+  font-weight: normal;
+  font-display: swap;
+  src: url("https://cdn.fontshare.com/wf/ECUEQQ5BLZLFJS3PPLWOEEVS7SQONQMH/WNTXEMDDVWUVWDURRKDXCJC6G7TMP277/TBWKTFSYABV4KN4GNIJMAOQUOTYBUWB3.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Zodiak";
+  font-style: normal;
+  font-weight: bold;
+  font-display: swap;
+  src: url("https://cdn.fontshare.com/wf/63K42MQSJZ57SBX4XJ4J7L4M5IM6V2HQ/DTT4Y5AJV6DYRVZQST5O4K2E6SESQNV3/VGG36BIEB6ODAX4ZN7UV43FK742PFGDV.woff2")
+    format("woff2");
+}
+
+.public-site .max-w-6xl,
+.public-site .public-page {
+  max-width: var(--public-width);
+}
+.public-site :focus-visible {
+  outline: var(--border-width-double) solid var(--ring);
+  outline-offset: var(--dimension-2);
+}
+.public-site
+  :is(
+    h1,
+    .text-heading,
+    .public-section h2,
+    .job-section h2,
+    .similar-jobs h2
+  ) {
+  font-family: var(--font-family-display);
+  font-weight: bold;
+  text-wrap: balance;
+}
+.public-site :is(h1, .page-title) {
+  font-size: var(--public-title);
+  line-height: var(--line-height-heading-tight);
+  letter-spacing: var(--letter-spacing-display);
+}
+.public-site
+  :is(.text-heading, .public-section h2, .job-section h2, .similar-jobs h2) {
+  font-size: var(--public-heading);
+  line-height: var(--line-height-tight);
+  letter-spacing: var(--letter-spacing-h2);
+}
+.public-site p {
+  max-width: var(--public-measure);
+  text-wrap: pretty;
+}
+
+.public-site {
+  --control-border: var(--input);
+}
+.public-site main p a {
+  text-decoration: underline;
+  text-underline-offset: var(--dimension-2);
+}
+.public-site main p a:hover {
+  color: var(--primary-hover);
+}
+
+/* header */
+.public-site [aria-label="ApplyStraight home"] {
+  font-family: var(--font-family-display);
+}
+.public-site [aria-label="ApplyStraight home"] span {
+  font-weight: bold;
+  color: inherit;
+}
+.public-site [aria-label="ApplyStraight home"] > span:first-child {
+  color: var(--brand-icon-text);
+}
+.public-site [aria-label="ApplyStraight home"] .text-primary {
+  display: none;
+}
+
+.public-site [aria-label="ApplyStraight home"] svg {
+  width: var(--dimension-21);
+  height: var(--dimension-21);
+  stroke-width: 3;
+}
+
+/* buttons: square corners, no shadow, a real pressed state */
+.public-site [data-slot="button"] {
+  border-radius: var(--radius);
+  transition-property: background-color, border-color, color, transform;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-exit);
+}
+.public-site [data-slot="button"]:active {
+  transform: translateY(var(--border-width-thin));
+}
+.public-site [data-slot="button"][data-variant="default"] {
+  box-shadow: none;
+}
+.public-site [data-slot="button"][data-variant="default"]:active {
+  background-color: var(--public-press);
+}
+.public-site [data-slot="button"][data-variant="outline"] {
+  border-color: var(--foreground);
+  background-color: transparent;
+}
+.public-site [data-slot="button"][data-variant="outline"]:hover {
+  background-color: var(--foreground);
+  color: var(--background);
+}
+.public-site [data-slot="button"][data-variant="outline"]:hover svg {
+  color: inherit;
+}
+.public-site [data-slot="badge"] {
+  border-radius: var(--radius);
+}
+
+/* page title left, first answer right */
+.public-site .page-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--dimension-21) var(--public-gap);
+  margin: 0;
+  padding: var(--dimension-100) 0 var(--dimension-36);
+  border-bottom: var(--border-width-double) solid var(--foreground);
+}
+.public-site .page-header > div:first-child {
+  display: contents;
+}
+.public-site .page-header .uppercase {
+  display: none;
+}
+.public-site .page-header p {
+  font-size: var(--font-size-h4);
+  line-height: var(--line-height-body);
+}
+
+/* one section: heading left, text right, one line on top */
+.public-site .public-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--dimension-21) var(--public-gap);
+  margin: 0;
+  padding: var(--dimension-100) 0 var(--dimension-36);
+  border: 0;
+  border-bottom: var(--border-width-thin) solid var(--border);
+  border-radius: 0;
+}
+.public-site .public-section > * {
+  padding-inline: 0;
+}
+.public-site .public-section [data-slot="card-content"] {
+  font-size: var(--font-size-body-lg);
+  line-height: var(--line-height-relaxed);
+}
+.public-site .public-section li {
+  max-width: var(--public-measure);
+}
+.public-site .legal-updated {
+  max-width: none;
+  padding-block: var(--dimension-44) var(--dimension-100);
+}
+
+/* pricing: one frame, two unequal halves */
+.public-site .pricing-frame {
+  gap: 0;
+  margin-block: var(--dimension-36);
+  overflow: hidden;
+  border: var(--border-width-thin) solid var(--foreground);
+  border-radius: var(--radius);
+}
+.public-site .pricing-frame > [data-slot="card"] {
+  border: 0;
+  border-radius: 0;
+  padding-block: var(--dimension-83);
+}
+.public-site .pricing-frame > .pricing-premium {
+  background-color: var(--popover);
+  border-top: var(--border-width-thin) solid var(--foreground);
+}
+.public-site .pricing-frame [data-slot="card-title"] {
+  font-size: var(--font-size-h3);
+}
+.public-site .pricing-free .text-3xl {
+  font-family: var(--font-family-display);
+  font-weight: bold;
+  font-size: var(--public-price);
+  line-height: var(--line-height-heading-tight);
+}
+.public-site .pricing-free .text-3xl span {
+  display: block;
+  margin: var(--dimension-42) 0 0;
+  font-family: var(--font-family-sans);
+  letter-spacing: normal;
+}
+.public-site .pricing-frame ul:not(details ul) {
+  display: grid;
+  gap: 0;
+}
+.public-site .pricing-frame ul:not(details ul) > li {
+  margin: 0;
+  padding-block: var(--dimension-27);
+  border-top: var(--border-width-thin) solid var(--border);
+}
+.public-site .pricing-frame ul:not(details ul) svg {
+  display: none;
+}
+.public-site .pricing-frame label .text-2xl {
+  font-family: var(--font-family-display);
+  font-weight: bold;
+  font-size: var(--font-size-h1);
+}
+.public-site .pricing-frame summary {
+  min-height: var(--control-height);
+}
+
+/* job page */
+.public-site .job-head {
+  border: 0;
+  padding: 0;
+}
+.public-site .job-head > [data-slot="card-content"] {
+  padding-inline: 0;
+  padding-top: var(--dimension-42);
+}
+.public-site .job-head h1 {
+  font-size: var(--public-job-title);
+  line-height: var(--line-height-heading-tight);
+}
+.public-site .job-section {
+  border: 0;
+  border-top: var(--border-width-double) solid var(--foreground);
+  border-radius: 0;
+  gap: 0;
+  padding: var(--dimension-20) 0 0;
+}
+.public-site .job-section > * {
+  border: 0;
+  padding: 0 0 var(--dimension-38);
+}
+.public-site aside .job-section h2 {
+  font-size: var(--font-size-h3);
+}
+.public-site .job-section dl {
+  display: grid;
+  gap: 0;
+}
+.public-site .job-section dl > div {
+  display: grid;
+  grid-template-columns: var(--public-label) minmax(0, 1fr);
+  gap: var(--dimension-24);
+  margin: 0;
+  padding-block: var(--dimension-24);
+  border-block: var(--border-width-thin) solid var(--border);
+  border-bottom-width: 0;
+}
+.public-site .job-section dd {
+  font-weight: var(--weight-500);
+}
+.public-site .job-section article {
+  font-size: var(--font-size-body-lg);
+  line-height: var(--line-height-relaxed);
+}
+.public-site aside [data-slot="card-content"] .text-primary {
+  min-height: var(--control-height);
+}
+
+/* other jobs, as the same ruled list the homepage uses */
+.public-site [data-slot="card"][data-variant="interactive"] {
+  border: 0;
+  border-top: var(--border-width-thin) solid var(--border);
+  border-radius: 0;
+  margin: 0;
+}
+.public-site [data-slot="card"][data-variant="interactive"]:first-child {
+  border-top: var(--border-width-double) solid var(--foreground);
+}
+.public-site [data-slot="card"][data-variant="interactive"]:last-child {
+  border-bottom: var(--border-width-thin) solid var(--border);
+}
+.public-site [data-variant="interactive"] > [data-slot="card-content"] {
+  padding-inline: 0;
+}
+.public-site [data-variant="interactive"]:hover {
+  background-color: var(--secondary);
+}
+.public-site [data-variant="interactive"] .rounded-chip {
+  height: auto;
+  padding: 0;
+  margin-right: var(--dimension-24);
+  border: 0;
+  background-color: transparent;
+}
+.public-site [data-variant="interactive"] [data-slot="button"] {
+  min-height: var(--control-height);
+  border: var(--border-width-thin) solid var(--input);
+  background-color: transparent;
+  color: var(--foreground);
+}
+.public-site [data-variant="interactive"] [data-slot="button"]:hover {
+  border-color: var(--foreground);
+  background-color: var(--foreground);
+  color: var(--background);
+}
+
+/* the list above already ends in a line */
+.public-site section.border-t {
+  border-top: 0;
+}
+
+/* footer */
+.public-site > footer {
+  border-top: var(--border-width-double) solid var(--foreground);
+  padding-block: var(--dimension-20);
+}
+.public-site > footer h2 {
+  font-weight: bold;
+}
+.public-site > footer a {
+  display: inline-flex;
+  align-items: center;
+  transition: color var(--duration-fast) var(--ease-exit);
+}
+.public-site > footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--dimension-25);
+}
+.public-site > footer a:active {
+  color: var(--primary);
+}
+.public-site > footer p {
+  white-space: nowrap;
+}
+@media (max-width: 639px) {
+  /* the whole row opens the job; a button on every row is too much */
+  .public-site [data-variant="interactive"] {
+    position: relative;
+  }
+  .public-site [data-variant="interactive"] h3 a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .public-site [data-variant="interactive"] [data-slot="button"] {
+    display: none;
+  }
+  .public-site > header [data-slot="button"] {
+    padding-inline: var(--dimension-9);
+    font-size: var(--type-size-59);
+  }
+  .public-site > header [aria-label="ApplyStraight home"] > span:first-child {
+    display: none;
+  }
+  .public-site > footer a {
+    min-height: var(--public-row);
+  }
+  .public-site > footer ul {
+    gap: 0;
+  }
+}
+@media (min-width: 768px) {
+  .public-site .pricing-frame {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+  .public-site .pricing-frame > .pricing-premium {
+    border-top: 0;
+    border-left: var(--border-width-thin) solid var(--foreground);
+  }
+  .public-site
+    .pricing-frame
+    [data-slot^="card-"]:not([data-slot="card-title"]):not(
+      [data-slot="card-description"]
+    ) {
+    padding-inline: var(--dimension-83);
+  }
+}
+@media (min-width: 900px) {
+  .public-site .page-header {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: end;
+    padding-block: var(--dimension-95) var(--dimension-154);
+  }
+  .public-site .page-header h1 {
+    grid-row: 1 / span 2;
+  }
+  .public-site .page-header > div:only-child h1 {
+    grid-row: 1;
+  }
+  .public-site .public-section {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    align-items: start;
+  }
+}

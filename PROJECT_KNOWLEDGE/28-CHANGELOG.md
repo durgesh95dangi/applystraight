@@ -1,5 +1,11 @@
 # Evidence-based changelog
 
+## 26 December 2026 · No footer on onboarding
+
+Not released yet.
+
+- The onboarding screens (`/onboarding/*`: the questions and the matches) have no site footer (Durga). `/welcome` keeps it, because the plans are sold there and the pricing and policy links must be on that page (Dodo Payments review).
+
 ## 26 December 2026 · Job pages and company pages for search engines
 
 Live 26 December 2026, release `20261226141838-41b1ef90f8ea`. Details: [Public pages](SEO-PUBLIC-PAGES.md).

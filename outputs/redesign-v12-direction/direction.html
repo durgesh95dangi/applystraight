@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ApplyStraight design direction</title>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@1,2&display=swap">
+<style>
+:root{--blue:#2347e8;--press:#1b37c4;--on-blue:#dce4ff;--ink:#1a1e28;--text:#525763;--line:#dcdee4;--mist:#f6f8fa;--white:#fff;--r:8px;--sheet:14px}
+*{box-sizing:border-box;margin:0}
+body{font:500 16px/1.5 Satoshi,system-ui,sans-serif;color:var(--ink);background:var(--white);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+ul{list-style:none;padding:0}
+h1,h2,h3{font-weight:700;text-wrap:balance}
+button,.btn{font:700 16px/1 Satoshi,system-ui,sans-serif;border:0;border-radius:var(--r);background:var(--blue);color:#fff;padding:0 22px;height:48px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;letter-spacing:-.02em}
+.mark{width:30px;height:30px;border-radius:7px;background:var(--blue);display:grid;place-items:center}
+.mark svg{width:16px}
+.wrap{max-width:1200px;margin:auto}
+/* shared pieces: used by every frame below */
+.sheet{background:#fff;border-radius:var(--sheet);overflow:hidden;color:var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:15px 22px;border-top:1px solid var(--line)}
+.row b{font-weight:700;letter-spacing:-.005em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row span{color:var(--text);font-size:14px}
+.row time{color:var(--text);font-size:14px;font-variant-numeric:tabular-nums;grid-row:1;grid-column:2}
+.field{display:flex;gap:8px;background:#fff;border-radius:12px;padding:8px}
+.field i{flex:1;font-style:normal;color:#626671;padding:0 14px;display:flex;align-items:center;min-width:0}
+/* home */
+.hero{background:var(--blue);color:#fff}
+.hero .mark{background:#fff}.hero .mark path{stroke:var(--blue)}
+.nav{height:76px;display:flex;align-items:center;gap:32px;font-size:16px}
+.nav .sp{flex:1}
+.nav .btn{height:42px;background:#fff;color:var(--blue)}
+.hero-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:64px;padding:76px 0 0;align-items:start}
+.hero h1{font-size:84px;line-height:.98;letter-spacing:-.045em}
+.hero p{font-size:20px;color:var(--on-blue);margin:26px 0 34px}
+.hero .field{max-width:560px}
+.roles{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:20px;color:var(--on-blue);font-size:15px}
+.roles a{border-bottom:1px solid #8ea2fb;padding-bottom:1px}
+.hero .sheet{border-radius:var(--sheet) var(--sheet) 0 0;margin-top:6px}
+.sheet header{display:flex;justify-content:space-between;align-items:baseline;padding:20px 22px 16px}
+.sheet header h2{font-size:20px;letter-spacing:-.015em}
+.sheet header a{color:var(--blue);font-weight:700;font-size:15px}
+.sec{padding:112px 0}
+.sec h2.big{font-size:48px;line-height:1.05;letter-spacing:-.035em}
+.index{display:grid;grid-template-columns:repeat(4,1fr);gap:0 32px;margin-top:40px}
+.index a{display:flex;justify-content:space-between;padding:15px 0;border-top:1px solid var(--line);font-weight:700}
+.index span{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+.why{background:var(--mist)}
+.why .wrap{display:grid;grid-template-columns:4fr 8fr;gap:64px}
+table{width:100%;border-collapse:collapse;font-size:18px}
+th,td{text-align:left;padding:20px 0;border-bottom:1px solid var(--line);font-weight:500;color:var(--text)}
+th{padding-top:0;font-size:15px}
+td:last-child,th:last-child{color:var(--ink);font-weight:700}
+.price .wrap{display:grid;grid-template-columns:4fr 4fr 4fr;gap:32px;align-items:stretch}
+.plan{border:1px solid var(--line);border-radius:var(--sheet);padding:30px;display:flex;flex-direction:column}
+.plan strong{font-size:52px;letter-spacing:-.04em;line-height:1;margin:14px 0 6px}
+.plan p{color:var(--text);margin-bottom:28px}
+.plan .btn{margin-top:auto}
+.plan.pro{border:2px solid var(--blue)}
+.plan .line{background:#eef2ff;color:#1a33b0}
+/* board furniture */
+.board{background:#e7eaf1;padding:72px 0 88px}
+.board>h2{max-width:1320px;margin:0 auto 32px;font-size:28px;letter-spacing:-.02em}
+.phones{max-width:1320px;margin:auto;display:grid;grid-template-columns:repeat(4,312px);justify-content:space-between}
+.cap{font-size:15px;margin-bottom:12px;color:var(--text);min-height:46px}.cap b{color:var(--ink);display:block}
+.ph{width:390px;height:844px;zoom:.8;background:#fff;border-radius:26px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.top{height:60px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:15px}
+.ph .row{padding:12px 16px}
+.ph .row b{font-size:16px;white-space:normal;line-height:1.3}
+.ph.home{background:var(--blue);color:#fff}
+.ph.home .mark{background:#fff}.ph.home .mark path{stroke:var(--blue)}
+.ph.home h1{font-size:47px;line-height:1;letter-spacing:-.04em;padding:34px 16px 0}
+.ph.home p{color:var(--on-blue);padding:16px 16px 22px;font-size:17px}
+.ph.home .field{margin:0 16px;flex-direction:column;padding:8px}
+.ph.home .field i{height:48px;flex:none}
+.ph.home .sheet{margin-top:28px;border-radius:var(--sheet) var(--sheet) 0 0;flex:1}
+.ph.home .sheet header{padding:16px 16px 12px}
+.search{flex:none;margin:0 16px;height:46px;border:1px solid #828794;border-radius:var(--r);display:flex;align-items:center;padding:0 14px;color:#626671}
+.tools{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;font-size:15px;font-weight:700}
+.sw{display:flex;align-items:center;gap:10px}
+.sw u{width:40px;height:24px;border-radius:12px;background:#828794;display:block;position:relative}
+.sw u:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.note{background:#eef2ff;color:#1a33b0;padding:11px 16px;font-size:14px}
+.note a{font-weight:700;text-decoration:underline}
+.pad{padding:0 16px}
+.pick{display:flex;justify-content:space-between;align-items:center;height:56px;border-top:1px solid var(--line);padding:0 16px;font-weight:700}
+.pick span{color:var(--text);font-weight:500}
+.pick.on{background:#eef2ff;color:#1a33b0}.pick.on span{color:#1a33b0}
+.foot{margin-top:auto;padding:14px 16px;border-top:1px solid var(--line);background:#fff}
+.foot .btn{width:100%}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;padding:20px 16px;font-size:15px}
+.facts dt{color:var(--text)}.facts dd{margin:0;font-weight:700}
+</style>
+</head>
+<body>
+<section class="home-desktop" id="home">
+  <div class="hero"><div class="wrap">
+    <nav class="nav"><a class="logo"><span class="mark"><svg viewBox="0 0 16 16" fill="none"><path d="M3 13 13 3M5 3h8v8" stroke="#fff" stroke-width="2.4"/></svg></span>ApplyStraight</a><span class="sp"></span><a>Jobs</a><a>Pricing</a><a>Sign in</a><a class="btn">Create account</a></nav>
+    <div class="hero-grid">
+      <div><h1>Jobs straight from company careers pages.</h1><p>Newest first. You apply on the company’s own site.</p>
+        <div class="field"><i>What job are you looking for?</i><span class="btn">Show jobs</span></div>
+        <div class="roles"><a>Product designer</a><a>Software engineer</a><a>Product manager</a><a>Data engineer</a></div></div>
+      <div class="sheet"><header><h2>Newest jobs</h2><a>See all 2,363</a></header>
+        <div class="row"><b>Full-Stack Software Engineer, Design</b><time>10 days ago</time><span>Clera, San Francisco</span></div>
+        <div class="row"><b>Senior Full Stack Engineer</b><time>10 days ago</time><span>Capital Technology Group, Remote</span></div>
+        <div class="row"><b>Director of Product Operations</b><time>10 days ago</time><span>Comfrt, USA</span></div>
+        <div class="row"><b>BMS System Integration Engineer</b><time>10 days ago</time><span>The PAC Group, Poland</span></div>
+        <div class="row"><b>Lead Data Engineer</b><time>10 days ago</time><span>Assembly Health, Remote</span></div>
+        <div class="row"><b>Software Engineer - Low Level (C++)</b><time>10 days ago</time><span>HRT Talent Community, Hong Kong +1</span></div></div>
+    </div></div></div>
+  <div class="sec"><div class="wrap"><h2 class="big">Pick your role</h2><div class="index">
+    <a>Software engineer<span>561</span></a><a>Product manager<span>271</span></a><a>Engineering manager<span>133</span></a><a>Data engineer<span>130</span></a>
+    <a>Security engineer<span>113</span></a><a>Systems engineer<span>87</span></a><a>Data scientist<span>82</span></a><a>AI engineer<span>77</span></a>
+    <a>Product designer<span>63</span></a><a>Design lead<span>10</span></a><a>UX researcher<span>7</span></a><a style="color:var(--blue)">All roles</a></div></div></div>
+  <div class="sec why"><div class="wrap"><h2 class="big">What’s different here</h2>
+    <table><tr><th></th><th>Big job sites</th><th>ApplyStraight</th></tr><tr><td>Jobs come from</td><td>Companies, agencies, reposts</td><td>Company careers pages only</td></tr><tr><td>Top of the list</td><td>Promoted jobs can come first</td><td>The newest job</td></tr><tr><td>You apply to</td><td>Sometimes a recruiter</td><td>The company, on its site</td></tr></table></div></div>
+  <div class="sec price"><div class="wrap"><h2 class="big">Free to look. Pay only to apply first.</h2>
+    <div class="plan"><h3>Free</h3><strong>$0</strong><p>See every job. Apply once it’s been here 2 days.</p><a class="btn line">Create account</a></div>
+    <div class="plan pro"><h3>Premium</h3><strong>$14.99</strong><p>a month. Apply the day a job is found. Or $1 for the first week, then $5 a week.</p><a class="btn">Get Premium</a></div></div></div>
+</section>
+
+<section class="board" id="phones"><h2>The same pieces on every screen</h2><div class="phones">
+  <div><p class="cap"><b>Home</b>The role question is in the hero, so no popup.</p><div class="ph home">
+    <div class="top"><span class="logo"><span class="mark"><svg viewBox="0 0 16 16" fill="none"><path d="M3 13 13 3M5 3h8v8" stroke-width="2.4"/></svg></span>ApplyStraight</span><b>Sign in</b></div>
+    <h1>Jobs straight from company careers pages.</h1><p>Newest first. You apply on the company’s own site.</p>
+    <div class="field"><i>What job are you looking for?</i><span class="btn">Show jobs</span></div>
+    <div class="sheet"><header><h2>Newest jobs</h2><a>See all 2,363</a></header>
+      <div class="row"><b>Full-Stack Software Engineer, Design</b><time>10 days ago</time><span>Clera, San Francisco</span></div>
+      <div class="row"><b>Senior Full Stack Engineer</b><time>10 days ago</time><span>Capital Technology Group, Remote</span></div>
+      <div class="row"><b>Director of Product Operations</b><time>10 days ago</time><span>Comfrt, USA</span></div></div></div></div>
+  <div><p class="cap"><b>Explore</b>Tap a row to open it. No big buttons.</p><div class="ph" id="explore">
+    <div class="top"><span class="logo"><span class="mark"><svg viewBox="0 0 16 16" fill="none"><path d="M3 13 13 3M5 3h8v8" stroke="#fff" stroke-width="2.4"/></svg></span>ApplyStraight</span><b>Sign in</b></div>
+    <div class="search">Search jobs, companies or skills</div>
+    <div class="tools"><span class="sw"><u></u>Remote only</span><span style="color:var(--blue)">Filters</span></div>
+    <div class="note">Applying is free 2 days after I find a job. <a>Apply sooner</a></div>
+    <div class="row"><b>Full-Stack Software Engineer, Design</b><time>10 days ago</time><span>Clera, San Francisco, onsite</span></div>
+    <div class="row"><b>Machine Learning Engineer (Mid-Level)</b><time>10 days ago</time><span>Clera, San Francisco, onsite</span></div>
+    <div class="row"><b>Senior Software Engineer</b><time>10 days ago</time><span>Clera, Munich, onsite</span></div>
+    <div class="row"><b>Data Scientist</b><time>10 days ago</time><span>Clera, USA, Remote</span></div>
+    <div class="row"><b>Core Systems Engineer</b><time>10 days ago</time><span>Clera, Remote</span></div>
+    <div class="row"><b>Senior Full Stack Engineer</b><time>10 days ago</time><span>Capital Technology Group, Remote</span></div>
+    <div class="row"><b>Director of Product Operations</b><time>10 days ago</time><span>Comfrt, USA</span></div>
+    <div class="row"><b>BMS System Integration Engineer</b><time>10 days ago</time><span>The PAC Group, Poland</span></div>
+    <div class="row"><b>Lead Data Engineer</b><time>10 days ago</time><span>Assembly Health, Remote</span></div></div></div>
+  <div><p class="cap"><b>Onboarding</b>One question, one button. No menu or footer.</p><div class="ph">
+    <div class="top"><b>Back</b><span style="color:var(--text)">1 of 3</span></div>
+    <h2 class="pad" style="font-size:34px;line-height:1.05;letter-spacing:-.035em;padding-top:20px;padding-bottom:22px">What job are you looking for?</h2>
+    <div class="search" style="margin-bottom:18px">Search roles</div>
+    <div class="pick">Software engineer<span>561 jobs</span></div><div class="pick">Product manager<span>271 jobs</span></div><div class="pick">Engineering manager<span>133 jobs</span></div><div class="pick">Data engineer<span>130 jobs</span></div><div class="pick on">Product designer<span>Picked</span></div><div class="pick">Data scientist<span>82 jobs</span></div>
+    <div class="foot"><span class="btn">Continue</span></div></div></div>
+  <div><p class="cap"><b>Job page</b>Each fact once, and Apply stays in reach.</p><div class="ph">
+    <div class="top"><b>Back</b><b>Share</b></div>
+    <div class="pad" style="padding-top:18px"><span style="color:var(--text)">Clera</span><h2 style="font-size:34px;line-height:1.05;letter-spacing:-.035em;margin-top:6px">Full-Stack Software Engineer, Design</h2></div>
+    <dl class="facts"><dt>Where</dt><dd>San Francisco, onsite</dd><dt>Pay</dt><dd>USD 130,000 to 225,000 a year</dd><dt>Type</dt><dd>Full time</dd><dt>Found</dt><dd>10 days ago</dd></dl>
+    <div class="pad" style="border-top:1px solid var(--line);padding-top:20px"><h3 style="font-size:20px;margin-bottom:8px">About the role</h3><p style="color:var(--text)">Join a growing team building AI infrastructure and developer tools. You will design and build product experiences that help people create and evaluate environments.</p></div>
+    <div class="foot"><span class="btn">Apply on Clera’s site</span></div></div></div>
+</div></section>
+</body>
+</html>

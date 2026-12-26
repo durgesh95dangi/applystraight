@@ -1,0 +1,10 @@
+company_name,ats_provider,ats_board_identifier,reason
+NVIDIA,workday,nvidia.wd5/nvidia/NVIDIAExternalCareerSite,"Board is real (2000+ jobs from a browser or PowerShell), but Cloudflare answers the app's Node fetcher with 429 on every request."
+Adobe,workday,adobe.wd5/adobe/external_experienced,"Board is real (277 jobs), but Cloudflare answers the app's Node fetcher with 429."
+Intel,workday,intel.wd1/intel/External,"Board is real (812 jobs), but Cloudflare answers the app's Node fetcher with 429."
+Dell,workday,dell.wd1/dell/External,"Dell left Workday: jobs.dell.com now redirects to Oracle Recruiting Cloud (enterpriseplatform.dell.com/hcmUI/CandidateExperience). The old tenant returns 422. Needs a general Oracle Recruiting method (not built)."
+Rippling,rippling,rippling,"Slug works in a browser (733 jobs), but ats.rippling.com shows a Cloudflare challenge page (403) to the app's fetcher."
+Opendoor,rippling,opendoor,"Slug works in a browser (72 jobs); blocked for the app's fetcher by the same Cloudflare challenge."
+Boom Supersonic,rippling,boom-supersonic,"Slug works in a browser (27 jobs); blocked for the app's fetcher by the same Cloudflare challenge."
+D-Wave,rippling,d-wave-quantum,"Slug works in a browser (32 jobs); blocked for the app's fetcher by the same Cloudflare challenge."
+Anaconda,rippling,anaconda,"Slug works in a browser (17 jobs); blocked for the app's fetcher by the same Cloudflare challenge."

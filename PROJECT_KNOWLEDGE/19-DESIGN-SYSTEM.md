@@ -44,7 +44,7 @@ Touch: controls are at least 44px high on a touch screen, or have a 44px tap are
 - **Filters**: `FilterPanel` in `src/components/ui/filter-panel.tsx` is the only filter pattern. One "Filters" button shows how many are on. It opens from the right on a computer and from the bottom on a phone. Choices apply with the button at the end; closing drops them. `AppliedFilter` shows what is on; a tap removes it. Admin's `FilterDrawer` is a thin wrapper around it.
 - **Search**: `SearchField`.
 - **Tables**: `Table` turns each row into a block on phones, with the column name beside each value (`table.css`). Pass `stack={false}` only when columns must be compared.
-- Footer: `CustomerFooter` and the homepage footer have the same structure and links. Change both, and `seo-html.ts`.
+- Footer: `CustomerFooter` and the homepage footer have the same structure and links. Change both, and `seo-html.ts`. The `/onboarding` screens (questions and matches) have no footer; `/welcome` keeps it.
 - Also: Input, Textarea, SelectField, Checkbox, RadioGroup, Switch, ChoiceCard, Tabs, Card, Dialog, AlertDialog, Sheet, DropdownMenu, Popover, Tooltip, Badge, Alert, Skeleton, Empty.
 - Numbers: tables, `time`, `data` and `output` use `--font-numeric-table` (tabular numerals); `text-numeric` applies it elsewhere. `text-metric` uses `--type-metric` with `--line-height-metric` and `--tracking-metric`.
 - Spacing uses --space-unit and section/field/inline roles; existing numbered compatibility dimensions preserve measured geometry. Typography uses central line-height/weight/metric tokens. Radius/shadow/layer/motion scales live in the theme.
