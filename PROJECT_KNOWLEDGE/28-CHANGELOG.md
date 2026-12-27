@@ -2,7 +2,7 @@
 
 ## 27 December 2026 · A short job page without Premium
 
-Not released yet.
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
 
 - Guests and Free accounts now read about two lines about a job, for example "Example has a full time opening for Senior Designer. Remote, only for people in the United States." (Durga). Title, company, place, work type, job type, level, department and found date stay.
 - Locked for them: the full description, pay, skills, visa line, posted date, last day to apply, contract type, working hours, and the link to the original. The page lists these under "Full job details". The trial and Premium see everything as before.
@@ -20,7 +20,7 @@ Not released yet.
 
 ## 26 December 2026 · The apply link is only for the free trial and Premium
 
-Not released yet.
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
 
 - Durga: "free user can see jobs only". The rule that opened the apply link to everyone after 2 days is gone, with `src/shared/apply-access.ts` and its countdown. Guests and Free accounts see every job without its link, on screen, in the API and in the page's HTML.
 - Job pages carry no JobPosting data any more, and the Google Indexing API stays off (`JOB_PAGES_HAVE_JOB_DATA`). Pages stay open to normal search. See [Public pages](SEO-PUBLIC-PAGES.md).
@@ -30,7 +30,7 @@ Not released yet.
 
 ## 26 December 2026 · Job cards on the matches screen
 
-Not released yet.
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
 
 - The 3 rows under "Newest for you" are now a stack of 3 job cards (Durga, with a picture for the style): one in front, the others tilted behind it (`JobStack.tsx`). Each card has the company, the full job title, the "New" label, and location, work type and found time as tags.
 - Swipe or click the stack, press one of the dots, or use the left and right arrow keys on the dots. It never moves by itself. With 1 or 2 jobs it shows 1 or 2 cards; a single one has no dots.
@@ -38,7 +38,7 @@ Not released yet.
 
 ## 26 December 2026 · New testimonial section
 
-Not released yet. Hidden on the live site until `TESTIMONIALS` in `src/shared/reviews.ts` has real entries.
+Live 27 December 2026, release `20261227050112-b35d21abed02`. Hidden on the live site until `TESTIMONIALS` in `src/shared/reviews.ts` has real entries.
 
 - Layout from a picture Durga sent, on white: three columns of cards at different heights, fading out at the top and bottom. A card has a quote mark, title, text, picture, name, job role and a small tag for the field. Without a picture it shows a plain person outline. No stars or rating.
 - The columns move slowly and stop on hover and focus. With reduced motion, or fewer than 6 testimonials, they stand still. On narrow and touch screens the cards are one row to swipe.
@@ -48,7 +48,7 @@ Not released yet. Hidden on the live site until `TESTIMONIALS` in `src/shared/re
 
 ## 26 December 2026 · "New" label on jobs
 
-Not released yet.
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
 
 - A job shows a blue "New" label (`--new`, `Badge variant="new"`) for exactly 24 hours after we first found it (Durga), then the label goes by itself, also on a page that stays open. It counts from `jobs.first_seen_at`, not from the company's posted date, and a later scan of the same job doesn't start it again. Rule: `src/shared/new-job.ts`.
 - Where: job cards (job list, company page, similar jobs), the rows on the matches and welcome screens, the job page and the job panel, and the role pages for search engines (`NewBadge.tsx`, `jobItem` in `seo-pages.ts`).
@@ -56,7 +56,7 @@ Not released yet.
 
 ## 26 December 2026 · One icon set
 
-Not released yet. Rules: [Design system, Icons](19-DESIGN-SYSTEM.md#icons).
+Live 27 December 2026, release `20261227050112-b35d21abed02`. Rules: [Design system, Icons](19-DESIGN-SYSTEM.md#icons).
 
 - Every icon in the homepage, public pages, sign-up, app and admin is now a Phosphor outline icon (Durga: one open source library with rounded, professional outline icons, "and use that one only across the whole app"). `lucide-react` is removed. `@phosphor-icons/core` is a development package; only the icons in the list are in the site.
 - One line weight and three sizes, set in one place.
@@ -67,26 +67,26 @@ Not released yet. Rules: [Design system, Icons](19-DESIGN-SYSTEM.md#icons).
 
 ## 26 December 2026 · More white space in the sign-up journey
 
-Not released yet.
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
 
 - `/welcome` (Durga: "looks so crowded add some whitespace"): 32px between its parts instead of 16px, more space around the title, inside the job rows and inside the trial and plan cards. Same words.
 - The same rule on every screen from the role question to the welcome screen (Durga: "add some white space in onvboarding whole flow", "keep consistency"): 8px from title to hint and from label to field, 12px between the items of a group, 24px between groups and above and below the content of a card, 20px at the sides on phones. Rules: [Design system](19-DESIGN-SYSTEM.md#states-the-same-for-every-control).
 
 ## 26 December 2026 · White header in the sign-up card
 
-Not released yet.
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
 
 - The top part of the sign-up card (questions and matches) is white instead of green, with a light line under it (Durga). The hint is grey like on the sign-up card, and the unfilled part of the progress circle is light green so it shows on white.
 
 ## 26 December 2026 · No Google button on the email step
 
-Not released yet.
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
 
 - Sign-up: after "Sign up with email", the Google button is gone (Durga). A Back button at the top of the card shows both choices again. The line under the title is then "Your answers are saved.", because there is nothing left to pick. After a failed Google sign-in both choices show. `/login` still has Google and email together, because it has no choice step.
 
 ## 26 December 2026 · No footer on onboarding
 
-Not released yet.
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
 
 - The onboarding screens (`/onboarding/*`: the questions and the matches) have no site footer (Durga). `/welcome` keeps it, because the plans are sold there and the pricing and policy links must be on that page (Dodo Payments review).
 

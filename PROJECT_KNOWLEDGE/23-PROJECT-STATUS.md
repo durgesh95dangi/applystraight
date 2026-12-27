@@ -1,8 +1,12 @@
 # Project implementation and release status
 
+## 27 December 2026 · Short job page without Premium, all-time job number, new icons
+
+Live 27 December 2026 05:14 UTC, release `20261227050112-b35d21abed02`. See the [changelog](28-CHANGELOG.md). Checked on the live site as a visitor: 13 pages answer 200, job pages are locked without JobPosting data, no sample testimonials, no `/__preview`. Not checked live: signed-in and paying accounts. The server disk is 98% full, see [Deployment](21-DEPLOYMENT-INFRASTRUCTURE.md).
+
 ## 26 December 2026 · Job pages and company pages for search engines
 
-Live 26 December 2026, release `20261226141838-41b1ef90f8ea`. Waiting for Durga: Search Console owner access (the Google Indexing API key is not needed any more: with the next release job pages carry no JobPosting data). See [Public pages](SEO-PUBLIC-PAGES.md).
+Live 26 December 2026, release `20261226141838-41b1ef90f8ea`. Waiting for Durga: Search Console owner access (the Google Indexing API key is not needed any more: job pages carry no JobPosting data). See [Public pages](SEO-PUBLIC-PAGES.md).
 
 ## 26 December 2026 · Homepage hero, 7-day free trial without a card, no $1 week
 
