@@ -2,7 +2,7 @@
 
 ## 27 December 2026 · Short job page without Premium, all-time job number, new icons
 
-Live 27 December 2026 05:14 UTC, release `20261227050112-b35d21abed02`. See the [changelog](28-CHANGELOG.md). Checked on the live site as a visitor: 13 pages answer 200, job pages are locked without JobPosting data, no sample testimonials, no `/__preview`. Not checked live: signed-in and paying accounts. The server disk is 98% full, see [Deployment](21-DEPLOYMENT-INFRASTRUCTURE.md).
+Live 27 December 2026 05:14 UTC, release `20261227050112-b35d21abed02`. See the [changelog](28-CHANGELOG.md). Checked on the live site as a visitor: 13 pages answer 200, job pages are locked without JobPosting data, no sample testimonials, no `/__preview`. Not checked live: signed-in and paying accounts. Server disk after the clean-up: 80% full, see [Deployment](21-DEPLOYMENT-INFRASTRUCTURE.md).
 
 ## 26 December 2026 · Job pages and company pages for search engines
 
