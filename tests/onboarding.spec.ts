@@ -172,7 +172,7 @@ test("questions first, then email code sign-up, then first results, with every f
   await page.goto("/signup");
   // The role is the first question (no name screen).
   await expect(page).toHaveURL(/\/onboarding\/role$/);
-  await expect(page.getByRole("progressbar")).toHaveText("33%");
+  await expect(page.getByRole("progressbar")).toHaveText("0%");
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   // The guard keeps a visitor on the first unanswered question.
   await page.goto("/onboarding/preferences");
@@ -192,9 +192,8 @@ test("questions first, then email code sign-up, then first results, with every f
 
   // Email last: one wrong code first, then the right one.
   await expect(page).toHaveURL(/\/signup$/);
-  // The count for the answers is repeated in the sign-up title.
   await expect(
-    page.getByRole("heading", { name: /^Sign up to see your [\d,]+ jobs?$/ }),
+    page.getByRole("heading", { name: "Sign up to see your jobs" }),
   ).toBeVisible({ timeout: 20000 });
   await expect(page.getByText("Your answers are saved.")).toBeVisible();
   await page.getByLabel("Email address").fill(email);
@@ -212,12 +211,12 @@ test("questions first, then email code sign-up, then first results, with every f
   await enterCode(page, code);
   // A password is required before the results.
   await setOnboardingPassword(page);
-  // The answers are saved to the new account; /welcome shows this week's
-  // count, the newest jobs and Premium.
+  // The answers are saved to the new account; /welcome shows how
+  // many jobs there are for the role, the newest and Premium.
   await expect(page).toHaveURL(/\/welcome$/, { timeout: 20000 });
   await expect(
     page.getByRole("heading", {
-      name: /^We found [\d,]+ new remote Product Designer and similar jobs? this week$/,
+      name: /^We found [\d,]+ Product Designer and similar jobs?$/,
     }),
   ).toBeVisible({ timeout: 20000 });
   await expect(
@@ -640,7 +639,7 @@ test("every onboarding screen works on a 360px phone, and Remote lands on result
   await expect(page).toHaveURL(/\/signup$/);
   await expect(
     page.getByRole("heading", {
-      name: /^(Sign up to see your [\d,]+ jobs?|Create your account)$/,
+      name: "Sign up to see your jobs",
     }),
   ).toBeVisible({ timeout: 20000 });
   expect(await noHorizontalOverflow(page)).toBe(true);
@@ -972,9 +971,13 @@ test("the role step is short: no job numbers, notes or step name", async ({
   const role = page
     .getByRole("group", { name: "Popular roles" })
     .getByRole("button", { name: /Product Designer/ });
+  await expect(page.getByRole("progressbar")).toHaveText("0%");
   await role.click();
   await expect(role).toHaveText("Product Designer");
   await expect(page.getByRole("progressbar")).toHaveText("33%");
+  await role.click();
+  await expect(page.getByRole("progressbar")).toHaveText("0%");
+  await role.click();
   await expect(page.getByText("Your role", { exact: true })).toHaveCount(0);
   await expect(
     page.getByText(/Numbers show|every week|in the last 7 days/),
@@ -1003,11 +1006,14 @@ test("a new start has nothing picked on steps 2 and 3; Back and Edit keep the an
   const picked = page.getByRole("radio", { checked: true });
   await page.goto("/onboarding/role");
   await pickRole();
-  await expect(progress).toHaveText("67%");
-  await expect(progress).toHaveAttribute("aria-valuetext", "Step 2 of 3");
+  await expect(progress).toHaveText("33%");
+  await expect(progress).toHaveAttribute(
+    "aria-valuetext",
+    "1 of 3 questions answered",
+  );
   await expect(picked).toHaveCount(0);
   await page.getByRole("radio", { name: /^Hybrid/ }).click();
-  await expect(progress).toHaveText("100%");
+  await expect(progress).toHaveText("67%");
   await expect(picked).toHaveCount(0);
   await page.waitForTimeout(500);
   await page.getByRole("radio", { name: /^5\+ years/ }).click();
@@ -1020,16 +1026,18 @@ test("a new start has nothing picked on steps 2 and 3; Back and Edit keep the an
   // Back opens the last question with its answer.
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("radio", { name: /^5\+ years/ })).toBeChecked();
+  await expect(progress).toHaveText("100%");
   await page.goForward();
   // Edit starts at the role with every answer kept.
   await edit.click({ timeout: 20000 });
+  await expect(progress).toHaveText("100%");
   await pickRole();
   await expect(page.getByRole("radio", { name: /^Hybrid/ })).toBeChecked();
 
   // Opened again from the homepage: a new start.
   await page.goto("/onboarding/role");
   await pickRole();
-  await expect(progress).toHaveText("67%");
+  await expect(progress).toHaveText("33%");
   await expect(picked).toHaveCount(0);
 });
 
@@ -1062,6 +1070,70 @@ test("on a phone the main button stays at the bottom of the screen", async ({
   await page.waitForTimeout(500);
   await page.getByRole("radio", { name: /^Fresher/ }).click();
   await atBottom("Unlock all the jobs", "link");
+});
+
+test("the matches screen: 3 job cards in a stack, changed by dot, arrow key, swipe and click", async ({
+  page,
+}) => {
+  // Three cards out of one stored job: only the titles and ages differ.
+  const long =
+    "Senior Product Designer for payments, onboarding and design systems";
+  const titles = ["First job", long, "Third job"];
+  await page.route(/\/api\/jobs\?/, async (route) => {
+    const response = await route.fetch();
+    const feed = await response.json();
+    if (!feed.items?.length) return route.fulfill({ response });
+    feed.items = titles.map((title, index) => ({
+      ...feed.items[0],
+      id: `00000000-0000-4000-8000-00000000000${index}`,
+      title,
+      discovered_at: new Date(Date.now() - index * 30 * 3_600_000),
+    }));
+    await route.fulfill({ response, json: feed });
+  });
+  await page.goto("/onboarding/role");
+  await page
+    .getByRole("group", { name: "Popular roles" })
+    .getByRole("button")
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("radio", { name: /^Remote/ }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole("radio", { name: /^3 to 5/ }).click();
+  const stack = page.getByRole("region", { name: "Newest for you" });
+  // Only the card in front is read out; the title is not cut off.
+  const title = stack.getByRole("heading", { level: 3 });
+  await expect(title).toHaveText("First job", { timeout: 20000 });
+  await expect(stack.getByText("New", { exact: true }).first()).toBeVisible();
+  if (process.env.SHOT_DIR) {
+    await page.waitForTimeout(800);
+    await page.screenshot({
+      path: `${process.env.SHOT_DIR}/stack-new-${test.info().project.name}.png`,
+    });
+  }
+  const dots = stack.getByRole("button");
+  await expect(dots).toHaveCount(3);
+  await dots.nth(1).click();
+  await expect(title).toHaveText(long);
+  expect(
+    await title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  await page.keyboard.press("ArrowRight");
+  await expect(title).toHaveText("Third job");
+  await expect(dots.nth(2)).toBeFocused();
+  await expect(dots.nth(2)).toHaveAttribute("aria-current", "true");
+  const box = (await stack.getByRole("list").first().boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 90, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(title).toHaveText(long);
+  await page.mouse.click(x, y);
+  await expect(title).toHaveText("Third job");
+  expect(await noHorizontalOverflow(page)).toBe(true);
 });
 
 test("the job panel: Back closes it and stays on the list, a refresh keeps it open", async ({

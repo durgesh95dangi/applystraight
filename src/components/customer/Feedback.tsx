@@ -1,5 +1,10 @@
-import type { LucideIcon } from "lucide-react";
-import { AlertCircle, CheckCircle2, CircleDashed, Clock3 } from "lucide-react";
+import {
+  ErrorIcon,
+  type Icon,
+  NeutralIcon,
+  SuccessIcon,
+  WarningIcon,
+} from "@/components/ui/icons";
 import type { ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
@@ -24,13 +29,13 @@ import { cn } from "@/lib/utils";
 export function EmptyState({
   title,
   description,
-  icon: Icon = CircleDashed,
+  icon: Icon = NeutralIcon,
   action,
   className,
 }: {
   title: string;
   description: string;
-  icon?: LucideIcon;
+  icon?: Icon;
   action?: ReactNode;
   className?: string;
 }) {
@@ -43,7 +48,7 @@ export function EmptyState({
     >
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <Icon aria-hidden="true" />
+          <Icon />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>
@@ -66,7 +71,7 @@ export function ErrorState({
 }) {
   return (
     <Alert variant="destructive" className="my-2">
-      <AlertCircle aria-hidden="true" />
+      <ErrorIcon />
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription className="space-y-3">
         <p>{description}</p>
@@ -147,16 +152,16 @@ export function StatusIndicator({
 }) {
   const Icon =
     tone === "success"
-      ? CheckCircle2
+      ? SuccessIcon
       : tone === "warning"
-        ? Clock3
+        ? WarningIcon
         : tone === "destructive"
-          ? AlertCircle
-          : CircleDashed;
+          ? ErrorIcon
+          : NeutralIcon;
   const variant = tone === "neutral" ? "outline" : tone;
   return (
     <Badge variant={variant} className="gap-1.5">
-      <Icon className="size-3" aria-hidden="true" />
+      <Icon />
       <span>{label}</span>
     </Badge>
   );

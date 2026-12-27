@@ -11,7 +11,7 @@ import { useOptionalCustomerSession } from "./session";
  * server: 7 days from sign-up without a card, 14 for accounts from before 21
  * Dec 2026), and everyone while payments are off, see everything.
  *
- * The server also leaves the company and apply link out of every job API
+ * The server also leaves the apply link out of every job API
  * response for these accounts and for guests (server/customer/premium-access.ts).
  * The plan is read once per page load from /api/customer/billing.
  */

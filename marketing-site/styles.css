@@ -9,7 +9,7 @@
 @font-face{font-family: "Space Mono"; font-style: normal; font-weight: 700; font-display: swap; src: url(https://fonts.gstatic.com/s/spacemono/v17/i7dMIFZifjKcF5UAWdDRaPpZUFWaHg.woff2) format("woff2")}
 @font-face{font-family: "Space Mono"; font-style: italic; font-weight: 400; font-display: swap; src: url(https://fonts.gstatic.com/s/spacemono/v17/i7dNIFZifjKcF5UAWdDRYERMR3K_.woff2) format("woff2")}
 *, *::before, *::after{box-sizing: border-box}
-:root{--paper: #e8e8e2; --white: #fff; --panel: #f5f5f1; --ink: #05291c; --band: #0a3626; --box: #2a5142; --soft: #3d5a4c; --leaf: #0b7540; --leaf-dark: #085a31; --mint: #a8e6bf; --lime: #a3f53d; --lime-hover: #8fe322; --lime-press: #7acb12; --sage: #cdebc0; --sun: #ffd35c; --sand: #dddacd; --mist: #cddcdd; --hair: #c3c8bf; --r: 3px; --r-tag: 4px; --sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --display: "Familjen Grotesk", "Instrument Sans", ui-sans-serif, system-ui, sans-serif; --mono: "Space Mono", ui-monospace, Consolas, monospace; --move: 150ms ease-out; --dash: 1px dashed var(--ink)}
+:root{--paper: #e8e8e2; --white: #fff; --panel: #f5f5f1; --ink: #05291c; --band: #0a3626; --box: #2a5142; --soft: #3d5a4c; --leaf: #0b7540; --leaf-dark: #085a31; --mint: #a8e6bf; --lime: #a3f53d; --lime-hover: #8fe322; --lime-press: #7acb12; --sage: #cdebc0; --sun: #ffd35c; --sand: #dddacd; --mist: #cddcdd; --new: #1d4ed8; --hair: #c3c8bf; --r: 3px; --r-tag: 4px; --sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --display: "Familjen Grotesk", "Instrument Sans", ui-sans-serif, system-ui, sans-serif; --mono: "Space Mono", ui-monospace, Consolas, monospace; --move: 150ms ease-out; --dash: 1px dashed var(--ink)}
 html{-webkit-text-size-adjust: 100%; scroll-padding-top: 96px}
 /* the dashed lines run past the frame to the window edge */
 body{overflow-x: clip}
@@ -53,12 +53,13 @@ ul, ol{list-style: none}
 .link:hover{text-decoration: underline; text-underline-offset: 5px}
 .link:active{color: var(--leaf)}
 .more{display: inline-flex; align-items: center; gap: 12px; min-height: 44px; font: 700 15px/21px var(--mono); transition: color var(--move)}
-.more::after{content: ""; width: 30px; height: 16px; background: currentColor; -webkit-mask: var(--arrow) no-repeat center; mask: var(--arrow) no-repeat center; transition: transform var(--move)}
+.more::after{content: ""; width: 20px; height: 20px; margin-left: -6px; background: currentColor; -webkit-mask: var(--i-next) center/contain no-repeat; mask: var(--i-next) center/contain no-repeat; transition: transform var(--move)}
 .more:hover{color: var(--leaf)}
 .more:hover::after{transform: translateX(4px)}
 .more:active{color: var(--leaf-dark)}
-:root{--tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 15' fill='none' stroke='%2305291C' stroke-width='1.6'%3E%3Cpath d='M3.5 7.5l2.8 2.8 5-5.5'/%3E%3C/svg%3E")}
-:root{--arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='16' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M0 8h28M21 1l7 7-7 7'/%3E%3C/svg%3E")}
+/* icons:start (made by scripts/make-icons.mjs; used as masks) */
+:root{--i-next: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z'/%3E%3C/svg%3E"); --i-expand: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E"); --i-menu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z'/%3E%3C/svg%3E"); --i-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z'/%3E%3C/svg%3E")}
+/* icons:end */
 .link-in{text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; transition: color var(--move)}
 .link-in:hover{color: var(--leaf); text-decoration-thickness: 2px}
 .link-in:active{color: var(--leaf-dark)}
@@ -116,28 +117,43 @@ ul, ol{list-style: none}
 .live > b{padding: 2px 8px; border-radius: 2px; background: var(--lime); font: 700 14px/22px var(--mono)}
 .hero-notes{display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; margin-top: 24px; font-size: 16px; line-height: 24px}
 .hero-notes li{display: flex; align-items: center; gap: 10px}
-/* One set: same box, same 2px line, white shape with one lime part */
-.hero-notes svg{flex: none; width: 28px; height: 28px; fill: none; stroke: var(--white); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round}
-.hero-notes .hit{stroke: var(--lime)}
-.hero-notes .gap{stroke: var(--ink); stroke-width: 6}
+/* Phosphor icons. It has no "no card" icon, so this is its card with its own slash */
+.hero-notes svg{flex: none; width: 24px; height: 24px; fill: currentColor}
+.hero-notes .hit, .hero-notes .gap{fill: none; stroke: currentColor; stroke-width: 16; stroke-linecap: round}
+.hero-notes .gap{stroke: var(--ink); stroke-width: 48}
 /* reviews: only real ones, from src/shared/reviews.ts */
 .reviews{display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; padding: 64px 0; text-align: left}
 .reviews li{display: flex; flex-direction: column; flex: 1 1 300px; max-width: 416px; padding: 24px; border: 1px solid var(--ink); background: var(--white)}
 .reviews blockquote{margin: 16px 0 24px; font-size: 18px; line-height: 27px}
 .stars{display: flex; gap: 4px}
-.stars svg{width: 24px; height: 24px; fill: var(--lime); stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round}
-.stars .off{fill: none}
+.stars svg{width: 24px; height: 24px; fill: var(--lime); stroke: var(--ink); stroke-width: 16; stroke-linejoin: round}
+.stars .off{fill: var(--ink); stroke: none}
 .by{margin-top: auto; font-size: 16px; line-height: 24px}
 .by span{display: block; color: var(--soft)}
-/* testimonials: the first one is large, the others sit beside it */
-.quotes{display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 1088px; margin: 0 auto; padding: 56px 0 0}
-.quotes li{max-width: none; padding: 28px}
-.quotes li:first-child{background: var(--sage)}
-.quotes li:first-child:nth-last-child(odd):not(:only-child){grid-row: span 2; padding: 36px}
-.quotes li:first-child:nth-last-child(odd):not(:only-child) blockquote{font-size: 26px; line-height: 36px}
-.quotes li:only-child{grid-column: 1/-1; max-width: 720px; justify-self: center}
-.quotes li:first-child .by span{color: var(--ink)}
-.quotes li > blockquote:first-child{margin-top: 0}
+/* testimonials: three columns of cards at different heights on white, faded at
+   the top and bottom while they move; fewer than 6 stand still */
+.stars svg{flex: none}
+.t-sec{padding: 96px 0; background: var(--white)}
+.t-sample{display: inline-block; padding: 4px 10px; border: 1px dashed var(--ink); border-radius: var(--r-tag); font: 400 14px/21px var(--mono)}
+.t-cols{display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; max-width: 1200px; margin: 56px auto 0; padding: 0 16px}
+.t-col:only-child{grid-column: 2}
+.t-col:nth-child(2){margin-top: 40px}
+.t-col ul{display: grid; gap: 20px; padding-bottom: 20px}
+.t-move{height: 660px; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(transparent, #000 14%, #000 86%, transparent)}
+.t-move ul{animation: t-up 60s linear infinite}
+.t-move .t-col:nth-child(2) ul{animation-direction: reverse; animation-duration: 72s}
+.t-move:hover ul, .t-move:focus ul{animation-play-state: paused}
+@keyframes t-up{to{transform: translateY(-100%)}}
+.t-cols li{display: flex; flex-direction: column; padding: 24px; border: 1px solid var(--ink); border-radius: var(--r); background: var(--white); text-align: left}
+.t-cols .q{width: 32px; height: 32px; margin-left: -3px; fill: var(--leaf)}
+.t-cols h3{margin-top: 12px; font: 600 19px/27px var(--sans); letter-spacing: -0.2px; text-transform: none}
+.t-cols blockquote{margin: 8px 0 24px; font-size: 16px; line-height: 25px}
+.t-by{display: flex; align-items: center; gap: 12px; margin-top: auto}
+.t-by .by{flex: 1; min-width: 0; margin-top: 0; font-size: 15px; line-height: 22px}
+.t-field{flex: none; padding: 2px 8px; border-radius: var(--r-tag); background: var(--panel); font: 400 13px/20px var(--mono); letter-spacing: -0.02em}
+.avatar{display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: var(--sage)}
+.avatar svg{width: 24px; height: 24px; fill: var(--ink)}
+.avatar img{width: 100%; height: 100%; object-fit: cover}
 
 /* frame: dashed lines the full width */
 .frame{margin-top: 112px; border-top: var(--dash); border-bottom: var(--dash)}
@@ -184,8 +200,7 @@ ul, ol{list-style: none}
 .side h3 path{fill: none; stroke: var(--lime); stroke-width: 2.8; stroke-linecap: square}
 .side li{display: flex; gap: 16px; padding: 24px 0}
 .side li + li{border-top: 1px solid var(--hair)}
-.side li > svg{flex: none; width: 28px; height: 28px; fill: #d92d20; stroke: var(--white); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round}
-.side li circle{stroke: none}
+.side li > svg{flex: none; width: 28px; height: 28px; fill: #d92d20}
 .side h4{font: 600 20px/28px var(--sans); letter-spacing: 0; text-transform: none}
 .side p{margin-top: 4px; font-size: 17px; line-height: 26px; color: var(--soft)}
 /* our side: ink line, lime head and a green edge, so the eye lands here */
@@ -216,7 +231,7 @@ ul, ol{list-style: none}
 .faq-list summary::-webkit-details-marker{display: none}
 .faq-list summary:hover{background: #f1f6ee}
 .faq-list summary:active{background: var(--sage)}
-.pm{flex-shrink: 0; width: 34px; height: 34px; border: 1px solid var(--ink); border-radius: 2px; background: var(--lime) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' fill='none' stroke='%2305291C' stroke-width='1.4'%3E%3Cpath d='M1 1l7 7 7-7'/%3E%3C/svg%3E") center no-repeat; transition: transform var(--move)}
+.pm{flex-shrink: 0; width: 34px; height: 34px; border: 1px solid var(--ink); border-radius: 2px; background: var(--lime) var(--i-expand) center/20px no-repeat; transition: transform var(--move)}
 details[open] .pm{transform: rotate(180deg)}
 .faq-list details p{padding: 4px 60px 20px 20px; font-size: 17px; line-height: 27px}
 
@@ -301,9 +316,6 @@ details[open] .pm{transform: rotate(180deg)}
   .compare{padding: 72px 0 80px}
   .compare .btn{margin-top: 48px}
   .compare-sub{font-size: 18px; line-height: 27px}
-  .quotes{grid-template-columns: minmax(0, 1fr); padding-top: 40px}
-  .quotes li:first-child:nth-last-child(n){padding: 24px}
-  .quotes li:first-child:nth-last-child(odd):not(:only-child) blockquote{font-size: 21px; line-height: 30px}
   .sides{grid-template-columns: minmax(0, 1fr); margin-top: 40px}
   .side + .side{margin: 20px 8px 0 0}
   .side h3{min-height: 68px; padding: 14px 20px; font-size: 24px}
@@ -330,6 +342,22 @@ details[open] .pm{transform: rotate(180deg)}
   .nav .brand{font-size: 16px; gap: 6px}
   .nav-cta{gap: 6px}
   .nav-cta .btn{padding-left: 10px; padding-right: 10px}
+}
+/* Less motion: every card once, standing still. */
+@media (prefers-reduced-motion: reduce){
+  .t-move{height: auto; overflow: visible; -webkit-mask: none; mask: none}
+  .t-move ul{animation: none}
+  .t-move ul[aria-hidden]{display: none}
+}
+/* Narrow or touch screens: one row of cards to swipe. */
+@media (max-width: 900px), (hover: none){
+  .t-sec{padding: 72px 0}
+  .t-cols{display: flex; align-items: stretch; gap: 16px; height: auto; max-width: none; margin-top: 40px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 16px; scrollbar-width: none; -webkit-mask: none; mask: none}
+  .t-cols::-webkit-scrollbar{display: none}
+  .t-col{display: contents}
+  .t-col ul{display: flex; flex: none; gap: 16px; padding: 0; animation: none}
+  .t-col ul[aria-hidden]{display: none}
+  .t-cols li{width: min(360px, 84vw); scroll-snap-align: start}
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after{transition: none !important}

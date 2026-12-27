@@ -1,4 +1,5 @@
-import { ChevronDown, LogOut, MoveUpRight, User } from "lucide-react";
+import { BrandMark } from "@/components/ui/brand-mark";
+import { ExpandIcon, SignOutIcon, UserIcon } from "@/components/ui/icons";
 import {
   Fragment,
   useEffect,
@@ -315,7 +316,7 @@ export function CustomerHeader({
           className="inline-flex min-h-12 shrink-0 items-center gap-2 text-lg font-bold tracking-tight whitespace-nowrap text-foreground"
         >
           <span className="inline-flex size-8 items-center justify-center rounded-md bg-brand-icon-bg text-brand-icon-text">
-            <MoveUpRight className="size-4" aria-hidden="true" />
+            <BrandMark className="size-4" />
           </span>
           <span>ApplyStraight</span>
         </Link>
@@ -347,10 +348,7 @@ export function CustomerHeader({
                   >
                     {displayName}
                   </span>
-                  <ChevronDown
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
+                  <ExpandIcon className="text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -365,7 +363,7 @@ export function CustomerHeader({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                   <Link to="/profile">
-                    <User className="size-4" aria-hidden="true" />
+                    <UserIcon />
                     Profile
                   </Link>
                 </DropdownMenuItem>
@@ -378,7 +376,7 @@ export function CustomerHeader({
                         void onSignOut();
                       }}
                     >
-                      <LogOut className="size-4" aria-hidden="true" />
+                      <SignOutIcon />
                       Sign out
                     </DropdownMenuItem>
                   </>
@@ -560,7 +558,7 @@ export function CustomerFooter({ signedIn = false }: { signedIn?: boolean }) {
         <div className="foot-brand">
           <Link to="/" className="foot-home" aria-label="ApplyStraight home">
             <span className="foot-logo" aria-hidden="true">
-              <MoveUpRight className="size-5" strokeWidth={3} />
+              <BrandMark className="size-5" strokeWidth={3} />
             </span>
             ApplyStraight
           </Link>

@@ -1,5 +1,5 @@
 ﻿import * as React from "react";
-import { Check, Circle } from "lucide-react";
+import { CheckIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
 export type ChoiceCardProps = Omit<
@@ -67,9 +67,9 @@ export function ChoiceCard({
       >
         {checked &&
           (isRadio ? (
-            <Circle className="size-2.5 fill-current" />
+            <span className="size-2 rounded-full bg-current" />
           ) : (
-            <Check className="size-3.5" />
+            <CheckIcon size="sm" />
           ))}
       </span>
     </button>

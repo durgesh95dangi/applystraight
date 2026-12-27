@@ -606,6 +606,39 @@ export async function countPublicJobs(
   return Number(result.rows[0]?.total ?? 0);
 }
 
+/**
+ * Every job we ever found for these roles, open or closed, whatever its work
+ * type, level or age (Durga, 27 Dec 2026). Each job counts once: a job has one
+ * stored role, and linked copies are left out. Jobs our sync found but that
+ * are not on the site count too; an admin's own unfinished drafts don't. `titles` are roles typed as
+ * free text; they match the words of the job title. No role at all: all jobs.
+ */
+export async function countJobsEverFound(
+  pool: Pool,
+  roleIds: string[],
+  titles: string[],
+): Promise<{ total: number; similar: boolean }> {
+  const { same } = await resolveRoleScope(pool, roleIds);
+  const any = !roleIds.length && !titles.length;
+  const { rows } = await pool.query(
+    `select count(*)::int as total
+       from public.jobs j
+      where not j.duplicate_suppressed
+        and not j.admin_blocked
+        and not (j.visibility_status = 'draft' and j.source_provider = 'manual')
+        and ($3::boolean
+          or ${storedRoleCondition("j", "$1")}
+          or exists (select 1 from unnest($2::text[]) typed(words)
+                      where position(typed.words in lower(j.title_original)) > 0))`,
+    [same, titles.map((title) => title.toLowerCase()), any],
+  );
+  return {
+    total: Number(rows[0]?.total ?? 0),
+    // The number also covers roles close to the picked ones (same group).
+    similar: same.some((id) => !roleIds.includes(id)),
+  };
+}
+
 export async function searchPublicJobs(
   pool: Pool,
   filters: CustomerSearchFilters,

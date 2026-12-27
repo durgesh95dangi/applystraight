@@ -174,10 +174,12 @@ test("homepage: reviews show only when there are real ones, every problem has a 
 }) => {
   await page.goto("/");
   await expect(page.locator(".hero .reviews li")).toHaveCount(REVIEWS.length);
-  await expect(page.locator("#testimonials li")).toHaveCount(
-    TESTIMONIALS.length,
-  );
-  expect(await page.content()).not.toMatch(/sample testimonial|customer name/i);
+  await expect(
+    page.locator("#testimonials ul:not([aria-hidden]) li"),
+  ).toHaveCount(TESTIMONIALS.length);
+  // Made-up ones never leave `npm run dev`.
+  expect(TESTIMONIALS.some((item) => item.sample)).toBe(false);
+  expect(await page.content()).not.toMatch(/sample preview/i);
   await expect(page.locator(".side-no li")).toHaveCount(3);
   await expect(page.locator(".side-yes li")).toHaveCount(3);
   await expect(page.locator(".live")).toContainText(
@@ -195,6 +197,21 @@ test("homepage: reviews show only when there are real ones, every problem has a 
   expect(renderTestimonials([{ text: "Test", name: "A" }])).not.toContain(
     "stars",
   );
+  // Fewer than 6 stand still. From 6 on they move, and are read out once.
+  const quotes = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ text: `Test ${i}`, name: "A" }));
+  expect(renderTestimonials(quotes(3)).match(/class="t-col"/g)).toHaveLength(3);
+  expect(renderTestimonials(quotes(5))).not.toContain("t-move");
+  const moving = renderTestimonials(quotes(6));
+  expect(moving).toContain("t-move");
+  expect(
+    moving.replace(/<ul aria-hidden="true">.*?<\/ul>/g, "").match(/<li>/g),
+  ).toHaveLength(6);
+  // No picture means a plain outline; a made-up entry is always marked.
+  expect(moving).not.toMatch(/<img|Sample preview/);
+  expect(
+    renderTestimonials([{ text: "Test", name: "A", sample: true }]),
+  ).toContain("Sample preview");
   const strip = renderReviews([{ stars: 4, text: "<b>Test</b>", name: "A" }]);
   expect(strip).toContain('aria-label="4 out of 5 stars"');
   expect(strip.match(/class="off"/g)).toHaveLength(1);
@@ -222,7 +239,7 @@ test("homepage: every button for finding jobs opens the quiz", async ({
 });
 
 const POLICY_PAGES = {
-  "/pricing": "Looking is free. Premium lets you apply first.",
+  "/pricing": "Looking is free. Premium lets you apply.",
   "/terms": "Terms of Service",
   "/privacy": "Privacy Policy",
   "/refund-policy": "Refund and Cancellation Policy",
@@ -407,7 +424,7 @@ test("JobPosting data: every place has a country, and no end date is made up", (
     country_code,
     location_type: "city",
   });
-  const build = (changes: Record<string, unknown>, days = 5) =>
+  const build = (changes: Record<string, unknown>) =>
     buildJobPostingJsonLd(
       {
         id: "00000000-0000-4000-8000-000000000001",
@@ -420,7 +437,7 @@ test("JobPosting data: every place has a country, and no end date is made up", (
         description_html: null,
         apply_url: "https://example.test/apply",
         application_deadline: null,
-        discovered_at: new Date(Date.now() - days * 86_400_000).toISOString(),
+        discovered_at: new Date(Date.now() - 5 * 86_400_000).toISOString(),
         last_checked_at: new Date().toISOString(),
         source_published_at: "2026-12-01T00:00:00.000Z",
         workplace_type: "onsite",
@@ -451,7 +468,6 @@ test("JobPosting data: every place has a country, and no end date is made up", (
   expect(
     build({ application_deadline: "2020-01-04T22:59:59.000Z" }),
   ).toBeNull();
-  expect(build({}, 1)).toBeNull();
   expect(build({ locations: [place("London", null)] })).toBeNull();
 
   const remote = { workplace_type: "remote", locations: [] };

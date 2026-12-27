@@ -1,11 +1,11 @@
 import {
-  ArrowLeft,
-  CheckCircle2,
-  KeyRound,
-  LogOut,
-  Mail,
-  Trash2,
-} from "lucide-react";
+  BackIcon,
+  DeleteIcon,
+  MailIcon,
+  PasswordIcon,
+  SignOutIcon,
+  SuccessIcon,
+} from "@/components/ui/icons";
 import {
   useEffect,
   useMemo,
@@ -578,7 +578,7 @@ export function ProfilePage() {
           className="size-11 shrink-0 rounded-md"
         >
           <Link to="/explore" aria-label="Back to jobs">
-            <ArrowLeft className="size-4" aria-hidden="true" />
+            <BackIcon />
           </Link>
         </Button>
         <Avatar name={profileName} src={data.profile.avatar_url} size="lg" />
@@ -618,7 +618,7 @@ export function ProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-3 py-4">
               <div className="flex min-w-0 items-center gap-3">
                 <span className={iconBox}>
-                  <Mail className="size-4" aria-hidden="true" />
+                  <MailIcon />
                 </span>
                 <div className="min-w-0">
                   <p className="text-caption">Email</p>
@@ -639,7 +639,7 @@ export function ProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
               <div className="flex min-w-0 items-center gap-3">
                 <span className={iconBox}>
-                  <KeyRound className="size-4" aria-hidden="true" />
+                  <PasswordIcon />
                 </span>
                 <div className="min-w-0">
                   <p className="text-caption">Sign-in method</p>
@@ -740,10 +740,7 @@ export function ProfilePage() {
                 </>
               ) : saved ? (
                 <>
-                  <CheckCircle2
-                    className="size-4 text-success"
-                    aria-hidden="true"
-                  />
+                  <SuccessIcon className="text-success" />
                   Changes saved
                 </>
               ) : null}
@@ -1011,7 +1008,7 @@ export function ProfilePage() {
             onClick={() => setConfirmSignOut(true)}
             className="min-h-11 gap-2"
           >
-            <LogOut className="size-4" aria-hidden="true" />
+            <SignOutIcon />
             Sign out
           </Button>
         </CardContent>
@@ -1044,7 +1041,7 @@ export function ProfilePage() {
             onClick={() => setConfirmDelete(true)}
             className="gap-2 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
           >
-            <Trash2 className="size-4" aria-hidden="true" />
+            <DeleteIcon />
             Delete account
           </Button>
         </CardContent>

@@ -37,13 +37,13 @@ export type Article = {
   links?: Array<{ href: string; label: string }>;
 };
 
-export const CONTENT_UPDATED = "2026-12-22";
+export const CONTENT_UPDATED = "2026-12-26";
 export const CHECKED_ON = "22 December 2026";
 
 export const USP =
   "ApplyStraight shows tech and design jobs taken straight from company careers pages, newest first. It doesn’t copy jobs from agencies or other job sites. You apply on the company’s own site.";
 
-export const FREE_VS_PREMIUM = `Every job and every company name is free to see. Once a job has been on ApplyStraight for 2 days, anyone can use the apply link. Premium gives you the apply link from the first minute. ${FREE_TRIAL_TEXT}`;
+export const FREE_VS_PREMIUM = `Every job and every company name is free to see. The full details and the apply link come with the free trial and Premium. ${FREE_TRIAL_TEXT}`;
 
 export const SCAN_TEXT =
   "Every company we follow is checked at least once a day. The ones that post most are checked every 4 hours.";
@@ -183,7 +183,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
         {
           h: "5. Send you to the company",
           p: [
-            "The apply button opens the company’s own page. It’s open to everyone once a job has been here for 2 days, and from the first minute with Premium.",
+            "The apply button opens the company’s own page. It comes with the free trial and Premium.",
           ],
         },
       ],
@@ -316,7 +316,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
               [
                 "ApplyStraight",
                 "Product, UX and UI jobs from careers pages, newest first",
-                "Tech and design only. The apply link is Premium for a job’s first 2 days",
+                "Tech and design only. The full details and apply links need Premium after the free trial",
               ],
             ],
           },
@@ -468,7 +468,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
               ],
               [
                 "Cost to you",
-                `Free to look. New jobs’ apply links need Premium (${PREMIUM_PRICE_TEXT}) for 2 days`,
+                `Free to look. To apply you need Premium (${PREMIUM_PRICE_TEXT}) after the free trial`,
                 "Free",
               ],
             ],
@@ -546,7 +546,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
               ],
               [
                 "Cost to you",
-                `Free to look. New jobs’ apply links need Premium (${PREMIUM_PRICE_TEXT}) for 2 days`,
+                `Free to look. To apply you need Premium (${PREMIUM_PRICE_TEXT}) after the free trial`,
                 "Free",
               ],
             ],

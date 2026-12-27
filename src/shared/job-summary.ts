@@ -4,9 +4,8 @@
  * the same. Every line comes from the job's fields or from what its text says;
  * when the company doesn't say, the line says that.
  */
-import { applyOpensIn } from "./apply-access.ts";
 import type { CustomerJobDetail } from "./customer-completion.ts";
-import { daysAgo } from "./seo-text.ts";
+import { cleanJobTitle, daysAgo } from "./seo-text.ts";
 
 export type VisaAnswer = "yes" | "no" | "mentioned" | "unsaid";
 
@@ -212,9 +211,41 @@ export function jobSummary(job: CustomerJobDetail): JobSummaryRow[] {
   return rows;
 }
 
-/** In place of the original's link while it is Premium. */
-export const originalLaterText = (job: { discovered_at: string }) =>
-  `The link to the original opens for everyone ${applyOpensIn(job.discovered_at)}`;
+const OPENINGS: Record<string, string> = {
+  full_time: "a full time opening",
+  part_time: "a part time opening",
+  contract: "a contract opening",
+  temporary: "a temporary opening",
+  internship: "an internship opening",
+};
+
+/**
+ * All that guests and Free accounts read about a job: about two lines, from
+ * the facts that stay open to them (server/customer/premium-access.ts).
+ */
+export function jobTeaser(job: CustomerJobDetail): string {
+  const where = whereText(job);
+  return `${job.company_name} has ${OPENINGS[job.employment_type] ?? "an opening"} for ${cleanJobTitle(job.title)}. ${
+    where.startsWith("The company")
+      ? `We found it ${daysAgo(job.discovered_at)} on its careers page`
+      : where
+  }.`;
+}
+
+/**
+ * The locked part of the job page. The same list on every job, so it never
+ * says that this company gives its pay or a last day.
+ */
+export const LOCKED_TITLE = "Full job details";
+export const LOCKED_INTRO = "These come with the free trial and Premium:";
+export const LOCKED_DETAILS = [
+  "The full job description",
+  "Pay, when the company gives it",
+  "Skills the company asks for",
+  "What the company says about visas",
+  "Posted date and last day to apply",
+  "Links to the original job and the company’s site",
+];
 export const originalLinkText = (company: string) =>
   `See the original on ${company}’s site`;
 export const FULL_DESCRIPTION_LABEL = "Read full description";

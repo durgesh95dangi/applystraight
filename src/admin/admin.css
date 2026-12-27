@@ -824,10 +824,6 @@
   letter-spacing: var(--letter-spacing-caption);
   color: var(--adm-muted);
 }
-.adm-activity-icon {
-  color: var(--adm-muted);
-  margin-top: var(--dimension-2);
-}
 .adm-dropdown {
   z-index: var(--z-modal);
   min-width: var(--dimension-63);

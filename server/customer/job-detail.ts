@@ -480,20 +480,6 @@ export async function getPublicJobDetail(
   };
 }
 
-/** When we first found a job (the apply link is Premium for 2 days). */
-export async function jobFirstSeen(
-  pool: Pool,
-  idOrSlug: string,
-): Promise<Date | null> {
-  const jobId = extractUuidFromSlug(idOrSlug);
-  if (!jobId) return null;
-  const { rows } = await pool.query<{ first_seen_at: Date }>(
-    "select first_seen_at from public.jobs where id = $1",
-    [jobId],
-  );
-  return rows[0]?.first_seen_at ?? null;
-}
-
 export async function recordJobApplyClick(
   pool: Pool,
   params: {

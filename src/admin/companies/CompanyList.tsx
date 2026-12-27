@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { AddIcon } from "@/components/ui/icons";
 import { Button } from "../../components/ui/button";
 import CompanyFilters from "./CompanyFilters";
 import type {
@@ -297,7 +297,7 @@ export default function CompanyList() {
                 </Button>
                 <Button asChild>
                   <Link to="/admin/companies/new">
-                    <Plus size={16} aria-hidden="true" />
+                    <AddIcon />
                     Add Company
                   </Link>
                 </Button>

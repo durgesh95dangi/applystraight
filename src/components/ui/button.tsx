@@ -4,7 +4,7 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { Slot } from "radix-ui";
-import { LoaderCircle } from "lucide-react";
+import { LoadingIcon } from "@/components/ui/icons";
 
 // States, the same for every variant: rest, hover (mouse only), pressed,
 // keyboard focus (theme.css), open or chosen (aria), loading, off.
@@ -74,10 +74,7 @@ function Button({
       ? React.cloneElement(children, {
           children: (
             <>
-              <LoaderCircle
-                className="size-4 animate-spin"
-                aria-hidden="true"
-              />
+              <LoadingIcon className="animate-spin" />
               {children.props.children}
             </>
           ),
@@ -106,9 +103,7 @@ function Button({
         content
       ) : (
         <>
-          {loading && (
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          )}
+          {loading && <LoadingIcon className="animate-spin" />}
           {children}
         </>
       )}

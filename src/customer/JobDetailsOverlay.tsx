@@ -1,4 +1,4 @@
-import { ArrowUpRight, X } from "lucide-react";
+import { CloseIcon, FullPageIcon } from "@/components/ui/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { JobDetailsContext } from "@/components/customer/JobDetailsContext";
@@ -97,7 +97,7 @@ export function JobDetailsOverlay({ children }: { children: ReactNode }) {
                   className="min-h-11 min-w-11 shrink-0"
                   aria-label="Close job details"
                 >
-                  <X className="size-4" aria-hidden="true" />
+                  <CloseIcon />
                 </Button>
               </SheetClose>
               <SheetTitle className="min-w-0 flex-1 truncate text-sm sm:text-base">
@@ -116,7 +116,7 @@ export function JobDetailsOverlay({ children }: { children: ReactNode }) {
                   onClick={() => setVisible(false)}
                 >
                   <span className="hidden sm:inline">Full page</span>
-                  <ArrowUpRight className="size-4" aria-hidden="true" />
+                  <FullPageIcon />
                 </Link>
               </Button>
             </SheetHeader>

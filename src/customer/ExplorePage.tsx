@@ -1,21 +1,12 @@
 // Design-system justification: bracket variants size the phone filter sheet to the dynamic
 // viewport (85dvh) and pad it for the iOS home-indicator safe area; they are structural
 // geometry, not palette/spacing overrides.
-import { Check, Compass, SlidersHorizontal } from "lucide-react";
+import { CheckIcon, JobIcon } from "@/components/ui/icons";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {
-  Sheet,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { FilterChip } from "@/components/customer/Controls";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import {
@@ -197,7 +188,7 @@ function OptionChip({
       onClick={onClick}
       className="max-w-full gap-1.5"
     >
-      {checked && <Check className="size-4 shrink-0" aria-hidden="true" />}
+      {checked && <CheckIcon />}
       <span className="truncate">{label}</span>
       {count !== undefined && (
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -946,7 +937,7 @@ export function ExplorePage() {
           <LoadingSkeleton rows={4} />
         ) : typedRolesOnly ? (
           <EmptyState
-            icon={Compass}
+            icon={JobIcon}
             title={`No ${typedRoleNames} jobs right now.`}
             description="New ones show up here as companies post them."
             action={
@@ -957,7 +948,7 @@ export function ExplorePage() {
           />
         ) : items.length === 0 ? (
           <EmptyState
-            icon={Compass}
+            icon={JobIcon}
             title={
               filters.q
                 ? `No jobs match “${filters.q}”`

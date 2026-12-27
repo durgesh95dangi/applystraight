@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/ui/brand-mark";
 import { Skeleton } from "./components/ui/skeleton";
 import {
   lazy,
@@ -17,16 +18,7 @@ import {
   useLocation,
   useSearchParams,
 } from "react-router-dom";
-import {
-  ArrowUpRight,
-  ArrowRight,
-  CheckCheck,
-  CircleCheck,
-  Fingerprint,
-  Leaf,
-  Mail,
-  MoveUpRight,
-} from "lucide-react";
+import { SuccessIcon } from "@/components/ui/icons";
 import { useAuth } from "./auth";
 import { authClient, friendlyError, signedInHome } from "./lib/auth-client";
 import { useCustomerDocumentMeta } from "./lib/customer/seo";
@@ -60,7 +52,7 @@ function Brand() {
   return (
     <Link className="brand" to="/" aria-label="ApplyStraight home">
       <span className="brand-icon">
-        <MoveUpRight size={23} strokeWidth={2.4} />
+        <BrandMark className="size-6" strokeWidth={2.4} />
       </span>
       ApplyStraight
     </Link>
@@ -91,7 +83,6 @@ function Header() {
             to={session ? signedInHome(session.user) : "/signup"}
           >
             {session ? "Open workspace" : "Get started"}
-            <ArrowUpRight size={16} />
           </Link>
         </Button>
       </nav>
@@ -324,11 +315,6 @@ function AuthForm({
           )}
         </div>
       }
-      icon={
-        mode === "forgot-password" || mode === "resend" ? (
-          <Mail size={25} />
-        ) : undefined
-      }
     >
       {message && (
         <Notice>
@@ -399,7 +385,6 @@ function AuthForm({
         )}
         <Button disabled={busy} type="submit">
           {busy ? "One moment…" : copy[2]}
-          <ArrowRight size={17} />
         </Button>
       </form>
       {(mode === "sign-in" || mode === "sign-up") && (
@@ -464,7 +449,6 @@ function Callback() {
     <AuthLayout
       title="Verify your email."
       subtitle="Confirm your address to finish signing up."
-      icon={<Mail size={25} />}
     >
       {error || !token ? (
         <>
@@ -581,7 +565,6 @@ function PasswordUpdate({
               to={customerFlow ? "/forgot-password" : "/auth/forgot-password"}
             >
               Request a reset link
-              <ArrowRight size={17} />
             </Link>
           </Button>
         </>
@@ -603,7 +586,6 @@ function PasswordUpdate({
             <PasswordFields label="New password" confirm />
             <Button className="button full-width" disabled={busy} type="submit">
               {busy ? "Updating…" : "Update password"}
-              <ArrowRight size={17} />
             </Button>
           </form>
           <p className="field-hint">
@@ -685,12 +667,9 @@ function Account() {
       <div className="account-grid">
         <Card className="account-card gap-0 shadow-none">
           <div className="card-heading">
-            <span className="step-icon">
-              <Fingerprint size={23} />
-            </span>
             <h2>Your account</h2>
             <span className="verified">
-              <CheckCheck size={14} /> Verified
+              <SuccessIcon size="sm" /> Verified
             </span>
           </div>
           <dl>
@@ -730,7 +709,6 @@ function Account() {
           <div className="account-card-actions">
             <Link className="text-link" to="/account/change-password">
               Change password
-              <ArrowUpRight size={16} />
             </Link>
             <Button variant="outline" disabled={busy} onClick={signOut}>
               {busy ? "Signing out…" : "Sign out"}
@@ -740,9 +718,6 @@ function Account() {
         </Card>
         <Card className="next-card gap-0 shadow-none">
           <span className="eyebrow">ROOM TO GROW</span>
-          <div className="next-icon">
-            <Leaf size={40} strokeWidth={1.3} />
-          </div>
           <h2>
             A beginning,
             <br />
@@ -753,7 +728,7 @@ function Account() {
             can grow from here.
           </p>
           <span className="foundation-badge">
-            <CircleCheck size={15} /> First step, complete.
+            <SuccessIcon /> First step, complete.
           </span>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button asChild size="sm">
@@ -940,7 +915,6 @@ export default function App() {
               <Button asChild>
                 <Link className="button" to="/">
                   Back to home
-                  <ArrowRight size={17} />
                 </Link>
               </Button>
             </main>

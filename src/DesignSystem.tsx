@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { BriefcaseBusiness } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
@@ -361,6 +360,7 @@ export default function DesignSystem() {
           {(
             [
               "default",
+              "new",
               "secondary",
               "outline",
               "destructive",
@@ -667,18 +667,8 @@ export default function DesignSystem() {
           </Card>
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-2">
-          <StatCard
-            title="Stored jobs"
-            value={42}
-            icon={BriefcaseBusiness}
-            info="Unique stored jobs."
-          />
-          <StatCard
-            title="Loading metric"
-            value={null}
-            loading
-            icon={BriefcaseBusiness}
-          />
+          <StatCard title="Stored jobs" value={42} info="Unique stored jobs." />
+          <StatCard title="Loading metric" value={null} loading />
         </div>
         <Table>
           <TableHeader>

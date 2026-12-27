@@ -23,6 +23,7 @@ import {
   parseIndexingKey,
   startGoogleIndexing,
 } from "./customer/google-indexing.ts";
+import { JOB_PAGES_HAVE_JOB_DATA } from "./customer/seo.ts";
 import { isPrivateAppPath } from "../src/shared/app-routes.ts";
 import { HOME_DOCUMENT_PATH, exploreRedirect, homeGate } from "./home-gate.ts";
 import {
@@ -380,12 +381,13 @@ export async function startWebRuntime({
   log("web", "started", { port: config.port });
   // Loads the role page catalogue in the background; health checks don't wait.
   peekSeoCatalogue(pool);
-  // Google's Indexing API, only with a key and on the real site. A bad setting
+  // Google's Indexing API, only with a key and on the real site, and only while
+  // job pages carry JobPosting data, which they don't now. A bad setting
   // is logged and leaves it off: the site must open without it.
   let stopIndexing = async () => {};
   try {
     const key = parseIndexingKey(environmentValue(env, "GOOGLE_INDEXING_KEY"));
-    if (key && config.origin.startsWith("https:")) {
+    if (JOB_PAGES_HAVE_JOB_DATA && key && config.origin.startsWith("https:")) {
       stopIndexing = startGoogleIndexing({
         pool,
         origin: config.origin,

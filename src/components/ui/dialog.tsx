@@ -4,7 +4,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { XIcon } from "lucide-react";
+import { CloseIcon } from "@/components/ui/icons";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { Button } from "@/components/ui/button";
@@ -76,7 +76,7 @@ function DialogContent({
             data-slot="dialog-close"
             className="absolute top-3 right-3 inline-flex size-11 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-accent active:bg-press disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
-            <XIcon />
+            <CloseIcon />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}

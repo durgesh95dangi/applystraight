@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowDownRight,
-  ArrowRight,
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
+  NextIcon,
+  PreviousIcon,
+  TrendDownIcon,
+  TrendFlatIcon,
+  TrendUpIcon,
+} from "@/components/ui/icons";
 import {
   Bar,
   BarChart,
@@ -243,7 +243,7 @@ export function InsightToolbar({
           aria-label={`Previous ${view}`}
           onClick={() => controls.setOffset(offset + 1)}
         >
-          <ChevronLeft aria-hidden="true" />
+          <PreviousIcon />
         </Button>
         <span className="ins-nav-label">{rangeLabel(view, range)}</span>
         <Button
@@ -254,7 +254,7 @@ export function InsightToolbar({
           disabled={offset === 0}
           onClick={() => controls.setOffset(Math.max(0, offset - 1))}
         >
-          <ChevronRight aria-hidden="true" />
+          <NextIcon />
         </Button>
         {offset > 0 && (
           <Button
@@ -330,17 +330,17 @@ export function Change({
     current > previous ? "up" : current < previous ? "down" : "flat";
   const Icon =
     direction === "up"
-      ? ArrowUpRight
+      ? TrendUpIcon
       : direction === "down"
-        ? ArrowDownRight
-        : ArrowRight;
+        ? TrendDownIcon
+        : TrendFlatIcon;
   return (
     <span
       className="ins-change"
       data-direction={direction}
       title={`${formatNumber(previous)} ${against ? `in ${against}` : "in the period before"}`}
     >
-      <Icon aria-hidden="true" />
+      <Icon size="sm" />
       {label}
     </span>
   );

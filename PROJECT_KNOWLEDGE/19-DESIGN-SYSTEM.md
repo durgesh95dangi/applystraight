@@ -38,6 +38,8 @@ One design system covers the whole product: public pages, quiz, sign-in, signed-
 
 Touch: controls are at least 44px high on a touch screen, or have a 44px tap area.
 
+Sign-up journey spacing (Durga, 26 Dec 2026), the same on every screen: 8px from title to hint and from label to field, 12px between the items of a group, 24px between groups and above and below the content of a card, 20px at the sides on phones, 32px between the parts of `/welcome`.
+
 ## Shared parts
 
 - `Button` variants: `default` (main), `outline` (white), `secondary`, `ghost`, `destructive`, `link`, `choice` (an answer or filter choice, with `aria-pressed`).
@@ -50,6 +52,18 @@ Touch: controls are at least 44px high on a touch screen, or have a 44px tap are
 - Spacing uses --space-unit and section/field/inline roles; existing numbered compatibility dimensions preserve measured geometry. Typography uses central line-height/weight/metric tokens. Radius/shadow/layer/motion scales live in the theme.
 - Admin compositions: Page, SectionCard, InfoTip, FeedbackNotice, RecordDetails, RowActions and confirmation hooks. Customer compositions include navigation, job/company cards, search/filter/onboarding controls and Feedback states.
 - Use semantic headings, labelled controls, visible keyboard focus, Escape dismissal/focus return and reduced-motion support. Existing tests measure selected touch targets/contrast; they do not prove complete WCAG conformance.
+
+## Icons
+
+One open source set everywhere (Durga, 26 Dec 2026): [Phosphor](https://phosphoricons.com), MIT, outline, "regular" line weight, rounded ends.
+
+- Import from `src/components/ui/icons.tsx`. Icons are named by meaning (`JobIcon`, `ExternalIcon`), not by shape. One meaning has one icon, and one icon has one meaning. The list is in `scripts/make-icons.mjs`; add a line there, run `node scripts/make-icons.mjs`, and export the icon.
+- The script writes `src/shared/icon-paths.ts` (used by the app and the server's pages) and the CSS icons in `marketing-site/styles.css`. `npm run ui:check` fails when they are out of date, when a file imports another icon package, or when a component draws its own svg.
+- Three sizes, set once in `theme.css`: 16px in badges, chips, small buttons and small text, 20px in buttons, fields and menus, 24px in empty states. The control picks the size; pass `size="sm"` only inside plain text. Don't use `size-*` classes on an icon.
+- Buttons with words have no forward arrow. An icon with a word is fine where it helps to find the action (Edit, Share, Filters, Sign out). Don't add an icon that only repeats the heading beside it.
+- Back is an arrow. The caret (`NextIcon`) is for rows that open, breadcrumbs and paging. `ExternalIcon` marks links and buttons that open another site.
+- Not part of the set: the logo (`BrandMark`), company logos, the Google logo, charts, the progress circle, the headline marks.
+- Phosphor has no "no card" icon. The homepage uses its card with a slash in the same line weight.
 
 ## Layout policy
 
@@ -75,4 +89,4 @@ Use the default bordered card for content, the interactive variant for job and c
 
 ## Customer job cards and details panel
 
-Use the shared Card, Badge and Button components for listing tiles. Employment, workplace and seniority use distinct semantic badge variants. Use the shared Sheet for inline detail navigation, with a persistent close control, an independent scroll area and focus returned to the trigger.
+Use the shared Card, Badge and Button components for listing tiles. A job shows `NewBadge` beside its title for 24 hours after we found it: blue (`--new`), used for nothing else. Employment, workplace and seniority use distinct semantic badge variants. Use the shared Sheet for inline detail navigation, with a persistent close control, an independent scroll area and focus returned to the trigger.

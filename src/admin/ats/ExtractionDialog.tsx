@@ -1,3 +1,4 @@
+import { ExternalIcon } from "@/components/ui/icons";
 import {
   Collapsible,
   CollapsibleContent,
@@ -99,7 +100,7 @@ function JobDetails({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Original posting ↗
+            Original posting <ExternalIcon size="sm" />
           </a>
         )}
         {job.apply_url && (
@@ -109,7 +110,7 @@ function JobDetails({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Application URL ↗
+            Application URL <ExternalIcon size="sm" />
           </a>
         )}
       </div>

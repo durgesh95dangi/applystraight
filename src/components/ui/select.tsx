@@ -5,7 +5,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { CheckIcon, CollapseIcon, ExpandIcon } from "@/components/ui/icons";
 import { Select as SelectPrimitive } from "radix-ui";
 
 const selectTriggerVariants = cva(
@@ -58,7 +58,7 @@ function SelectTrigger({
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="size-4" />
+        <ExpandIcon />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -94,12 +94,8 @@ const SelectFieldButton = React.forwardRef<
       <span className="flex min-w-0 items-center gap-2 truncate">
         {children}
       </span>
-      <ChevronDownIcon
-        className={cn(
-          "size-4 shrink-0 transition-transform",
-          chevronRotated && "rotate-180",
-        )}
-        aria-hidden="true"
+      <ExpandIcon
+        className={cn("transition-transform", chevronRotated && "rotate-180")}
       />
     </button>
   );
@@ -174,7 +170,7 @@ function SelectItem({
         className="absolute right-2 flex size-3.5 items-center justify-center"
       >
         <SelectPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
+          <CheckIcon />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
@@ -208,7 +204,7 @@ function SelectScrollUpButton({
       )}
       {...props}
     >
-      <ChevronUpIcon className="size-4" />
+      <CollapseIcon />
     </SelectPrimitive.ScrollUpButton>
   );
 }
@@ -226,7 +222,7 @@ function SelectScrollDownButton({
       )}
       {...props}
     >
-      <ChevronDownIcon className="size-4" />
+      <ExpandIcon />
     </SelectPrimitive.ScrollDownButton>
   );
 }

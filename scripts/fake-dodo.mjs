@@ -1,5 +1,5 @@
 // A stand-in for the Dodo Payments test API, used only by automated tests
-// (npm run dev with DIRECTAPPLY_TEST). It answers the three calls the app
+// (DIRECTAPPLY_TEST) and by npm run dev:plans on this computer. It answers the three calls the app
 // makes: create checkout, read subscription, open the customer portal.
 // The secret below is not a real Dodo secret; tests sign webhooks with it.
 export const FAKE_DODO_WEBHOOK_SECRET =

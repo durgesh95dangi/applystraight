@@ -1,11 +1,4 @@
-import {
-  ArrowRight,
-  Clock3,
-  Compass,
-  Search,
-  SlidersHorizontal,
-  Sparkles,
-} from "lucide-react";
+import { JobIcon } from "@/components/ui/icons";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -193,10 +186,7 @@ export function CustomerHomePage() {
           description="Verified opportunities synced directly from employer career boards with transparent matching and official apply links."
           actions={
             <Button asChild className="min-h-11 gap-2">
-              <Link to="/explore">
-                <Search className="size-4" aria-hidden="true" />
-                Explore jobs
-              </Link>
+              <Link to="/explore">Explore jobs</Link>
             </Button>
           }
         />
@@ -216,7 +206,6 @@ export function CustomerHomePage() {
           />
         </div>
         <Button type="submit" className="min-h-11 shrink-0 gap-2">
-          <Search className="size-4" aria-hidden="true" />
           Search jobs
         </Button>
       </form>
@@ -314,7 +303,7 @@ export function CustomerHomePage() {
               ) : recommendations &&
                 recommendations.broader_matches.length > 0 ? (
                 <EmptyState
-                  icon={Sparkles}
+                  icon={JobIcon}
                   title="No jobs for your role yet"
                   description="Similar jobs are listed below. You can also add more roles or places to your preferences."
                   action={
@@ -350,7 +339,7 @@ export function CustomerHomePage() {
                 </div>
               ) : (
                 <EmptyState
-                  icon={Sparkles}
+                  icon={JobIcon}
                   title="No matching published jobs yet"
                   description="We only recommend verified, eligible jobs that match your saved constraints without fabricating relevance."
                   action={
@@ -400,10 +389,7 @@ export function CustomerHomePage() {
                   size="sm"
                   className="min-h-10 gap-1.5"
                 >
-                  <Link to="/explore">
-                    View all
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Link>
+                  <Link to="/explore">View all</Link>
                 </Button>
               }
             />
@@ -424,7 +410,7 @@ export function CustomerHomePage() {
               </div>
             ) : (
               <EmptyState
-                icon={Clock3}
+                icon={JobIcon}
                 title="No recently discovered jobs published yet"
                 description="Once active company career boards finish syncing and jobs are published, newly discovered roles appear here automatically."
                 action={
@@ -444,10 +430,6 @@ export function CustomerHomePage() {
               <CardHeader divided>
                 <CardTitle className="flex items-center justify-between text-base">
                   <span>Your preferences</span>
-                  <SlidersHorizontal
-                    className="size-4 text-muted-foreground"
-                    aria-hidden="true"
-                  />
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-4 text-sm">
@@ -529,10 +511,6 @@ export function CustomerHomePage() {
           <Card>
             <CardHeader divided>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Compass
-                  className="size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
                 Popular job categories
               </CardTitle>
             </CardHeader>

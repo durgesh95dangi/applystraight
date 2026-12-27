@@ -11,6 +11,8 @@ import { migrate } from "./migrate.mjs";
 import { startWebRuntime } from "../server/web-runtime.mjs";
 import { webConfiguration } from "../server/runtime-config.mjs";
 import { provisionRuntimeLogins } from "./provision-runtime-logins.mjs";
+import { SAMPLE_TESTIMONIALS } from "./sample-testimonials.mjs";
+import { TESTIMONIALS } from "../src/shared/reviews.ts";
 
 const started = Date.now(),
   root = await mkdtemp(join(tmpdir(), "directapply-step16-runtime-"));
@@ -157,8 +159,10 @@ try {
   assert.equal(home.status, 200);
   assert(!html.includes("/@vite/client"));
   assert(!html.includes("untrusted.example.test"));
-  // The placeholders of scripts/dev.mjs must never reach visitors.
-  assert(!/sample testimonial|customer name/i.test(html));
+  // Made-up testimonials are for `npm run dev` only; no entry may be one.
+  assert(!TESTIMONIALS.some((item) => item.sample));
+  assert(!/sample preview/i.test(html));
+  assert(!SAMPLE_TESTIMONIALS.some((item) => html.includes(item.text)));
   const asset = (await readdir("dist/assets")).find((name) =>
     name.endsWith(".js"),
   );
@@ -389,7 +393,7 @@ try {
   const seoJobDoc = await fetch(network + `/jobs/${detailJson.job.slug}`);
   assert.equal(seoJobDoc.status, 200);
   const seoJobHtml = await seoJobDoc.text();
-  // Under 2 days old: no Google for Jobs data yet.
+  // Applying needs the free trial or Premium: no Google for Jobs data.
   assert(!seoJobHtml.includes('"@type":"JobPosting"'));
   assert(!seoJobHtml.includes("STANDALONE_PRIVATE_JOB_NOTE"));
   const outdatedJobRedirect = await fetch(

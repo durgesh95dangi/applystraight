@@ -9,7 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
-import { ChevronDown, LogOut, Settings2, ShieldCheck } from "lucide-react";
+import { ExpandIcon, SettingsIcon, SignOutIcon } from "@/components/ui/icons";
 import { Link } from "react-router-dom";
 import type { AdminUser } from "../session";
 
@@ -52,7 +52,7 @@ export function AdminAccountMenu({
             <strong>{user.name}</strong>
             <span>Administrator</span>
           </span>
-          <ChevronDown size={16} aria-hidden="true" />
+          <ExpandIcon />
         </Button>
       </DropdownMenuTrigger>
 
@@ -67,14 +67,13 @@ export function AdminAccountMenu({
           <strong>{user.name}</strong>
           <span>{user.email}</span>
           <span className="adm-account-role">
-            <ShieldCheck size={14} aria-hidden="true" />
             Current role: <b>{user.role}</b>
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="adm-menu-separator" />
         <DropdownMenuItem asChild>
           <Link to="/admin/settings#account" className="adm-menu-item">
-            <Settings2 size={17} aria-hidden="true" />
+            <SettingsIcon />
             Account settings
           </Link>
         </DropdownMenuItem>
@@ -84,7 +83,7 @@ export function AdminAccountMenu({
           disabled={busy}
           onSelect={onSignOut}
         >
-          <LogOut size={17} aria-hidden="true" />
+          <SignOutIcon />
           {busy ? "Signing out…" : "Sign out"}
         </DropdownMenuItem>
       </DropdownMenuContent>

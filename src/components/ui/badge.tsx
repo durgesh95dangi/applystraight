@@ -13,6 +13,8 @@ const badgeVariants = cva(
         success: "border-success bg-accent text-success",
         warning: "border-warning bg-warning/10 text-warning",
         info: "border-info bg-info/10 text-info",
+        /** Only for "New" on a job (NewBadge). */
+        new: "border-new bg-new text-new-foreground",
         default: "bg-action text-action-foreground [a&]:hover:bg-action-hover",
         secondary:
           "border-border bg-secondary text-secondary-foreground [a&]:hover:bg-accent",

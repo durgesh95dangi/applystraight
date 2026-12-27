@@ -2,7 +2,7 @@ import { testOrigin, testDatabasePort } from "./qa-env";
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { setFoundDaysAgo } from "./code-auth";
+import { chooseWorkStyle, setFoundDaysAgo } from "./code-auth";
 
 const origin = testOrigin;
 const dbConfig = {
@@ -204,7 +204,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       normalizedRoleId: pdRole.id,
       jobCategoryId: pdRole.category_id,
     });
-    // Found 3 days ago: anyone can apply, and Google for Jobs data is on.
+    // Not new any more, which changes nothing about the apply link.
     await setFoundDaysAgo(db, jMain.job.id, 3);
     await adminCreateJob(adminCtx, {
       companyId: coPeer.id,
@@ -241,10 +241,9 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       await jobLink.click();
       const jobPanel = page.getByRole("dialog", { name: jobTitle });
       const readMore = "Read full description";
-      await jobPanel.getByText(readMore, { exact: true }).click();
-      await expect(
-        jobPanel.getByRole("heading", { name: "Responsibilities" }),
-      ).toBeVisible();
+      // A guest gets two lines; the rest is for the free trial and Premium.
+      await expect(jobPanel.getByText("Full job details")).toBeVisible();
+      await expect(jobPanel.getByText(readMore)).toHaveCount(0);
       await expect(page).toHaveURL(feedUrl);
       await page.keyboard.press("Escape");
       await expect(jobPanel).toBeHidden();
@@ -255,26 +254,18 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
 
       const canonicalPath = new URL(page.url()).pathname;
 
-      // 2. Verify sanitized full description, structured headings, compensation, XSS safety
+      // 2. The guest's job page: no description, pay or requirements
       await expect(
         page.getByRole("heading", { name: jobTitle, exact: true }),
       ).toBeVisible();
-      await page.getByText(readMore, { exact: true }).click();
-      await expect(
-        page.getByRole("heading", { name: "Responsibilities" }),
-      ).toBeVisible();
-      await expect(
-        page.getByText("Lead end-to-end delivery", { exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.evaluate(() => (window as any).__xss),
-      ).resolves.toBeUndefined();
-      await expect(page.getByText("150,000 to 190,000").first()).toBeVisible();
+      await expect(page.getByText("Full job details")).toBeVisible();
+      for (const locked of ["end-to-end delivery", "150,000", "150000"])
+        expect(await page.content()).not.toContain(locked);
       await expect(
         page.getByRole("link", { name: peerTitle }).first(),
       ).toBeVisible();
 
-      // 3. Server-rendered HTML SEO + JobPosting JSON-LD + Canonical redirect from old slug
+      // 3. Server-rendered HTML SEO, no JobPosting data + Canonical redirect from old slug
       const htmlRes = await page.request.get(canonicalPath, {
         headers: { accept: "text/html" },
       });
@@ -286,7 +277,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       expect(htmlBody).toContain(
         `rel="canonical" href="${origin}${canonicalPath}"`,
       );
-      expect(htmlBody).toContain('"@type":"JobPosting"');
+      expect(htmlBody).not.toContain('"@type":"JobPosting"');
       expect(htmlBody).toContain('"@type":"BreadcrumbList"');
       expect(htmlBody).not.toContain('"directApply":true');
       expect(htmlBody).not.toContain("SECRET_JOB_NOTE");
@@ -303,30 +294,14 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
         `${origin}${canonicalPath}`,
       );
 
-      // 4. Share job + Outbound Apply Click tracking + single visible Apply link assertion
+      // 4. Share job. A guest never gets the apply link, however old the job is.
       await page.getByRole("button", { name: /Share/i }).first().click();
-      const applyLinks = await page
-        .getByRole("link", { name: /Apply directly/i })
-        .all();
-      const visibleApplyLinks = [];
-      for (const link of applyLinks) {
-        if (await link.isVisible()) visibleApplyLinks.push(link);
-      }
-      expect(visibleApplyLinks).toHaveLength(1);
-      const applyLink = visibleApplyLinks[0];
-      await expect(applyLink).toHaveAttribute("target", "_blank");
-      await expect(applyLink).toHaveAttribute("rel", /noopener/);
-
-      const clickReqPromise = page.waitForResponse(
-        (res) =>
-          res.url().includes(`/api/jobs/${jMain.job.id}/apply-click`) &&
-          res.request().method() === "POST",
-      );
-      await applyLink.evaluate((el) =>
-        el.dispatchEvent(new MouseEvent("click", { bubbles: true })),
-      );
-      const clickRes = await clickReqPromise;
-      expect(clickRes.status()).toBe(202);
+      await expect(
+        page.getByRole("link", { name: /Apply directly/i }),
+      ).toHaveCount(0);
+      await expect(
+        page.locator("a:visible", { hasText: "Apply with Premium" }).first(),
+      ).toBeVisible();
 
       // 5. Company Profile & Company Directory checks
       await expect(
@@ -376,7 +351,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
         await page.setViewportSize({ width: 390, height: 844 });
         const applyBox = await page
           .getByRole("region", { name: "Apply action bar" })
-          .getByRole("link", { name: /Apply directly/i })
+          .getByRole("link", { name: /Apply with Premium/i })
           .boundingBox();
         expect(applyBox?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
@@ -389,24 +364,59 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
         .fill(custCreds.password);
       await page.getByRole("button", { name: /^Sign in$/i }).click();
 
-      // Sign-in returns to the job first; setup keeps the same return URL
-      await expect(page).toHaveURL(canonicalPath);
-      await page.goto(`/onboarding?next=${encodeURIComponent(canonicalPath)}`);
-      await page.getByRole("checkbox", { name: "Open to any role" }).click();
-      await page.getByRole("button", { name: /Continue/i }).click();
+      // The quiz comes first and keeps the job as its return address.
+      await expect(page).toHaveURL(
+        `/onboarding/role?next=${encodeURIComponent(canonicalPath)}`,
+      );
       await page
-        .getByRole("checkbox", {
-          name: /Worldwide or no geographic preference/i,
-        })
+        .getByRole("group", { name: "Popular roles" })
+        .getByRole("button")
+        .first()
         .click();
-      await page.getByRole("button", { name: /Continue/i }).click();
-      await page.getByRole("button", { name: /Continue/i }).click();
-      await page.getByRole("button", { name: /Continue/i }).click();
-      await page.getByRole("button", { name: /Continue/i }).click();
-      await page.getByRole("button", { name: /Finish onboarding/i }).click();
+      await page.getByRole("button", { name: "Continue" }).click();
+      await chooseWorkStyle(page, "Remote");
+      // Then straight back to the job.
+      await expect(page).toHaveURL(canonicalPath, { timeout: 20000 });
 
-      // Returns automatically to canonical job detail
-      await expect(page).toHaveURL(new RegExp(`/jobs/.*-${jMain.job.id}$`));
+      // In the free trial: sanitized full description, headings, pay, XSS safety
+      await page.getByText(readMore, { exact: true }).click();
+      await expect(
+        page.getByRole("heading", { name: "Responsibilities" }),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Lead end-to-end delivery", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.evaluate(() => (window as any).__xss),
+      ).resolves.toBeUndefined();
+      await expect(page.getByText("150,000 to 190,000").first()).toBeVisible();
+
+      // One visible apply link, and its click is counted.
+      await expect(
+        page.locator("a:visible", { hasText: "Apply directly" }).first(),
+      ).toBeVisible();
+      const applyLinks = await page
+        .getByRole("link", { name: /Apply directly/i })
+        .all();
+      const visibleApplyLinks = [];
+      for (const link of applyLinks) {
+        if (await link.isVisible()) visibleApplyLinks.push(link);
+      }
+      expect(visibleApplyLinks).toHaveLength(1);
+      const applyLink = visibleApplyLinks[0];
+      await expect(applyLink).toHaveAttribute("target", "_blank");
+      await expect(applyLink).toHaveAttribute("rel", /noopener/);
+
+      const clickReqPromise = page.waitForResponse(
+        (res) =>
+          res.url().includes(`/api/jobs/${jMain.job.id}/apply-click`) &&
+          res.request().method() === "POST",
+      );
+      await applyLink.evaluate((el) =>
+        el.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+      );
+      const clickRes = await clickReqPromise;
+      expect(clickRes.status()).toBe(202);
 
       expect(errors).toEqual([]);
     } finally {

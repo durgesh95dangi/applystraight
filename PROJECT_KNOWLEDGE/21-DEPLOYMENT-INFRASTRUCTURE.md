@@ -27,7 +27,7 @@ Moving hosting requires preserving PostgreSQL identity/history/overrides/custome
 
 ## Production indexing and policy
 
-server/customer/seo.ts handles canonical public documents, eligible JobPosting and dynamic sitemaps. Closed jobs keep a noindex page for 30 days, then return 410, and lose active markup ([Public pages](SEO-PUBLIC-PAGES.md)); private routes must not be indexed. Do not fabricate source publication/expiry dates, directApply=true, search-engine indexing or employer authorization. Google Search Console/sitemap submission and any approved Indexing API use are future operator actions, not completed setup.
+server/customer/seo.ts handles canonical public documents and dynamic sitemaps (JobPosting data is off, see [Public pages](SEO-PUBLIC-PAGES.md)). Closed jobs keep a noindex page for 30 days, then return 410, and lose active markup ([Public pages](SEO-PUBLIC-PAGES.md)); private routes must not be indexed. Do not fabricate source publication/expiry dates, directApply=true, search-engine indexing or employer authorization. Google Search Console/sitemap submission and any approved Indexing API use are future operator actions, not completed setup.
 
 Costs, backup RPO/RTO and synchronization capacity remain measurements/decisions to finish in Step 16. Do not quote historical price estimates as current committed expenditure. External source references are preserved where relevant; no infrastructure was purchased here.
 

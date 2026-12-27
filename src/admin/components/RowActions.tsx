@@ -5,13 +5,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Eye,
-  MoreHorizontal,
-  Pencil,
-  Play,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
+  DeleteIcon,
+  EditIcon,
+  MoreIcon,
+  RunIcon,
+  UndoIcon,
+  ViewIcon,
+} from "@/components/ui/icons";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -79,7 +79,7 @@ export function RowActions({
           loading={run.loading}
           onClick={run.onClick}
         >
-          <Play size={15} fill="currentColor" aria-hidden="true" />
+          <RunIcon />
         </Button>
       )}
       {view &&
@@ -95,7 +95,7 @@ export function RowActions({
               aria-label={view.label}
               title={view.title ?? view.label}
             >
-              <Eye size={15} aria-hidden="true" />
+              <ViewIcon />
             </Link>
           </Button>
         ) : (
@@ -109,7 +109,7 @@ export function RowActions({
             disabled={view.disabled}
             onClick={view.onClick}
           >
-            <Eye size={15} aria-hidden="true" />
+            <ViewIcon />
           </Button>
         ))}
 
@@ -126,7 +126,7 @@ export function RowActions({
               aria-label={edit.label}
               title={edit.title ?? edit.label}
             >
-              <Pencil size={15} aria-hidden="true" />
+              <EditIcon />
             </Link>
           </Button>
         ) : (
@@ -140,7 +140,7 @@ export function RowActions({
             disabled={edit.disabled}
             onClick={edit.onClick}
           >
-            <Pencil size={15} aria-hidden="true" />
+            <EditIcon />
           </Button>
         ))}
 
@@ -159,11 +159,7 @@ export function RowActions({
           disabled={remove.disabled}
           onClick={remove.onClick}
         >
-          {remove.isInactive ? (
-            <RotateCcw size={15} aria-hidden="true" />
-          ) : (
-            <Trash2 size={15} aria-hidden="true" />
-          )}
+          {remove.isInactive ? <UndoIcon /> : <DeleteIcon />}
         </Button>
       )}
 
@@ -180,7 +176,7 @@ export function RowActions({
               title="View more"
               disabled={more.disabled}
             >
-              <MoreHorizontal size={15} aria-hidden="true" />
+              <MoreIcon />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent

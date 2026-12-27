@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Crown } from "lucide-react";
+import { PremiumIcon } from "@/components/ui/icons";
 import { Link, useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -206,7 +206,7 @@ export function PlanCard() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1 basis-60 space-y-1">
             <p className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
-              <Crown className="size-4 text-primary" aria-hidden="true" />
+              <PremiumIcon className="text-primary" />
               Your plan:{" "}
               {premium && sub
                 ? `Premium, ${PREMIUM_PLANS[sub.plan].name.toLowerCase()}`
@@ -234,22 +234,23 @@ export function PlanCard() {
               </p>
             ) : trialEnd ? (
               <p className="text-caption">
-                You can apply to new jobs right away until{" "}
+                You get the full details and apply link of every job until{" "}
                 {formatDate(trialEnd)}. After that, Premium is{" "}
                 {premiumOfferText(intro)}.
               </p>
             ) : problem ? (
               <p className="text-caption">
                 <StatusIndicator tone="warning" label="Payment failed" /> Until
-                it&apos;s paid, the apply link on new jobs opens after 2 days.
+                it&apos;s paid, you can see every job but not the full details
+                and apply links.
               </p>
             ) : (
               <p className="text-caption">
                 {sub && sub.status !== "expired" && !problem
                   ? `${statusText[sub.status] ?? sub.status}. `
                   : ""}
-                Premium gives you the apply link on new jobs right away, without
-                the 2-day wait. It’s {premiumOfferText(intro)}.
+                You can see every job. Premium gives you the full details and
+                apply links too. It’s {premiumOfferText(intro)}.
               </p>
             )}
           </div>
@@ -359,7 +360,7 @@ export function PlanCard() {
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
         title="Cancel Premium?"
-        description={`You won't be charged again. Premium stays on until ${sub?.current_period_end ? formatDate(sub.current_period_end) : "the end of the time you paid for"}, then the apply link on new jobs opens after 2 days again. You can keep Premium any time before then.`}
+        description={`You won't be charged again. Premium stays on until ${sub?.current_period_end ? formatDate(sub.current_period_end) : "the end of the time you paid for"}, then you can still see every job, but not the full details and apply links. You can keep Premium any time before then.`}
         confirmLabel="Cancel Premium"
         cancelLabel="Keep Premium"
         destructive

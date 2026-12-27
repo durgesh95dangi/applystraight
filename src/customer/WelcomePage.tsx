@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, Crown } from "lucide-react";
+import { CheckIcon, PremiumIcon } from "@/components/ui/icons";
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -19,9 +19,9 @@ import { trialDaysLeft } from "@/lib/customer/plan";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
 import {
-  fetchWeeklyJobs,
-  weeklyJobsHeadline,
-  type WeeklyJobs,
+  fetchMatchCounts,
+  roleJobsPhrase,
+  type MatchCounts,
   type WeeklyJobsAnswers,
 } from "@/lib/customer/weekly-jobs";
 import {
@@ -44,15 +44,15 @@ function formatTrialEnd(iso: string | null | undefined) {
 }
 
 /**
- * /welcome, right after onboarding: how many jobs we found this week for the
- * person's roles, work style and places, the newest few, then Premium
- * (monthly or weekly) and Dodo checkout. "Not now" goes to the free job list: jobs over 2
- * days old are free to apply to.
+ * /welcome, right after onboarding: how many jobs we ever found for the
+ * person's roles, the newest open ones that fit, then Premium
+ * (monthly or weekly) and Dodo checkout. "Not now" goes to the free job list,
+ * which has no apply links.
  */
 export function WelcomePage() {
   useCustomerDocumentMeta({
-    title: "Your jobs this week",
-    description: "New jobs for you this week on ApplyStraight.",
+    title: "Your jobs",
+    description: "Jobs for you on ApplyStraight.",
     noindex: true,
   });
   const { data } = useCustomerSession();
@@ -72,7 +72,7 @@ export function WelcomePage() {
         : null,
     [prefs],
   );
-  const [jobs, setJobs] = useState<WeeklyJobs | null>(null);
+  const [jobs, setJobs] = useState<MatchCounts | null>(null);
   const [jobsFailed, setJobsFailed] = useState(false);
   const [billing, setBilling] = useState<BillingSummary | null>(null);
   const [plan, setPlan] = usePlanChoice();
@@ -82,7 +82,7 @@ export function WelcomePage() {
   useEffect(() => {
     if (!answers) return;
     const controller = new AbortController();
-    fetchWeeklyJobs(answers, LATEST_COUNT, controller.signal)
+    fetchMatchCounts(answers, LATEST_COUNT, controller.signal)
       .then(setJobs)
       .catch(() => {
         if (!controller.signal.aborted) setJobsFailed(true);
@@ -118,7 +118,7 @@ export function WelcomePage() {
     if (!jobs || !billing) return;
     capture("paywall_viewed", {
       from: "onboarding",
-      jobs_this_week: jobs.total,
+      jobs_total: jobs.total,
       checkout_enabled: billing.enabled,
       plan: billing.plan,
       trial_days_left: trialDays,
@@ -136,13 +136,13 @@ export function WelcomePage() {
     }
   }
 
-  const headline = answers && jobs ? weeklyJobsHeadline(answers, jobs) : "";
+  const headline = answers && jobs ? roleJobsPhrase(answers, jobs) : "";
 
   return (
-    <CustomerPageContainer className="max-w-lg space-y-4">
+    <CustomerPageContainer className="max-w-lg space-y-8 pt-2">
       <section
         aria-labelledby="welcome-count"
-        className="space-y-1 text-center"
+        className="space-y-3 text-center"
       >
         <p className="text-sm font-medium text-muted-foreground">
           You’re all set
@@ -154,11 +154,11 @@ export function WelcomePage() {
               <span className="text-primary tabular-nums">
                 {jobs.total.toLocaleString()}
               </span>{" "}
-              new {headline} this week
+              {headline}
             </h1>
           ) : (
             <h1 id="welcome-count" className="page-title">
-              No new {headline} this week yet
+              No {headline} yet
             </h1>
           )
         ) : jobsFailed ? (
@@ -172,13 +172,13 @@ export function WelcomePage() {
           />
         )}
         <p className="text-sm text-muted-foreground">
-          Taken straight from each company’s own careers page in the last 7
-          days. You apply on their site.
+          Taken straight from each company’s own careers page. You apply on
+          their site.
         </p>
       </section>
 
       {(jobs === null && !jobsFailed) || (jobs && jobs.latest.length > 0) ? (
-        <section aria-labelledby="welcome-latest" className="space-y-2">
+        <section aria-labelledby="welcome-latest" className="space-y-3">
           <h2
             id="welcome-latest"
             className="text-sm font-medium text-foreground"
@@ -187,10 +187,10 @@ export function WelcomePage() {
           </h2>
           {jobs ? (
             <Card padding="none">
-              <CardContent className="px-4">
+              <CardContent className="px-5 py-1">
                 <ul className="divide-y divide-border">
                   {jobs.latest.map((job) => (
-                    <JobRow key={job.id} job={job} linked />
+                    <JobRow key={job.id} job={job} />
                   ))}
                 </ul>
               </CardContent>
@@ -207,17 +207,17 @@ export function WelcomePage() {
 
       {billing && inTrial ? (
         <Card padding="none" className="border-line">
-          <CardContent className="space-y-4 p-5">
-            <div className="space-y-1">
+          <CardContent className="space-y-6 px-5 py-6">
+            <div className="space-y-2">
               <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
-                <Crown className="size-5 text-primary" aria-hidden="true" />
+                <PremiumIcon className="text-primary" />
                 Your free trial is on
                 {billing.mode === "test" && (
                   <Badge variant="outline">Test mode</Badge>
                 )}
               </p>
               <p className="text-sm text-muted-foreground">
-                You can apply to new jobs right away until{" "}
+                You get the apply link on every job until{" "}
                 <span className="font-medium text-foreground">
                   {formatTrialEnd(billing.trial_ends_at)}
                 </span>
@@ -225,13 +225,10 @@ export function WelcomePage() {
                 After that, Premium is {premiumOfferText(intro)}.
               </p>
             </div>
-            <ul className="space-y-2 text-sm text-foreground">
+            <ul className="space-y-3 text-sm text-foreground">
               {PREMIUM_FEATURES.map((feature) => (
                 <li key={feature} className="flex gap-2">
-                  <Check
-                    className="mt-0.5 size-4 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
+                  <CheckIcon className="mt-0.5 text-primary" />
                   {feature}
                 </li>
               ))}
@@ -250,23 +247,20 @@ export function WelcomePage() {
         </Card>
       ) : billing && !premium ? (
         <Card padding="none" className="border-line">
-          <CardContent className="space-y-4 p-5">
-            <div className="space-y-1">
+          <CardContent className="space-y-6 px-5 py-6">
+            <div className="space-y-2">
               <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
-                <Crown className="size-5 text-primary" aria-hidden="true" />
-                Be first to apply with Premium
+                <PremiumIcon className="text-primary" />
+                Apply to every job with Premium
                 {billing.mode === "test" && (
                   <Badge variant="outline">Test mode</Badge>
                 )}
               </p>
             </div>
-            <ul className="space-y-2 text-sm text-foreground">
+            <ul className="space-y-3 text-sm text-foreground">
               {PREMIUM_FEATURES.map((feature) => (
                 <li key={feature} className="flex gap-2">
-                  <Check
-                    className="mt-0.5 size-4 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
+                  <CheckIcon className="mt-0.5 text-primary" />
                   {feature}
                 </li>
               ))}
@@ -289,7 +283,6 @@ export function WelcomePage() {
                     onClick={() => void upgrade()}
                   >
                     {payLabel(plan, intro)}
-                    <ArrowRight className="size-4" aria-hidden="true" />
                   </Button>
                 </PhoneAction>
                 <CheckoutFootnote

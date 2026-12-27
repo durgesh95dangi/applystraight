@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { ChevronDown, X } from "lucide-react";
+import { CloseIcon, ExpandIcon } from "@/components/ui/icons";
 import { Link } from "react-router-dom";
 
 import { Input } from "../../components/ui/input";
@@ -580,7 +580,7 @@ export function BoardForm({
             <CollapsibleTrigger asChild>
               <Button type="button" variant="outline" className="mb-3 gap-2">
                 Manual setup and endpoint
-                <ChevronDown className="size-4" aria-hidden="true" />
+                <ExpandIcon />
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="cmp-form-grid">
@@ -865,7 +865,7 @@ export function BoardViewDialog({
             className="ats-dialog-close cmp-icon-button"
             aria-label="Close board configuration"
           >
-            <X size={18} />
+            <CloseIcon />
           </Button>
         </DialogClose>
         <dl className="cmp-facts">

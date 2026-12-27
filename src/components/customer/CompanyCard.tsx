@@ -1,4 +1,4 @@
-import { ArrowRight, BriefcaseBusiness, MapPin } from "lucide-react";
+import { JobIcon, LocationIcon } from "@/components/ui/icons";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,7 @@ export function CompanyCard({
               {company.industry && hq && <span aria-hidden="true">·</span>}
               {hq && (
                 <span className="inline-flex items-center gap-1">
-                  <MapPin className="size-3 shrink-0" aria-hidden="true" />
+                  <LocationIcon size="sm" />
                   <span>{hq}</span>
                 </span>
               )}
@@ -74,7 +74,7 @@ export function CompanyCard({
           variant={company.active_job_count > 0 ? "secondary" : "outline"}
           className="max-w-full gap-1.5"
         >
-          <BriefcaseBusiness className="size-3.5" aria-hidden="true" />
+          <JobIcon size="sm" />
           <span>
             {company.active_job_count === 0
               ? "No current openings"
@@ -88,7 +88,6 @@ export function CompanyCard({
         <Button asChild variant="ghost" size="sm" className="min-h-11 gap-1.5">
           <Link to={profilePath}>
             <span>View company</span>
-            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>
       </CardFooter>

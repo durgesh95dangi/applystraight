@@ -381,11 +381,6 @@ aside .job-section h2 {
   border-top: var(--border-width-thin) dashed var(--foreground);
   font-size: var(--font-size-body);
 }
-.public-site .pricing-frame ul:not(details ul) svg {
-  padding: var(--dimension-1);
-  border: var(--border-width-thin) solid var(--foreground);
-  color: var(--foreground);
-}
 .public-site .pricing-frame label .text-2xl {
   font-family: var(--font-family-display);
   font-weight: bold;
@@ -402,10 +397,10 @@ aside .job-section h2 {
 /* The quiz, its results, sign-up and the plan screen (.public-flow) */
 .public-site.public-flow h1 {
   font-size: var(--public-flow-title);
-  line-height: var(--line-height-heading-tight);
+  line-height: var(--line-height-snug);
 }
-.public-flow h1 + p {
-  margin-top: var(--dimension-25);
+.public-flow [data-step-header] h1 + p {
+  margin-top: var(--dimension-42);
 }
 .public-flow main > div {
   padding-top: var(--dimension-44);
@@ -421,12 +416,8 @@ aside .job-section h2 {
   background-color: var(--popover);
 }
 .public-flow [data-step-header] {
-  padding-top: var(--dimension-38);
-  border-bottom: var(--border-width-thin) solid var(--foreground);
-  background-color: var(--press);
-}
-.public-flow [data-step-header] .text-muted-foreground {
-  color: var(--foreground);
+  padding-top: var(--dimension-21);
+  background-color: var(--popover);
 }
 .public-flow :is([data-step-header] p, [role="radio"] .text-xs) {
   line-height: var(--line-height-snug, 1.35);
@@ -491,5 +482,73 @@ aside .job-section h2 {
     grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
     align-items: start;
     padding-block: var(--dimension-154) var(--dimension-191);
+  }
+}
+
+/* The jobs on the matches screen: a stack of cards (JobStack.tsx). All cards
+   share one grid cell, so the stack is as tall as the longest one. */
+.job-stack {
+  display: grid;
+  margin-block: 12px 16px;
+  padding-inline: 8px;
+  touch-action: pan-y;
+  user-select: none;
+}
+.job-stack:not([data-count="1"]) {
+  cursor: pointer;
+}
+.job-stack > li {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 172px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background-color: var(--popover);
+  box-shadow: var(--shadow-stack);
+  transition: transform 300ms ease-out;
+}
+.job-stack > li[data-place="0"] {
+  z-index: 3;
+  transform: translateX(var(--drag, 0));
+}
+.job-stack > li[data-place="1"] {
+  z-index: 2;
+  transform: rotate(3.5deg);
+}
+.job-stack > li[data-place="2"] {
+  transform: rotate(-3.5deg);
+}
+/* Behind the front card only the empty corners of a card show. */
+.job-stack > li:not([data-place="0"]) > * {
+  opacity: 0;
+}
+.job-stack[data-dragging] > li {
+  transition: none;
+}
+.job-stack-dot {
+  background-color: transparent;
+}
+.job-stack-dot::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.job-stack-dot:hover::before {
+  background-color: var(--accent);
+}
+.job-stack-dot[aria-current]::before {
+  background-color: var(--line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .job-stack > li {
+    transition: none;
   }
 }

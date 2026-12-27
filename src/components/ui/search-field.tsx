@@ -2,7 +2,7 @@
 // so all browsers share the Design System clear button and input height/padding consistently.
 // A search box looks like every other field (theme.css has its states).
 import * as React from "react";
-import { Search, X } from "lucide-react";
+import { CloseIcon, SearchIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -56,12 +56,9 @@ export function SearchField({
       data-slot="search-field"
       className={cn("relative flex items-center", className)}
     >
-      <Search
-        className={cn(
-          "pointer-events-none absolute left-3 text-muted-foreground",
-          size === "sm" ? "size-3.5" : "size-4",
-        )}
-        aria-hidden="true"
+      <SearchIcon
+        size={size === "sm" ? "sm" : undefined}
+        className="pointer-events-none absolute left-3 text-muted-foreground"
       />
       <Input
         id={id}
@@ -81,7 +78,7 @@ export function SearchField({
         }}
         placeholder={placeholder}
         className={cn(
-          "pr-9 pl-9 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
+          "pr-9 pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
           inputClassName,
         )}
       />
@@ -94,7 +91,7 @@ export function SearchField({
           onClick={() => onValueChange?.("")}
           className="absolute right-1.5 text-muted-foreground"
         >
-          <X aria-hidden="true" />
+          <CloseIcon />
         </Button>
       )}
     </div>

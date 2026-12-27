@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { CheckIcon } from "@/components/ui/icons";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   startPremiumCheckout,
@@ -55,7 +55,7 @@ export const BUSINESS = {
 
 export const PREMIUM_FEATURES = [
   "Every open job, your matches and all filters",
-  "The apply link on new jobs right away, without the 2-day wait",
+  "The full details and apply link of every job, as soon as we find it",
   "Cancel anytime from your account",
 ];
 
@@ -128,10 +128,7 @@ function FeatureList({ items }: { items: string[] }) {
     <ul className="space-y-2.5 text-sm text-foreground">
       {items.map((item) => (
         <li key={item} className="flex items-start gap-2.5">
-          <Check
-            className="mt-0.5 size-4 shrink-0 text-primary"
-            aria-hidden="true"
-          />
+          <CheckIcon className="mt-0.5 text-primary" />
           <span>{item}</span>
         </li>
       ))}
@@ -203,7 +200,6 @@ function PremiumAction({
           to={`/signup?next=${encodeURIComponent(`/pricing?plan=${plan}`)}`}
         >
           {payLabel(plan, intro)}
-          <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </Button>
     );
@@ -241,7 +237,6 @@ function PremiumAction({
         }}
       >
         {payLabel(plan, intro)}
-        <ArrowRight className="size-4" aria-hidden="true" />
       </Button>
     );
   }
@@ -339,8 +334,8 @@ export function PricingPage() {
     <CustomerPageContainer className="public-page max-w-4xl space-y-6">
       <PageHeader
         eyebrow="Pricing"
-        title="Looking is free. Premium lets you apply first."
-        description="Applying is free once a job is 2 days old. Premium lets you apply on day one."
+        title="Looking is free. Premium lets you apply."
+        description="Everyone can see all jobs. The full details and apply links come with the free trial and Premium."
       />
 
       <div className="pricing-frame mx-auto w-full max-w-2xl">
@@ -351,7 +346,7 @@ export function PricingPage() {
               <Badge variant="secondary">Tax included</Badge>
             </div>
             <CardDescription>
-              For people who want to apply to new jobs first.
+              For people who are ready to apply.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-6">
@@ -376,7 +371,8 @@ export function PricingPage() {
         <p>
           A new account gets Premium free for {FREE_TRIAL_DAYS} days from
           sign-up. We don’t ask for a card, and nothing is charged when the days
-          are over. You then keep the free plan, unless you choose to pay.
+          are over. You then keep the free plan, which shows every job without
+          its full details and apply link, unless you choose to pay.
         </p>
         <p>
           Premium comes as two plans, in US dollars with tax included. Monthly
@@ -387,8 +383,8 @@ export function PricingPage() {
           {WEEKLY_INTRO_ON &&
             `The ${money(firstPayment("weekly", true))} first week is for your first plan, once per account. Cancel during that week and you won’t be charged again. `}
           You pay by card, or UPI in India (the price is shown in rupees at
-          checkout). Without Premium you still see every job and its company.
-          The apply link opens for everyone 2 days after we find a job.
+          checkout). Without Premium you still see every job and its company,
+          but not its full details or the apply link.
         </p>
         <p>
           Payment is taken through our payment partner’s secure hosted checkout.
@@ -432,8 +428,9 @@ export function RefundPolicyPage() {
 
       <Section title="What you pay for">
         <p>
-          Browsing jobs and your personalized feed are free. The only paid
-          product is ApplyStraight Premium, a subscription that renews
+          Browsing jobs and your personalized feed are free. The full details
+          and apply links of jobs come with the free trial and Premium. The only
+          paid product is ApplyStraight Premium, a subscription that renews
           automatically until you cancel. The prices are in US dollars with tax
           included.
         </p>
@@ -696,10 +693,9 @@ export function TermsPage() {
       <Section title="Free and Premium plans">
         <p>
           Browsing jobs is free. ApplyStraight Premium is an optional
-          subscription, in US dollars with tax included. Every job shows its
-          company for free, and anyone can use the apply link once a job has
-          been on ApplyStraight for 2 days. Premium gives you the apply link
-          right away.
+          subscription, in US dollars with tax included. Every job and its
+          company is free to see. The full details and the apply link of a job
+          are part of the free trial and Premium, whatever the job’s age.
         </p>
         <p>
           A new account gets Premium free for {FREE_TRIAL_DAYS} days from

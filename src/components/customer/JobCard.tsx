@@ -1,10 +1,9 @@
 import {
-  ArrowRight,
-  BriefcaseBusiness,
-  Clock3,
-  MapPin,
-  ThumbsDown,
-} from "lucide-react";
+  JobIcon,
+  LocationIcon,
+  NotRelevantIcon,
+  TimeIcon,
+} from "@/components/ui/icons";
 import { useContext, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { useOptionalCustomerSession } from "@/lib/customer/session";
@@ -24,6 +23,7 @@ import type { CustomerJobCardItem } from "../../shared/jobs-discovery";
 import { Avatar } from "./Feedback";
 import { JobDetailsContext } from "./JobDetailsContext";
 import { formatEnumLabel, formatRelativeTime } from "./Formatting";
+import { NewBadge } from "./NewBadge";
 
 /** "Not relevant" on job cards is hidden for now (19 Dec 2026); set to true to bring it back. */
 const SHOW_NOT_RELEVANT = false;
@@ -78,16 +78,19 @@ export function JobCard({
       >
         <Avatar name={job.company_name} src={job.company_logo_url} />
         <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="line-clamp-2 text-base leading-snug font-semibold break-words">
-            <Link
-              to={jobPath}
-              onClick={showDetails}
-              aria-haspopup={openDetails ? "dialog" : undefined}
-              className="hover:link"
-            >
-              {job.title}
-            </Link>
-          </h3>
+          <div className="flex items-start gap-2">
+            <h3 className="line-clamp-2 min-w-0 text-base leading-snug font-semibold break-words">
+              <Link
+                to={jobPath}
+                onClick={showDetails}
+                aria-haspopup={openDetails ? "dialog" : undefined}
+                className="hover:link"
+              >
+                {job.title}
+              </Link>
+            </h3>
+            <NewBadge foundAt={date} />
+          </div>
           <p className="truncate text-sm text-foreground/80">
             {companySlug && session?.status === "authenticated" ? (
               <Link
@@ -153,7 +156,6 @@ export function JobCard({
           >
             {/* Opens our job page; "Apply directly" there goes to the company. */}
             View job
-            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>
       </CardContent>
@@ -161,14 +163,38 @@ export function JobCard({
   );
 }
 
-/** One job as a short row, for the sign-up screens: title, then the facts. */
+/** The inside of a card in JobStack: company, full title, facts. No links. */
+export function JobSummary({ job }: { job: CustomerPublicJob }) {
+  const workplace = cardWorkplace(job);
+  return (
+    <>
+      <div className="flex min-w-0 items-center gap-3">
+        <Avatar name={job.company_name} src={job.company_logo_url} />
+        <p className="min-w-0 flex-1 truncate text-sm text-foreground/80">
+          {job.company_name}
+        </p>
+        <NewBadge foundAt={job.discovered_at} />
+      </div>
+      <h3 className="text-lg leading-snug font-semibold break-words">
+        {job.title}
+      </h3>
+      <div className="mt-auto">
+        <JobMeta
+          places={cardPlaces(job, workplace === "Remote")}
+          workplace={workplace}
+          employment={formatEnumLabel(job.employment_type)}
+          date={job.discovered_at}
+        />
+      </div>
+    </>
+  );
+}
+
+/** One job as a short row, for the welcome screen: title, then the facts. */
 export function JobRow({
   job,
-  linked = false,
 }: {
   job: CustomerPublicJob | CustomerJobCardItem;
-  /** Opens the job page; off while it is only a preview. */
-  linked?: boolean;
 }) {
   const workplace = cardWorkplace(job);
   const [first, ...rest] = cardPlaces(job, workplace === "Remote");
@@ -182,21 +208,18 @@ export function JobRow({
     (job as Partial<CustomerJobCardItem>).slug ||
     buildJobSlug(job.title, job.company_name, job.id);
   return (
-    <li className="flex min-w-0 items-center gap-3 py-2.5">
+    <li className="flex min-w-0 items-center gap-3 py-4">
       <Avatar name={job.company_name} src={job.company_logo_url} />
-      <div className="min-w-0 flex-1">
-        <h3 className="truncate text-base leading-snug font-semibold">
-          {linked ? (
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex items-center gap-2">
+          <h3 className="min-w-0 truncate text-base leading-snug font-semibold">
             <Link to={"/jobs/" + slug} className="hover:link">
               {job.title}
             </Link>
-          ) : (
-            job.title
-          )}
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          {facts.join(" · ")}
-        </p>
+          </h3>
+          <NewBadge foundAt={job.discovered_at} />
+        </div>
+        <p className="text-sm text-muted-foreground">{facts.join(" · ")}</p>
       </div>
     </li>
   );
@@ -236,7 +259,7 @@ function NotRelevantButton({
       onClick={onFlag}
       aria-label={`Mark ${title} as not relevant to your role`}
     >
-      <ThumbsDown aria-hidden="true" />
+      <NotRelevantIcon />
       {state === "error" ? "Could not save. Try again" : "Not relevant"}
     </Button>
   );
@@ -345,7 +368,7 @@ function JobMeta({
           className={metaChip}
           title={shortLocation !== fullLocation ? fullLocation : undefined}
         >
-          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+          <LocationIcon size="sm" />
           {shortLocation !== fullLocation ? (
             <>
               <span aria-hidden="true" className="truncate">
@@ -360,13 +383,13 @@ function JobMeta({
       )}
       {employment && (
         <li className={metaChip}>
-          <BriefcaseBusiness className="size-3.5 shrink-0" aria-hidden="true" />
+          <JobIcon size="sm" />
           {employment}
         </li>
       )}
       {date && (
         <li className={metaChip}>
-          <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
+          <TimeIcon size="sm" />
           <span className="sr-only">Found </span>
           {formatRelativeTime(date)}
         </li>

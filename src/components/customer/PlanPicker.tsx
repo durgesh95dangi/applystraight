@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ChevronDown, Lock } from "lucide-react";
+import { ExpandIcon, SecureIcon } from "@/components/ui/icons";
 import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
@@ -134,16 +134,13 @@ export function CheckoutFootnote({
   return (
     <div className="space-y-2 text-center text-sm text-muted-foreground">
       <div className="flex items-center justify-center gap-1.5">
-        <Lock className="size-3.5" aria-hidden="true" />
+        <SecureIcon size="sm" />
         Secure checkout by Dodo Payments
       </div>
       <details className="group text-left">
         <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-1 link [&::-webkit-details-marker]:hidden">
           Billing details
-          <ChevronDown
-            className="size-4 transition-transform group-open:rotate-180"
-            aria-hidden="true"
-          />
+          <ExpandIcon className="transition-transform group-open:rotate-180" />
         </summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
           {intro && first ? (

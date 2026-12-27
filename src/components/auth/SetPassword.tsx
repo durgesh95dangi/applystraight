@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { sanitizeCustomerRedirect } from "@/shared/customer";
@@ -156,7 +155,6 @@ export function SetPassword() {
         />
         <Button type="submit" disabled={busy || checking}>
           {busy ? "Saving…" : "Save password"}
-          <ArrowRight size={17} />
         </Button>
       </form>
     </AuthCard>

@@ -25,8 +25,12 @@
 .auth-card .auth-card-header {
   @apply flex flex-col items-center;
   gap: var(--dimension-10);
-  padding: var(--dimension-83) var(--dimension-100) var(--dimension-44);
+  padding: var(--dimension-10) var(--dimension-100) var(--dimension-44);
   text-align: center;
+}
+.auth-card-back {
+  align-self: flex-start;
+  margin: var(--dimension-148) 0 var(--dimension-149) var(--dimension-149);
 }
 .auth-card-brand {
   @apply inline-flex items-center;
@@ -58,16 +62,11 @@
   text-wrap: balance;
 }
 .auth-card-heading p {
-  margin-top: var(--dimension-9);
+  margin-top: var(--dimension-42);
   color: var(--muted-foreground);
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
   text-wrap: balance;
-}
-.auth-card-symbol {
-  display: inline-flex;
-  color: var(--primary);
-  margin-bottom: var(--dimension-24);
 }
 .auth-card .auth-card-content {
   padding: 0 var(--dimension-100) var(--dimension-10);
@@ -130,11 +129,13 @@
 }
 .auth-card .auth-card-footer {
   display: block;
-  padding: var(--dimension-21) var(--dimension-44);
+  padding: var(--dimension-20) var(--dimension-44);
   border-top: var(--border-width) dashed var(--line);
   text-align: center;
 }
 .auth-card .auth-links {
+  @apply grid;
+  gap: var(--dimension-24);
   margin: 0;
   color: var(--muted-foreground);
   font-size: var(--font-size-body);

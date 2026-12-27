@@ -133,6 +133,8 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-new: var(--new);
+  --color-new-foreground: var(--new-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
@@ -236,6 +238,9 @@
   --success-foreground: #ffffff;
   --warning: #7a5010;
   --warning-foreground: #ffffff;
+  /* The "New" label on jobs. The public pages have the same --new. */
+  --new: #1d4ed8;
+  --new-foreground: #ffffff;
   --info: #1f5a63;
   --info-foreground: #ffffff;
   --border: #c3c8bf;
@@ -300,6 +305,7 @@
   --ds-shadow-sm: 0 0 0 0 transparent;
   --ds-shadow-md: 0 0 0 0 transparent;
   --ds-shadow-lg: 0 0 0 0 transparent;
+  --shadow-stack: 0 10px 24px -10px rgb(5 41 28 / 0.28);
   --shadow-dropdown: none;
   --shadow-tooltip: none;
   --shadow-panel: none;
@@ -444,6 +450,8 @@
   --success-foreground: #05291c;
   --warning: #e9c47f;
   --warning-foreground: #332306;
+  --new: #9db8ff;
+  --new-foreground: #0a1a4a;
   --info: #a9d8e0;
   --info-foreground: #06282e;
   --border: #24604a;
@@ -1018,6 +1026,44 @@
   translate: -50% -50%;
   margin: 0;
 }
+/* Icons (components/ui/icons.tsx): one set, three sizes. The control around an
+   icon picks the size, so the same control always looks the same. */
+:root {
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+}
+svg[data-icon] {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+}
+svg[data-icon="sm"],
+:is(
+    [data-slot="badge"],
+    [data-slot="checkbox"],
+    [data-slot="breadcrumb-separator"],
+    [data-slot="button"]:is(
+      [data-size="xs"],
+      [data-size="sm"],
+      [data-size="icon-xs"],
+      [data-size="icon-sm"]
+    )
+  )
+  svg[data-icon] {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+svg[data-icon="lg"],
+[data-slot="empty-icon"] svg[data-icon] {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+/* An icon inside a line of text. */
+.adm-text-link svg[data-icon] {
+  display: inline-block;
+  vertical-align: text-bottom;
+}
 [data-slot="tooltip-content"] {
   pointer-events: none;
 }
@@ -1028,13 +1074,6 @@
   padding: var(--info-trigger-padding);
   flex-shrink: 0;
   color: var(--info-icon-fill);
-}
-.adm-info-icon > circle {
-  fill: var(--info-icon-fill);
-  stroke: var(--info-icon-fill);
-}
-.adm-info-icon > :not(circle) {
-  stroke: var(--info-tooltip-background);
 }
 .adm-info-tooltip[data-slot="tooltip-content"] {
   width: var(--info-tooltip-width);

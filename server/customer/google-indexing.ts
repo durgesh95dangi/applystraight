@@ -1,13 +1,15 @@
 /**
- * Tells Google about job pages through its Indexing API: a page that just got
- * JobPosting data (the job is 2 days old, so anyone can apply), and a job that
- * closed. Off until GOOGLE_INDEXING_KEY is set (PROJECT_KNOWLEDGE/
- * SEO-PUBLIC-PAGES.md has the setup). Google gives 200 requests a day, both
+ * Tells Google about job pages through its Indexing API: a page with
+ * JobPosting data, and a job that closed.
+ *
+ * Off, also with a key: job pages carry no JobPosting data now
+ * (JOB_PAGES_HAVE_JOB_DATA in seo.ts) and Google offers this API only for
+ * pages that do. Kept for the day they carry it again
+ * (PROJECT_KNOWLEDGE/SEO-PUBLIC-PAGES.md). Google gives 200 requests a day, both
  * kinds together, from midnight in California.
  */
 import { createSign } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { EARLY_APPLY_DAYS } from "../../src/shared/apply-access.ts";
 import { buildJobSlug } from "../../src/shared/customer-completion.ts";
 import { CustomerError } from "../../src/shared/customer.ts";
 import { customerListedSql } from "./duplicates.ts";
@@ -23,6 +25,8 @@ export const DEFAULT_DAILY_LIMIT = 200;
 const EVERY_MS = 15 * 60_000;
 /** After Google says no (quota, permission) or doesn't answer. */
 const PAUSE_MS = 60 * 60_000;
+/** A job is sent once it is this old; from the time applying opened then. */
+const WAIT_DAYS = 2;
 /** Older jobs are left to the sitemap. */
 const NEW_JOB_DAYS = 14;
 /** Any number, the same in every process: only one sends at a time. */
@@ -113,7 +117,7 @@ async function closedJobs(client: PoolClient, limit: number) {
           and j.source_status = 'closed'
           and j.visibility_status = 'published'
           and j.closed_at > now() - interval '${NEW_JOB_DAYS} days'
-          and j.closed_at > j.first_seen_at + interval '${EARLY_APPLY_DAYS} days'
+          and j.closed_at > j.first_seen_at + interval '${WAIT_DAYS} days'
         )
       )
       and ${NOT_TRIED_TODAY("URL_DELETED")}
@@ -125,7 +129,7 @@ async function closedJobs(client: PoolClient, limit: number) {
   return rows;
 }
 
-/** Listed jobs anyone can apply to since a short time, newest first. */
+/** Listed jobs found between WAIT_DAYS and NEW_JOB_DAYS ago, newest first. */
 async function openJobs(
   client: PoolClient,
   pool: Pool,
@@ -139,7 +143,7 @@ async function openJobs(
     join public.companies c on c.id = j.company_id
     join public.job_effective_values e on e.job_id = j.id
     where ${await customerListedSql(pool)}
-      and j.first_seen_at <= now() - interval '${EARLY_APPLY_DAYS} days'
+      and j.first_seen_at <= now() - interval '${WAIT_DAYS} days'
       and j.first_seen_at > now() - interval '${NEW_JOB_DAYS} days'
       and ${LAST_OK("type")} is distinct from 'URL_UPDATED'
       and ${NOT_TRIED_TODAY("URL_UPDATED")}

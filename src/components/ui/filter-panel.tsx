@@ -1,6 +1,6 @@
 // Design-system justification: the bottom sheet reads the phone's safe-area inset.
 import * as React from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { CloseIcon, FilterIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -60,7 +60,7 @@ export function FilterPanel({
           variant="outline"
           aria-label={count ? `Filters, ${count} applied` : "Filters"}
         >
-          <SlidersHorizontal aria-hidden="true" />
+          <FilterIcon />
           Filters
           {count > 0 && (
             <span className="flex h-5 min-w-5 items-center justify-center rounded-sm border border-line bg-action px-1 text-xs text-action-foreground! tabular-nums">
@@ -143,7 +143,7 @@ export function AppliedFilter({
       className="max-w-full border-line bg-accent"
     >
       <span className="truncate">{children}</span>
-      <X aria-hidden="true" />
+      <CloseIcon />
     </Button>
   );
 }

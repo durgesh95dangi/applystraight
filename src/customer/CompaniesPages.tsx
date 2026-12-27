@@ -1,13 +1,10 @@
 import {
-  ArrowLeft,
-  BriefcaseBusiness,
-  Building2,
-  ExternalLink,
-  Globe,
-  MapPin,
-  Search,
-  SlidersHorizontal,
-} from "lucide-react";
+  BackIcon,
+  CompanyIcon,
+  ExternalIcon,
+  JobIcon,
+  LocationIcon,
+} from "@/components/ui/icons";
 import { useEffect, useMemo, useState } from "react";
 import {
   Link,
@@ -18,19 +15,11 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { CompanyCard } from "@/components/customer/CompanyCard";
 import {
   FilterChip,
@@ -391,7 +380,6 @@ export function CompaniesDirectoryPage() {
           />
         </div>
         <Button type="submit" className="shrink-0 gap-2">
-          <Search className="size-4" aria-hidden="true" />
           Search
         </Button>
       </form>
@@ -490,7 +478,7 @@ export function CompaniesDirectoryPage() {
           <LoadingSkeleton rows={4} />
         ) : items.length === 0 ? (
           <EmptyState
-            icon={Building2}
+            icon={CompanyIcon}
             title={
               activeChips.length > 0
                 ? "No companies match your active filters"
@@ -720,12 +708,12 @@ export function CompanyProfilePage() {
       <CustomerPageContainer className="space-y-6">
         <Button asChild variant="ghost" className="min-h-11 gap-2">
           <Link to="/companies">
-            <ArrowLeft className="size-4" aria-hidden="true" />
+            <BackIcon />
             All companies
           </Link>
         </Button>
         <EmptyState
-          icon={Building2}
+          icon={CompanyIcon}
           title="Company not found"
           description="This employer profile is currently unavailable on ApplyStraight."
           action={
@@ -755,6 +743,7 @@ export function CompanyProfilePage() {
   const hq = [company.headquarters_city, company.headquarters_country]
     .filter(Boolean)
     .join(", ");
+  // All three are left out by the server without the free trial or Premium.
   const websiteHref = safeExternalUrl(company.website_url);
   const careersHref = safeExternalUrl(company.careers_url);
   const linkedinHref = safeExternalUrl(company.linkedin_url);
@@ -764,7 +753,7 @@ export function CompanyProfilePage() {
       <div>
         <Button asChild variant="ghost" className="min-h-11 gap-2 px-2.5">
           <Link to="/companies">
-            <ArrowLeft className="size-4" aria-hidden="true" />
+            <BackIcon />
             All companies
           </Link>
         </Button>
@@ -785,7 +774,7 @@ export function CompanyProfilePage() {
                   {company.industry && <span>{company.industry}</span>}
                   {hq && (
                     <span className="inline-flex items-center gap-1">
-                      <MapPin className="size-3.5" aria-hidden="true" />
+                      <LocationIcon size="sm" />
                       {hq}
                     </span>
                   )}
@@ -802,7 +791,7 @@ export function CompanyProfilePage() {
               variant={company.active_job_count > 0 ? "secondary" : "outline"}
               className="shrink-0 gap-1.5 self-start"
             >
-              <BriefcaseBusiness className="size-3.5" aria-hidden="true" />
+              <JobIcon size="sm" />
               <span>
                 {company.active_job_count === 0
                   ? "No current openings"
@@ -819,47 +808,56 @@ export function CompanyProfilePage() {
             </p>
           )}
 
-          <div className="flex flex-wrap gap-2.5">
-            {websiteHref && (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="min-h-11 gap-1.5"
-              >
-                <a href={websiteHref} target="_blank" rel="noopener noreferrer">
-                  <Globe className="size-4" aria-hidden="true" />
-                  <span>Official website</span>
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
-              </Button>
-            )}
-            {careersHref && (
-              <Button asChild size="sm" className="min-h-11 gap-1.5">
-                <a href={careersHref} target="_blank" rel="noopener noreferrer">
-                  <span>Official career page</span>
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
-              </Button>
-            )}
-            {linkedinHref && (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="min-h-11 gap-1.5"
-              >
-                <a
-                  href={linkedinHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
+          {(websiteHref || careersHref || linkedinHref) && (
+            <div className="flex flex-wrap gap-2.5">
+              {websiteHref && (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 gap-1.5"
                 >
-                  <span>LinkedIn</span>
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
-              </Button>
-            )}
-          </div>
+                  <a
+                    href={websiteHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Official website</span>
+                    <ExternalIcon size="sm" />
+                  </a>
+                </Button>
+              )}
+              {careersHref && (
+                <Button asChild size="sm" className="min-h-11 gap-1.5">
+                  <a
+                    href={careersHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Official career page</span>
+                    <ExternalIcon size="sm" />
+                  </a>
+                </Button>
+              )}
+              {linkedinHref && (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 gap-1.5"
+                >
+                  <a
+                    href={linkedinHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>LinkedIn</span>
+                    <ExternalIcon size="sm" />
+                  </a>
+                </Button>
+              )}
+            </div>
+          )}
 
           <Alert className="bg-muted/40 py-2.5">
             <AlertDescription className="text-xs text-muted-foreground">
@@ -977,7 +975,7 @@ export function CompanyProfilePage() {
           <LoadingSkeleton rows={3} />
         ) : jobs.length === 0 ? (
           <EmptyState
-            icon={BriefcaseBusiness}
+            icon={JobIcon}
             title={
               company.active_job_count === 0
                 ? `No current openings listed for ${company.name}`
@@ -985,7 +983,7 @@ export function CompanyProfilePage() {
             }
             description={
               company.active_job_count === 0
-                ? "There are currently no published customer-eligible jobs for this employer on ApplyStraight. You can still check their official career page directly."
+                ? `There are currently no published customer-eligible jobs for this employer on ApplyStraight.${careersHref ? " You can still check their official career page directly." : ""}`
                 : "Try clearing filters or viewing all available openings at this company."
             }
             action={
@@ -1016,7 +1014,7 @@ export function CompanyProfilePage() {
                       rel="noopener noreferrer"
                     >
                       <span>Visit {company.name} careers</span>
-                      <ExternalLink className="size-4" aria-hidden="true" />
+                      <ExternalIcon />
                     </a>
                   </Button>
                 )}

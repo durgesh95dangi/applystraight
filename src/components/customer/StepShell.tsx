@@ -11,7 +11,7 @@ import { OnboardingProgress } from "./OnboardingControls";
 import { CustomerPageContainer } from "./PageHeader";
 
 /** The sign-up questions: role, work type, experience. */
-export const TOTAL_STEPS = 3;
+const TOTAL_QUESTIONS = 3;
 
 /**
  * The main button of a sign-up screen. On a phone it stays at the bottom of
@@ -53,7 +53,7 @@ const SLIDE_IN =
 
 /** The one card of the sign-up journey: the three questions and the matches. */
 export function StepShell({
-  step,
+  answered,
   title,
   titleId,
   hint,
@@ -63,8 +63,8 @@ export function StepShell({
   footer,
   error,
 }: {
-  /** 1 to 3; one more means the questions are done (the matches screen). */
-  step: number;
+  /** Questions answered so far, 0 to 3, for the circle. None without it. */
+  answered?: number;
   title: ReactNode;
   titleId?: string;
   hint?: string;
@@ -83,8 +83,8 @@ export function StepShell({
   }, []);
   const corner =
     action ??
-    (step <= TOTAL_STEPS && (
-      <OnboardingProgress currentStep={step} totalSteps={TOTAL_STEPS} />
+    (answered !== undefined && (
+      <OnboardingProgress answered={answered} total={TOTAL_QUESTIONS} />
     ));
   const alert = error && (
     <Alert variant="destructive" role="alert">
@@ -95,7 +95,7 @@ export function StepShell({
     // Clipped, or a phone page is wider than its screen during the slide.
     <CustomerPageContainer className="max-w-lg overflow-x-clip">
       <Card padding="none">
-        <CardHeader divided data-step-header className="gap-2 px-5">
+        <CardHeader divided data-step-header className="gap-3 px-5 pb-5">
           {back && (
             <div className="flex items-center justify-between gap-3">
               {back}
@@ -111,7 +111,7 @@ export function StepShell({
           </div>
         </CardHeader>
         {(children || (alert && !footer)) && (
-          <CardContent className={cn("space-y-4 p-5", SLIDE_IN)}>
+          <CardContent className={cn("space-y-6 px-5 py-6", SLIDE_IN)}>
             {children}
             {!footer && alert}
           </CardContent>

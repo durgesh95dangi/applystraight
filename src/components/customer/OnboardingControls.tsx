@@ -1,4 +1,4 @@
-import { Check, Plus } from "lucide-react";
+import { AddIcon, CheckIcon } from "@/components/ui/icons";
 import { useId, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoiceCard, ChoiceCardGroup } from "@/components/ui/choice-card";
@@ -6,22 +6,22 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { FilterChip, SearchInput } from "./Controls";
 
-/** How far along the questions are: a small circle with the percentage. */
+/** How many questions are answered: a small circle with the percentage. */
 export function OnboardingProgress({
-  currentStep,
-  totalSteps,
+  answered,
+  total,
 }: {
-  currentStep: number;
-  totalSteps: number;
+  answered: number;
+  total: number;
 }) {
-  const percent = Math.round((currentStep / totalSteps) * 100);
+  const percent = Math.round((answered / total) * 100);
   return (
     <div
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      aria-valuetext={`Step ${currentStep} of ${totalSteps}`}
+      aria-valuetext={`${answered} of ${total} questions answered`}
       aria-label="Sign-up progress"
       className="relative flex size-12 shrink-0 items-center justify-center"
     >
@@ -32,7 +32,7 @@ export function OnboardingProgress({
         strokeWidth="4"
         aria-hidden="true"
       >
-        <circle cx="24" cy="24" r="21" className="stroke-popover" />
+        <circle cx="24" cy="24" r="21" className="stroke-accent" />
         <circle
           cx="24"
           cy="24"
@@ -127,7 +127,7 @@ export function SearchableCombobox({
                 }}
                 className="min-h-11 w-full justify-start gap-2"
               >
-                <Plus className="size-4" aria-hidden="true" />
+                <AddIcon />
                 <span>
                   {allowCustomLabel} “{trimmed}”
                 </span>
@@ -178,7 +178,7 @@ export function SearchableCombobox({
                           aria-hidden="true"
                           className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors"
                         >
-                          {isSelected && <Check className="size-3.5" />}
+                          {isSelected && <CheckIcon size="sm" />}
                         </span>
                       </Button>
                     </li>

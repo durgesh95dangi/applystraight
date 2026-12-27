@@ -1,6 +1,5 @@
 import type {
   CustomerSearchFilters,
-  DiscoveredWindow,
   DiscoveryWorkplaceFilter,
 } from "../../shared/jobs-discovery";
 import type {
@@ -8,16 +7,16 @@ import type {
   CustomerWorkplaceType,
   PreferredLocationInput,
 } from "../../shared/customer";
+import { customerRequest } from "./api";
 import { fetchPublicJobs } from "./discovery";
 import { experienceBandFromLevel } from "./experience";
 import type { CustomerJobCardItem } from "../../shared/jobs-discovery";
 
 /**
- * "We found N <role> jobs this week": the onboarding answers turned into the
- * public job search (/api/jobs) with discovered=7d, so N is the number of
- * customer-visible jobs we first found in the last 7 days (jobs.first_seen_at)
- * for those roles, work style and places. Used by the sign-up screen (from
- * the answers kept in the browser) and by /welcome (from saved preferences).
+ * "N jobs found for your 3 roles": the onboarding answers turned into numbers
+ * for the matches screen and /welcome. N is every job we ever found for the
+ * roles, open or closed, whatever the other answers (Durga, 27 Dec 2026). The
+ * job cards under it are open jobs that fit all the answers.
  */
 
 export type WeeklyJobsAnswers = {
@@ -32,19 +31,11 @@ export type WeeklyJobsAnswers = {
   experience_level?: CustomerExperienceLevel | null;
 };
 
-export type WeeklyJobs = {
-  total: number;
-  /** The number also covers roles close to the picked ones (see below). */
-  similar: boolean;
-  latest: CustomerJobCardItem[];
-};
-
 const WORKPLACES: DiscoveryWorkplaceFilter[] = ["remote", "hybrid", "onsite"];
 
-export function weeklyJobsFilters(
+function openJobsFilters(
   answers: WeeklyJobsAnswers,
   limit: number,
-  window: DiscoveredWindow = "7d",
 ): Partial<CustomerSearchFilters> {
   const roles = answers.roles
     .map((r) => r.normalized_role_id)
@@ -71,66 +62,48 @@ export function weeklyJobsFilters(
       .filter((p) => p.location_type === "country")
       .map((p) => p.country_code),
     experience: experienceBandFromLevel(answers.experience_level),
-    discovered: window,
+    discovered: "any",
     sort: "discovered",
     limit,
   };
 }
 
-/**
- * Picking Product Designer also shows UX, UI and interaction designer jobs
- * (role groups, server/roles/scope.ts). The headline has to say so, or its
- * number disagrees with the Product Designer page (43 and 39, Dec 23 test).
- */
-function coversSimilarRoles(
-  answers: WeeklyJobsAnswers,
-  feed: { role_scope?: { roles: string[] } },
-): boolean {
-  const picked = new Set(answers.roles.map((r) => r.normalized_role_id));
-  return Boolean(feed.role_scope?.roles.some((id) => !picked.has(id)));
-}
-
-export async function fetchWeeklyJobs(
-  answers: WeeklyJobsAnswers,
-  limit: number,
-  signal?: AbortSignal,
-): Promise<WeeklyJobs> {
-  const feed = await fetchPublicJobs(weeklyJobsFilters(answers, limit), signal);
-  return {
-    total: feed.total,
-    similar: coversSimilarRoles(answers, feed),
-    latest: feed.items.slice(0, limit),
-  };
-}
-
 export type MatchCounts = {
-  /** Open jobs that match the answers, found at any time. */
+  /** Every job ever found for the roles. */
   total: number;
+  /**
+   * The number also covers roles close to the picked ones: Product Designer
+   * counts UX, UI and interaction designer jobs (server/roles/scope.ts). The
+   * headline says so.
+   */
   similar: boolean;
-  /** Of those, first found in the last 7 days. */
-  thisWeek: number;
-  /** The newest few matches (this week's when there are any). */
+  /** Open jobs that fit all the answers. */
+  open: number;
+  /** The newest few of the open ones. */
   latest: CustomerJobCardItem[];
 };
 
-/**
- * The aha screen's numbers: every open match, and the ones posted this
- * week, both from the public job search with the same answers.
- */
 export async function fetchMatchCounts(
   answers: WeeklyJobsAnswers,
   latest: number,
   signal?: AbortSignal,
 ): Promise<MatchCounts> {
-  const [all, week] = await Promise.all([
-    fetchPublicJobs(weeklyJobsFilters(answers, latest, "any"), signal),
-    fetchPublicJobs(weeklyJobsFilters(answers, latest, "7d"), signal),
+  const roles = new URLSearchParams();
+  for (const role of answers.roles)
+    if (role.normalized_role_id) roles.append("role", role.normalized_role_id);
+    else if (role.custom_role_text)
+      roles.append("title", role.custom_role_text);
+  const [found, open] = await Promise.all([
+    customerRequest<{ total: number; similar: boolean }>(
+      `/api/jobs/found?${roles}`,
+      { signal },
+    ),
+    fetchPublicJobs(openJobsFilters(answers, latest), signal),
   ]);
   return {
-    total: all.total,
-    similar: coversSimilarRoles(answers, all),
-    thisWeek: week.total,
-    latest: (week.items.length ? week.items : all.items).slice(0, latest),
+    ...found,
+    open: open.total,
+    latest: open.items.slice(0, latest),
   };
 }
 
@@ -144,30 +117,20 @@ export function rolesPhrase(answers: WeeklyJobsAnswers): string {
 }
 
 /**
- * The sentence under the big number, such as "remote Product Designer jobs",
- * or "remote Product Designer and similar jobs" when close roles are counted.
+ * The words after the big number: "Product Designer jobs", "Product Designer
+ * and similar jobs" when close roles are counted, or with `found` "jobs found
+ * for your 3 roles".
  */
-export function weeklyJobsHeadline(
+export function roleJobsPhrase(
   answers: WeeklyJobsAnswers,
   { total, similar }: { total: number; similar: boolean },
+  found = false,
 ): string {
-  const remoteOnly =
-    answers.workplace_types.length > 0 &&
-    answers.workplace_types.every((w) => w === "remote");
   const roles = rolesPhrase(answers);
-  const manyRoles = answers.roles.length > 2;
-  const noun = total === 1 ? "job" : "jobs";
-  const named =
-    similar && roles ? `${roles.replace(" and ", ", ")} and similar` : roles;
-  const what = manyRoles
-    ? `${remoteOnly ? "remote " : ""}${noun} for your ${roles}`
-    : `${remoteOnly ? "remote " : ""}${named} ${noun}`;
-  const places = remoteOnly ? [] : answers.locations;
-  const where =
-    places.length === 1
-      ? ` in ${places[0].city ?? places[0].state_or_region ?? places[0].country_name}`
-      : places.length > 1
-        ? ` in your ${places.length} places`
-        : "";
-  return `${what}${where}`;
+  const noun = `${total === 1 ? "job" : "jobs"}${found ? " found" : ""}`;
+  if (!roles) return noun;
+  if (answers.roles.length > 2) return `${noun} for your ${roles}`;
+  return similar
+    ? `${roles.replace(" and ", ", ")} and similar ${noun}`
+    : `${roles} ${noun}`;
 }

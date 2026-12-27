@@ -1,12 +1,13 @@
 import {
-  ArrowLeft,
-  Building2,
-  Check,
-  House,
-  Plus,
-  Search,
-  Shuffle,
-} from "lucide-react";
+  AddIcon,
+  BackIcon,
+  CheckIcon,
+  OfficeIcon,
+  HybridIcon,
+  type Icon,
+  RemoteIcon,
+  SearchIcon,
+} from "@/components/ui/icons";
 import {
   useEffect,
   useRef,
@@ -48,6 +49,7 @@ import {
   KEEP_ANSWERS,
   questionsStarted,
   startQuestions,
+  type OnboardingDraft,
 } from "@/lib/customer/onboarding-draft";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
@@ -57,6 +59,7 @@ import { cn } from "@/lib/utils";
 import {
   onboardingPaths,
   sanitizeCustomerRedirect,
+  type CustomerExperienceLevel,
   type CustomerOnboardingData,
   type CustomerRoleOption,
   type CustomerWorkplaceType,
@@ -186,7 +189,7 @@ function Chip({
       onClick={onClick}
       className={cn(pressed && "animate-quiz-pop")}
     >
-      {pressed && <Check className="size-3.5" aria-hidden="true" />}
+      {pressed && <CheckIcon size="sm" />}
       {children}
     </Button>
   );
@@ -254,7 +257,6 @@ export function NameStep() {
 
   return (
     <StepShell
-      step={1}
       title="What should we call you?"
       hint="Just your first name is fine."
       error={error}
@@ -276,7 +278,7 @@ export function NameStep() {
           event.preventDefault();
           void save();
         }}
-        className="space-y-1.5"
+        className="space-y-2"
       >
         <Label htmlFor="onboarding-name-input">Name</Label>
         <Input
@@ -360,7 +362,6 @@ export function PasswordStep() {
 
   return (
     <StepShell
-      step={4}
       title="Set a password"
       hint="You’ll use it with your email to sign in next time."
       error={error}
@@ -378,10 +379,10 @@ export function PasswordStep() {
       <form
         id="onboarding-password"
         onSubmit={(event) => void save(event)}
-        className="space-y-4"
+        className="space-y-6"
         noValidate
       >
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <PasswordInput
             label="New password"
             name="password"
@@ -412,6 +413,27 @@ export function PasswordStep() {
       </form>
     </StepShell>
   );
+}
+
+/** The work type and experience picked so far, from saved answers. */
+function savedAnswers(
+  prefs: {
+    workplace_types: CustomerWorkplaceType[];
+    experience_level: CustomerExperienceLevel | null;
+  } | null,
+  workMode?: CustomerWorkplaceType,
+) {
+  const modes = (prefs?.workplace_types ?? []).filter((w) => w !== "flexible");
+  return {
+    mode: workMode ?? (modes.length === 1 ? modes[0] : null),
+    experience: experienceBandFromLevel(prefs?.experience_level),
+  };
+}
+
+/** A visitor's saved work type and experience. */
+function draftAnswers(draft: OnboardingDraft | null) {
+  const prefs = draft?.preferences;
+  return savedAnswers(prefs && !prefs.skip ? prefs : null, draft?.workMode);
 }
 
 type RoleChoice = PreferredRoleInput & {
@@ -485,8 +507,14 @@ export function RoleStep() {
 
   useEffect(() => trackView("role_viewed"), []);
   const { state } = useLocation();
+  // Answers to the next questions, for the circle, when they come back here.
+  const [later, setLater] = useState(0);
   useEffect(() => {
     if (guest) startQuestions(state);
+    const { mode, experience } = guest
+      ? draftAnswers(readOnboardingDraft())
+      : savedAnswers(data?.preferences ?? null);
+    setLater(Number(mode !== null) + Number(experience !== null));
   }, []);
 
   // Popular roles = the roles with the most open jobs right now. Engineering
@@ -596,7 +624,7 @@ export function RoleStep() {
 
   return (
     <StepShell
-      step={1}
+      answered={selected.length ? 1 + later : 0}
       title="What job are you looking for?"
       hint="Pick one or more roles. You can change them later."
       error={error}
@@ -612,16 +640,13 @@ export function RoleStep() {
         </Button>
       }
     >
-      <div className="space-y-4">
-        <div className="space-y-1.5">
+      <div className="space-y-6">
+        <div className="space-y-2">
           <Label htmlFor="role-search" className="sr-only">
             Search roles
           </Label>
           <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="role-search"
               type="search"
@@ -632,13 +657,13 @@ export function RoleStep() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               disabled={busy}
-              className="pl-9"
+              className="pl-10"
             />
           </div>
         </div>
 
         {/* Always on the page: a click or Tab elsewhere must not hide it. */}
-        <div className="space-y-2">
+        <div className="space-y-3">
           <p className="text-sm font-medium text-foreground">
             {term ? "Matching roles" : "Popular roles"}
           </p>
@@ -718,12 +743,12 @@ export function RoleStep() {
                 }}
                 className="min-h-10 gap-2"
               >
-                <Plus className="size-4" aria-hidden="true" />
+                <AddIcon />
                 Use “{term}”
               </Button>
             )}
           {term && alsoPicked.length > 0 && (
-            <div className="space-y-2 pt-2">
+            <div className="space-y-3 pt-3">
               <p className="text-sm font-medium text-foreground">
                 Your picked roles
               </p>
@@ -755,25 +780,25 @@ const WORK_MODES: {
   value: Exclude<CustomerWorkplaceType, "flexible">;
   label: string;
   description: string;
-  icon: typeof House;
+  icon: Icon;
 }[] = [
   {
     value: "remote",
     label: "Remote",
     description: "Work from home or anywhere the company allows.",
-    icon: House,
+    icon: RemoteIcon,
   },
   {
     value: "hybrid",
     label: "Hybrid",
     description: "Some days in the office, some days at home.",
-    icon: Shuffle,
+    icon: HybridIcon,
   },
   {
     value: "onsite",
     label: "Office",
     description: "Work in person at the company’s office.",
-    icon: Building2,
+    icon: OfficeIcon,
   },
 ];
 
@@ -796,15 +821,10 @@ export function PreferencesStep() {
   const [params, setParams] = useSearchParams();
   const { data, setData } = useCustomerSession();
   const { guest, draft } = useGuestDraft();
-  const drafted =
-    draft?.preferences && !draft.preferences.skip ? draft.preferences : null;
-  const prefs = guest ? drafted : data?.preferences;
-  const savedModes = (prefs?.workplace_types ?? []).filter(
-    (w) => w !== "flexible",
-  );
-  const [mode, setMode] = useState<CustomerWorkplaceType | null>(
-    draft?.workMode ?? (savedModes.length === 1 ? savedModes[0] : null),
-  );
+  const saved = guest
+    ? draftAnswers(draft)
+    : savedAnswers(data?.preferences ?? null);
+  const [mode, setMode] = useState<CustomerWorkplaceType | null>(saved.mode);
   // The second click of a double click must not open the next one twice, or
   // Back needs two clicks.
   const leaving = useRef(false);
@@ -816,8 +836,10 @@ export function PreferencesStep() {
     openExperience();
   }
   const [experience, setExperience] = useState<CustomerExperienceBand | null>(
-    () => experienceBandFromLevel(prefs?.experience_level),
+    saved.experience,
   );
+  // This page opens only with a role picked.
+  const answered = 1 + Number(mode !== null) + Number(experience !== null);
   // The question is in the address, so the browser's Back and a refresh stay
   // on the right one. Experience needs a work type first.
   const view =
@@ -902,20 +924,20 @@ export function PreferencesStep() {
     return (
       <StepShell
         key="mode"
-        step={2}
+        answered={answered}
         title="How do you want to work?"
         hint="Pick one. You can change it later."
         error={error}
         back={
           <Button asChild variant="ghost" size="sm" className="-ml-2.5">
             <Link to={withNext(onboardingPaths.role)} state={KEEP_ANSWERS}>
-              <ArrowLeft aria-hidden="true" />
+              <BackIcon />
               Back
             </Link>
           </Button>
         }
       >
-        <fieldset className="space-y-2 border-0 p-0">
+        <fieldset className="space-y-3 border-0 p-0">
           <legend className="sr-only">Work type</legend>
           {WORK_MODES.map((option, index) => (
             <Rise key={option.value} delay={80 + index * 70}>
@@ -936,7 +958,7 @@ export function PreferencesStep() {
   return (
     <StepShell
       key="experience"
-      step={3}
+      answered={answered}
       title="How much experience do you have?"
       hint="We’ll leave out jobs that clearly aren’t your level."
       error={error}
@@ -949,12 +971,12 @@ export function PreferencesStep() {
           onClick={backToMode}
           className="-ml-2.5"
         >
-          <ArrowLeft aria-hidden="true" />
+          <BackIcon />
           Back
         </Button>
       }
     >
-      <fieldset className="space-y-2 border-0 p-0">
+      <fieldset className="space-y-3 border-0 p-0">
         <legend className="sr-only">Experience</legend>
         {EXPERIENCE_OPTIONS.map((option, index) => (
           <Rise key={option.value} delay={80 + index * 70}>
@@ -989,7 +1011,7 @@ function QuizOption({
   onPick: () => void;
   title: string;
   description: string;
-  icon?: typeof House;
+  icon?: Icon;
 }) {
   return (
     <ChoiceCard
@@ -1002,7 +1024,7 @@ function QuizOption({
           <span className="flex items-center gap-2">
             <Icon
               className={cn(
-                "size-4 shrink-0 transition-colors",
+                "shrink-0 transition-colors",
                 checked ? "text-primary" : "text-muted-foreground",
               )}
               aria-hidden="true"
@@ -1015,7 +1037,7 @@ function QuizOption({
       }
       description={description}
       className={cn(
-        "px-4 py-2.5 transition-[border-color,background-color,box-shadow] duration-200",
+        "px-4 py-3 transition-[border-color,background-color,box-shadow] duration-200",
         checked && "animate-quiz-pop",
       )}
     />

@@ -1,5 +1,89 @@
 # Evidence-based changelog
 
+## 27 December 2026 · A short job page without Premium
+
+Not released yet.
+
+- Guests and Free accounts now read about two lines about a job, for example "Example has a full time opening for Senior Designer. Remote, only for people in the United States." (Durga). Title, company, place, work type, job type, level, department and found date stay.
+- Locked for them: the full description, pay, skills, visa line, posted date, last day to apply, contract type, working hours, and the link to the original. The page lists these under "Full job details". The trial and Premium see everything as before.
+- Locked too: the company's website, careers page and LinkedIn links, on job and company pages, because they led around Premium. The line "You can still check their official career page directly." shows only with the link.
+- All of it is left out on the server: not in the API, the job lists or the page's HTML. Search engines get the same short page.
+- Every open job keeps the "Apply with Premium" button. It leads to sign-up (guests) or the plans (Free accounts), never to the job.
+- Share is now a white icon button next to Apply, both in one line on phone and desktop, for everyone. The price and trial text under "Apply with Premium" is gone, and the company card in the green header is white (Durga).
+- Job page, five clean-ups (Durga): no "Role details" box, no "About company" box (the company card opens the company page, which has the website and careers links), no place tag when the line above already says it, no "Last checked", and the link to the role page is now at the bottom, also in the server's HTML. Contract type and hours moved from the box to the tags at the top, so Premium still shows them; only "Field" is gone.
+- Matches screen and `/welcome`: the number is every job ever found for the picked roles, open or closed, without the work type, experience or date (`/api/jobs/found`). It was the open jobs that fit all the answers, and this week's on `/welcome`. The sign-up title no longer has a number, and the event `weekly_count_viewed` is gone.
+- Sign-up progress circle counts answered questions: 0% until a role is picked (was 33% with nothing picked).
+- Homepage: no grey band between the green "How it works" section and the white testimonials (Durga).
+- New local command `npm run dev:plans` with `/__preview` to see the site as a visitor, Free, trial or Premium account (PAYMENTS-DODO.md).
+- Changed texts, now saying "full details and apply link": the plan list and line on `/pricing`, the refund policy, Terms, the plan box in the profile, the homepage question "Is it free?", the comparison pages and `llms.txt`.
+- Tests: billing, seo-pages, public-search, onboarding and customer-completion pass on desktop and phone; runtime check 19 of 19.
+
+## 26 December 2026 · The apply link is only for the free trial and Premium
+
+Not released yet.
+
+- Durga: "free user can see jobs only". The rule that opened the apply link to everyone after 2 days is gone, with `src/shared/apply-access.ts` and its countdown. Guests and Free accounts see every job without its link, on screen, in the API and in the page's HTML.
+- Job pages carry no JobPosting data any more, and the Google Indexing API stays off (`JOB_PAGES_HAVE_JOB_DATA`). Pages stay open to normal search. See [Public pages](SEO-PUBLIC-PAGES.md).
+- Changed texts: the bottom bar, the job page, the plan box in the profile, `/welcome`, `/pricing`, Terms, Refund policy, the homepage questions "Is it free?" and "Why do I need Premium to apply?" (was "Why do I have to wait 2 days to apply to some jobs?"), How it works, the guide to design job sites, both comparison pages and `llms.txt`.
+- Tests: billing, seo-pages, public-search, onboarding, customer-completion, auth-design and design-system pass on desktop and phone; runtime check 19 of 19. `customer-completion.spec.ts` now expects the quiz after sign-in. `customer-discovery.spec.ts` still fails its 4 old tests.
+- Checked at the same time: the scan schedule did not change. Every active company at least every 24 hours; grades A, B and C every 4, 8 and 12 hours by default.
+
+## 26 December 2026 · Job cards on the matches screen
+
+Not released yet.
+
+- The 3 rows under "Newest for you" are now a stack of 3 job cards (Durga, with a picture for the style): one in front, the others tilted behind it (`JobStack.tsx`). Each card has the company, the full job title, the "New" label, and location, work type and found time as tags.
+- Swipe or click the stack, press one of the dots, or use the left and right arrow keys on the dots. It never moves by itself. With 1 or 2 jobs it shows 1 or 2 cards; a single one has no dots.
+- The welcome screen after sign-up keeps its rows (`JobRow`).
+
+## 26 December 2026 · New testimonial section
+
+Not released yet. Hidden on the live site until `TESTIMONIALS` in `src/shared/reviews.ts` has real entries.
+
+- Layout from a picture Durga sent, on white: three columns of cards at different heights, fading out at the top and bottom. A card has a quote mark, title, text, picture, name, job role and a small tag for the field. Without a picture it shows a plain person outline. No stars or rating.
+- The columns move slowly and stop on hover and focus. With reduced motion, or fewer than 6 testimonials, they stand still. On narrow and touch screens the cards are one row to swipe.
+- New line under the title: "From people who look for jobs with ApplyStraight."
+- `npm run dev` fills it with 9 made-up testimonials in natural words, as Durga asked for the preview, with avatars drawn for this project. They live in `scripts/sample-testimonials.mjs`, which the live server never runs. Each is marked `sample: true`: the section then says "Sample preview", the live homepage leaves the entry out, and `npm run test:runtime` fails if one is in `reviews.ts` or on the homepage.
+- The arrow on the guide cards is now the shared Phosphor icon; it was the last hand-drawn one.
+
+## 26 December 2026 · "New" label on jobs
+
+Not released yet.
+
+- A job shows a blue "New" label (`--new`, `Badge variant="new"`) for exactly 24 hours after we first found it (Durga), then the label goes by itself, also on a page that stays open. It counts from `jobs.first_seen_at`, not from the company's posted date, and a later scan of the same job doesn't start it again. Rule: `src/shared/new-job.ts`.
+- Where: job cards (job list, company page, similar jobs), the rows on the matches and welcome screens, the job page and the job panel, and the role pages for search engines (`NewBadge.tsx`, `jobItem` in `seo-pages.ts`).
+- When a company is added, all its open jobs are new to us, so they show "New" for a day, even if the company posted them earlier.
+
+## 26 December 2026 · One icon set
+
+Not released yet. Rules: [Design system, Icons](19-DESIGN-SYSTEM.md#icons).
+
+- Every icon in the homepage, public pages, sign-up, app and admin is now a Phosphor outline icon (Durga: one open source library with rounded, professional outline icons, "and use that one only across the whole app"). `lucide-react` is removed. `@phosphor-icons/core` is a development package; only the icons in the list are in the site.
+- One line weight and three sizes, set in one place.
+- Same meaning, same icon: links that leave the site had two different arrows and a typed "↗"; warnings had a clock or a triangle; "no jobs" had a compass, sparkles, a clock or a bag.
+- Different meaning, different icon: Office no longer shares the company icon, and Normalization no longer shares the Filters icon.
+- Dropped because they repeated the words beside them: arrows in buttons ("Unlock all the jobs", "Send code", "View job", pay buttons), the search icon in Search buttons, the globe beside website links, the envelope above "Check your email", and icons beside "About {company}", "Your preferences" and "Popular job categories". Admin stat cards no longer take an icon, because they never showed it.
+- The red crosses and green checks in the homepage comparison are outlined instead of filled, and the checks on `/pricing` have no box, like on `/welcome`.
+
+## 26 December 2026 · More white space in the sign-up journey
+
+Not released yet.
+
+- `/welcome` (Durga: "looks so crowded add some whitespace"): 32px between its parts instead of 16px, more space around the title, inside the job rows and inside the trial and plan cards. Same words.
+- The same rule on every screen from the role question to the welcome screen (Durga: "add some white space in onvboarding whole flow", "keep consistency"): 8px from title to hint and from label to field, 12px between the items of a group, 24px between groups and above and below the content of a card, 20px at the sides on phones. Rules: [Design system](19-DESIGN-SYSTEM.md#states-the-same-for-every-control).
+
+## 26 December 2026 · White header in the sign-up card
+
+Not released yet.
+
+- The top part of the sign-up card (questions and matches) is white instead of green, with a light line under it (Durga). The hint is grey like on the sign-up card, and the unfilled part of the progress circle is light green so it shows on white.
+
+## 26 December 2026 · No Google button on the email step
+
+Not released yet.
+
+- Sign-up: after "Sign up with email", the Google button is gone (Durga). A Back button at the top of the card shows both choices again. The line under the title is then "Your answers are saved.", because there is nothing left to pick. After a failed Google sign-in both choices show. `/login` still has Google and email together, because it has no choice step.
+
 ## 26 December 2026 · No footer on onboarding
 
 Not released yet.

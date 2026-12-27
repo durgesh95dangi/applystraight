@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { AddIcon, DeleteIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -326,7 +326,7 @@ export function JsonApiSettings({
               set({ exclude: rules.filter((_, i) => i !== index) })
             }
           >
-            <Trash2 className="size-4" aria-hidden="true" />
+            <DeleteIcon />
           </Button>
         </div>
       ))}
@@ -340,7 +340,7 @@ export function JsonApiSettings({
               set({ exclude: [...rules, { path: "", op: "present" }] })
             }
           >
-            <Plus className="size-4" aria-hidden="true" />
+            <AddIcon />
             Add skip rule
           </Button>
         </div>

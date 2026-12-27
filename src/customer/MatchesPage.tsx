@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { ArrowLeft, ArrowRight, Check, Pencil, Search } from "lucide-react";
+import {
+  BackIcon,
+  CheckIcon,
+  EditIcon,
+  SearchIcon,
+} from "@/components/ui/icons";
 import {
   Link,
   useLocation,
@@ -7,8 +12,8 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { JobRow } from "@/components/customer/JobCard";
-import { StepShell, TOTAL_STEPS } from "@/components/customer/StepShell";
+import { JobStack } from "@/components/customer/JobStack";
+import { StepShell } from "@/components/customer/StepShell";
 import {
   prefersReducedMotion,
   Rise,
@@ -27,7 +32,7 @@ import { useCustomerSession } from "@/lib/customer/session";
 import {
   fetchMatchCounts,
   rolesPhrase,
-  weeklyJobsHeadline,
+  roleJobsPhrase,
   type MatchCounts,
   type WeeklyJobsAnswers,
 } from "@/lib/customer/weekly-jobs";
@@ -50,10 +55,10 @@ const WORK_LABEL: Record<string, string> = {
 
 /**
  * The aha screen (21 Dec 2026), after the last quiz question: a short
- * "searching" animation while the real numbers load, then how many open jobs
- * match the answers, counting up, with the newest few below, in the same
- * card as the questions (Durga, 26 Dec 2026). Numbers come from the public job search
- * (fetchMatchCounts), the same one Explore uses. Visitors sign up next;
+ * "searching" animation while the real numbers load, then how many jobs we
+ * ever found for the roles, counting up, with the newest open ones that fit
+ * all the answers below, in the same card as the questions (Durga, 26 and 27
+ * Dec 2026; fetchMatchCounts). Visitors sign up next;
  * signed-in people go on to /welcome.
  */
 export function MatchesPage() {
@@ -131,7 +136,7 @@ export function MatchesPage() {
     if (!revealed || !counts) return;
     capture("matches_viewed", {
       total: counts.total,
-      this_week: counts.thisWeek,
+      open: counts.open,
       signed_in: !guest,
     });
   }, [revealed, counts, guest]);
@@ -165,7 +170,7 @@ export function MatchesPage() {
       onClick={goBack}
       className="-ml-2.5"
     >
-      <ArrowLeft aria-hidden="true" />
+      <BackIcon />
       Back
     </Button>
   );
@@ -176,7 +181,6 @@ export function MatchesPage() {
     return (
       <StepShell
         key="scanning"
-        step={TOTAL_STEPS + 1}
         back={back}
         title="Finding your jobs…"
         hint="Looking through jobs from company careers pages."
@@ -186,13 +190,12 @@ export function MatchesPage() {
     );
 
   const headline =
-    answers && counts ? weeklyJobsHeadline(answers, counts) : "jobs";
+    answers && counts ? roleJobsPhrase(answers, counts, true) : "jobs found";
   const found = Boolean(counts && counts.total > 0);
 
   return (
     <StepShell
       key="matches"
-      step={TOTAL_STEPS + 1}
       back={back}
       titleId="matches-title"
       title={
@@ -202,21 +205,23 @@ export function MatchesPage() {
               <span className="text-primary tabular-nums">
                 {total.toLocaleString()}
               </span>{" "}
-              {headline} open right now
+              {headline}
             </span>
             <span className="sr-only">
-              {counts.total.toLocaleString()} {headline} open right now
+              {counts.total.toLocaleString()} {headline}
             </span>
           </>
         ) : failed ? (
           "Your jobs are ready"
         ) : (
-          `No open ${headline} right now`
+          `No ${headline} yet`
         )
       }
       hint={
         found
-          ? undefined
+          ? counts?.open === 0
+            ? "None of them is open and fits your answers today. New jobs come in every day."
+            : undefined
           : failed
             ? "We couldn’t count them just now. Sign up and we’ll show you everything we have."
             : "New jobs come in every day. Sign up and we’ll show them to you as soon as we find them."
@@ -224,7 +229,7 @@ export function MatchesPage() {
       action={
         <Button asChild variant="outline" size="sm" className="shrink-0">
           <Link to={edit} state={KEEP_ANSWERS} aria-label="Edit my answers">
-            <Pencil aria-hidden="true" />
+            <EditIcon />
             Edit
           </Link>
         </Button>
@@ -233,25 +238,18 @@ export function MatchesPage() {
         <Button asChild className="min-h-11 w-full gap-2">
           <Link to={continueTo}>
             {guest ? "Unlock all the jobs" : "Continue"}
-            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>
       }
     >
       {counts && counts.latest.length > 0 && (
         <section aria-labelledby="matches-latest">
-          <h2
-            id="matches-latest"
-            className="text-sm font-medium text-foreground"
-          >
-            Newest for you
-          </h2>
           {/* A preview only: the full list opens after sign-up. */}
-          <ul className="divide-y divide-border">
-            {counts.latest.map((job) => (
-              <JobRow key={job.id} job={job} />
-            ))}
-          </ul>
+          <JobStack
+            jobs={counts.latest}
+            labelledBy="matches-latest"
+            label="Newest for you"
+          />
         </section>
       )}
     </StepShell>
@@ -294,7 +292,7 @@ function Scanning({
           style={SECOND_RING}
         />
         <span className="relative flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Search className="size-7" aria-hidden="true" />
+          <SearchIcon size="lg" />
         </span>
       </div>
       <div
@@ -319,7 +317,10 @@ function Scanning({
                   aria-hidden="true"
                 >
                   {done && (
-                    <Check className="size-3 animate-in duration-panel-close zoom-in-50" />
+                    <CheckIcon
+                      size="sm"
+                      className="animate-in duration-panel-close zoom-in-50"
+                    />
                   )}
                 </span>
                 <span

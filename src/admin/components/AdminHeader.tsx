@@ -9,12 +9,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 
-import {
-  ChevronRight,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
+import { MenuIcon, NextIcon, SidebarIcon } from "@/components/ui/icons";
 import { Link } from "react-router-dom";
 import { AdminAccountMenu } from "./AdminAccountMenu";
 import type { AdminUser } from "../session";
@@ -37,7 +32,7 @@ export function Breadcrumbs({
         {group && (
           <>
             <BreadcrumbSeparator className="adm-breadcrumb-group">
-              <ChevronRight size={13} />
+              <NextIcon size="sm" />
             </BreadcrumbSeparator>
             <BreadcrumbItem className="adm-breadcrumb-group">
               <span>{group}</span>
@@ -45,7 +40,7 @@ export function Breadcrumbs({
           </>
         )}
         <BreadcrumbSeparator>
-          <ChevronRight size={13} />
+          <NextIcon size="sm" />
         </BreadcrumbSeparator>
         <BreadcrumbItem>
           <BreadcrumbPage>{title}</BreadcrumbPage>
@@ -72,7 +67,6 @@ export function AdminHeader({
   onSignOut: () => void;
   busy: boolean;
 }) {
-  const SidebarIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
     <header className="adm-header">
       <div className="adm-header-context">
@@ -85,7 +79,7 @@ export function AdminHeader({
           aria-controls="admin-sidebar"
           onClick={onToggle}
         >
-          <SidebarIcon size={20} aria-hidden="true" />
+          <SidebarIcon />
         </Button>
         <SheetTrigger asChild>
           <Button
@@ -94,7 +88,7 @@ export function AdminHeader({
             className="adm-icon-button adm-mobile-toggle"
             aria-label="Open navigation"
           >
-            <Menu size={21} aria-hidden="true" />
+            <MenuIcon />
           </Button>
         </SheetTrigger>
         <span className="adm-header-divider" />

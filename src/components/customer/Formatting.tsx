@@ -149,14 +149,3 @@ export function formatRoleMeta(
   if (!cat) return fam;
   return `${cat} · ${fam}`;
 }
-
-export function formatLastCheckedLabel(isoString: string): string {
-  const ms = Date.parse(isoString);
-  if (Number.isNaN(ms)) return "";
-  const diffHours = Math.max(0, Math.floor((Date.now() - ms) / 3_600_000));
-  if (diffHours < 24) return "Last checked today";
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return "Last checked yesterday";
-  if (diffDays <= 30) return `Last checked ${diffDays} days ago`;
-  return `Last checked on ${new Date(ms).toLocaleDateString()}`;
-}

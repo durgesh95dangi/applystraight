@@ -16,6 +16,7 @@ import { createApi } from "../server/auth.ts";
 import { isPublicSeoPath } from "../server/customer/seo.ts";
 import { notFound, renderTestimonials } from "../server/customer/seo-pages.ts";
 import { TESTIMONIALS } from "../src/shared/reviews.ts";
+import { SAMPLE_TESTIMONIALS } from "./sample-testimonials.mjs";
 import { homeGate } from "../server/home-gate.ts";
 import { isPrivateAppPath } from "../src/shared/app-routes.ts";
 import { isAdminPath } from "../server/security.ts";
@@ -23,21 +24,15 @@ import { migrate } from "./migrate.mjs";
 import { openMailbox } from "./local-mail.mjs";
 import { envFileReader, googleConfig, resendMail } from "./dev-real-mail.mjs";
 import { fakeDodo } from "./fake-dodo.mjs";
+import { planPreview } from "./plan-preview.mjs";
 import { billingConfiguration } from "../server/billing/dodo.ts";
 import { liveQaFetch } from "./qa-live-fetch.mjs";
-
-// Placeholders to judge the design with, on `npm run dev` only (Durga, 26 Dec
-// 2026). They live in this file because the live server never runs it, and
-// they go away once src/shared/reviews.ts has a real testimonial.
-const SAMPLE_TESTIMONIALS = [
-  "Sample testimonial text goes here. This large box is for the longest one, two or three sentences long.",
-  "Sample testimonial text goes here.",
-  "Sample testimonial text goes here.",
-].map((text) => ({ text, name: "Customer name", role: "Job role" }));
 
 const fixturePublishedAt = currentFixturePublication();
 const test = process.argv.includes("--test");
 const qa = process.argv.includes("--qa-live");
+// npm run dev:plans: payments on with the stand-in Dodo, and /__preview.
+const plans = !test && !qa && process.argv.includes("--plans");
 const qaClean = qa && process.argv.includes("--qa-clean");
 if (qa && (test || !process.env.DIRECTAPPLY_FINAL_QA_ROOT))
   throw new Error(
@@ -145,7 +140,7 @@ const authMail = mail
       mode: `captured in the local test inbox (http://127.0.0.1:${mailPort}/)`,
     }
   : resend;
-/** Stand-in Dodo for automated tests (DIRECTAPPLY_TEST only). */
+/** Stand-in Dodo for automated tests and npm run dev:plans. */
 let fakeBilling = null;
 const handle = toNodeHandler(
   createApi(
@@ -317,9 +312,10 @@ const handle = toNodeHandler(
       google: usesLocalInbox ? null : googleConfig(),
       // Tests use a stand-in Dodo; normal development reads DODO_PAYMENTS_*
       // from .env (payments stay off when they are not set).
-      billing: test
-        ? (fakeBilling ??= fakeDodo(origin))
-        : { config: qa ? null : billingConfiguration(envFileReader()) },
+      billing:
+        test || plans
+          ? (fakeBilling ??= fakeDodo(origin))
+          : { config: qa ? null : billingConfiguration(envFileReader()) },
       prerendered: async (path) => {
         const { PRERENDERED_PATHS, renderAppPage } =
           await vite.ssrLoadModule("/src/prerender.tsx");
@@ -335,13 +331,21 @@ const handle = toNodeHandler(
           ).replace("<!--testimonials-->", (marker) =>
             test || qa || TESTIMONIALS.length
               ? marker
-              : renderTestimonials(SAMPLE_TESTIMONIALS),
+              : // Made up, to judge the design with; see the file.
+                renderTestimonials(SAMPLE_TESTIMONIALS),
           ),
           { headers: { "Content-Type": "text/html; charset=utf-8" } },
         ),
     },
   ),
 );
+const preview = plans
+  ? planPreview({
+      pool: migrationPool,
+      origin,
+      productId: fakeBilling.config.productIds.monthly,
+    })
+  : null;
 const vite = await createServer({
   define: {
     "import.meta.env.VITE_ADMIN_ENVIRONMENT": JSON.stringify(
@@ -351,7 +355,9 @@ const vite = await createServer({
       usesLocalInbox ? `http://127.0.0.1:${mailPort}/` : "",
     ),
     // Tests and QA never send product analytics (src/lib/analytics.ts).
-    ...(test || qa ? { "import.meta.env.VITE_POSTHOG_KEY": '""' } : {}),
+    ...(test || qa || plans
+      ? { "import.meta.env.VITE_POSTHOG_KEY": '""' }
+      : {}),
   },
   server: { host: "127.0.0.1", port, strictPort: true },
   // Concurrent isolated apps must not rewrite another process's dependency
@@ -394,6 +400,12 @@ const vite = await createServer({
               return;
             }
             return reply(404, { error: "not found" });
+          }
+          if (preview && path === "/__preview") {
+            if (req.headers.host !== new URL(origin).host)
+              return res.writeHead(403).end();
+            void preview(req, res);
+            return;
           }
           const isSeoSitemap =
             path === "/sitemap.xml" ||
@@ -464,6 +476,7 @@ const vite = await createServer({
   ],
 });
 await vite.listen();
+if (plans) console.log(`Free, trial and Premium views: ${origin}/__preview`);
 console.log(
   `DirectApply: ${origin}\nAuth emails: ${authMail.mode}\nGoogle sign-in: ${!usesLocalInbox && googleConfig() ? "on" : "off (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)"}`,
 );

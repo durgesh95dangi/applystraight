@@ -234,19 +234,6 @@
 .card-heading > :nth-child(2) {
   flex: 1;
 }
-.step-icon,
-.next-icon {
-  @apply grid;
-  place-items: center;
-  width: var(--dimension-26);
-  height: var(--dimension-26);
-  border-radius: var(--ds-radius-md);
-  background: var(--accent);
-  color: var(--foreground);
-}
-.next-icon {
-  margin-block: var(--dimension-21);
-}
 .account-card h2,
 .next-card h2 {
   font-family: var(--font-family-display);

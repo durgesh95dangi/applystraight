@@ -1,6 +1,5 @@
 import type { Pool } from "pg";
 import { CustomerError } from "../../src/shared/customer.ts";
-import { isEarlyJob } from "../../src/shared/apply-access.ts";
 import {
   buildJobSlug,
   type CustomerCompanyProfile,
@@ -9,10 +8,10 @@ import {
 } from "../../src/shared/customer-completion.ts";
 import {
   deadlinePassed,
-  FULL_DESCRIPTION_LABEL,
-  jobSummary,
-  originalLaterText,
-  originalLinkText,
+  jobTeaser,
+  LOCKED_DETAILS,
+  LOCKED_INTRO,
+  LOCKED_TITLE,
 } from "../../src/shared/job-summary.ts";
 import {
   parseCustomerSearchParams,
@@ -43,7 +42,7 @@ import {
   planOfferText,
   PREMIUM_PLANS,
 } from "../../src/shared/premium-plans.ts";
-import { lockEarlyJobs } from "./premium-access.ts";
+import { lockApplyLinks } from "./premium-access.ts";
 import { searchPublicJobs } from "./search.ts";
 import {
   getSeoCatalogue,
@@ -133,9 +132,16 @@ const SALARY_UNIT_MAP: Record<string, string> = {
 };
 
 /**
+ * Off (Durga, 26 Dec 2026): applying needs the free trial or Premium, and
+ * Google doesn't allow JobPosting data on jobs people must pay to apply to.
+ * Google's Indexing API is only for pages with that data, so it stays off too
+ * (web-runtime.mjs), even with a key. Job pages stay open to normal search.
+ */
+export const JOB_PAGES_HAVE_JOB_DATA: boolean = false;
+
+/**
  * JobPosting data for Google for Jobs, only when every required field is
- * known, and only once the job is 2 days old: before that the apply link is
- * Premium, and Google asks that visitors can apply without paying.
+ * known. Not on our pages now: see JOB_PAGES_HAVE_JOB_DATA.
  * datePosted is the company's own date, or the day we first found the job.
  * validThrough only when the company gave a last day to apply; Google asks to
  * leave it out otherwise. A closed job, and one past that day, has no data.
@@ -148,7 +154,6 @@ export function buildJobPostingJsonLd(
     !job.title.trim() ||
     !job.company_name.trim() ||
     !job.description_text?.trim() ||
-    isEarlyJob(job.discovered_at) ||
     !job.apply_url ||
     deadlinePassed(job)
   ) {
@@ -315,38 +320,21 @@ type AvailableJob = Extract<
 
 /**
  * The job page as plain HTML inside the app's root element, for readers that
- * don't run scripts. The app replaces it with the same words: our summary,
- * then the company's full text folded under it. `detail` must be locked
- * (lockEarlyJobs): the apply link of a job under 2 days old is never in it.
+ * don't run scripts. The app replaces it with the same words: our two lines,
+ * then what the free trial and Premium add. Search engines get exactly what a
+ * guest gets, so `detail` must be locked (lockApplyLinks).
  */
 function jobBodyHtml(detail: AvailableJob): string {
   const { job, related_jobs, more_company_jobs, role_page } = detail;
-  const facts = [
-    ...(job.normalized_role_name
-      ? [{ term: "Role", value: job.normalized_role_name }]
-      : []),
-    ...jobSummary(job),
-    ...(job.skills.length
-      ? [{ term: "Skills", value: job.skills.join(", ") }]
-      : []),
-  ];
   const others = [...related_jobs, ...more_company_jobs];
   return shell(`
 <nav aria-label="Breadcrumb">${link("/", "Home")} / ${link("/jobs", "Jobs")}${role_page ? ` / ${link(role_page.path, role_page.label)}` : ""}</nav>
 <h1 class="text-2xl font-semibold">${escapeHtmlAttr(job.title)}</h1>
 <p>${link(`/companies/${job.company_slug}`, job.company_name)}${jobPlaceText(job) ? `, ${escapeHtmlAttr(jobPlaceText(job))}` : ""}</p>
-<section><h2 class="text-lg font-semibold">In short</h2>
-<dl>${facts
-    .map(
-      ({ term, value }) =>
-        `<dt class="font-semibold">${term}</dt><dd>${escapeHtmlAttr(value)}</dd>`,
-    )
-    .join("")}</dl>
-${job.apply_url ? `<p><a class="underline" rel="noopener noreferrer" href="${escapeHtmlAttr(job.apply_url)}">${escapeHtmlAttr(originalLinkText(job.company_name))}</a></p>` : `<p>${escapeHtmlAttr(originalLaterText(job))}</p>`}</section>
-${role_page ? `<p>${link(role_page.path, `${role_page.label}: ${role_page.count.toLocaleString("en-US")} listed`)}</p>` : ""}
-${job.apply_url ? `<p><a class="underline" rel="noopener noreferrer" href="${escapeHtmlAttr(job.apply_url)}">Apply on ${escapeHtmlAttr(job.company_name)}’s site</a></p>` : ""}
-<section><h2 class="text-lg font-semibold">Job description</h2><details><summary>${FULL_DESCRIPTION_LABEL}</summary><article class="space-y-3">${job.description_html ?? `<p>${escapeHtmlAttr(job.description_text ?? "")}</p>`}</article></details></section>
-${others.length ? `<section><h2 class="font-semibold">Similar jobs</h2><ul>${others.map((item) => `<li>${link(`/jobs/${item.slug}`, jobPageTitle(item.title, item.company_name))}</li>`).join("")}</ul></section>` : ""}`);
+<section><h2 class="text-lg font-semibold">In short</h2><p>${escapeHtmlAttr(jobTeaser(job))}</p></section>
+<section><h2 class="text-lg font-semibold">${LOCKED_TITLE}</h2><p>${LOCKED_INTRO}</p><ul>${LOCKED_DETAILS.map((item) => `<li>${escapeHtmlAttr(item)}</li>`).join("")}</ul></section>
+${others.length ? `<section><h2 class="font-semibold">Similar jobs</h2><ul>${others.map((item) => `<li>${link(`/jobs/${item.slug}`, jobPageTitle(item.title, item.company_name))}</li>`).join("")}</ul></section>` : ""}
+${role_page ? `<p>${link(role_page.path, `${role_page.label}: ${role_page.count.toLocaleString("en-US")} listed`)}</p>` : ""}`);
 }
 
 /** A company page as plain HTML: who is hiring, and its open jobs. */
@@ -480,7 +468,7 @@ export async function renderPublicSeoHtmlResponse(
           robots: "noindex, follow",
           data: {
             path: `/jobs/${detail.canonical_slug}`,
-            value: lockEarlyJobs(detail),
+            value: lockApplyLinks(detail),
           },
           body: shell(
             `<h1 class="text-2xl font-semibold">${escapeHtmlAttr(job.title)}</h1><p>${link(`/companies/${job.company_slug}`, job.company_name)}</p><p>This job has closed.${job.closed_at ? ` It left the company’s careers page ${daysAgo(job.closed_at)}.` : ""}</p>${alternative_jobs.length ? `<h2 class="font-semibold">Similar open jobs</h2><ul>${alternative_jobs.map((item) => `<li>${link(`/jobs/${item.slug}`, jobPageTitle(item.title, item.company_name))}</li>`).join("")}</ul>` : ""}`,
@@ -496,7 +484,7 @@ export async function renderPublicSeoHtmlResponse(
       }
 
       const job = detail.job;
-      const locked = lockEarlyJobs(detail) as AvailableJob;
+      const locked = lockApplyLinks(detail) as AvailableJob;
       const canonicalPath = `/jobs/${detail.canonical_slug}`;
       const html = injectDocumentSeoHtml(baseHtml, {
         title: `${jobPageTitle(job.title, job.company_name)} | ApplyStraight`,
@@ -505,7 +493,7 @@ export async function renderPublicSeoHtmlResponse(
         ogType: "article",
         robots: "index, follow",
         jsonLd: [
-          buildJobPostingJsonLd(job, origin),
+          JOB_PAGES_HAVE_JOB_DATA ? buildJobPostingJsonLd(job, origin) : null,
           breadcrumbJsonLd(
             [
               { name: "Home", path: "/" },
@@ -567,7 +555,7 @@ export async function renderPublicSeoHtmlResponse(
       const filters = parseCustomerSearchParams(new URLSearchParams());
       filters.companies = [company.slug];
       // The same answer as /api/companies/{slug}/jobs, as a guest gets it.
-      const page = lockEarlyJobs({
+      const page = lockApplyLinks({
         company,
         ...(await searchPublicJobs(pool, filters)),
       }) as { company: CustomerCompanyProfile } & CustomerFeedResponse;
@@ -584,7 +572,6 @@ export async function renderPublicSeoHtmlResponse(
           company.active_job_count >= MIN_INDEXED_COMPANY_JOBS
             ? "index, follow"
             : "noindex, follow",
-        // No JobPosting here: Google allows it only on a page of one job.
         jsonLd: [
           breadcrumbJsonLd(
             [

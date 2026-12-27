@@ -1,10 +1,13 @@
 import type { Pool } from "pg";
 import { buildJobSlug } from "../../src/shared/customer-completion.ts";
+import { quote, star, starFilled, user } from "../../src/shared/icon-paths.ts";
 import {
   REVIEWS,
   TESTIMONIALS,
+  type Review,
   type Testimonial,
 } from "../../src/shared/reviews.ts";
+import { newJobMsLeft } from "../../src/shared/new-job.ts";
 import { cleanJobTitle, daysAgo } from "../../src/shared/seo-text.ts";
 import {
   capitalise,
@@ -83,7 +86,7 @@ export const jobPath = (
 
 /** One row of a job list: title, company and place, and when it was found. */
 const jobItem = (job: CatalogueJob) =>
-  `<li><a href="${esc(jobPath(job))}"><strong>${esc(cleanJobTitle(job.title))}</strong><span>${esc(`${job.company_name} · ${cataloguePlaceText(job)}`)}</span><time datetime="${job.first_seen_at.toISOString()}">Found ${daysAgo(job.first_seen_at)}</time></a></li>`;
+  `<li><a href="${esc(jobPath(job))}"><strong>${esc(cleanJobTitle(job.title))}${newJobMsLeft(job.first_seen_at) ? " <b>New</b>" : ""}</strong><span>${esc(`${job.company_name} · ${cataloguePlaceText(job)}`)}</span><time datetime="${job.first_seen_at.toISOString()}">Found ${daysAgo(job.first_seen_at)}</time></a></li>`;
 
 function topCompanies(jobs: CatalogueJob[], limit = 5) {
   const counts = new Map<string, number>();
@@ -623,27 +626,60 @@ export function fillHomepage(html: string, catalogue: SeoCatalogue): string {
   );
 }
 
-const STAR =
-  '<svg viewBox="0 0 24 24"><path d="m12 2.5 2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z"/></svg>';
+const ICON = (d: string, attrs = "") =>
+  `<svg viewBox="0 0 256 256"${attrs}><path d="${d}"/></svg>`;
 
-const quoteItem = ({ stars, text, name, role }: Testimonial) =>
-  `<li>${
-    stars
-      ? `<p class="stars" role="img" aria-label="${stars} out of 5 stars">${STAR.repeat(stars)}${STAR.replace("<svg", '<svg class="off"').repeat(5 - stars)}</p>`
-      : ""
-  }<blockquote>${esc(text)}</blockquote><p class="by"><strong>${esc(name)}</strong>${role ? `<span>${esc(role)}</span>` : ""}</p></li>`;
+const starRow = (stars: number) =>
+  `<p class="stars" role="img" aria-label="${stars} out of 5 stars">${ICON(starFilled).repeat(stars)}${ICON(star, ' class="off"').repeat(5 - stars)}</p>`;
+
+const reviewItem = ({ stars, text, name, role }: Review) =>
+  `<li>${starRow(stars)}<blockquote>${esc(text)}</blockquote><p class="by"><strong>${esc(name)}</strong>${role ? `<span>${esc(role)}</span>` : ""}</p></li>`;
 
 /** The review strip on the homepage; empty text while there are no reviews. */
-export const renderReviews = (reviews: Testimonial[]): string =>
+export const renderReviews = (reviews: Review[]): string =>
   reviews.length
-    ? `<ul class="reviews" aria-label="Reviews">${reviews.map(quoteItem).join("")}</ul>`
+    ? `<ul class="reviews" aria-label="Reviews">${reviews.map(reviewItem).join("")}</ul>`
     : "";
 
-/** The testimonial section; empty text while there are none. */
-export const renderTestimonials = (quotes: Testimonial[]): string =>
-  quotes.length
-    ? `<section class="head" id="testimonials"><div class="wrap"><p class="label">Testimonials</p><h2>What people say.</h2><ul class="reviews quotes">${quotes.map(quoteItem).join("")}</ul></div></section>`
-    : "";
+const testimonialCard = (item: Testimonial) => {
+  const { title, text, name, role, field, photo } = item;
+  return `<li>${ICON(quote, ' class="q" aria-hidden="true"')}${
+    title ? `<h3>${esc(title)}</h3>` : ""
+  }<blockquote>${esc(text)}</blockquote><div class="t-by"><span class="avatar">${
+    photo
+      ? `<img src="${esc(photo)}" alt="" width="44" height="44" loading="lazy">`
+      : ICON(user, ' aria-hidden="true"')
+  }</span><p class="by"><strong>${esc(name)}</strong>${role ? `<span>${esc(role)}</span>` : ""}</p>${field ? `<span class="t-field">${esc(field)}</span>` : ""}</div></li>`;
+};
+
+const COLUMNS = 3;
+/** From this many on the columns move; fewer stand still. */
+const MOVING_FROM = 6;
+
+/**
+ * The testimonial section: three columns of cards at different heights. Empty
+ * text while there are none. A moving column has its cards three times, so it
+ * never ends; they are read out once.
+ */
+export const renderTestimonials = (quotes: Testimonial[]): string => {
+  if (!quotes.length) return "";
+  const moving = quotes.length >= MOVING_FROM;
+  const columns = Array.from({ length: COLUMNS }, (_, column) =>
+    quotes.filter((_, index) => index % COLUMNS === column),
+  )
+    .filter((items) => items.length)
+    .map((items) => {
+      const cards = items.map(testimonialCard).join("");
+      const copy = moving ? `<ul aria-hidden="true">${cards}</ul>` : "";
+      return `<div class="t-col"><ul>${cards}</ul>${copy}${copy}</div>`;
+    })
+    .join("");
+  return `<section class="head t-sec" id="testimonials"><div class="wrap"><p class="label">Testimonials</p><h2>What people say.</h2><p>From people who look for jobs with ApplyStraight.</p>${
+    quotes.some((item) => item.sample)
+      ? '<p class="t-sample">Sample preview</p>'
+      : ""
+  }</div><div class="t-cols${moving ? " t-move" : ""}" role="group" aria-label="Testimonials" tabindex="0">${columns}</div></section>`;
+};
 
 export async function renderHomepage(
   pool: Pool,
@@ -652,7 +688,9 @@ export async function renderHomepage(
   if (!document.ok) return document;
   const html = (await document.text())
     .replace("<!--reviews-->", () => renderReviews(REVIEWS))
-    .replace("<!--testimonials-->", () => renderTestimonials(TESTIMONIALS));
+    .replace("<!--testimonials-->", () =>
+      renderTestimonials(TESTIMONIALS.filter((item) => !item.sample)),
+    );
   // The homepage must open even when the database doesn't answer.
   const catalogue = await Promise.race([
     getSeoCatalogue(pool).catch(() => null),

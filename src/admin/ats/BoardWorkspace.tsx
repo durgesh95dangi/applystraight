@@ -25,13 +25,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import {
-  CheckCircle2,
-  CircleDashed,
-  Plug,
-  Plus,
-  TriangleAlert,
-} from "lucide-react";
+import { AddIcon, ExternalIcon } from "@/components/ui/icons";
 
 import {
   boardStatusIds,
@@ -191,7 +185,7 @@ function BoardFilters({
             )}
           </FilterDrawer>
           <Button type="button" onClick={onAdd}>
-            <Plus size={16} aria-hidden="true" />
+            <AddIcon />
             Add ATS Board
           </Button>
         </div>
@@ -344,10 +338,10 @@ export default function BoardWorkspace({
     }
   }
   const stats = [
-    ["Configured boards", "total", Plug],
-    ["Connected", "connected", CheckCircle2],
-    ["Disconnected", "disconnected", TriangleAlert],
-    ["Not verified", "not_verified", CircleDashed],
+    ["Configured boards", "total"],
+    ["Connected", "connected"],
+    ["Disconnected", "disconnected"],
+    ["Not verified", "not_verified"],
   ] as const;
   return (
     <div className="ats-workspace">
@@ -388,13 +382,12 @@ export default function BoardWorkspace({
       )}
       {result && <ConnectionResultPanel result={result} />}
       <div className="adm-stats-grid">
-        {stats.map(([title, key, icon]) => (
+        {stats.map(([title, key]) => (
           <StatCard
             key={key}
             title={title}
             value={resource.data?.summary[key] ?? null}
             loading={resource.loading}
-            icon={icon}
             supporting="Connection tests, shared extraction and permanent ingestion"
           />
         ))}
@@ -658,7 +651,7 @@ export default function BoardWorkspace({
                                       target="_blank"
                                       rel="noopener noreferrer"
                                     >
-                                      Open official board ↗
+                                      Open official board <ExternalIcon />
                                     </a>
                                   </DropdownMenuItem>
                                 </>

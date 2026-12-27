@@ -426,7 +426,7 @@ test("The free trial: 7 days from sign-up without a card, then the free plan", a
     subscription: null,
   });
   await page.goto("/explore");
-  await expect(bar.getByText(/Premium gets the apply link/)).toBeVisible();
+  await expect(bar.getByText(/To apply, get Premium/)).toBeVisible();
   await page.goto("/profile#plan");
   await expect(plan.getByText(/Your plan: Free(?! trial)/)).toBeVisible();
 });
@@ -891,7 +891,7 @@ test("Free customers: open jobs on /welcome, the two plans, then every job with 
   await expect(page).toHaveURL(/\/welcome$/, { timeout: 20000 });
 
   // Both plans with their prices, monthly picked first.
-  await expect(page.getByText("Be first to apply with Premium")).toBeVisible();
+  await expect(page.getByText("Apply to every job with Premium")).toBeVisible();
   await expect(page.getByRole("radio", { name: /^Monthly/ })).toBeChecked();
   await expect(
     page.getByRole("button", { name: "Get Premium for $14.99" }),
@@ -1046,7 +1046,7 @@ async function publishJob(
         company_id: (await company.json()).id,
         input: {
           title: `Senior Product Designer ${unique}`,
-          description_html: `<p>Join Early Co ${unique} and do useful work. Apply at ${applyUrl} today.</p>`,
+          description_html: `<p>Join Early Co ${unique} and do useful work. Apply at ${applyUrl} today, or on <a href="https://early-${unique}.example.test/careers?team=design">our careers page</a>. Read <a href="https://benefits-${unique}.example.test/info">our benefits</a>.</p>`,
           location_raw: "Remote",
           apply_url: applyUrl,
           source_published_at: new Date().toISOString(),
@@ -1099,6 +1099,9 @@ async function publishJob(
       title: `Senior Product Designer ${unique}`,
       company: `Early Co ${unique}`,
       applyUrl,
+      websiteUrl: `https://early-${unique}.example.test`,
+      careersUrl: `https://early-${unique}.example.test/careers`,
+      benefitsUrl: `https://benefits-${unique}.example.test/info`,
     };
   } finally {
     await context.close();
@@ -1108,13 +1111,13 @@ async function publishJob(
 const html = async (request: APIRequestContext, path: string) =>
   (await request.get(path, { headers: { accept: "text/html" } })).text();
 
-test("Company names are public; the apply link is Premium for 2 days, then free and in Google for Jobs data", async ({
+test("Company names are public; the apply link is only for the free trial and Premium, however old the job is", async ({
   page,
   request,
   browser,
 }) => {
   const fresh = await publishJob(browser);
-  const older = await publishJob(browser, 3);
+  const older = await publishJob(browser, 40);
   for (const { id } of [fresh, older])
     await expect
       .poll(async () => (await request.get(`/api/jobs/${id}`)).status(), {
@@ -1122,7 +1125,7 @@ test("Company names are public; the apply link is Premium for 2 days, then free 
       })
       .toBe(200);
 
-  // Guests see both companies, and only the older job's apply link.
+  // Guests see both companies, and no apply link.
   const list = await (await request.get("/api/jobs/recent?limit=50")).json();
   const inList = (id: string) =>
     list.items.find((job: { id: string }) => job.id === id);
@@ -1141,15 +1144,54 @@ test("Company names are public; the apply link is Premium for 2 days, then free 
   });
   // The link is nowhere in the answer, not even inside the description.
   expect(JSON.stringify(guestFresh)).not.toContain(fresh.applyUrl);
+  // Nor is the company's text, or anything else that is for Premium.
+  for (const secret of [
+    "and do useful work",
+    "our careers page",
+    fresh.careersUrl,
+    fresh.benefitsUrl,
+    fresh.websiteUrl,
+  ])
+    expect(JSON.stringify(guestFresh)).not.toContain(secret);
+  expect(guestFresh.job).toMatchObject({
+    description_html: null,
+    description_text: null,
+    description_excerpt: null,
+    source_published_at: null,
+    salary_ranges: [],
+    skills: [],
+    company_website_url: null,
+  });
+  expect(JSON.stringify(list)).not.toContain("and do useful work");
+  // The company's own pages follow the same rule.
+  const companySlug = guestFresh.job.company_slug;
+  for (const path of [
+    `/api/companies/${companySlug}`,
+    `/api/companies/${companySlug}/jobs`,
+    `/api/companies?q=${encodeURIComponent(fresh.company)}`,
+  ]) {
+    const answer = await (await request.get(path)).text();
+    expect(answer).toContain(fresh.company);
+    expect(answer).not.toContain(fresh.websiteUrl);
+  }
+  expect(await html(request, `/companies/${companySlug}`)).not.toContain(
+    fresh.websiteUrl,
+  );
   const guestOlder = await (await request.get(`/api/jobs/${older.id}`)).json();
-  expect(guestOlder.job.apply_url).toBe(older.applyUrl);
+  expect(guestOlder.job).toMatchObject({
+    company_name: older.company,
+    apply_url: "",
+    apply_locked: true,
+    company_careers_url: null,
+  });
+  expect(JSON.stringify(guestOlder)).not.toContain(older.applyUrl);
   const click = (id: string) =>
     request.post(`/api/jobs/${id}/apply-click`, {
       headers: { origin: testOrigin },
       data: { source_context: "job_detail" },
     });
   expect((await click(fresh.id)).status()).toBe(403);
-  expect((await click(older.id)).status()).toBe(202);
+  expect((await click(older.id)).status()).toBe(403);
 
   // The page search engines read follows the same rule.
   const freshHtml = await html(request, `/jobs/${guestFresh.canonical_slug}`);
@@ -1159,25 +1201,25 @@ test("Company names are public; the apply link is Premium for 2 days, then free 
   expect(freshHtml).not.toContain(fresh.applyUrl);
   expect(freshHtml).not.toContain('"JobPosting"');
   expect(freshHtml).toContain('content="index, follow"');
-  // Our summary first, then the company's full text folded under it.
-  for (const page of [freshHtml, olderHtmlOf(guestOlder)]) {
-    const body = (await page).slice((await page).indexOf('<div id="root">'));
-    const at = ["In short", "Visa", "Posted", "Read full description"].map(
-      (text) => body.indexOf(text),
-    );
-    expect(at).toEqual([...at].sort((a, b) => a - b));
-    expect(at[0]).toBeGreaterThan(0);
-    expect(body.indexOf("and do useful work", at[3])).toBeGreaterThan(at[3]);
+  // Search engines get the same short page as a guest: two lines about the
+  // job, then what Premium adds, and none of the company's text.
+  for (const page of [freshHtml, await olderHtmlOf(guestOlder)]) {
+    const body = page.slice(page.indexOf('<div id="root">'));
+    expect(body).toContain("has a full time opening for Senior Product");
+    expect(body).toContain("Full job details");
+    expect(page).not.toContain("and do useful work");
+    expect(page).not.toContain(fresh.websiteUrl);
+    expect(page).not.toContain(older.websiteUrl);
   }
   const olderHtml = await html(request, `/jobs/${guestOlder.canonical_slug}`);
-  expect(olderHtml).toContain('"JobPosting"');
-  expect(olderHtml).toContain('"directApply":false');
-  expect(olderHtml).toContain(older.applyUrl);
+  expect(olderHtml).not.toContain('"JobPosting"');
+  expect(olderHtml).not.toContain(older.applyUrl);
+  expect(olderHtml).toContain('content="index, follow"');
   expect(olderHtml).toContain(
     `<link rel="canonical" href="${testOrigin}/jobs/${guestOlder.canonical_slug}"`,
   );
 
-  // In the browser, as a guest: sign up for the new one, apply to the older.
+  // In the browser, as a guest: both ask to sign up first.
   const guest = await browser.newContext({ baseURL: testOrigin });
   const guestPage = await guest.newPage();
   // The card doesn't say the job is locked; the job page does (Durga).
@@ -1194,34 +1236,162 @@ test("Company names are public; the apply link is Premium for 2 days, then free 
     guestPage.locator("a:visible", { hasText: "Apply with Premium" }).first(),
   ).toBeVisible();
   await expect(
-    guestPage.getByText(/Free for everyone in 2 days/).locator("visible=true"),
+    guestPage
+      .getByText(/come with the free trial and Premium/)
+      .locator("visible=true"),
   ).not.toHaveCount(0);
+  await expect(guestPage.getByText(/2 days|for everyone/)).toHaveCount(0);
+  if (process.env.SHOT_DIR)
+    await guestPage.screenshot({
+      path: `${process.env.SHOT_DIR}/locked-job-${test.info().project.name}.png`,
+    });
   // Company names are public, and so are their pages.
   await expect(
     guestPage.locator('a[href^="/companies/"]:visible').first(),
   ).toBeVisible();
+  // The locked button leads to sign-up, never to the job.
+  await expect(
+    guestPage.locator("a:visible", { hasText: "Apply with Premium" }).first(),
+  ).toHaveAttribute("href", /^\/signup\?next=/);
+  await guestPage.goto(`/companies/${companySlug}`);
+  await expect(guestPage.getByText(fresh.title).first()).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(
+    guestPage.getByText(/Official (website|career page)|^LinkedIn$/),
+  ).toHaveCount(0);
+  if (process.env.SHOT_DIR)
+    await guestPage.screenshot({
+      path: `${process.env.SHOT_DIR}/company-guest-${test.info().project.name}.png`,
+    });
   await guestPage.goto(`/jobs/${older.id}`);
   await expect(
-    guestPage.locator(`a[href="${older.applyUrl}"]:visible`).first(),
+    guestPage.locator("a:visible", { hasText: "Apply with Premium" }).first(),
   ).toBeVisible({ timeout: 20000 });
+  await expect(guestPage.locator(`a[href="${older.applyUrl}"]`)).toHaveCount(0);
   await guest.close();
 
-  // Premium gets the new job's link right away, and loses it with the plan.
+  // Premium gets the links, and loses them with the plan.
   const email = makeEmail();
   await signUpWithCode(page, email);
   // The free trial gives the link too, and takes it back when it ends.
-  const viewer = async () =>
-    (await (await page.request.get(`/api/jobs/${fresh.id}`)).json()).job
-      .apply_url;
+  const viewer = async ({ id } = fresh) =>
+    (await (await page.request.get(`/api/jobs/${id}`)).json()).job.apply_url;
   expect(await viewer()).toBe(fresh.applyUrl);
+  expect(await viewer(older)).toBe(older.applyUrl);
+  const careers = async () =>
+    (await (await page.request.get(`/api/companies/${companySlug}`)).json())
+      .company.careers_url;
+  expect(await careers()).toBe(fresh.careersUrl);
+  await page.request.post("/api/customer/onboarding/complete", {
+    headers: { origin: testOrigin },
+    data: { open_to_any_role: true, open_to_any_location: true },
+  });
+  await page.goto(`/companies/${companySlug}`);
+  await expect(
+    page.getByRole("link", { name: "Official career page" }),
+  ).toHaveAttribute("href", fresh.careersUrl, { timeout: 20000 });
+  await expect(
+    page.getByRole("link", { name: "Official website" }),
+  ).toBeVisible();
+  // The free trial opens the whole job.
+  await page.goto(`/jobs/${fresh.id}`);
+  await page.getByText("Read full description", { exact: true }).click();
+  await expect(page.getByText("and do useful work").first()).toBeVisible();
+  await expect(page.getByText("Full job details")).toHaveCount(0);
+  if (process.env.SHOT_DIR)
+    await page.screenshot({
+      path: `${process.env.SHOT_DIR}/trial-job-${test.info().project.name}.png`,
+      fullPage: true,
+    });
   await endTrial(db, email);
+  expect(await careers()).toBeNull();
+  // A Free account sees the button too; it opens the plans.
+  await page.goto(`/jobs/${fresh.id}`);
+  await expect(
+    page.locator("a:visible", { hasText: "Apply with Premium" }).first(),
+  ).toHaveAttribute("href", "/pricing", { timeout: 20000 });
+  if (process.env.SHOT_DIR)
+    await page.screenshot({
+      path: `${process.env.SHOT_DIR}/free-job-${test.info().project.name}.png`,
+      fullPage: true,
+    });
+  // Two buttons in one line, and no price under them.
+  const share = await page
+    .locator("button:visible", { has: page.locator("svg") })
+    .and(page.getByRole("button", { name: /^Share / }))
+    .first()
+    .boundingBox();
+  const apply = await page
+    .locator("a:visible", { hasText: "Apply with Premium" })
+    .first()
+    .boundingBox();
+  expect(Math.abs(share!.y - apply!.y)).toBeLessThan(2);
+  expect(share!.width).toBeLessThan(60);
+  await expect(page.getByText(/\$14\.99/)).toHaveCount(0);
+  await expect(page.getByText("Read full description")).toHaveCount(0);
+  await expect(page.getByText("Full job details")).toBeVisible();
+  expect(await page.content()).not.toContain("and do useful work");
   expect(await viewer()).toBe("");
+  expect(await viewer(older)).toBe("");
   await buyPremium(page.request);
   const paid = await (await page.request.get(`/api/jobs/${fresh.id}`)).json();
   expect(paid.job.apply_url).toBe(fresh.applyUrl);
+  expect(await careers()).toBe(fresh.careersUrl);
   await endPlan(email);
   const ended = await (await page.request.get(`/api/jobs/${fresh.id}`)).json();
   expect(ended.job.apply_url).toBe("");
+});
+
+test("A job says New for 24 hours after we found it, then the label goes by itself", async ({
+  request,
+  browser,
+}) => {
+  const fresh = await publishJob(browser);
+  const older = await publishJob(browser, 2);
+  for (const { id } of [fresh, older])
+    await expect
+      .poll(async () => (await request.get(`/api/jobs/${id}`)).status(), {
+        timeout: 60000,
+      })
+      .toBe(200);
+  const guest = await browser.newContext({ baseURL: testOrigin });
+  const page = await guest.newPage();
+  await page.clock.install();
+  await page.goto("/explore");
+  const label = (title: string) =>
+    page
+      .locator('[data-slot="card"]')
+      .filter({ hasText: title })
+      .getByText("New", { exact: true });
+  await expect(page.getByText(older.title).first()).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(label(fresh.title)).toBeVisible();
+  await expect(label(older.title)).toHaveCount(0);
+  if (process.env.SHOT_DIR)
+    await page.screenshot({
+      path: `${process.env.SHOT_DIR}/new-list-${test.info().project.name}.png`,
+    });
+  // The page stays open: still new after 23 hours, not after 24.
+  await page.clock.fastForward("23:00:00");
+  await expect(label(fresh.title)).toBeVisible();
+  await page.clock.fastForward("01:00:00");
+  await expect(label(fresh.title)).toHaveCount(0);
+
+  const head = page.locator(".job-head").getByText("New", { exact: true });
+  await page.clock.setSystemTime(new Date());
+  await page.goto(`/jobs/${fresh.id}`);
+  await expect(page.locator(".job-head")).toBeVisible({ timeout: 20000 });
+  await expect(head).toBeVisible();
+  if (process.env.SHOT_DIR)
+    await page.screenshot({
+      path: `${process.env.SHOT_DIR}/new-job-${test.info().project.name}.png`,
+    });
+  await page.goto(`/jobs/${older.id}`);
+  await expect(page.locator(".job-head")).toBeVisible({ timeout: 20000 });
+  await expect(head).toHaveCount(0);
+  await guest.close();
 });
 
 test("Job and company pages work for a reader that can't open /api/", async ({
@@ -1247,12 +1417,11 @@ test("Job and company pages work for a reader that can't open /api/", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(older.title);
   await expect(page.getByRole("heading", { name: "In short" })).toBeVisible();
   await expect(
-    page.locator(`a[href="${older.applyUrl}"]:visible`).first(),
+    page.locator("a:visible", { hasText: "Apply with Premium" }).first(),
   ).toBeVisible();
-  const text = page.getByText("and do useful work").first();
-  await expect(text).toBeHidden();
-  await page.getByText("Read full description", { exact: true }).click();
-  await expect(text).toBeVisible();
+  expect(await page.content()).not.toContain(older.applyUrl);
+  await expect(page.getByText("Full job details")).toBeVisible();
+  expect(await page.content()).not.toContain("and do useful work");
   await expect(robots).toHaveAttribute("content", "index, follow");
   expect(await noHorizontalOverflow(page)).toBe(true);
 
@@ -1284,7 +1453,7 @@ test("Job and company pages work for a reader that can't open /api/", async ({
   expect(await noHorizontalOverflow(page)).toBe(true);
 });
 
-test("Google hears once about a job anyone can apply to, and about a closed one", async ({
+test("Google Indexing (off now, kept): one message about an open job, one about a closed one", async ({
   browser,
 }) => {
   const fresh = await publishJob(browser);
@@ -1353,8 +1522,14 @@ test("A closed job keeps its page for 30 days, out of search engines, then is go
   request,
   browser,
 }) => {
+  // The number on the matches screen counts closed and old jobs as well.
+  const found = async () =>
+    (await (await request.get("/api/jobs/found?role=product-designer")).json())
+      .total as number;
+  const before = await found();
   const recent = await publishJob(browser, 5, 0);
   const old = await publishJob(browser, 60, 40);
+  expect(await found()).toBeGreaterThanOrEqual(before + 2);
   const open = (id: string) =>
     request.get(`/jobs/${id}`, { headers: { accept: "text/html" } });
 

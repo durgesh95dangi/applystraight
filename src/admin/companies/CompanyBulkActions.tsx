@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useRef, useState, type FormEvent } from "react";
 
-import { Download } from "lucide-react";
+import { DownloadIcon } from "@/components/ui/icons";
 import { Button } from "../../components/ui/button";
 import { companyRequest } from "./api";
 const actions: Record<string, string> = {
@@ -186,7 +186,7 @@ export function CompanyBulkActions({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type="button" variant="outline">
-                <Download size={16} aria-hidden="true" />
+                <DownloadIcon />
                 Export
               </Button>
             </DropdownMenuTrigger>

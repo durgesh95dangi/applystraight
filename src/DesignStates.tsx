@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { FilterIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceCard } from "@/components/ui/choice-card";
@@ -83,14 +83,14 @@ const rows: Row[] = [
     name,
     show: (demo: Demo) => (
       <Button variant={variant} {...demo}>
-        {variant === "outline" && <SlidersHorizontal aria-hidden="true" />}
+        {variant === "outline" && <FilterIcon />}
         Label
       </Button>
     ),
     chosen:
       variant === "outline" ? (
         <Button variant={variant} data-state="open">
-          <SlidersHorizontal aria-hidden="true" />
+          <FilterIcon />
           Label
         </Button>
       ) : undefined,

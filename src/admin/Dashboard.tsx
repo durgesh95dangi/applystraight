@@ -1,17 +1,4 @@
-import {
-  Activity,
-  Building2,
-  BriefcaseBusiness,
-  CheckCircle2,
-  ClipboardCheck,
-  Plus,
-  Upload,
-  ArrowUpRight,
-  Clock3,
-  Search,
-  Play,
-  type LucideIcon,
-} from "lucide-react";
+import { AddIcon, NextIcon, RunIcon } from "@/components/ui/icons";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Card } from "../components/ui/card";
@@ -30,7 +17,7 @@ import {
   StatusBadge,
 } from "./components/Page";
 
-/** Stat card: label and number only. icon/info/supporting are accepted for
+/** Stat card: label and number only. info/supporting are accepted for
  * existing callers but intentionally not shown. */
 export function StatCard({
   id,
@@ -43,7 +30,6 @@ export function StatCard({
   id?: string;
   title: string;
   value: number | null;
-  icon: LucideIcon;
   supporting?: string;
   loading?: boolean;
   info?: string;
@@ -93,9 +79,6 @@ export function ActivityList({ items }: { items: readonly AdminActivity[] }) {
     <ul className="adm-activity-list">
       {items.map((item) => (
         <li key={item.id}>
-          <span className="adm-activity-icon">
-            <Activity size={16} aria-hidden="true" />
-          </span>
           <div>
             <h3>{item.title}</h3>
             {item.description && <p>{item.description}</p>}
@@ -109,7 +92,6 @@ export function ActivityList({ items }: { items: readonly AdminActivity[] }) {
   ) : (
     <EmptyState
       compact
-      icon={Activity}
       title="Your activity feed starts here"
       description="Company changes, imports and job updates will appear here."
     />
@@ -197,7 +179,6 @@ export default function Dashboard() {
     {
       title: "Found · 24h",
       value: jobs?.discovered_24h,
-      icon: Search,
       supporting:
         "Unique jobs first discovered and stored in the rolling last 24 hours, including imported and manually added jobs. Repeated imports and updates to older jobs do not increase this count. This is a rolling window, not a calendar-day total.",
       to: "/admin/jobs",
@@ -206,7 +187,6 @@ export default function Dashboard() {
     {
       title: "Stored jobs",
       value: jobs?.total,
-      icon: BriefcaseBusiness,
       supporting: jobs
         ? amount(jobs.active) +
           " jobs still active at their source; " +
@@ -219,7 +199,6 @@ export default function Dashboard() {
     {
       title: "Published",
       value: jobs?.published,
-      icon: CheckCircle2,
       supporting: jobs
         ? amount(jobs.customer_eligible) +
           " eligible for customers. Published jobs appear to customers only when company, source status and required fields also meet publication rules."
@@ -230,7 +209,6 @@ export default function Dashboard() {
     {
       title: "Needs review",
       value: jobs?.needs_review,
-      icon: ClipboardCheck,
       supporting:
         "Jobs flagged by data quality checks or conflicts between source updates and administrator corrections. Review flags may describe optional missing information; blocking issues prevent publication.",
       to: "/admin/jobs?view=review",
@@ -239,7 +217,6 @@ export default function Dashboard() {
     {
       title: "Companies",
       value: data?.summary.total,
-      icon: Building2,
       supporting: data
         ? amount(data.summary.active) +
           " active companies; " +
@@ -282,15 +259,12 @@ export default function Dashboard() {
         <div className="cmp-actions">
           <Button asChild variant="outline">
             <Link to="/admin/companies/new">
-              <Plus size={16} aria-hidden="true" />
+              <AddIcon />
               Add Company
             </Link>
           </Button>
           <Button asChild>
-            <Link to="/admin/companies/import">
-              <Upload size={16} aria-hidden="true" />
-              Import Companies
-            </Link>
+            <Link to="/admin/companies/import">Import Companies</Link>
           </Button>
         </div>
       </AdminPageHeader>
@@ -313,7 +287,6 @@ export default function Dashboard() {
             id={"dashboard-metric-" + index}
             title={metric.title}
             value={metric.value ?? null}
-            icon={metric.icon}
             info={metric.supporting}
             to={metric.to}
             linkLabel={metric.label}
@@ -323,7 +296,6 @@ export default function Dashboard() {
       </div>
       <div className="adm-overview-strip">
         <span>
-          <Clock3 size={15} aria-hidden="true" />
           Last successful sync{" "}
           <strong>{stamp(sync?.last_success_at, "No successful runs")}</strong>
         </span>
@@ -344,7 +316,7 @@ export default function Dashboard() {
           description="Company schedules fetch, normalize and import jobs at each company’s configured daily times. Running tasks are processing now; pending tasks are waiting; failed today counts unsuccessful runs."
           action={
             <Link className="adm-text-link" to="/admin/sync">
-              View synchronization <ArrowUpRight size={14} aria-hidden="true" />
+              View synchronization
             </Link>
           }
         >
@@ -401,7 +373,7 @@ export default function Dashboard() {
                 <small>Compare source records before making a decision</small>
               </span>
               <b>{amount(jobs?.potential_duplicates)}</b>
-              <ArrowUpRight size={16} aria-hidden="true" />
+              <NextIcon />
             </Link>
             <Link to="/admin/monitoring?tab=Alerts">
               <span>
@@ -409,7 +381,7 @@ export default function Dashboard() {
                 <small>Provider, queue and source freshness issues</small>
               </span>
               <b>{amount(data?.operations.open_alerts)}</b>
-              <ArrowUpRight size={16} aria-hidden="true" />
+              <NextIcon />
             </Link>
             <Link to="/admin/jobs/reports?status=pending">
               <span>
@@ -417,7 +389,7 @@ export default function Dashboard() {
                 <small>Flagged broken links or unavailable roles</small>
               </span>
               <b>{amount(data?.customer_metrics?.pending_job_reports)}</b>
-              <ArrowUpRight size={16} aria-hidden="true" />
+              <NextIcon />
             </Link>
           </div>
           <p className="adm-dashboard-note">
@@ -431,7 +403,7 @@ export default function Dashboard() {
           description="Configured boards are saved ATS sources. Verified boards have passed their connection test. Connected means the saved configuration is working; it does not mean jobs have already been imported."
           action={
             <Link className="adm-text-link" to="/admin/integrations">
-              Open fetch methods <ArrowUpRight size={14} aria-hidden="true" />
+              Open fetch methods
             </Link>
           }
         >
@@ -506,7 +478,7 @@ export default function Dashboard() {
                       void runProviderSync(provider.id, provider.label)
                     }
                   >
-                    <Play size={15} fill="currentColor" aria-hidden="true" />
+                    <RunIcon />
                   </Button>
                 </div>
               );
@@ -518,7 +490,7 @@ export default function Dashboard() {
           description="The latest recorded company changes, job updates and imports, ordered from newest to oldest. Open the audit log for the complete history and event details."
           action={
             <Link className="adm-text-link" to="/admin/audit-logs">
-              View audit log <ArrowUpRight size={14} aria-hidden="true" />
+              View audit log
             </Link>
           }
         >
@@ -543,7 +515,7 @@ export default function Dashboard() {
         <span>{amount(data?.operations.active_imports)} active imports</span>
         <span>{amount(jobs?.active)} active source jobs</span>
         <Link className="adm-text-link" to="/admin/monitoring">
-          Open monitoring <ArrowUpRight size={14} aria-hidden="true" />
+          Open monitoring
         </Link>
       </section>
       {data?.customer_metrics && (
@@ -553,7 +525,6 @@ export default function Dashboard() {
           action={
             <Link className="adm-text-link" to="/admin/jobs/reports">
               Review customer reports{" "}
-              <ArrowUpRight size={14} aria-hidden="true" />
             </Link>
           }
         >

@@ -1,24 +1,24 @@
 import {
-  Building2,
-  BriefcaseBusiness,
-  LayoutDashboard,
-  Plug,
-  RefreshCw,
-  SlidersHorizontal,
-  Users,
-  ScrollText,
-  Settings2,
-  Activity,
-  Brain,
-  ChartColumn,
-  type LucideIcon,
-} from "lucide-react";
+  AuditLogIcon,
+  CompanyIcon,
+  DashboardIcon,
+  FetchMethodsIcon,
+  type Icon,
+  InsightsIcon,
+  IntelligenceIcon,
+  JobIcon,
+  MonitoringIcon,
+  NormalizationIcon,
+  SettingsIcon,
+  SyncIcon,
+  UsersIcon,
+} from "@/components/ui/icons";
 
 export type AdminNavigationItem = {
   path: string;
   title: string;
   description: string;
-  icon: LucideIcon;
+  icon: Icon;
   planned: string[];
 };
 
@@ -34,7 +34,7 @@ export const adminNavigation: {
         title: "Dashboard",
         description:
           "Monitor companies, job listings, integrations and platform activity.",
-        icon: LayoutDashboard,
+        icon: DashboardIcon,
         planned: [],
       },
       {
@@ -42,7 +42,7 @@ export const adminNavigation: {
         title: "Insights",
         description:
           "See which roles have the most jobs, which companies are hiring most, and hiring trends by week, month or year.",
-        icon: ChartColumn,
+        icon: InsightsIcon,
         planned: [],
       },
     ],
@@ -54,7 +54,7 @@ export const adminNavigation: {
         path: "/admin/companies",
         title: "Companies",
         description: "Manage the companies behind your job discovery pipeline.",
-        icon: Building2,
+        icon: CompanyIcon,
         planned: [
           "Company directory and profiles",
           "Career pages and ATS boards",
@@ -65,7 +65,7 @@ export const adminNavigation: {
         path: "/admin/jobs",
         title: "Jobs",
         description: "Manage imported and manually added job listings.",
-        icon: BriefcaseBusiness,
+        icon: JobIcon,
         planned: [
           "Imported and manual listings",
           "Publishing and job lifecycle",
@@ -82,7 +82,7 @@ export const adminNavigation: {
         title: "Fetch Methods",
         description:
           "Every legal way we fetch job data: ATS APIs, career-page scraping and more. Connect company boards here.",
-        icon: Plug,
+        icon: FetchMethodsIcon,
         planned: [
           "ATS APIs (Greenhouse, Lever, Ashby and more)",
           "Career-page scraping and other methods",
@@ -95,7 +95,7 @@ export const adminNavigation: {
         title: "Synchronization",
         description:
           "Coordinate job discovery and keep company listings up to date.",
-        icon: RefreshCw,
+        icon: SyncIcon,
         planned: [
           "Manual and scheduled synchronization",
           "Background task status",
@@ -106,7 +106,7 @@ export const adminNavigation: {
         path: "/admin/normalization",
         title: "Normalization",
         description: "Keep job information consistent across every source.",
-        icon: SlidersHorizontal,
+        icon: NormalizationIcon,
         planned: [
           "Job titles and role mapping",
           "Locations and workplace types",
@@ -118,7 +118,7 @@ export const adminNavigation: {
         title: "Job Intelligence",
         description:
           "Give every job a clear role so job seekers find the right jobs.",
-        icon: Brain,
+        icon: IntelligenceIcon,
         planned: [],
       },
     ],
@@ -130,7 +130,7 @@ export const adminNavigation: {
         path: "/admin/users",
         title: "Users",
         description: "Manage customer accounts and authorized administrators.",
-        icon: Users,
+        icon: UsersIcon,
         planned: [
           "Customer account directory",
           "Account status",
@@ -142,14 +142,14 @@ export const adminNavigation: {
         title: "Monitoring",
         description:
           "Monitor system health, providers, queue, freshness, quality and operational alerts.",
-        icon: Activity,
+        icon: MonitoringIcon,
         planned: [],
       },
       {
         path: "/admin/audit-logs",
         title: "Audit Logs",
         description: "Review administrative activity and security events.",
-        icon: ScrollText,
+        icon: AuditLogIcon,
         planned: [
           "Security event viewer",
           "Administrative activity",
@@ -161,7 +161,7 @@ export const adminNavigation: {
         title: "Settings",
         description:
           "Manage platform settings, import limits, monitoring and your account.",
-        icon: Settings2,
+        icon: SettingsIcon,
         planned: [
           "Platform configuration",
           "Synchronization preferences",

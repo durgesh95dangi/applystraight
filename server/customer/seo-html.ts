@@ -3,6 +3,7 @@
  * escaping, structured data, and the page frame with the homepage's header,
  * footer and styles (marketing-site/styles.css + pages.css).
  */
+import { search as searchIcon } from "../../src/shared/icon-paths.ts";
 import { GUIDE_LINKS, POPULAR_SEARCHES } from "../../src/shared/seo-text.ts";
 
 export function escapeXml(raw: string): string {
@@ -178,7 +179,7 @@ const SEARCH_HEADER = `<header class="pg-top">
   <div class="wrap pg-top-in">
     <a class="brand" href="/" aria-label="ApplyStraight home">${LOGO(28)}<span>ApplyStraight</span></a>
     <form class="pg-search" role="search" action="/explore" method="get">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path d="${searchIcon}"/></svg>
       <input type="search" name="q" maxlength="120" autocomplete="off" required aria-label="Search jobs" placeholder="Search jobs, companies, or skills…" />
     </form>
     <div class="pg-top-cta">
@@ -228,8 +229,8 @@ export function renderPage(page: PublicPage, origin: string): string {
 <meta name="twitter:image" content="${esc(origin)}/og.png" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="/home/styles.css?v=50" />
-<link rel="stylesheet" href="/home/pages.css?v=6" />
+<link rel="stylesheet" href="/home/styles.css?v=53" />
+<link rel="stylesheet" href="/home/pages.css?v=8" />
 <script type="application/ld+json">${safeJsonLd(graph)}</script>
 </head>
 <body>

@@ -41,7 +41,6 @@ import {
   SectionCard,
 } from "../components/Page";
 import { StatCard } from "../Dashboard";
-import { SlidersHorizontal } from "lucide-react";
 import NormalizedPreview from "./NormalizedPreview";
 import { useNormalizationReview, saveNormalizationReview } from "./review";
 import "./normalization.css";
@@ -671,7 +670,6 @@ export default function NormalizationPage() {
                         key={title}
                         title={String(title)}
                         value={Number(value)}
-                        icon={SlidersHorizontal}
                         supporting="Live configuration"
                       />
                     ))}

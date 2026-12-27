@@ -1,3 +1,4 @@
+import { ExternalIcon } from "@/components/ui/icons";
 import {
   Collapsible,
   CollapsibleContent,
@@ -350,7 +351,7 @@ export default function JobDetails() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            Original posting ↗
+            Original posting <ExternalIcon size="sm" />
           </a>
         )}
         {effective.apply_url && (
@@ -360,7 +361,7 @@ export default function JobDetails() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            Official application ↗
+            Official application <ExternalIcon size="sm" />
           </a>
         )}
         <Link className="adm-text-link" to={"/admin/jobs/" + id + "/edit"}>

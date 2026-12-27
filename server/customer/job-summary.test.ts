@@ -4,9 +4,11 @@ import type { CustomerJobDetail } from "../../src/shared/customer-completion.ts"
 import {
   deadlinePassed,
   jobSummary,
+  jobTeaser,
   visaAnswer,
 } from "../../src/shared/job-summary.ts";
 import { parseDeadline } from "./job-detail.ts";
+import { lockApplyLinks } from "./premium-access.ts";
 
 // The words are from real job posts (names left out).
 test("the visa line: a clear yes, a clear no, and nothing in between", () => {
@@ -64,6 +66,43 @@ test("a company's last day to apply", () => {
     false,
   );
   assert.equal(deadlinePassed({ application_deadline: null }), false);
+});
+
+test("without Premium: two lines, and nothing else of the company's text", () => {
+  const job = {
+    title: "Senior Designer (REQ-1234)",
+    company_name: "Example",
+    discovered_at: new Date().toISOString(),
+    employment_type: "full_time",
+    workplace_type: "remote",
+    remote_eligibility: "country_restricted",
+    remote_eligible_countries: ["US"],
+    locations: [],
+    apply_url: "https://example.test/apply",
+    description_text: "SECRET",
+    description_html: "<p>SECRET</p>",
+    description_excerpt: "SECRET",
+    skills: ["SECRET"],
+    salary_ranges: [{ min: 987654 }],
+    company_website_url: "https://example.test",
+    company_website_domain: "example.test",
+    company_description: "We make things. See https://example.test/jobs now.",
+  };
+  const locked = lockApplyLinks({ items: [job] }) as { items: [typeof job] };
+  assert.doesNotMatch(JSON.stringify(locked), /SECRET|987654|example\.test/);
+  const only = locked.items[0] as unknown as CustomerJobDetail;
+  assert.equal(
+    jobTeaser(only),
+    "Example has a full time opening for Senior Designer. Remote, only for people in the United States.",
+  );
+  assert.equal(
+    jobTeaser({
+      ...only,
+      employment_type: "unknown",
+      workplace_type: "unknown",
+    }),
+    "Example has an opening for Senior Designer. We found it today on its careers page.",
+  );
 });
 
 test("the summary has every line, also when the company says little", () => {

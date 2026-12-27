@@ -2,7 +2,7 @@
 
 ## 26 December 2026 · Job pages and company pages for search engines
 
-Live 26 December 2026, release `20261226141838-41b1ef90f8ea`. Waiting for Durga: the Google Indexing API key and Search Console owner access. See [Public pages](SEO-PUBLIC-PAGES.md).
+Live 26 December 2026, release `20261226141838-41b1ef90f8ea`. Waiting for Durga: Search Console owner access (the Google Indexing API key is not needed any more: with the next release job pages carry no JobPosting data). See [Public pages](SEO-PUBLIC-PAGES.md).
 
 ## 26 December 2026 · Homepage hero, 7-day free trial without a card, no $1 week
 

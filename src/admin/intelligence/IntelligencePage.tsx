@@ -6,12 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
-import {
-  Brain,
-  CheckCircle2,
-  AlertTriangle,
-  BriefcaseBusiness,
-} from "lucide-react";
+import { BackIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -1021,7 +1016,7 @@ function Detail({
     <>
       <div className="ji-toolbar">
         <Link className="adm-text-link" to={`${root}/${kind}`}>
-          ← Back to {names[kind]}
+          <BackIcon size="sm" /> Back to {names[kind]}
         </Link>
       </div>
       <AdminPageHeader
@@ -1917,29 +1912,17 @@ function Overview({
             [
               "Active jobs",
               metrics.active_jobs,
-              BriefcaseBusiness,
               "/admin/jobs?source_status=active",
             ],
-            [
-              "Jobs with a role",
-              metrics.classified_jobs,
-              CheckCircle2,
-              undefined,
-            ],
-            [
-              "Jobs to check",
-              metrics.review_jobs,
-              AlertTriangle,
-              root + "/review",
-            ],
-            ["Failed to process", metrics.failures, AlertTriangle, undefined],
-          ] as [string, number, typeof Brain, string | undefined][]
-        ).map(([title, value, icon, to]) => (
+            ["Jobs with a role", metrics.classified_jobs, undefined],
+            ["Jobs to check", metrics.review_jobs, root + "/review"],
+            ["Failed to process", metrics.failures, undefined],
+          ] as [string, number, string | undefined][]
+        ).map(([title, value, to]) => (
           <StatCard
             key={title}
             title={title}
             value={Number(value)}
-            icon={icon}
             to={to}
             linkLabel={to ? "Open " + title.toLowerCase() : undefined}
           />

@@ -1,13 +1,7 @@
 import { useLiveSearch } from "@/lib/live-search";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  ArrowDown,
-  ArrowUp,
-  BriefcaseBusiness,
-  CalendarDays,
-  Clock,
-} from "lucide-react";
+import { SortDownIcon, SortUpIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -188,7 +182,6 @@ export function RoleJobs({ config }: { config: IntelligenceConfig }) {
           title="Jobs found · last 24 hours"
           value={summary?.jobs_24h ?? null}
           loading={!summary}
-          icon={Clock}
           info={
             summary
               ? `${number(summary.with_role_24h)} (${share(summary.with_role_24h, summary.jobs_24h)}) have a role.`
@@ -199,7 +192,6 @@ export function RoleJobs({ config }: { config: IntelligenceConfig }) {
           title={`Jobs found · ${month}`}
           value={summary?.jobs_month ?? null}
           loading={!summary}
-          icon={CalendarDays}
           info={
             summary
               ? `Since 1 ${month} (UTC). ${number(summary.with_role_month)} (${share(summary.with_role_month, summary.jobs_month)}) have a role.`
@@ -210,7 +202,6 @@ export function RoleJobs({ config }: { config: IntelligenceConfig }) {
           title="Jobs found · all time"
           value={summary?.jobs_total ?? null}
           loading={!summary}
-          icon={BriefcaseBusiness}
           info={
             summary
               ? `${number(summary.with_role_total)} (${share(summary.with_role_total, summary.jobs_total)}) have a role.`
@@ -441,7 +432,7 @@ function SortButton({
   dir: "asc" | "desc";
   onClick: () => void;
 }) {
-  const Icon = dir === "asc" ? ArrowUp : ArrowDown;
+  const Icon = dir === "asc" ? SortUpIcon : SortDownIcon;
   return (
     <Button
       type="button"
@@ -452,7 +443,7 @@ function SortButton({
       onClick={onClick}
     >
       {label}
-      {active && <Icon aria-hidden="true" />}
+      {active && <Icon />}
     </Button>
   );
 }

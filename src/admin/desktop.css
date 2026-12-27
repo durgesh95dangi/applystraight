@@ -128,10 +128,6 @@
   border-radius: var(--shape-112);
   background: var(--adm-surface);
 }
-.adm-nav-link > svg {
-  width: var(--dimension-61);
-  height: var(--dimension-61);
-}
 .adm-theme [data-slot="label"] {
   @apply flex;
   @apply flex-col;
@@ -1176,9 +1172,6 @@
   flex-shrink: 0;
   color: var(--adm-muted);
 }
-.adm-info-icon > circle {
-  fill: currentColor;
-}
 .adm-info-tooltip[data-slot="tooltip-content"] {
   width: var(--dimension-134);
   max-width: min(
@@ -1196,9 +1189,6 @@
 .adm-info-tooltip [data-slot="tooltip-arrow"] {
   background: var(--info-tooltip-background);
   fill: var(--info-tooltip-background);
-}
-.adm-info-icon > path {
-  stroke: var(--adm-surface);
 }
 .adm-dashboard-workgrid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1263,10 +1253,6 @@
   .adm-stats-grid.adm-dashboard-metrics {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-}
-.adm-info-icon > circle {
-  fill: var(--info-icon-fill);
-  stroke: var(--info-icon-fill);
 }
 .adm-dashboard-metrics .adm-stat-heading {
   flex-direction: column-reverse;

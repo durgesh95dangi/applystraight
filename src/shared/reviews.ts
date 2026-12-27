@@ -13,11 +13,23 @@ export type Review = {
   role?: string;
 };
 
-/** Longer quotes. Leave the stars out when the person gave no rating. */
-export type Testimonial = Omit<Review, "stars"> & { stars?: Review["stars"] };
+/** A card in "What people say". Leave out what the person didn't give. */
+export type Testimonial = Omit<Review, "stars"> & {
+  /** A few words from their own text. */
+  title?: string;
+  /** Their field, as a small tag: "Design". */
+  field?: string;
+  /** Their own picture, "/home/people/name.jpg". Without one: a plain outline. */
+  photo?: string;
+  /** Made up, for the design on `npm run dev` only. Never in the list below. */
+  sample?: true;
+};
 
 /** Short reviews in a row under the first screen. Three fit side by side. */
 export const REVIEWS: Review[] = [];
 
-/** "What people say", above the questions. Three look best: the first is large. */
+/**
+ * "What people say", above the questions: three columns of cards. From 6 on
+ * the columns move slowly; fewer stand still.
+ */
 export const TESTIMONIALS: Testimonial[] = [];

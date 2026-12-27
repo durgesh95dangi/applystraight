@@ -42,7 +42,7 @@ export function AdminNavigation({
                   onClick={onNavigate}
                   className="adm-nav-link"
                 >
-                  <item.icon size={19} strokeWidth={1.8} aria-hidden="true" />
+                  <item.icon />
                   <span className="adm-nav-label">{item.title}</span>
                 </NavLink>
               );

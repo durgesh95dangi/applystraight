@@ -1,6 +1,11 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Download, FileSpreadsheet, RotateCcw, Upload } from "lucide-react";
+import {
+  DownloadIcon,
+  SheetIcon,
+  SyncIcon,
+  UploadIcon,
+} from "@/components/ui/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChoiceCard, ChoiceCardGroup } from "@/components/ui/choice-card";
@@ -307,7 +312,7 @@ function ExcelUpload({
             href={`/api/admin/ats/methods/${template.provider}/template.xlsx`}
             download
           >
-            <Download aria-hidden="true" />
+            <DownloadIcon />
             {template.label} template
           </a>
         </Button>
@@ -316,7 +321,7 @@ function ExcelUpload({
             href={`/api/admin/ats/methods/${template.provider}/sample.xlsx`}
             download
           >
-            <FileSpreadsheet aria-hidden="true" />
+            <SheetIcon />
             Sample file ({template.samples.length}{" "}
             {template.samples.length === 1 ? "company" : "companies"})
           </a>
@@ -343,7 +348,7 @@ function ExcelUpload({
           />
         </Label>
         <Button type="submit" disabled={busy}>
-          <Upload aria-hidden="true" />
+          <UploadIcon />
           Upload and check
         </Button>
       </form>
@@ -464,7 +469,7 @@ function Results({
         </Tabs>
         {retestable.length > 0 && (
           <Button variant="outline" disabled={busy} onClick={onRecheck}>
-            <RotateCcw aria-hidden="true" />
+            <SyncIcon />
             Check {retestable.length} {retestable.length === 1 ? "row" : "rows"}{" "}
             again
           </Button>
@@ -474,7 +479,7 @@ function Results({
             variant="outline"
             onClick={() => downloadProblems(template, problems)}
           >
-            <Download aria-hidden="true" />
+            <DownloadIcon />
             Download rows to fix
           </Button>
         )}

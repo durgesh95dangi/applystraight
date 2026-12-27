@@ -1,3 +1,4 @@
+import { ExternalIcon } from "@/components/ui/icons";
 import { Label } from "@/components/ui/label";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { SearchField } from "@/components/ui/search-field";
@@ -353,7 +354,7 @@ export default function NormalizedPreview({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Create or edit a matching rule ↗
+            Create or edit a matching rule <ExternalIcon size="sm" />
           </a>
           <p>
             Return here and rerun normalization after saving the rule. No

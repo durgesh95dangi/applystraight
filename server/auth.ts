@@ -23,9 +23,8 @@ import {
   cleanOnboardingEvent,
 } from "../src/shared/onboarding-events.ts";
 import { invalidatePublicDiscoveryCache } from "./customer/cache.ts";
-import { jobFirstSeen } from "./customer/job-detail.ts";
 import { renderHomepage } from "./customer/seo-pages.ts";
-import { withEarlyApplyLock } from "./customer/premium-access.ts";
+import { withApplyLock } from "./customer/premium-access.ts";
 import {
   isPublicSeoPath,
   renderDynamicSitemapResponse,
@@ -558,31 +557,30 @@ export function createApi(
         }),
       ),
   );
-  // The apply link of a job under 2 days old is for Premium, admins
-  // and accounts still in their free trial, or for everyone while payments are off
-  // (customer/premium-access.ts). Company names are public.
-  const earlyApplyLock = {
+  // The apply link is for Premium, admins and accounts in their free trial,
+  // or for everyone while payments are off (customer/premium-access.ts).
+  // Company names are public.
+  const applyLock = {
     resolveUser: (request: Request) =>
       authorization.requireAuth(request.headers).catch(() => null),
     hasFullAccess: billing.hasFullAccess,
-    firstSeen: (idOrSlug: string) => jobFirstSeen(pool, idOrSlug),
   };
-  const customerApi = withEarlyApplyLock(
+  const customerApi = withApplyLock(
     createCustomerService(pool, async (request) => {
       const user = await authorization.requireAuth(request.headers);
       await checkOrigin(request);
       return user;
     }),
-    earlyApplyLock,
+    applyLock,
   );
-  const publicJobsApi = withEarlyApplyLock(
+  const publicJobsApi = withApplyLock(
     createPublicJobsService(pool, {
       resolveOptionalUser: (request) =>
         authorization.requireAuth(request.headers).catch(() => null),
       checkOrigin,
       analyticsSalt: secret,
     }),
-    earlyApplyLock,
+    applyLock,
   );
   async function route(request: Request) {
     const path = requestPath(request);

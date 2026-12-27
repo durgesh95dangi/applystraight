@@ -22,6 +22,7 @@ import {
   submitCustomerJobReport,
 } from "./job-detail.ts";
 import {
+  countJobsEverFound,
   getPublicFilterFacets,
   getPublicSuggestions,
   searchPublicJobs,
@@ -211,6 +212,24 @@ export function createPublicJobsService(
         return Response.json(
           await getPublicFilterFacets(pool, parseCustomerSearchParams(params)),
         );
+      }
+
+      if (path === "/api/jobs/found") {
+        const roles = params.getAll("role");
+        const titles = params.getAll("title").map((title) => title.trim());
+        if (
+          roles.length + titles.length > 10 ||
+          [...roles, ...titles].some(
+            (value) => value.length < 2 || value.length > 100,
+          ) ||
+          /\u0000/.test([...roles, ...titles].join(""))
+        )
+          throw new CustomerError(
+            400,
+            "INVALID_QUERY",
+            "Give up to 10 roles of 2 to 100 characters.",
+          );
+        return Response.json(await countJobsEverFound(pool, roles, titles));
       }
 
       const jobDetailMatch = /^\/api\/jobs\/([^/]+)$/.exec(path);

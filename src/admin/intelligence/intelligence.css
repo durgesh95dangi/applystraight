@@ -310,14 +310,12 @@
   position: absolute;
   top: 50%;
   left: var(--space-3);
-  width: calc(var(--space-unit) * 4);
-  height: calc(var(--space-unit) * 4);
   transform: translateY(-50%);
   color: var(--adm-muted);
   pointer-events: none;
 }
 .rb-search input {
-  padding-left: calc(var(--space-3) * 2 + calc(var(--space-unit) * 2));
+  padding-left: calc(var(--space-3) * 2 + var(--icon-md) - var(--space-unit));
 }
 .rb-role-list,
 .rb-chips,
@@ -448,8 +446,6 @@
   border-color: color-mix(in srgb, var(--adm-danger) 55%, var(--adm-border));
 }
 .rb-grip {
-  width: calc(var(--space-unit) * 3.6);
-  height: calc(var(--space-unit) * 3.6);
   flex: none;
   color: var(--adm-muted);
 }
@@ -470,11 +466,6 @@
 .rb-chip-add {
   width: calc(var(--space-unit) * 7);
   height: calc(var(--space-unit) * 7);
-}
-.rb-chip-x svg,
-.rb-chip-add svg {
-  width: calc(var(--space-unit) * 3.6);
-  height: calc(var(--space-unit) * 3.6);
 }
 .rb-chip-x:hover {
   background: color-mix(in srgb, var(--adm-danger) 12%, transparent);

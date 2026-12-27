@@ -740,9 +740,9 @@ export function createBillingService(
   }
 
   /**
-   * Gets the apply link of every job, also in its first 2 days: Premium, a
-   * running free trial, admins, or everyone while payments are off. Guests
-   * and Free accounts wait 2 days (server/customer/premium-access.ts).
+   * Gets the apply links: Premium, a running free trial, admins, or everyone
+   * while payments are off. Guests and Free accounts see every job without
+   * its link (server/customer/premium-access.ts).
    */
   async function hasFullAccess(user: AuthenticatedUser | null) {
     if (!config) return true;
