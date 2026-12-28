@@ -2,7 +2,7 @@
 
 ## 28 December 2026 · Admin forgot password at /forgot
 
-Committed, not deployed.
+Live 28 December 2026, release `20261228035257-ff7acaeb98b8`.
 
 - `/forgot` resets an administrator's password by email and returns to `/admin/login`. The admin login page no longer shows "Forgot your password?" (Durga).
 - Tests: `tests/admin-forgot.spec.ts`, auth, auth-design, admin and seo-pages pass.

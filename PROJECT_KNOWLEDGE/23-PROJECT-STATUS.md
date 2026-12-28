@@ -1,5 +1,9 @@
 # Project implementation and release status
 
+## 28 December 2026 · Admin forgot password at /forgot
+
+Live 28 December 2026, release `20261228035257-ff7acaeb98b8`. See the [changelog](28-CHANGELOG.md). Checked on the live site as a visitor: `/`, `/explore`, `/pricing`, `/jobs/product-designer`, `/admin/login` and `/forgot` answer 200, and `/forgot` shows the reset form. Not checked live: a real reset email. Failing before and after this change: `tests/customer-discovery.spec.ts` (4 tests) and "Company names are public" in `tests/billing.spec.ts` on mobile.
+
 ## 27 December 2026 · Short job page without Premium, all-time job number, new icons
 
 Live 27 December 2026 05:14 UTC, release `20261227050112-b35d21abed02`. See the [changelog](28-CHANGELOG.md). Checked on the live site as a visitor: 13 pages answer 200, job pages are locked without JobPosting data, no sample testimonials, no `/__preview`. Not checked live: signed-in and paying accounts. Server disk after the clean-up: 80% full, see [Deployment](21-DEPLOYMENT-INFRASTRUCTURE.md).
