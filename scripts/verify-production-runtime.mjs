@@ -216,6 +216,11 @@ try {
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get("x-robots-tag"), "noindex", path);
   }
+  for (const path of ["/index.html", "/home/index.html"]) {
+    const copy = await fetch(network + path, { redirect: "manual" });
+    assert.equal(copy.status, 301, path);
+    assert.equal(copy.headers.get("location"), "/", path);
+  }
   const favicon = await fetch(network + "/favicon.ico");
   assert.equal(favicon.status, 200);
   assert.equal(favicon.headers.get("content-type"), "image/x-icon");

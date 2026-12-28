@@ -25,7 +25,12 @@ import {
 } from "./customer/google-indexing.ts";
 import { JOB_PAGES_HAVE_JOB_DATA } from "./customer/seo.ts";
 import { isPrivateAppPath } from "../src/shared/app-routes.ts";
-import { HOME_DOCUMENT_PATH, exploreRedirect, homeGate } from "./home-gate.ts";
+import {
+  HOME_DOCUMENT_PATH,
+  exploreRedirect,
+  homeCopyRedirect,
+  homeGate,
+} from "./home-gate.ts";
 import {
   boundedInteger,
   environmentValue,
@@ -205,6 +210,8 @@ export async function startWebRuntime({
       }
     }
     // "/" : signed-in visitors go to the job feed, guests get the homepage.
+    const copy = homeCopyRedirect(path);
+    if (copy) return secureResponse(copy);
     const gate = homeGate(request);
     if (gate === "explore") return secureResponse(exploreRedirect());
     if (gate === "home") {

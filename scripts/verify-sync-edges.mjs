@@ -498,6 +498,32 @@ export async function verifySyncEdges({
       0,
     );
     record("retention prunes old logs while preserving permanent jobs");
+    const observed = async (old) =>
+      (
+        await owner.query(
+          `select count(*)::int n from public.sync_observations where run_id${old ? "=" : "<>"}$1`,
+          [crash.id],
+        )
+      ).rows[0].n;
+    const kept = await observed(false);
+    assert.ok((await observed(true)) > 0 && kept > 0);
+    await owner.query(
+      "update public.sync_runs set completed_at=clock_timestamp()-interval '400 days' where id=$1",
+      [crash.id],
+    );
+    // The worker above already found nothing old; a new one starts afresh.
+    const pruner = createSyncWorker(runtime, fake);
+    await pruner.start();
+    try {
+      await pruner.retain();
+      assert.equal(await observed(true), 0);
+      await pruner.retain();
+      assert.equal(await observed(false), kept);
+      assert.ok(await get(crash.id));
+    } finally {
+      await pruner.stop();
+    }
+    record("retention prunes the rows of old runs only, and keeps the runs");
     const crashJobs = (
       await owner.query(
         "select id from public.jobs where board_id=$1 order by id",

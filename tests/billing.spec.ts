@@ -1412,8 +1412,22 @@ test("Job and company pages work for a reader that can't open /api/", async ({
       );
     });
 
+  // The title, description and place are the same before and after React.
+  const sent = await html(request, `/jobs/${older.id}`);
+  const head = `${older.title} at ${older.company}, Remote, United States`;
+  const description = /name="description" content="([^"]*)"/.exec(sent)![1];
+  expect(sent).toContain(`<title>${head} | ApplyStraight</title>`);
+  expect(description).toContain(`${head}. Found 3 days ago`);
+  const placeLine = "Remote, United States of America";
+  expect(sent).toContain(`</a>, ${placeLine}</p>`);
   await page.goto(`/jobs/${older.id}`);
   await appIsUp();
+  await expect(page).toHaveTitle(`${head} | ApplyStraight`);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    "content",
+    description,
+  );
+  await expect(page.locator(".job-head").getByText(placeLine)).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(older.title);
   await expect(page.getByRole("heading", { name: "In short" })).toBeVisible();
   await expect(
@@ -1434,12 +1448,12 @@ test("Job and company pages work for a reader that can't open /api/", async ({
   await expect(robots).toHaveAttribute("content", "index, follow");
   expect(await page.content()).not.toContain(fresh.applyUrl);
 
-  // One open job: the page works, but stays out of search engines.
+  // One open job is enough for a page in search engines.
   const slug = (await (await request.get(`/api/jobs/${fresh.id}`)).json()).job
     .company_slug;
   const companyHtml = await html(request, `/companies/${slug}`);
   expect(companyHtml).toContain(`<title>${fresh.company} jobs | ApplyStraight`);
-  expect(companyHtml).toContain('content="noindex, follow"');
+  expect(companyHtml).toContain('content="index, follow"');
   expect(companyHtml).toContain(fresh.title);
   expect(companyHtml).not.toContain(fresh.applyUrl);
   expect(companyHtml).not.toContain('"JobPosting"');
@@ -1449,8 +1463,22 @@ test("Job and company pages work for a reader that can't open /api/", async ({
     `${fresh.company} jobs`,
   );
   await expect(page.getByText(fresh.title).first()).toBeVisible();
-  await expect(robots).toHaveAttribute("content", "noindex, follow");
+  await expect(robots).toHaveAttribute("content", "index, follow");
   expect(await noHorizontalOverflow(page)).toBe(true);
+
+  // The job list and the companies, with their lists, for the same reader.
+  for (const path of ["/explore", "/companies"]) {
+    const list = await html(request, path);
+    expect(list, path).toContain(
+      path === "/explore" ? fresh.title : `${fresh.company} jobs`,
+    );
+    expect(list, path).not.toContain(fresh.applyUrl);
+    await page.goto(path);
+    await appIsUp();
+    await expect(page.getByText(fresh.company).first()).toBeVisible();
+    await expect(page.getByText(/^Unable to load/)).toHaveCount(0);
+    expect(await noHorizontalOverflow(page), path).toBe(true);
+  }
 });
 
 test("Google Indexing (off now, kept): one message about an open job, one about a closed one", async ({
@@ -1537,6 +1565,7 @@ test("A closed job keeps its page for 30 days, out of search engines, then is go
   expect(page.status()).toBe(200);
   const body = await page.text();
   expect(body).toContain("This job has closed");
+  expect(body).toContain("Similar open jobs");
   expect(body).toContain('content="noindex, follow"');
   expect(body).not.toContain('"JobPosting"');
   expect(body).not.toContain(recent.applyUrl);

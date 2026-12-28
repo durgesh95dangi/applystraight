@@ -1,5 +1,21 @@
 # Evidence-based changelog
 
+## 28 December 2026 · Every public page open to search engines
+
+Committed on `release/index-fixes`, not pushed, not deployed.
+
+Durga forwarded a Search Console notice (noindex, duplicate with another canonical, redirect) and asked for every public page to be indexed.
+
+- `/explore` and `/companies` are `index, follow`, in `/sitemaps/static.xml` and linked from the homepage's footer ("Newest jobs", "Companies"). A guest's plain address has the list in its HTML, with its data for the app, as job pages do. The list is kept for a minute, and up to 15 minutes while a new one loads, so the page doesn't wait for the query each time.
+- A search or filter of those two (`?q=`, `?role=`) is `noindex, follow` with the plain address as canonical, so there is no endless number of addresses. Campaign tags such as `utm_source` don't count as a search.
+- Company pages are indexed from 1 open job (was 3), and a role's own page from 1 job (was 5). Role pages with a place or level still need 5.
+- `/index.html` and `/home/index.html` go to `/` (301). They were copies of the homepage; the first had no canonical.
+- Job pages say the place in the title and description: "Data Engineer at Acme, London", "London and 2 more places", "Remote, India (Pune)" (`jobDocumentTitle`). Of 424 groups of jobs with the same company, title and text, 397 now have a different title for every job. Heading, address and canonical are unchanged. The line under the heading is the same in the server's HTML and the app (`src/shared/job-location.ts`), without doubled names.
+- Pages of closed jobs took 8 s or more: the query for similar open jobs read every open job's stored text. It ranks on ids first now; the same four jobs in 1.2 s on the live database.
+- The scan log cleanup finds old runs through an index. It read all 21 million rows of `sync_observations` each time and found nothing, because nothing is 90 days old before 9 March 2027. No new index, and the same rows are deleted as before.
+- Left out on purpose: sign-in, account, onboarding and admin screens, closed jobs, and companies and roles without open jobs. Redirects from `www` and `http` are right as they are.
+- Tests: seo-pages, billing, public-search, customer and customer-completion pass on desktop and phone, `test:sync`, `test:listing`, `test:customer`, and `npm run test:runtime` (19 checks). The 4 tests in customer-discovery fail on both, the same way without this change.
+
 ## 28 December 2026 · Admin forgot password at /forgot
 
 Live 28 December 2026, release `20261228035257-ff7acaeb98b8`.

@@ -118,7 +118,7 @@ export function jobPlaceText(
   const first = job.locations[0];
   if (!first) return "";
   return (
-    [first.city, first.country].filter(Boolean).join(", ") ||
+    [...new Set([first.city, first.country])].filter(Boolean).join(", ") ||
     first.original_location ||
     ""
   );
@@ -138,12 +138,118 @@ export function jobPageTitle(title: string, company: string): string {
   return company ? `${clean} at ${company}` : clean;
 }
 
+/** "Barcelona (hybrid)" -> "Barcelona"; "" for an address or a long list. */
+function placeName(raw: string | null | undefined): string {
+  const parts = (raw ?? "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\b(remote|hybrid|on-?site)\b/gi, " ")
+    .split(",")
+    .map((part) =>
+      part
+        .replace(/\s+/g, " ")
+        .replace(/^[\s\-–—|/:;]+|[\s\-–—|/:;]+$/g, "")
+        .replace(/^United States of America$/, "United States"),
+    )
+    .filter(Boolean);
+  const name = [...new Set(parts)].join(", ");
+  return name.length > 30 || /\d{3}|\d-\d|\d.*,|,.*\d/.test(name) ? "" : name;
+}
+
+const words = (text: string) =>
+  ` ${text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()} `;
+
+type JobPlaces = Pick<
+  JobText,
+  "title" | "company_name" | "workplace_type" | "remote_label" | "locations"
+>;
+
+/**
+ * Where the job is, short enough for a page title: "London", "London and
+ * Paris", "London and 3 more places", "Remote, United States". Companies post
+ * one opening per city with the same text, so without it those pages look the
+ * same. Says nothing that the title already says.
+ */
+export function jobTitlePlace(job: JobPlaces): string {
+  const title = words(job.title);
+  const company = words(job.company_name);
+  const said = (name: string) =>
+    title.includes(words(name)) || company.endsWith(words(name));
+  // "Region" is no city, and "Poland - Cracow" is Cracow.
+  const cityOf = (place: JobText["locations"][number]) =>
+    /\bregion\b/i.test(place.city ?? "")
+      ? ""
+      : placeName(
+          place.country && place.city?.startsWith(`${place.country} - `)
+            ? place.city.slice(place.country.length + 3)
+            : place.city,
+        );
+  const withCity = new Set(
+    job.locations.filter(cityOf).map((place) => place.country),
+  );
+  const names = new Map<string, string>();
+  for (const place of job.locations) {
+    const city = cityOf(place);
+    // "United Kingdom and London" is London.
+    if (!city && place.country && withCity.has(place.country)) continue;
+    const name =
+      city || placeName(place.country) || placeName(place.original_location);
+    if (name && !names.has(words(name))) names.set(words(name), name);
+  }
+  // A place the title doesn't have yet goes first.
+  const places = [...names.values()].sort(
+    (a, b) => Number(said(a)) - Number(said(b)),
+  );
+  if (job.workplace_type === "remote") {
+    const label = jobPlaceText(job)
+      .replace(/^Remote,?\s*/i, "")
+      .replaceAll("United States of America", "United States")
+      .replace(/ \(\+(\d+)\)$/, " and $1 more");
+    const text = [said("Remote") ? "" : "Remote", said(label) ? "" : label]
+      .filter(Boolean)
+      .join(", ");
+    // Some companies post a remote job once per city: "Remote, India (Pune)".
+    const [only] = job.locations;
+    if (job.locations.length !== 1) return text;
+    const raw = only.original_location ?? "";
+    const listed =
+      cityOf(only) ||
+      (/remote| - /i.test(raw) ? "" : placeName(raw.split(",")[0]));
+    if (
+      listed.length < 4 ||
+      said(listed) ||
+      words(label).includes(words(listed))
+    )
+      return text;
+    return text ? `${text} (${listed})` : listed;
+  }
+  if (!places.length) return "";
+  if (places.length === 1) return said(places[0]) ? "" : places[0];
+  if (places.length === 2)
+    return places.every(said) ? "" : places.join(" and ");
+  return `${places[0]} and ${places.length - 1} more places`;
+}
+
+/** The title of a job's own page. Lists and links use jobPageTitle. */
+export function jobDocumentTitle(job: JobPlaces): string {
+  const place = jobTitlePlace(job);
+  return `${jobPageTitle(job.title, job.company_name)}${place ? `, ${place}` : ""}`;
+}
+
+export const EXPLORE_DESCRIPTION =
+  "Search and filter tech and design jobs from company careers pages, newest first.";
+export const COMPANIES_DESCRIPTION = "Companies with jobs on ApplyStraight.";
+
 /**
  * Company pages ("AcuityMD jobs"). With fewer open jobs than this the page
- * works, but search engines are asked to leave it out: a list of one or two
- * jobs says little that the job pages don't.
+ * works, but search engines are asked to leave it out. One is enough (Durga,
+ * 28 Dec 2026: every public page in search engines; it was 3).
  */
-export const MIN_INDEXED_COMPANY_JOBS = 3;
+export const MIN_INDEXED_COMPANY_JOBS = 1;
 
 export const companyPageTitle = (company: string) => `${company} jobs`;
 
@@ -166,8 +272,7 @@ export const companyPageDescription = (company: string, jobs: number) =>
   );
 
 export function jobPageDescription(job: JobText): string {
-  const place = jobPlaceText(job);
   return cutText(
-    `${jobPageTitle(job.title, job.company_name)}${place ? `, ${place}` : ""}. Found ${daysAgo(job.discovered_at)} on ${job.company_name}’s careers page. Apply on their site.`,
+    `${jobDocumentTitle(job)}. Found ${daysAgo(job.discovered_at)} on ${job.company_name}’s careers page. Apply on their site.`,
   );
 }

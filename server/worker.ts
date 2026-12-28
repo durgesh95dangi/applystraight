@@ -4,7 +4,7 @@ import { renderAuthEmail } from "./auth-email";
 import { isPrivateAppPath } from "../src/shared/app-routes";
 import { isPublicSeoPath } from "./customer/seo";
 import { notFound } from "./customer/seo-pages";
-import { exploreRedirect, homeGate } from "./home-gate";
+import { exploreRedirect, homeCopyRedirect, homeGate } from "./home-gate";
 import { isAdminPath, noindexResponse, requestPath } from "./security";
 
 type Env = {
@@ -46,6 +46,8 @@ export default {
     }
     // "/" : signed-in visitors go to the job feed, guests get the homepage.
     // "/home/" (not /home/index.html) avoids the assets trailing-slash redirect.
+    const copy = homeCopyRedirect(path);
+    if (copy) return copy;
     const gate = homeGate(request);
     if (gate === "explore") return exploreRedirect();
     const homepage = () =>

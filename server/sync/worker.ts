@@ -75,6 +75,8 @@ export function createSyncWorker(
     monitoring = createMonitoringRepository(pool);
   const classification = createClassificationWorker(pool, boss);
   const listings = createListingIndex(pool);
+  /** Runs that ended before this have no rows left in the table. */
+  const prunedUntil = new Map<string, string>();
   let lastMonitoring = 0,
     lastTierRefresh = 0;
   let stopping = false;
@@ -222,20 +224,44 @@ export function createSyncWorker(
         }),
       );
     }
-    for (const table of [
-      "sync_events",
-      "sync_observations",
-      "sync_job_results",
-    ]) {
-      const condition =
-        table === "sync_events"
-          ? "created_at<clock_timestamp()-make_interval(days=>$1) and (run_id is null or exists(select 1 from public.sync_runs r where r.id=run_id and r.status not in ('pending','running','retry')))"
-          : "exists(select 1 from public.sync_runs r where r.id=run_id and r.completed_at<clock_timestamp()-make_interval(days=>$1) and r.status not in ('pending','running','retry'))";
+    // now(), not clock_timestamp(): only a fixed time can use the indexes.
+    await pool.query(
+      "delete from public.sync_events where ctid in(select ctid from public.sync_events where created_at<now()-make_interval(days=>$1) and (run_id is null or exists(select 1 from public.sync_runs r where r.id=run_id and r.status not in ('pending','running','retry'))) limit 1000)",
+      [config.log_retention_days],
+    );
+    await pruneRunRows("sync_observations", config.log_retention_days);
+    await pruneRunRows("sync_job_results", config.log_retention_days);
+  }
+  /**
+   * Deletes the rows of old runs, found through sync_run_history and each
+   * table's run_id key. sync_observations has 21 million rows; reading it to
+   * find old ones took all its time to find none (28 Dec 2026).
+   */
+  async function pruneRunRows(
+    table: "sync_observations" | "sync_job_results",
+    days: number,
+  ) {
+    const { cutoff } = (
       await pool.query(
-        `delete from public.${table} where ctid in(select ctid from public.${table} where ${condition} limit 1000)`,
-        [config.log_retention_days],
-      );
+        "select (now()-make_interval(days=>$1))::text as cutoff",
+        [days],
+      )
+    ).rows[0];
+    const runs = (
+      await pool.query(
+        `select r.id,r.completed_at::text as completed_at from public.sync_runs r where r.completed_at<$1::timestamptz and r.completed_at>=$2::timestamptz and r.status not in ('pending','running','retry') and exists(select 1 from public.${table} o where o.run_id=r.id) order by r.completed_at limit 20`,
+        [cutoff, prunedUntil.get(table) ?? "-infinity"],
+      )
+    ).rows;
+    if (!runs.length) {
+      prunedUntil.set(table, cutoff);
+      return;
     }
+    await pool.query(
+      `delete from public.${table} where ctid=any(array(select ctid from public.${table} where run_id=any($1::uuid[]) limit 1000))`,
+      [runs.map((run) => run.id)],
+    );
+    prunedUntil.set(table, runs[0].completed_at);
   }
   async function claim(config: SyncSettings) {
     const { client, guard } = await connectGuarded(pool);

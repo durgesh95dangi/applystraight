@@ -24,7 +24,11 @@ const CATALOGUE_TTL_MS = 5 * 60_000;
 /** After a failed load, page views leave the database alone for this long. */
 const RETRY_MS = 30_000;
 
-/** Fewer jobs than this: the page works, with noindex and out of the sitemap. */
+/**
+ * A role page with a place or level and fewer jobs than this works, with
+ * noindex and out of the sitemap: it repeats most of the role's own page, and
+ * Google drops such copies as duplicates. A role's own page needs one job.
+ */
 export const MIN_INDEXED_JOBS = 5;
 
 export type CatalogueJob = {
@@ -407,7 +411,7 @@ export function findRolePage(
 }
 
 export const isIndexed = (page: RolePage) =>
-  page.jobs.length >= MIN_INDEXED_JOBS;
+  page.jobs.length >= (page.place || page.level ? MIN_INDEXED_JOBS : 1);
 
 /** Same role, other places. */
 export function placePages(catalogue: SeoCatalogue, page: RolePage) {

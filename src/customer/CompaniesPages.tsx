@@ -62,6 +62,7 @@ import {
   type DiscoveryWorkplaceFilter,
 } from "../shared/jobs-discovery";
 import {
+  COMPANIES_DESCRIPTION,
   companyLead,
   companyPageDescription,
   companyPageTitle,
@@ -114,10 +115,11 @@ export function CompaniesDirectoryPage() {
 
   useCustomerDocumentMeta({
     title: "Companies",
-    description:
-      "Browse verified employers whose public job openings are collected directly from official career pages.",
+    description: COMPANIES_DESCRIPTION,
     canonicalPath: "/companies",
-    robots: "noindex, follow",
+    // The server's own tag stays: open to search engines, but not a search
+    // or filter, which would be an endless number of addresses.
+    robots: null,
   });
 
   const { draftQ, setDraftQ, markCommitted } = useUrlSyncedQuery(
@@ -126,10 +128,19 @@ export function CompaniesDirectoryPage() {
       commitFilters({ ...filters, q: clean });
     },
   );
+  // From the page's own HTML when a guest opened it directly (page-data.ts):
+  // the list without a search or filter.
+  const [first] = useState(() =>
+    searchParams.size
+      ? null
+      : readPageData<CustomerCompanyDirectoryResponse>("/companies"),
+  );
   const [response, setResponse] =
-    useState<CustomerCompanyDirectoryResponse | null>(null);
-  const [items, setItems] = useState<CustomerCompanyDirectoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
+    useState<CustomerCompanyDirectoryResponse | null>(first);
+  const [items, setItems] = useState<CustomerCompanyDirectoryItem[]>(
+    first?.items ?? [],
+  );
+  const [loading, setLoading] = useState(!first);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
@@ -150,7 +161,10 @@ export function CompaniesDirectoryPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
+    // The list from the HTML stays on screen while a fresh one loads, and when
+    // the API doesn't answer: search engines can't open it.
+    const hasFirst = first !== null && !queryKey && reloadNonce === 0;
+    if (!hasFirst) setLoading(true);
     setError(null);
     setLoadMoreError(null);
 
@@ -161,6 +175,7 @@ export function CompaniesDirectoryPage() {
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
+        if (hasFirst) return;
         setError(
           err instanceof Error
             ? err.message
@@ -172,7 +187,7 @@ export function CompaniesDirectoryPage() {
       });
 
     return () => controller.abort();
-  }, [queryKey, filters, reloadNonce]);
+  }, [queryKey, filters, reloadNonce, first]);
 
   async function handleLoadMore() {
     if (!response?.next_cursor || loadingMore) return;

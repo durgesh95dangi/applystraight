@@ -9,6 +9,16 @@
  */
 export const HOME_DOCUMENT_PATH = "/home/index.html";
 
+/**
+ * The files behind "/" and the app also open under their own names, which
+ * search engines see as copies of the homepage. Both go to "/".
+ */
+export function homeCopyRedirect(path: string): Response | null {
+  return path === "/index.html" || path === HOME_DOCUMENT_PATH
+    ? new Response(null, { status: 301, headers: { Location: "/" } })
+    : null;
+}
+
 const SESSION_COOKIE =
   /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=[^;\s]/;
 

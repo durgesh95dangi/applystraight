@@ -76,7 +76,11 @@ import {
   LOCKED_TITLE,
   originalLinkText,
 } from "../shared/job-summary";
-import { jobPageDescription, jobPageTitle } from "../shared/seo-text";
+import {
+  jobDocumentTitle,
+  jobPageDescription,
+  jobPageTitle,
+} from "../shared/seo-text";
 
 export function JobDetailPage() {
   const { slug = "" } = useParams();
@@ -172,7 +176,7 @@ export function JobDetailContent({
   useCustomerDocumentMeta({
     enabled: !embedded,
     title: activeJob
-      ? jobPageTitle(activeJob.title, activeJob.company_name)
+      ? jobDocumentTitle(activeJob)
       : closedJob
         ? jobPageTitle(closedJob.title, closedJob.company_name)
         : notFound
