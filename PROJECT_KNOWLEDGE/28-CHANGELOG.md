@@ -2,7 +2,7 @@
 
 ## 28 December 2026 · Every public page open to search engines
 
-Committed on `release/index-fixes`, not pushed, not deployed.
+Live 28 December 2026, 04:59 UTC, release `20261228044520-466394997cbc`, branch `release/index-fixes`.
 
 Durga forwarded a Search Console notice (noindex, duplicate with another canonical, redirect) and asked for every public page to be indexed.
 
