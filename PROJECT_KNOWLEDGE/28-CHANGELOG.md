@@ -1,5 +1,13 @@
 # Evidence-based changelog
 
+## 28 December 2026 · Only one administrator
+
+Live 28 December 2026. Database change only (`only_admin_v1`), run by hand on the live database; no release.
+
+- Durga's account is the only administrator. The role was taken from the old administrator account, and its sessions were signed out. No account or data was deleted.
+- The database refuses the role for every other account, also for `scripts/admin-role.mjs` and SQL. How it works and how to move to another email: chapter 16, "Only one administrator".
+- Checked live: giving the old administrator the role is refused (42501, rolled back). `npm run test:only-admin` passes (7 checks).
+
 ## 28 December 2026 · Admin forgot password at /forgot
 
 Live 28 December 2026, release `20261228035257-ff7acaeb98b8`.
