@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { authClient, friendlyError } from "../lib/auth-client";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -19,6 +19,7 @@ function ErrorNotice({ message }: { message: string }) {
 export default function AdminLogin() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const updated = useSearchParams()[0].get("updated") === "1";
   useEffect(() => {
     const controller = new AbortController();
     void fetch("/api/admin/session", {
@@ -70,6 +71,13 @@ export default function AdminLogin() {
         </div>
       }
     >
+      {updated && !error && (
+        <Alert className="notice" role="status">
+          <AlertDescription className="block text-inherit">
+            Your password was updated. Sign in with your new password.
+          </AlertDescription>
+        </Alert>
+      )}
       {error && <ErrorNotice message={error} />}
       {error.includes("administrator access") && (
         <Link className="text-sm underline" to="/auth/sign-in">
@@ -94,9 +102,6 @@ export default function AdminLogin() {
           maxLength={128}
           required
         />
-        <Link className="forgot-link" to="/auth/forgot-password">
-          Forgot your password?
-        </Link>
         <Button type="submit" disabled={busy}>
           {busy ? "Signing in…" : "Sign in to admin"}
         </Button>

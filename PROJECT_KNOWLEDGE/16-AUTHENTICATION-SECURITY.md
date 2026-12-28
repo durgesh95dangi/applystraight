@@ -12,6 +12,10 @@ The per-IP limit uses the connection address: the local runtimes overwrite any c
 
 An email-code account sets a password as step 4 of first onboarding (`/onboarding/password`); the finishing step is refused (409 `PASSWORD_FIRST`) until it does. Google and admin accounts are not asked, and finished accounts are never asked again. `POST /api/customer/password` calls Better Auth `setPassword` (server-only) and refuses if a credential password already exists; `GET` returns `{ has_password }`. Older code accounts can still add one from Settings (`/set-password`). Customers sign in with it at `/login` (standard email + password form; `/login/password` redirects there). Older accounts without a password use "Forgot password?" on `/login`. Audited as `auth.password_set`.
 
+## Administrator password reset (28 Dec 2026)
+
+`/forgot` (not linked from any page, at Durga's request) asks for the email and, from the emailed link, for the new password; then it returns to `/admin/login`. The reset email of an administrator links to `/forgot`, all others to `/auth/reset-password`. Two-step verification was built on 27 December and taken out the next day, before any release ("for now").
+
 ## Session and mutation policy
 
 - Seven-day session expiry and one-day update age are configured; revoked/expired/impersonated sessions fail live checks.

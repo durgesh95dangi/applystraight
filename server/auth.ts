@@ -388,8 +388,14 @@ export function createApi(
           name: user.name,
           to: user.email,
           subject: "Reset your ApplyStraight password",
+          // An administrator returns to the admin login afterwards.
           url:
-            origin + "/auth/reset-password#token=" + encodeURIComponent(token),
+            origin +
+            ((user as { role?: unknown }).role === "admin"
+              ? "/forgot"
+              : "/auth/reset-password") +
+            "#token=" +
+            encodeURIComponent(token),
         }),
     },
     emailVerification: {

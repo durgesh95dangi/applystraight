@@ -174,9 +174,11 @@ function LoginPasswordRedirect() {
 function AuthForm({
   mode,
   customerFlow = false,
+  adminFlow = false,
 }: {
   mode: "sign-in" | "sign-up" | "forgot-password" | "resend";
   customerFlow?: boolean;
+  adminFlow?: boolean;
 }) {
   const { session, loading } = useAuth();
   const [params] = useSearchParams();
@@ -304,7 +306,9 @@ function AuthForm({
       subtitle={copy[1]}
       footer={
         <div className="auth-links">
-          {mode === "sign-in" ? (
+          {adminFlow ? (
+            <Link to="/admin/login">Back to sign in</Link>
+          ) : mode === "sign-in" ? (
             <p>
               Don’t have an account? <Link to={signUpRoute}>Sign up</Link>
             </p>
@@ -492,9 +496,11 @@ function Protected({
 function PasswordUpdate({
   recovery = false,
   customerFlow = false,
+  adminFlow = false,
 }: {
   recovery?: boolean;
   customerFlow?: boolean;
+  adminFlow?: boolean;
 }) {
   const token = useEmailToken();
   const [searchParams] = useSearchParams();
@@ -535,7 +541,11 @@ function PasswordUpdate({
       // Customers sign in at /login (email + password); operators and
       // admins use the older password page.
       window.location.replace(
-        customerFlow ? "/login?updated=1" : "/auth/sign-in?updated=1",
+        adminFlow
+          ? "/admin/login?updated=1"
+          : customerFlow
+            ? "/login?updated=1"
+            : "/auth/sign-in?updated=1",
       );
     } catch (err) {
       setError(friendlyError(err));
@@ -597,9 +607,11 @@ function PasswordUpdate({
         <Link
           to={
             recovery
-              ? customerFlow
-                ? "/login"
-                : "/auth/sign-in"
+              ? adminFlow
+                ? "/admin/login"
+                : customerFlow
+                  ? "/login"
+                  : "/auth/sign-in"
               : (safeNext ?? "/account")
           }
         >
@@ -609,6 +621,23 @@ function PasswordUpdate({
     </AuthLayout>
   );
   return recovery ? form : <Protected pending={busy}>{form}</Protected>;
+}
+
+/**
+ * /forgot: an administrator's forgotten password, both asking for the email
+ * and, from the link in it, choosing the new password. No page links here.
+ */
+function AdminForgot() {
+  const { hash } = useLocation();
+  const linked = hash.startsWith("#token=");
+  const [fromEmail, setFromEmail] = useState(linked);
+  // The token leaves the address once read; stay on the password form.
+  if (linked && !fromEmail) setFromEmail(true);
+  return fromEmail ? (
+    <PasswordUpdate recovery adminFlow />
+  ) : (
+    <AuthForm mode="forgot-password" adminFlow />
+  );
 }
 
 function Account() {
@@ -751,6 +780,7 @@ const ACCOUNT_TITLES: Record<string, string> = {
   "/verify": "Check your email",
   "/set-password": "Set a password",
   "/forgot-password": "Reset your password",
+  "/forgot": "Reset your password",
   "/reset-password": "Choose a new password",
   "/account": "Your account",
   "/account/change-password": "Change your password",
@@ -791,6 +821,7 @@ export default function App() {
     pathname === "/signup" ||
     pathname === "/verify" ||
     pathname === "/forgot-password" ||
+    pathname === "/forgot" ||
     pathname === "/reset-password" ||
     pathname === "/account/change-password";
   if (pathname === "/admin" || pathname.startsWith("/admin/"))
@@ -891,6 +922,7 @@ export default function App() {
             />
           ),
         )}
+        <Route path="/forgot" element={<AdminForgot />} />
         <Route path="/auth/callback" element={<Callback />} />
         <Route
           path="/auth/reset-password"
