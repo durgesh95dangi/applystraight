@@ -2,7 +2,7 @@
 
 ## 29 December 2026 · Dashboard: no rolling 24-hour card by default
 
-Local only: not released. Durga: "dont show found 24 horu defual it should come when user choose today and also with which timezone we are checking".
+Live 29 December 2026, release `20261229163149-138de821f78b`. Durga: "dont show found 24 horu defual it should come when user choose today and also with which timezone we are checking".
 
 - All time shows four cards; "Found <period>" appears once Today, This week, This month or This year is chosen, and links to the jobs list for that period.
 - The dates under the period filter now end with ", India time" (Asia/Kolkata), instead of only in a tooltip.
