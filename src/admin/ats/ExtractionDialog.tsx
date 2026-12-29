@@ -293,7 +293,12 @@ function Results({ result }: { result: ExtractionPreview }) {
             rowKey={(_, index) => String(index)}
             empty={null}
             columns={[
-              { id: "title", header: "Job title", width: "auto", cell: (j) => j.title },
+              {
+                id: "title",
+                header: "Job title",
+                width: "auto",
+                cell: (j) => j.title,
+              },
               {
                 id: "location",
                 header: "Raw location",
@@ -316,7 +321,8 @@ function Results({ result }: { result: ExtractionPreview }) {
                 id: "validation",
                 header: "Validation",
                 kind: "status",
-                cell: (j) => (j.extraction_warnings.length ? "Warnings" : "Valid"),
+                cell: (j) =>
+                  j.extraction_warnings.length ? "Warnings" : "Valid",
               },
               {
                 id: "action",

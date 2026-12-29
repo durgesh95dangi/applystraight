@@ -112,7 +112,9 @@ function Comparison({
                 <small>
                   {" "}
                   ·{" "}
-                  {JSON.stringify(x) === JSON.stringify(y) ? "matches" : "differs"}
+                  {JSON.stringify(x) === JSON.stringify(y)
+                    ? "matches"
+                    : "differs"}
                 </small>
               </>
             ),
@@ -406,10 +408,21 @@ export default function DuplicateReview() {
                 header: "Providers",
                 kind: "provider",
                 width: 220,
-                cell: (item) => `${item.source_provider} / ${item.candidate_provider}`,
+                cell: (item) =>
+                  `${item.source_provider} / ${item.candidate_provider}`,
               },
-              { id: "score", header: "Score", kind: "number", cell: (item) => item.match_score },
-              { id: "review", header: "Review", kind: "status", cell: (item) => item.review_status },
+              {
+                id: "score",
+                header: "Score",
+                kind: "number",
+                cell: (item) => item.match_score,
+              },
+              {
+                id: "review",
+                header: "Review",
+                kind: "status",
+                cell: (item) => item.review_status,
+              },
               {
                 id: "action",
                 header: "Action",

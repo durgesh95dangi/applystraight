@@ -681,7 +681,7 @@ test("Jobs by role: admin only, counts match the database, sortable", async ({
   await expect(
     table.getByRole("columnheader", { name: "All time" }),
   ).toHaveAttribute("aria-sort", "descending");
-  const cells = table.locator('tbody tr td[data-active="true"]');
+  const cells = table.locator('tbody tr td [data-active="true"]');
   await expect(cells.first()).toBeVisible();
   const values = (await cells.allTextContents()).map((t) =>
     Number(t.replaceAll(",", "")),

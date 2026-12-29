@@ -62,6 +62,7 @@ import {
   type DiscoveryWorkplaceFilter,
 } from "../shared/jobs-discovery";
 import {
+  COMPANIES_DESCRIPTION,
   companyLead,
   companyPageDescription,
   companyPageTitle,
@@ -114,9 +115,11 @@ export function CompaniesDirectoryPage() {
 
   useCustomerDocumentMeta({
     title: "Companies",
-    description:
-      "Browse verified employers whose public job openings are collected directly from official career pages.",
+    description: COMPANIES_DESCRIPTION,
     canonicalPath: "/companies",
+    // The server's own tag stays: open to search engines, but not a search
+    // or filter, which would be an endless number of addresses.
+    robots: null,
   });
 
   const { draftQ, setDraftQ, markCommitted } = useUrlSyncedQuery(

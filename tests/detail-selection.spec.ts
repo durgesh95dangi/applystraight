@@ -6,7 +6,8 @@ import { detectBoard } from "../src/shared/ats.ts";
 // a new job that matches a role, or a stored job still missing its description.
 function board(url: string) {
   const detected = detectBoard(url);
-  if (detected.status !== "supported") throw Error("Board not detected: " + url);
+  if (detected.status !== "supported")
+    throw Error("Board not detected: " + url);
   return { ...detected.config, id: "board", company_id: "company" };
 }
 // "Engineer" titles match a role; "Driver" titles don't; job 2 is stored already.
@@ -31,7 +32,11 @@ test("SmartRecruiters: details only for new jobs that match a role", async () =>
       return Response.json({
         id,
         name: titles[Number(id.slice(-1))],
-        jobAd: { sections: { jobDescription: { title: "Job", text: "<p>Build things.</p>" } } },
+        jobAd: {
+          sections: {
+            jobDescription: { title: "Job", text: "<p>Build things.</p>" },
+          },
+        },
       });
     }
     return Response.json({
@@ -54,7 +59,9 @@ test("SmartRecruiters: details only for new jobs that match a role", async () =>
   const job0 = run.jobs.find((j) => j.external_job_id === "job0");
   expect(job0?.description_text).toContain("Build things.");
   // A job skipped here has no description in this run; the stored one is kept.
-  expect(run.jobs.find((j) => j.external_job_id === "job2")?.description_text).toBeNull();
+  expect(
+    run.jobs.find((j) => j.external_job_id === "job2")?.description_text,
+  ).toBeNull();
 });
 
 test("SuccessFactors: the job page gives the description; the apply link is the job page", async () => {

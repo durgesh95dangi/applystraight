@@ -236,7 +236,12 @@ export default function CompanyImportPage() {
                 wrap: "ellipsis",
                 cell: (item) => item.filename,
               },
-              { id: "status", header: "Status", kind: "status", cell: (item) => item.status },
+              {
+                id: "status",
+                header: "Status",
+                kind: "status",
+                cell: (item) => item.status,
+              },
               {
                 id: "processed",
                 header: "Processed / Total",
@@ -263,7 +268,9 @@ export default function CompanyImportPage() {
                 width: 120,
                 cell: (item) => (
                   <Button variant="outline" size="sm" asChild>
-                    <Link to={"/admin/companies/import/" + item.id}>Details</Link>
+                    <Link to={"/admin/companies/import/" + item.id}>
+                      Details
+                    </Link>
                   </Button>
                 ),
               },
@@ -506,7 +513,9 @@ export default function CompanyImportPage() {
                   label: (row) => "Select import row " + row.row_number,
                   onChange: (id, checked) =>
                     setSelected((old) =>
-                      checked ? [...old, id] : old.filter((item) => item !== id),
+                      checked
+                        ? [...old, id]
+                        : old.filter((item) => item !== id),
                     ),
                 }}
                 columns={[
@@ -537,8 +546,8 @@ export default function CompanyImportPage() {
                       <>
                         {row.validated_input?.board?.provider ?? "Unknown"}
                         <br />
-                        {row.validated_input?.board?.board_identifier ?? "—"}{" "}
-                        · {row.validated_input?.board?.api_region ?? "—"}
+                        {row.validated_input?.board?.board_identifier ??
+                          "—"} · {row.validated_input?.board?.api_region ?? "—"}
                       </>
                     ),
                   },

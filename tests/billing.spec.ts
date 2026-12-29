@@ -1444,8 +1444,22 @@ test("Job and company pages work for a reader that can't open /api/", async ({
       );
     });
 
+  // The title, description and place are the same before and after React.
+  const sent = await html(request, `/jobs/${older.id}`);
+  const head = `${older.title} at ${older.company}, Remote, United States`;
+  const description = /name="description" content="([^"]*)"/.exec(sent)![1];
+  expect(sent).toContain(`<title>${head} | ApplyStraight</title>`);
+  expect(description).toContain(`${head}. Found 3 days ago`);
+  const placeLine = "Remote, United States of America";
+  expect(sent).toContain(`</a>, ${placeLine}</p>`);
   await page.goto(`/jobs/${older.id}`);
   await appIsUp();
+  await expect(page).toHaveTitle(`${head} | ApplyStraight`);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    "content",
+    description,
+  );
+  await expect(page.locator(".job-head").getByText(placeLine)).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(older.title);
   await expect(page.getByRole("heading", { name: "In short" })).toBeVisible();
   await expect(
@@ -1583,6 +1597,7 @@ test("A closed job keeps its page for 30 days, out of search engines, then is go
   expect(page.status()).toBe(200);
   const body = await page.text();
   expect(body).toContain("This job has closed");
+  expect(body).toContain("Similar open jobs");
   expect(body).toContain('content="noindex, follow"');
   expect(body).not.toContain('"JobPosting"');
   expect(body).not.toContain(recent.applyUrl);

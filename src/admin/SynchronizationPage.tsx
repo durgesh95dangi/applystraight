@@ -186,13 +186,22 @@ export default function SynchronizationPage() {
                       wrap: "ellipsis",
                       cell: (w) => w.id,
                     },
-                    { id: "kind", header: "Kind", kind: "status", cell: (w) => w.kind },
+                    {
+                      id: "kind",
+                      header: "Kind",
+                      kind: "status",
+                      cell: (w) => w.kind,
+                    },
                     {
                       id: "health",
                       header: "Health",
                       kind: "status",
                       cell: (w) =>
-                        w.healthy ? "Healthy" : w.stopped_at ? "Stopped" : "Stale",
+                        w.healthy
+                          ? "Healthy"
+                          : w.stopped_at
+                            ? "Stopped"
+                            : "Stale",
                     },
                     {
                       id: "heartbeat",
@@ -530,22 +539,20 @@ export default function SynchronizationPage() {
                     kind: "actions",
                     width: 120,
                     cell: (r) => (
-                          <Button
-                            variant="outline"
-                            onClick={async () => {
-                              try {
-                                setDetail(
-                                  await companyRequest(
-                                    "/api/admin/sync/" + r.id,
-                                  ),
-                                );
-                              } catch (e) {
-                                setError((e as Error).message);
-                              }
-                            }}
-                          >
-                            Details
-                          </Button>
+                      <Button
+                        variant="outline"
+                        onClick={async () => {
+                          try {
+                            setDetail(
+                              await companyRequest("/api/admin/sync/" + r.id),
+                            );
+                          } catch (e) {
+                            setError((e as Error).message);
+                          }
+                        }}
+                      >
+                        Details
+                      </Button>
                     ),
                   },
                 ]}

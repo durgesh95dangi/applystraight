@@ -38,8 +38,9 @@ test("Workday has its own run budget, kept in one place", () => {
 
 test("a budget stop stores a cursor and the next run carries on to the end", async () => {
   const first: number[] = [];
-  const one = await extractJobs(board, workday(120, first), {
-    maxDurationMs: 400,
+  const one = await extractJobs(board, workday(150, first), {
+    // A quarter is kept back: it stops after three pages, before a timeout.
+    maxDurationMs: 600,
     resumable: true,
   });
   expect(one.cursor).toBeDefined();

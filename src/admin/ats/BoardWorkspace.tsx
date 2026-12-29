@@ -477,7 +477,9 @@ export default function BoardWorkspace({
                           id: "company",
                           header: "Company",
                           width: "auto" as const,
-                          cell: (board: (typeof resource.data.items)[number]) => (
+                          cell: (
+                            board: (typeof resource.data.items)[number],
+                          ) => (
                             <Link
                               className="adm-text-link"
                               to={`/admin/companies/${board.company_id}?tab=ats`}
@@ -554,116 +556,112 @@ export default function BoardWorkspace({
                     kind: "actions",
                     actions: 4,
                     cell: (board) => (
-                          <RowActions
-                            view={{
-                              onClick: () => setView(board),
-                              label: `View ${board.board_name}`,
-                              title: "View configuration",
-                            }}
-                            edit={{
-                              onClick: () => setForm(board),
-                              label: `Edit ${board.board_name}`,
-                              title: "Edit configuration",
-                            }}
-                            remove={{
-                              onClick: () => {
-                                setError("");
-                                setSelected(board);
-                              },
-                              isInactive: !board.is_enabled,
-                              label: `${board.is_enabled ? "Disable" : "Enable"} ${board.board_name}`,
-                              title: board.is_enabled
-                                ? "Disable board"
-                                : "Enable board",
-                            }}
-                            more={{
-                              id: "board-actions-" + board.id,
-                              label: `Actions for ${board.board_name}`,
-                              disabled: !!busy,
-                              children: (
-                                <>
-                                  <DropdownMenuItem
-                                    className="adm-menu-item"
-                                    onSelect={() => setSyncBoard(board)}
-                                  >
-                                    Synchronization settings / Sync Now
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem asChild>
-                                    <Link
-                                      className="adm-menu-item"
-                                      to={
-                                        "/admin/jobs?board_id=" +
-                                        board.id +
-                                        "&company_id=" +
-                                        board.company_id
-                                      }
-                                    >
-                                      View stored jobs
-                                    </Link>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem asChild>
-                                    <Link
-                                      className="adm-menu-item"
-                                      to={
-                                        "/admin/companies/" +
-                                        board.company_id +
-                                        "?tab=sync"
-                                      }
-                                    >
-                                      View ingestion history
-                                    </Link>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    className="adm-menu-item"
-                                    disabled={!!busy}
-                                    onSelect={() => void test(board)}
-                                  >
-                                    Test connection
-                                  </DropdownMenuItem>
-                                  {providers[board.provider]
-                                    .extractionEndpoint && (
-                                    <DropdownMenuItem
-                                      className="adm-menu-item"
-                                      disabled={
-                                        !board.is_enabled ||
-                                        !board.last_successful_test_at ||
-                                        board.company_status !== "active"
-                                      }
-                                      onSelect={() =>
-                                        void extraction.start(board)
-                                      }
-                                    >
-                                      Fetch Jobs
-                                    </DropdownMenuItem>
-                                  )}
-                                  {providers[board.provider]
-                                    .extractionEndpoint && (
-                                    <DropdownMenuItem
-                                      className="adm-menu-item"
-                                      disabled={
-                                        !board.is_enabled ||
-                                        !board.last_successful_test_at ||
-                                        board.company_status !== "active"
-                                      }
-                                      onSelect={() => ingestion.open(board)}
-                                    >
-                                      Import Jobs
-                                    </DropdownMenuItem>
-                                  )}
-                                  <DropdownMenuItem asChild>
-                                    <a
-                                      className="adm-menu-item"
-                                      href={board.board_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                    >
-                                      Open official board <ExternalIcon />
-                                    </a>
-                                  </DropdownMenuItem>
-                                </>
-                              ),
-                            }}
-                          />
+                      <RowActions
+                        view={{
+                          onClick: () => setView(board),
+                          label: `View ${board.board_name}`,
+                          title: "View configuration",
+                        }}
+                        edit={{
+                          onClick: () => setForm(board),
+                          label: `Edit ${board.board_name}`,
+                          title: "Edit configuration",
+                        }}
+                        remove={{
+                          onClick: () => {
+                            setError("");
+                            setSelected(board);
+                          },
+                          isInactive: !board.is_enabled,
+                          label: `${board.is_enabled ? "Disable" : "Enable"} ${board.board_name}`,
+                          title: board.is_enabled
+                            ? "Disable board"
+                            : "Enable board",
+                        }}
+                        more={{
+                          id: "board-actions-" + board.id,
+                          label: `Actions for ${board.board_name}`,
+                          disabled: !!busy,
+                          children: (
+                            <>
+                              <DropdownMenuItem
+                                className="adm-menu-item"
+                                onSelect={() => setSyncBoard(board)}
+                              >
+                                Synchronization settings / Sync Now
+                              </DropdownMenuItem>
+                              <DropdownMenuItem asChild>
+                                <Link
+                                  className="adm-menu-item"
+                                  to={
+                                    "/admin/jobs?board_id=" +
+                                    board.id +
+                                    "&company_id=" +
+                                    board.company_id
+                                  }
+                                >
+                                  View stored jobs
+                                </Link>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem asChild>
+                                <Link
+                                  className="adm-menu-item"
+                                  to={
+                                    "/admin/companies/" +
+                                    board.company_id +
+                                    "?tab=sync"
+                                  }
+                                >
+                                  View ingestion history
+                                </Link>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="adm-menu-item"
+                                disabled={!!busy}
+                                onSelect={() => void test(board)}
+                              >
+                                Test connection
+                              </DropdownMenuItem>
+                              {providers[board.provider].extractionEndpoint && (
+                                <DropdownMenuItem
+                                  className="adm-menu-item"
+                                  disabled={
+                                    !board.is_enabled ||
+                                    !board.last_successful_test_at ||
+                                    board.company_status !== "active"
+                                  }
+                                  onSelect={() => void extraction.start(board)}
+                                >
+                                  Fetch Jobs
+                                </DropdownMenuItem>
+                              )}
+                              {providers[board.provider].extractionEndpoint && (
+                                <DropdownMenuItem
+                                  className="adm-menu-item"
+                                  disabled={
+                                    !board.is_enabled ||
+                                    !board.last_successful_test_at ||
+                                    board.company_status !== "active"
+                                  }
+                                  onSelect={() => ingestion.open(board)}
+                                >
+                                  Import Jobs
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem asChild>
+                                <a
+                                  className="adm-menu-item"
+                                  href={board.board_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  Open official board <ExternalIcon />
+                                </a>
+                              </DropdownMenuItem>
+                            </>
+                          ),
+                        }}
+                      />
                     ),
                   },
                 ]}

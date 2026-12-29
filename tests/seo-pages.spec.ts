@@ -10,7 +10,11 @@ import { ACCOUNT_ROUTES, CUSTOMER_ROUTES } from "../src/shared/app-routes";
 import { onboardingPaths } from "../src/shared/customer";
 import { longDate, PAGE_UPDATED } from "../src/shared/page-dates";
 import { REVIEWS, TESTIMONIALS } from "../src/shared/reviews";
-import { GUIDE_LINKS } from "../src/shared/seo-text";
+import {
+  GUIDE_LINKS,
+  jobDocumentTitle,
+  jobPageDescription,
+} from "../src/shared/seo-text";
 import { noHorizontalOverflow } from "./code-auth";
 import { testOrigin } from "./qa-env";
 import {
@@ -117,9 +121,10 @@ test("llms.txt, and the job list and companies are open to search engines", asyn
   for (const path of ["/explore", "/companies"])
     for (const address of [path, `${path}?q=designer`]) {
       const html = await (await get(request, address)).text();
-      expect(html, address).toContain('content="index, follow"');
-      expect(html, address).not.toContain("noindex");
       // A search is a version of the page, not a page of its own.
+      expect(html, address).toContain(
+        `name="robots" content="${address === path ? "index" : "noindex"}, follow"`,
+      );
       expect(html, address).toContain(
         `<link rel="canonical" href="${testOrigin}${path}"`,
       );
@@ -127,6 +132,10 @@ test("llms.txt, and the job list and companies are open to search engines", asyn
       expect(html.includes('id="page-data"'), address).toBe(address === path);
       expect(/<h1[\s>]/.test(html), address).toBe(address === path);
     }
+  // A campaign link is the plain page.
+  expect(
+    await (await get(request, "/explore?utm_source=x")).text(),
+  ).not.toContain("noindex");
   // Google runs our scripts but may not open /api/: no error, still indexed.
   await page.route("**/api/**", (route) => route.abort());
   for (const path of ["/explore", "/companies"]) {
@@ -145,6 +154,12 @@ test("llms.txt, and the job list and companies are open to search engines", asyn
       "index, follow",
     );
   }
+  await page.goto("/explore?q=designer");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    "noindex, follow",
+  );
   const pricing = await (await get(request, "/pricing")).text();
   expect(pricing).toContain('content="index, follow"');
   expect(pricing).toContain(PREMIUM_OFFER_TEXT);
@@ -298,7 +313,8 @@ test("the homepage links every page in the static sitemap, and they all link bac
   );
   const home = await (await get(request, "/")).text();
   const links = hrefs(home);
-  for (const path of paths) expect([...links], path).toContain(path);
+  for (const path of [...paths, "/explore", "/companies"])
+    expect([...links], path).toContain(path);
 
   // The footer calls each guide by the guide's own heading.
   const footer = home.slice(home.indexOf("<footer"));
@@ -439,6 +455,109 @@ test("favicon.ico is there, and sitemap dates are the pages' own", async ({
     expect(sitemap).toContain(
       `<loc>${testOrigin}${path}</loc>\n    <lastmod>${day}</lastmod>`,
     );
+});
+
+test("job titles say where the job is, once and short", () => {
+  const place = (city: string | null, country: string | null, raw = "") => ({
+    city,
+    state_or_region: null,
+    country,
+    original_location: raw,
+  });
+  const job = (
+    locations: ReturnType<typeof place>[],
+    more: Record<string, unknown> = {},
+  ) => ({
+    title: "Data Engineer",
+    company_name: "Acme",
+    workplace_type: "onsite",
+    remote_label: null,
+    locations,
+    discovered_at: new Date().toISOString(),
+    ...more,
+  });
+  const london = place("London", "United Kingdom");
+  const paris = place("Paris", "France");
+  const remote = { workplace_type: "remote" };
+  for (const [input, title] of [
+    [job([london]), "Data Engineer at Acme, London"],
+    [job([]), "Data Engineer at Acme"],
+    [job([place(null, "Spain")]), "Data Engineer at Acme, Spain"],
+    [
+      job([place("Singapore", "Singapore")]),
+      "Data Engineer at Acme, Singapore",
+    ],
+    [
+      job([place("Barcelona (hybrid)", "Spain")]),
+      "Data Engineer at Acme, Barcelona",
+    ],
+    [
+      job([place("Remote-Ohio", "United States of America")]),
+      "Data Engineer at Acme, Ohio",
+    ],
+    [
+      job([place("Hybrid", "United States of America")]),
+      "Data Engineer at Acme, United States",
+    ],
+    [
+      job([place("New York, New York", "United States")]),
+      "Data Engineer at Acme, New York",
+    ],
+    [job([london, london]), "Data Engineer at Acme, London"],
+    [job([london, paris]), "Data Engineer at Acme, London and Paris"],
+    [
+      job([london, paris, place("Rome", "Italy")]),
+      "Data Engineer at Acme, London and 2 more places",
+    ],
+    [
+      job([london], { title: "Data Engineer, London" }),
+      "Data Engineer, London at Acme",
+    ],
+    [
+      job([london], {
+        ...remote,
+        remote_label: "Remote, location limits not given",
+      }),
+      "Data Engineer at Acme, Remote (London)",
+    ],
+    [
+      job([], { ...remote, remote_label: "Remote, United States of America" }),
+      "Data Engineer at Acme, Remote, United States",
+    ],
+    [
+      job([], {
+        ...remote,
+        title: "Remote Data Engineer",
+        remote_label: "Remote, worldwide",
+      }),
+      "Remote Data Engineer at Acme, worldwide",
+    ],
+    [
+      job([place("Pune", "India", "Pune, India")], {
+        ...remote,
+        remote_label: "Remote, India",
+      }),
+      "Data Engineer at Acme, Remote, India (Pune)",
+    ],
+    [
+      job([place(null, "India", "India, Remote")], {
+        ...remote,
+        remote_label: "Remote, India",
+      }),
+      "Data Engineer at Acme, Remote, India",
+    ],
+    [
+      job([place(null, "United Kingdom"), london]),
+      "Data Engineer at Acme, London",
+    ],
+    [
+      job([place("Asia Pacific Region", "Malaysia")]),
+      "Data Engineer at Acme, Malaysia",
+    ],
+  ] as const) {
+    expect(jobDocumentTitle(input)).toBe(title);
+    expect(jobPageDescription(input)).toContain(`${title}. Found today`);
+  }
 });
 
 test("JobPosting data: every place has a country, and no end date is made up", () => {

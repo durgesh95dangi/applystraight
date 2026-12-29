@@ -122,9 +122,7 @@ test("detects the board from the careers link, then the website", () => {
   ).toBeNull();
 });
 
-test("a passing test adds the board as Verified, once", async ({
-  context,
-}) => {
+test("a passing test adds the board as Verified, once", async ({ context }) => {
   const actor = await account(context),
     saved = await company(context),
     slug = `qa-${randomUUID().slice(0, 8)}`,
@@ -145,13 +143,15 @@ test("a passing test adds the board as Verified, once", async ({
   // Verified: its first fetch is queued on the priority lane, no click needed.
   expect(first).toMatchObject({ first_fetch: "queued" });
   expect("message" in first && first.message).toContain("first fetch queued");
-  expect(await runsOf(first.status === "created" ? first.board_id! : "")).toEqual([
+  expect(
+    await runsOf(first.status === "created" ? first.board_id! : ""),
+  ).toEqual([
     { trigger_type: "initial_sync", lane: "priority", status: "pending" },
   ]);
   // Saving again changes nothing and never adds a second board.
-  expect(
-    (await autoConnectBoard(db, actor, urls, greenhouse(3))).status,
-  ).toBe("exists");
+  expect((await autoConnectBoard(db, actor, urls, greenhouse(3))).status).toBe(
+    "exists",
+  );
   expect(await boardsOf(saved.id)).toHaveLength(1);
   // Another company with the same link is not given the board.
   const other = await company(context);
@@ -174,9 +174,9 @@ test("a passing test adds the board as Verified, once", async ({
     { ...saved, careers_url: `https://job-boards.greenhouse.io/${next}` },
     greenhouse(1),
   );
-  expect((await boardsOf(saved.id)).map((b) => b.board_identifier).sort()).toEqual(
-    [slug, next].sort(),
-  );
+  expect(
+    (await boardsOf(saved.id)).map((b) => b.board_identifier).sort(),
+  ).toEqual([slug, next].sort());
 });
 
 test("a failing test keeps the board as Not verified with the error", async ({
@@ -254,7 +254,10 @@ test("failed boards are retested on a backoff, and a pass queues the first fetch
   const second = await autoConnectBoard(
     db,
     actor,
-    { ...other, careers_url: `https://job-boards.greenhouse.io/qa-${randomUUID().slice(0, 8)}` },
+    {
+      ...other,
+      careers_url: `https://job-boards.greenhouse.io/qa-${randomUUID().slice(0, 8)}`,
+    },
     failing,
   );
   const stuck = second.status === "created" ? second.board_id! : "";
@@ -280,13 +283,19 @@ test("the backfill queues first fetches and plans retests for waiting boards", a
   const verified = await autoConnectBoard(
     db,
     actor,
-    { ...verifiedCompany, careers_url: `https://job-boards.greenhouse.io/qa-${randomUUID().slice(0, 8)}` },
+    {
+      ...verifiedCompany,
+      careers_url: `https://job-boards.greenhouse.io/qa-${randomUUID().slice(0, 8)}`,
+    },
     greenhouse(1),
   );
   const failed = await autoConnectBoard(
     db,
     actor,
-    { ...failedCompany, careers_url: `https://jobs.lever.co/qa-${randomUUID().slice(0, 8)}` },
+    {
+      ...failedCompany,
+      careers_url: `https://jobs.lever.co/qa-${randomUUID().slice(0, 8)}`,
+    },
     async () => new Response("missing", { status: 404 }),
   );
   const ids = [verified, failed].map((r) =>
@@ -297,7 +306,9 @@ test("the backfill queues first fetches and plans retests for waiting boards", a
     "update public.sync_runs set status='cancelled',completed_at=clock_timestamp() where board_id=$1",
     [ids[0]],
   );
-  await db.query("delete from public.board_retests where board_id=$1", [ids[1]]);
+  await db.query("delete from public.board_retests where board_id=$1", [
+    ids[1],
+  ]);
   const listed = (await waitingBoards(db)).filter((row) =>
     ids.includes(row.board_id),
   );
@@ -346,17 +357,21 @@ test("an unknown link adds nothing, and the backfill lists missing boards", asyn
     await client.query("select set_config('directapply.actor_id',$1,true)", [
       actor,
     ]);
-    await client.query("update public.companies set careers_url=$2 where id=$1", [
-      old.id,
-      `https://job-boards.greenhouse.io/${slug}`,
-    ]);
+    await client.query(
+      "update public.companies set careers_url=$2 where id=$1",
+      [old.id, `https://job-boards.greenhouse.io/${slug}`],
+    );
     await client.query("commit");
   } finally {
     client.release();
   }
   expect(
     (await missingBoards(db)).find((row) => row.company.id === old.id),
-  ).toMatchObject({ provider: "greenhouse", board_identifier: slug, action: "create" });
+  ).toMatchObject({
+    provider: "greenhouse",
+    board_identifier: slug,
+    action: "create",
+  });
 });
 
 test("saving a company through the API connects its board", async ({
@@ -377,7 +392,10 @@ test("saving a company through the API connects its board", async ({
   // Editing other fields doesn't touch boards.
   const edited = await context.request.patch(
     `/api/admin/companies/${saved.id}`,
-    { headers: { origin }, data: { expected_version: saved.version, industry: "Software" } },
+    {
+      headers: { origin },
+      data: { expected_version: saved.version, industry: "Software" },
+    },
   );
   expect(edited.status()).toBe(200);
   expect((await edited.json()).ats_board).toBeUndefined();

@@ -485,11 +485,15 @@ export function createApi(
     return Response.json({ has_password: true });
   }
 
-  const companiesApi = createCompanyServices(pool, async (request) => {
-    const user = await authorization.requireAdmin(request.headers);
-    await checkOrigin(request);
-    return user;
-  }, atsFetch);
+  const companiesApi = createCompanyServices(
+    pool,
+    async (request) => {
+      const user = await authorization.requireAdmin(request.headers);
+      await checkOrigin(request);
+      return user;
+    },
+    atsFetch,
+  );
   const boardsApi = createBoardServices(
     pool,
     async (request) => {

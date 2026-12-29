@@ -12,7 +12,10 @@ import { join } from "node:path";
 import { Pool } from "pg";
 import { postgresUrlConfiguration } from "../server/runtime-config.mjs";
 import { autoConnectBoard, missingBoards } from "../server/ats/auto-board.ts";
-import { backfillWaitingBoards, waitingBoards } from "../server/ats/board-retest.ts";
+import {
+  backfillWaitingBoards,
+  waitingBoards,
+} from "../server/ats/board-retest.ts";
 import { createSyncRepository } from "../server/sync/repository.ts";
 
 const args = process.argv.slice(2),
@@ -31,7 +34,9 @@ if (local) {
     "DirectApply",
     workspace,
   );
-  const keys = JSON.parse(await readFile(join(root, "local-keys.json"), "utf8"));
+  const keys = JSON.parse(
+    await readFile(join(root, "local-keys.json"), "utf8"),
+  );
   config = {
     host: "127.0.0.1",
     port: 55433,
@@ -77,7 +82,9 @@ try {
   for (const row of rows)
     console.log(
       `- ${row.company.name}: ${row.provider} ${row.board_identifier} (${row.api_region})` +
-        (row.action === "conflict" ? " SKIP: board belongs to another company" : ""),
+        (row.action === "conflict"
+          ? " SKIP: board belongs to another company"
+          : ""),
     );
   if (apply) {
     const actor =
@@ -91,7 +98,9 @@ try {
     if (!actor) throw new Error("No administrator found; pass --actor <id>.");
     for (const row of rows.filter((r) => r.action === "create")) {
       const result = await autoConnectBoard(pool, actor, row.company);
-      console.log(`  ${row.company.name}: ${"message" in result ? result.message : result.status}`);
+      console.log(
+        `  ${row.company.name}: ${"message" in result ? result.message : result.status}`,
+      );
     }
   }
 } finally {

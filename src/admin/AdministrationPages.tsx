@@ -77,30 +77,28 @@ function RecordsTable({
     return "text";
   };
   const tableColumns: DataColumn<Row>[] = [
-    ...visibleColumns.map(
-      (column): DataColumn<Row> => ({
-        id: column,
-        header:
-          column === "action"
-            ? "Event"
-            : column === "banned"
-              ? "Suspended"
-              : label(column),
-        kind: kindOf(column),
-        cell: (row) =>
-          row[column] == null
-            ? "—"
-            : typeof row[column] === "boolean"
-              ? row[column]
-                ? "Yes"
-                : "No"
-              : column.endsWith("_at")
-                ? time(row[column])
-                : typeof row[column] === "object"
-                  ? "See details"
-                  : String(row[column]),
-      }),
-    ),
+    ...visibleColumns.map((column): DataColumn<Row> => ({
+      id: column,
+      header:
+        column === "action"
+          ? "Event"
+          : column === "banned"
+            ? "Suspended"
+            : label(column),
+      kind: kindOf(column),
+      cell: (row) =>
+        row[column] == null
+          ? "—"
+          : typeof row[column] === "boolean"
+            ? row[column]
+              ? "Yes"
+              : "No"
+            : column.endsWith("_at")
+              ? time(row[column])
+              : typeof row[column] === "object"
+                ? "See details"
+                : String(row[column]),
+    })),
     {
       id: "__action",
       header: "Action",

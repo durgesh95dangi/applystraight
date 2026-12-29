@@ -23,6 +23,7 @@ import {
   fetchPublicJobs,
 } from "@/lib/customer/discovery";
 import { readPageData } from "@/lib/customer/page-data";
+import { EXPLORE_DESCRIPTION } from "@/shared/seo-text";
 import { useCustomerSession } from "@/lib/customer/session";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { track } from "@/lib/onboarding-analytics";
@@ -477,9 +478,11 @@ export function ExplorePage() {
 
   useCustomerDocumentMeta({
     title: "Explore jobs",
-    description:
-      "Search and filter publicly available jobs collected directly from official company career pages.",
+    description: EXPLORE_DESCRIPTION,
     canonicalPath: "/explore",
+    // The server's own tag stays: open to search engines, but not a search
+    // or filter, which would be an endless number of addresses.
+    robots: null,
   });
   const parsedState = useMemo(() => {
     try {

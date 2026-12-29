@@ -138,7 +138,11 @@ export async function retestDueBoards(
   db: Db,
   fetcher: AtsFetch,
   enqueue: Parameters<typeof queueFirstFetch>[0],
-  options: { limit?: number; timeoutMs?: number; boardIds?: readonly string[] } = {},
+  options: {
+    limit?: number;
+    timeoutMs?: number;
+    boardIds?: readonly string[];
+  } = {},
 ) {
   const due = (
     await db.query<BoardConfig & { id: string; attempts: number }>(

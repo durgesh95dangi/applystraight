@@ -188,9 +188,11 @@ export function requestJobPage(
   return requestAts(endpoint, fetcher, options, "job_page").then(body);
 }
 // Only HTML page boards follow redirects; every other request treats one as blocked.
-function body(
-  response: Awaited<ReturnType<typeof requestAts>>,
-): { http: number; bytes: number; data: unknown } {
+function body(response: Awaited<ReturnType<typeof requestAts>>): {
+  http: number;
+  bytes: number;
+  data: unknown;
+} {
   if ("location" in response)
     throw new ProviderError("REDIRECT_BLOCKED", response.http);
   return response;

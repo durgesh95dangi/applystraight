@@ -202,30 +202,28 @@ function Records({
         />
       }
       columns={[
-        ...columns.map(
-          (c): DataColumn<Row> => ({
-            id: c,
-            header: human(c),
-            kind: kindOf(c),
-            cell: (row) =>
-              cell?.(row, c) ??
-              (c === "evidence" && Array.isArray(row[c]) ? (
-                <div className="ji-evidence-list">
-                  {row[c].map((entry: Row, index: number) => (
-                    <div key={index}>
-                      <strong>
-                        {human(String(entry.source ?? "Evidence"))} ·{" "}
-                        {String(entry.alias ?? "")}
-                      </strong>
-                      <p>{String(entry.excerpt ?? "")}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                display(row[c])
-              )),
-          }),
-        ),
+        ...columns.map((c): DataColumn<Row> => ({
+          id: c,
+          header: human(c),
+          kind: kindOf(c),
+          cell: (row) =>
+            cell?.(row, c) ??
+            (c === "evidence" && Array.isArray(row[c]) ? (
+              <div className="ji-evidence-list">
+                {row[c].map((entry: Row, index: number) => (
+                  <div key={index}>
+                    <strong>
+                      {human(String(entry.source ?? "Evidence"))} ·{" "}
+                      {String(entry.alias ?? "")}
+                    </strong>
+                    <p>{String(entry.excerpt ?? "")}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              display(row[c])
+            )),
+        })),
         ...(action
           ? [
               {

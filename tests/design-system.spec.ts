@@ -76,11 +76,11 @@ test("design reference switches themes and demonstrates accessible shared compon
   );
   await expect(page.getByRole("combobox", { name: "Choice" })).toHaveCSS(
     "border-top-color",
-    "rgb(107, 131, 119)",
+    "color(srgb 0.346088 0.532873 0.436804)",
   );
   await expect(page.getByRole("button", { name: "Multi choice" })).toHaveCSS(
     "border-top-color",
-    "rgb(107, 131, 119)",
+    "color(srgb 0.346088 0.532873 0.436804)",
   );
   const [singleSelectStyle, multiSelectStyle] = await Promise.all([
     page.getByRole("combobox", { name: "Choice" }).evaluate((el) => {

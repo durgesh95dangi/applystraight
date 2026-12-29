@@ -240,10 +240,30 @@ function RuleEditor({
         rowKey={(rule) => rule.id}
         empty={null}
         columns={[
-          { id: "rule", header: "Rule", width: "auto", cell: (rule) => rule.name },
-          { id: "category", header: "Category", kind: "status", cell: (rule) => rule.category },
-          { id: "match", header: "Match type", kind: "status", cell: (rule) => rule.match_type },
-          { id: "priority", header: "Priority", kind: "number", cell: (rule) => rule.priority },
+          {
+            id: "rule",
+            header: "Rule",
+            width: "auto",
+            cell: (rule) => rule.name,
+          },
+          {
+            id: "category",
+            header: "Category",
+            kind: "status",
+            cell: (rule) => rule.category,
+          },
+          {
+            id: "match",
+            header: "Match type",
+            kind: "status",
+            cell: (rule) => rule.match_type,
+          },
+          {
+            id: "priority",
+            header: "Priority",
+            kind: "number",
+            cell: (rule) => rule.priority,
+          },
           {
             id: "status",
             header: "Status",

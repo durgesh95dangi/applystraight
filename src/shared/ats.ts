@@ -169,8 +169,7 @@ export const boardStatusHelp: Record<BoardStatus, string> = {
     "Added, but its connection test hasn't passed yet. It's tested again by itself.",
   verified: "The test passed. Its first job fetch is queued.",
   connected: "The latest job fetch worked. This is the normal state.",
-  disconnected:
-    "The latest job fetch failed. The daily sync keeps trying.",
+  disconnected: "The latest job fetch failed. The daily sync keeps trying.",
 };
 export type BoardSummary = {
   total: number;

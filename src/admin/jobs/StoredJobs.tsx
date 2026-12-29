@@ -1,6 +1,6 @@
 import { DataTable } from "../components/DataTable";
 import { Button } from "@/components/ui/button";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 
 import type { IngestionRun } from "../../shared/jobs";
 
@@ -61,7 +61,12 @@ export function IngestionHistory({ company }: { company?: string }) {
                     </>
                   ),
                 },
-                { id: "status", header: "Status", kind: "status", cell: (run) => run.status },
+                {
+                  id: "status",
+                  header: "Status",
+                  kind: "status",
+                  cell: (run) => run.status,
+                },
                 {
                   id: "started",
                   header: "Started",

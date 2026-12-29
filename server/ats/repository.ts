@@ -245,7 +245,8 @@ export function createBoardRepository(
         fields.api_url = apiEndpoint(data);
         // Only custom boards (JSON API, HTML page) keep per-board settings.
         fields.source_config =
-          (data.provider === "json_api" || data.provider === "html_page") && data.source_config
+          (data.provider === "json_api" || data.provider === "html_page") &&
+          data.source_config
             ? JSON.stringify(data.source_config)
             : null;
       }

@@ -272,7 +272,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       expect(htmlRes.status()).toBe(200);
       const htmlBody = await htmlRes.text();
       expect(htmlBody).toContain(
-        `${jobTitle} at ${coActive.name} | ApplyStraight`,
+        `${jobTitle} at ${coActive.name}, San Francisco | ApplyStraight`,
       );
       expect(htmlBody).toContain(
         `rel="canonical" href="${origin}${canonicalPath}"`,

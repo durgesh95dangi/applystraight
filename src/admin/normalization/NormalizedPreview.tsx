@@ -182,14 +182,24 @@ export default function NormalizedPreview({
             kind: "text",
             cell: (job) => job.normalized_role ?? "Unclassified",
           },
-          { id: "seniority", header: "Seniority", kind: "status", cell: (job) => job.seniority_level },
+          {
+            id: "seniority",
+            header: "Seniority",
+            kind: "status",
+            cell: (job) => job.seniority_level,
+          },
           {
             id: "quality",
             header: "Quality",
             kind: "number",
             cell: (job) => `${job.data_quality_score}/100`,
           },
-          { id: "status", header: "Status", kind: "status", cell: (job) => job.normalization_status },
+          {
+            id: "status",
+            header: "Status",
+            kind: "status",
+            cell: (job) => job.normalization_status,
+          },
           {
             id: "action",
             header: "Action",

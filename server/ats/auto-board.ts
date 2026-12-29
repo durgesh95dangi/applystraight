@@ -82,7 +82,11 @@ export async function missingBoards(pool: Pool) {
     const owner = (
       await pool.query(
         "select company_id from public.company_boards where provider=$1 and api_region=$2 and lower(board_identifier)=lower($3)",
-        [hit.config.provider, hit.config.api_region, hit.config.board_identifier],
+        [
+          hit.config.provider,
+          hit.config.api_region,
+          hit.config.board_identifier,
+        ],
       )
     ).rows[0];
     if (owner?.company_id === company.id) continue;

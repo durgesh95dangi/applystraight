@@ -26,6 +26,9 @@ import {
   companyPageDescription,
   companyPageTitle,
   daysAgo,
+  COMPANIES_DESCRIPTION,
+  EXPLORE_DESCRIPTION,
+  jobDocumentTitle,
   jobPageDescription,
   jobPageTitle,
   jobPlaceText,
@@ -34,8 +37,13 @@ import {
   POPULAR_SEARCHES,
   PRICING_DESCRIPTION,
 } from "../../src/shared/seo-text.ts";
+import { formatJobLocationHeadline } from "../../src/shared/job-location.ts";
 import { homeGate } from "../home-gate.ts";
-import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
+import {
+  getPublicDiscoveryCache,
+  publicDiscoveryEpoch,
+  setPublicDiscoveryCache,
+} from "./cache.ts";
 import {
   getPublicCompanyProfile,
   listPublicCompanies,
@@ -78,13 +86,12 @@ const APP_PAGES: Record<
 > = {
   "/explore": {
     title: "Explore jobs",
-    description:
-      "Search and filter tech and design jobs from company careers pages, newest first.",
+    description: EXPLORE_DESCRIPTION,
     index: true,
   },
   "/companies": {
     title: "Companies",
-    description: "Companies with jobs on ApplyStraight.",
+    description: COMPANIES_DESCRIPTION,
     index: true,
   },
   "/pricing": {
@@ -337,7 +344,7 @@ function jobBodyHtml(detail: AvailableJob): string {
   return shell(`
 <nav aria-label="Breadcrumb">${link("/", "Home")} / ${link("/jobs", "Jobs")}${role_page ? ` / ${link(role_page.path, role_page.label)}` : ""}</nav>
 <h1 class="text-2xl font-semibold">${escapeHtmlAttr(job.title)}</h1>
-<p>${link(`/companies/${job.company_slug}`, job.company_name)}${jobPlaceText(job) ? `, ${escapeHtmlAttr(jobPlaceText(job))}` : ""}</p>
+<p>${link(`/companies/${job.company_slug}`, job.company_name)}, ${escapeHtmlAttr(formatJobLocationHeadline(job))}</p>
 <section><h2 class="text-lg font-semibold">In short</h2><p>${escapeHtmlAttr(jobTeaser(job))}</p></section>
 <section><h2 class="text-lg font-semibold">${LOCKED_TITLE}</h2><p>${LOCKED_INTRO}</p><ul>${LOCKED_DETAILS.map((item) => `<li>${escapeHtmlAttr(item)}</li>`).join("")}</ul></section>
 ${others.length ? `<section><h2 class="font-semibold">Similar jobs</h2><ul>${others.map((item) => `<li>${link(`/jobs/${item.slug}`, jobPageTitle(item.title, item.company_name))}</li>`).join("")}</ul></section>` : ""}
@@ -367,6 +374,104 @@ const jobListItem = (job: CustomerFeedResponse["items"][number]) => {
   return `<li>${link(`/jobs/${job.slug}`, jobPageTitle(job.title, job.company_name))}${place ? `, ${escapeHtmlAttr(place)}` : ""}. Found ${daysAgo(job.discovered_at)}</li>`;
 };
 
+type BrowseList = { body: string; data: { path: string; value: unknown } };
+
+async function loadBrowseList(pool: Pool, path: string): Promise<BrowseList> {
+  if (path === "/explore") {
+    const filters = parseCustomerSearchParams(new URLSearchParams());
+    // The same list as ExplorePage.tsx asks for.
+    filters.discovered = EXPLORE_DEFAULT_WINDOW;
+    filters.sort = "discovered";
+    const feed = lockApplyLinks(
+      await searchPublicJobs(pool, filters),
+    ) as CustomerFeedResponse;
+    return {
+      body: shell(
+        `<h1 class="text-2xl font-semibold">Find a job</h1><ul>${feed.items.map(jobListItem).join("")}</ul>`,
+      ),
+      data: { path, value: feed },
+    };
+  }
+  const directory = lockApplyLinks(
+    await listPublicCompanies(
+      pool,
+      validateCompanyDirectoryParams(new URLSearchParams()),
+    ),
+  ) as CustomerCompanyDirectoryResponse;
+  return {
+    body: shell(
+      `<h1 class="text-2xl font-semibold">Companies</h1><ul>${directory.items.map((item) => `<li>${link(`/companies/${item.slug}`, companyPageTitle(item.name))} (${item.active_job_count.toLocaleString("en-US")})</li>`).join("")}</ul>`,
+    ),
+    data: { path, value: directory },
+  };
+}
+
+/**
+ * These lists take a second or more to query and are the same for every guest.
+ * One is used as it is for a minute; up to 15 minutes old it is still sent at
+ * once, while a new one loads. An admin change drops it.
+ */
+const BROWSE_FRESH_MS = 60_000;
+const BROWSE_KEEP_MS = 15 * 60_000;
+type BrowseCache = {
+  lists: Map<string, { at: number; list: BrowseList }>;
+  loading: Map<string, Promise<BrowseList>>;
+};
+const browseCaches = new WeakMap<Pool, BrowseCache>();
+
+async function browseList(pool: Pool, path: string): Promise<BrowseList> {
+  let cache = browseCaches.get(pool);
+  if (!cache) {
+    cache = { lists: new Map(), loading: new Map() };
+    browseCaches.set(pool, cache);
+  }
+  const { lists, loading } = cache;
+  const epoch = `${publicDiscoveryEpoch()}:`;
+  const key = epoch + path;
+  const kept = lists.get(key);
+  const age = kept ? Date.now() - kept.at : Infinity;
+  if (kept && age < BROWSE_FRESH_MS) return kept.list;
+  let load = loading.get(key);
+  if (!load) {
+    load = loadBrowseList(pool, path)
+      .then((list) => {
+        for (const old of lists.keys())
+          if (!old.startsWith(epoch)) lists.delete(old);
+        lists.set(key, { at: Date.now(), list });
+        return list;
+      })
+      .finally(() => loading.delete(key));
+    loading.set(key, load);
+  }
+  if (kept && age < BROWSE_KEEP_MS) {
+    load.catch((error: unknown) => logBrowseFailure(path, error));
+    return kept.list;
+  }
+  return load;
+}
+
+const logBrowseFailure = (path: string, error: unknown) =>
+  console.error(
+    JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: "error",
+      service: "web",
+      event: "seo.browse_page_failed",
+      path,
+      code: (error as { code?: string } | null)?.code ?? "UNKNOWN",
+    }),
+  );
+
+/**
+ * A search or filter of the two lists. Endless addresses with the same jobs,
+ * so not for search engines. Campaign tags don't change the page.
+ */
+const isListSearch = (request: Request, path: string) =>
+  (path === "/explore" || path === "/companies") &&
+  [...new URL(request.url).searchParams.keys()].some(
+    (key) => !/^(utm_|gad_)|^(gclid|fbclid|msclkid|ref)$/i.test(key),
+  );
+
 /**
  * The first screen of /explore and /companies, as a guest gets it: the list as
  * plain HTML, and its data for the app. Only for the plain address of someone
@@ -377,51 +482,16 @@ async function browsePage(
   pool: Pool,
   request: Request,
   path: string,
-): Promise<{ body?: string; data?: { path: string; value: unknown } }> {
+): Promise<Partial<BrowseList>> {
   if (path !== "/explore" && path !== "/companies") return {};
   const root = new Request(new URL("/", request.url), {
     headers: { cookie: request.headers.get("cookie") ?? "" },
   });
   if (new URL(request.url).search || homeGate(root) === "explore") return {};
   try {
-    if (path === "/explore") {
-      const filters = parseCustomerSearchParams(new URLSearchParams());
-      // The same list as ExplorePage.tsx asks for.
-      filters.discovered = EXPLORE_DEFAULT_WINDOW;
-      filters.sort = "discovered";
-      const feed = lockApplyLinks(
-        await searchPublicJobs(pool, filters),
-      ) as CustomerFeedResponse;
-      return {
-        body: shell(
-          `<h1 class="text-2xl font-semibold">Find a job</h1><ul>${feed.items.map(jobListItem).join("")}</ul>`,
-        ),
-        data: { path, value: feed },
-      };
-    }
-    const directory = lockApplyLinks(
-      await listPublicCompanies(
-        pool,
-        validateCompanyDirectoryParams(new URLSearchParams()),
-      ),
-    ) as CustomerCompanyDirectoryResponse;
-    return {
-      body: shell(
-        `<h1 class="text-2xl font-semibold">Companies</h1><ul>${directory.items.map((item) => `<li>${link(`/companies/${item.slug}`, companyPageTitle(item.name))} (${item.active_job_count.toLocaleString("en-US")})</li>`).join("")}</ul>`,
-      ),
-      data: { path, value: directory },
-    };
+    return await browseList(pool, path);
   } catch (error) {
-    console.error(
-      JSON.stringify({
-        timestamp: new Date().toISOString(),
-        level: "error",
-        service: "web",
-        event: "seo.browse_page_failed",
-        path,
-        code: (error as { code?: string } | null)?.code ?? "UNKNOWN",
-      }),
-    );
+    logBrowseFailure(path, error);
     return {};
   }
 }
@@ -559,7 +629,7 @@ export async function renderPublicSeoHtmlResponse(
       const locked = lockApplyLinks(detail) as AvailableJob;
       const canonicalPath = `/jobs/${detail.canonical_slug}`;
       const html = injectDocumentSeoHtml(baseHtml, {
-        title: `${jobPageTitle(job.title, job.company_name)} | ApplyStraight`,
+        title: `${jobDocumentTitle(job)} | ApplyStraight`,
         description: jobPageDescription(job),
         canonicalUrl: `${origin}${canonicalPath}`,
         ogType: "article",
@@ -685,14 +755,15 @@ export async function renderPublicSeoHtmlResponse(
 
   const appPage = APP_PAGES[path];
   if (appPage) {
+    const index = appPage.index && !isListSearch(request, path);
     const browse = await browsePage(pool, request, path);
     return new Response(
       injectDocumentSeoHtml(baseHtml, {
         title: `${appPage.title} | ApplyStraight`,
         description: appPage.description,
         canonicalUrl: `${origin}${path}`,
-        robots: appPage.index ? "index, follow" : "noindex, follow",
-        jsonLd: appPage.index
+        robots: index ? "index, follow" : "noindex, follow",
+        jsonLd: index
           ? [
               organizationJsonLd(origin),
               path === "/pricing" ? premiumJsonLd(origin) : null,

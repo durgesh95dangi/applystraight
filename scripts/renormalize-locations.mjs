@@ -45,7 +45,9 @@ async function connection() {
     "DirectApply",
     createHash("sha256").update(process.cwd()).digest("hex").slice(0, 12),
   );
-  const keys = JSON.parse(await readFile(join(root, "local-keys.json"), "utf8"));
+  const keys = JSON.parse(
+    await readFile(join(root, "local-keys.json"), "utf8"),
+  );
   return {
     host: "127.0.0.1",
     port: 55433,

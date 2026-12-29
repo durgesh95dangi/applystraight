@@ -267,9 +267,13 @@ export default function JobReports({ jobId }: { jobId?: string }) {
                 wrap: "nowrap",
                 cell: (report) => (
                   <>
-                    <StatusBadge>{formatReportStatus(report.status)}</StatusBadge>
+                    <StatusBadge>
+                      {formatReportStatus(report.status)}
+                    </StatusBadge>
                     <p>
-                      {report.reporter_type === "customer" ? "Customer" : "Guest"}
+                      {report.reporter_type === "customer"
+                        ? "Customer"
+                        : "Guest"}
                     </p>
                   </>
                 ),
@@ -320,14 +324,18 @@ export default function JobReports({ jobId }: { jobId?: string }) {
                       <>
                         <Button
                           size="sm"
-                          onClick={() => setOperation({ report, action: "resolve" })}
+                          onClick={() =>
+                            setOperation({ report, action: "resolve" })
+                          }
                         >
                           Resolve
                         </Button>
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => setOperation({ report, action: "dismiss" })}
+                          onClick={() =>
+                            setOperation({ report, action: "dismiss" })
+                          }
                         >
                           Dismiss
                         </Button>

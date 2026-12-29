@@ -538,9 +538,10 @@ function Results({
                   ) : (
                     row.check.board_identifier
                   )}
-                  {row.check.api_region && row.check.api_region !== "global" && (
-                    <p className="cmp-help">Region {row.check.api_region}</p>
-                  )}
+                  {row.check.api_region &&
+                    row.check.api_region !== "global" && (
+                      <p className="cmp-help">Region {row.check.api_region}</p>
+                    )}
                 </>
               ) : (
                 row.input.board || "—"

@@ -227,25 +227,35 @@ export async function getPublicJobDetail(
       String(closed.company_name),
       String(closed.id),
     );
+    // Ranks on ids first, like the related jobs below: with the card fields
+    // in one query, every open job's stored text was read (8 s, 28 Dec 2026).
     const { rows: altRows } = await pool.query(
       `
+      with ranked as materialized (
+        select
+          j.id,
+          (
+            (case when $2::text is not null and e.normalized_role_id = $2::text then 40 else 0 end)
+            + (case when e.job_category_id = $3 then 20 else 0 end)
+            + (case when j.company_id = $4::uuid then 10 else 0 end)
+          ) as score
+        from public.jobs j
+        join public.companies c on c.id = j.company_id
+        join public.job_effective_values e on e.job_id = j.id
+        join public.job_categories cat on cat.id = e.job_category_id
+        where j.id <> $1
+          and ${listedSql}
+        order by score desc, j.first_seen_at desc, j.id desc
+        limit 4
+      )
       select ${CARD_PROJECTION_SQL}
-      from public.jobs j
+      from ranked
+      join public.jobs j on j.id = ranked.id
       join public.companies c on c.id = j.company_id
       join public.job_effective_values e on e.job_id = j.id
       join public.job_categories cat on cat.id = e.job_category_id
       left join public.job_roles r on r.id = e.normalized_role_id
-      where j.id <> $1
-        and ${listedSql}
-      order by
-        (
-          (case when $2::text is not null and e.normalized_role_id = $2::text then 40 else 0 end)
-          + (case when e.job_category_id = $3 then 20 else 0 end)
-          + (case when j.company_id = $4::uuid then 10 else 0 end)
-        ) desc,
-        j.first_seen_at desc,
-        j.id desc
-      limit 4
+      order by ranked.score desc, j.first_seen_at desc, j.id desc
       `,
       [
         jobId,

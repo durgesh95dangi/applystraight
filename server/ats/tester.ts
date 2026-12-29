@@ -85,7 +85,8 @@ export async function detectHtmlPage(
   const listUrl = publicHttpsUrl(rawUrl, "Careers page URL");
   const page = new URL(listUrl),
     rules = await fetchRobots(page.origin, fetcher);
-  if (!robotsAllows(rules, page)) throw new ProviderError("ROBOTS_DISALLOWED", null);
+  if (!robotsAllows(rules, page))
+    throw new ProviderError("ROBOTS_DISALLOWED", null);
   const response = await requestPublicPage(page.href, fetcher, {
     accept: "html",
     timeoutMs: 10000,

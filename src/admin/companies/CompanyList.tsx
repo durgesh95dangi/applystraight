@@ -107,7 +107,8 @@ function CompanyTable({
     {
       id: "trend",
       header: "Last 8 weeks",
-      headerTitle: "New jobs per week for the last 8 weeks, newest on the right",
+      headerTitle:
+        "New jobs per week for the last 8 weeks, newest on the right",
       kind: "sparkline",
       width: 100,
       cell: (company) => <Sparkline values={sparklines?.[company.id]} />,
