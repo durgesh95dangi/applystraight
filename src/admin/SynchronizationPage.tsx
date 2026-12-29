@@ -2,14 +2,7 @@ import { LiveSearchForm } from "@/admin/components/LiveSearchForm";
 import { RecordDetails } from "@/admin/components/RecordDetails";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "./components/DataTable";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
@@ -181,45 +174,52 @@ export default function SynchronizationPage() {
                   description="Start the independent synchronization worker using the documented worker command."
                 />
               ) : (
-                <div className="cmp-table-wrap">
-                  <Table containerClassName="contents" className="cmp-table">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Worker</TableHead>
-                        <TableHead>Kind</TableHead>
-                        <TableHead>Health</TableHead>
-                        <TableHead>Heartbeat</TableHead>
-                        <TableHead>Active</TableHead>
-
-                        <TableHead>Action</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {data.workers.map((w: Row) => (
-                        <TableRow key={w.id}>
-                          <TableCell>{w.id}</TableCell>
-                          <TableCell>{w.kind}</TableCell>
-                          <TableCell>
-                            {w.healthy
-                              ? "Healthy"
-                              : w.stopped_at
-                                ? "Stopped"
-                                : "Stale"}
-                          </TableCell>
-                          <TableCell>{stamp(w.heartbeat_at)}</TableCell>
-                          <TableCell>{w.active_tasks}</TableCell>
-
-                          <TableCell>
-                            <RecordDetails
-                              title={String(w.name ?? w.id ?? "Record")}
-                              data={w}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                <DataTable
+                  label="Worker health"
+                  rows={data.workers as Row[]}
+                  rowKey={(w) => String(w.id)}
+                  columns={[
+                    {
+                      id: "worker",
+                      header: "Worker",
+                      width: "auto",
+                      wrap: "ellipsis",
+                      cell: (w) => w.id,
+                    },
+                    { id: "kind", header: "Kind", kind: "status", cell: (w) => w.kind },
+                    {
+                      id: "health",
+                      header: "Health",
+                      kind: "status",
+                      cell: (w) =>
+                        w.healthy ? "Healthy" : w.stopped_at ? "Stopped" : "Stale",
+                    },
+                    {
+                      id: "heartbeat",
+                      header: "Heartbeat",
+                      kind: "date",
+                      cell: (w) => stamp(w.heartbeat_at),
+                    },
+                    {
+                      id: "active",
+                      header: "Active",
+                      kind: "number",
+                      cell: (w) => w.active_tasks,
+                    },
+                    {
+                      id: "action",
+                      header: "Action",
+                      kind: "actions",
+                      width: 120,
+                      cell: (w) => (
+                        <RecordDetails
+                          title={String(w.name ?? w.id ?? "Record")}
+                          data={w}
+                        />
+                      ),
+                    },
+                  ]}
+                />
               )}
             </SectionCard>
           )}
@@ -468,50 +468,68 @@ export default function SynchronizationPage() {
                 }}
                 onClear={() => setParams(new URLSearchParams({ tab }))}
               />
-              <div className="cmp-table-wrap">
-                <Table containerClassName="contents" className="cmp-table">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Board / Company</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Scheduled</TableHead>
-
-                      <TableHead>New / Updated / Unchanged</TableHead>
-
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.runs.map((r: Row) => (
-                      <TableRow key={r.id}>
-                        <TableCell>
-                          <Link to={"/admin/companies/" + r.company_id}>
-                            {r.company_name}
-                          </Link>
-                          <br />
-                          {r.board_name} · {r.provider}
-                        </TableCell>
-                        <TableCell>
-                          {r.status}
-                          {r.status === "completed" && (
-                            <small>
-                              {r.snapshot_complete && r.identity_complete
-                                ? "Complete snapshot"
-                                : "Incomplete snapshot"}
-                            </small>
-                          )}
-                          {r.anomaly && !r.anomaly_approved_at && (
-                            <p>Closure review required</p>
-                          )}
-                        </TableCell>
-                        <TableCell>{stamp(r.scheduled_at)}</TableCell>
-
-                        <TableCell>
-                          {r.new_jobs} / {r.updated_jobs} / {r.unchanged_jobs}
-                          <br />
-                        </TableCell>
-
-                        <TableCell>
+              <DataTable
+                label="Synchronization tasks"
+                rows={data.runs as Row[]}
+                rowKey={(r) => String(r.id)}
+                empty={null}
+                columns={[
+                  {
+                    id: "board",
+                    header: "Board / Company",
+                    width: "auto",
+                    cell: (r) => (
+                      <>
+                        <Link to={"/admin/companies/" + r.company_id}>
+                          {r.company_name}
+                        </Link>
+                        <br />
+                        {r.board_name} · {r.provider}
+                      </>
+                    ),
+                  },
+                  {
+                    id: "status",
+                    header: "Status",
+                    kind: "status",
+                    width: 180,
+                    wrap: "wrap",
+                    cell: (r) => (
+                      <>
+                        {r.status}
+                        {r.status === "completed" && (
+                          <small>
+                            {r.snapshot_complete && r.identity_complete
+                              ? "Complete snapshot"
+                              : "Incomplete snapshot"}
+                          </small>
+                        )}
+                        {r.anomaly && !r.anomaly_approved_at && (
+                          <p>Closure review required</p>
+                        )}
+                      </>
+                    ),
+                  },
+                  {
+                    id: "scheduled",
+                    header: "Scheduled",
+                    kind: "date",
+                    cell: (r) => stamp(r.scheduled_at),
+                  },
+                  {
+                    id: "counts",
+                    header: "New / Updated / Unchanged",
+                    kind: "text",
+                    width: 200,
+                    cell: (r) =>
+                      `${r.new_jobs} / ${r.updated_jobs} / ${r.unchanged_jobs}`,
+                  },
+                  {
+                    id: "actions",
+                    header: "Actions",
+                    kind: "actions",
+                    width: 120,
+                    cell: (r) => (
                           <Button
                             variant="outline"
                             onClick={async () => {
@@ -528,12 +546,10 @@ export default function SynchronizationPage() {
                           >
                             Details
                           </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                    ),
+                  },
+                ]}
+              />
               {!data.total && <p>No synchronization tasks yet.</p>}
               <nav
                 className="cmp-pagination"

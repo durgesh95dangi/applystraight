@@ -10,13 +10,14 @@ Added 22 December 2026. Code: [public/google-tag.js](../public/google-tag.js), l
 - Consent defaults deny ad storage, ad user data and ad personalisation, and Google signals are off, matching the privacy page. Analytics storage is granted, because the tag only loads after a yes (below).
 - `public/_headers` (Cloudflare path) CSP allows Google's hosts. The Node runtime sends no CSP on pages.
 
-## The cookie question (23 December 2026)
+## The cookie question (23 December 2026, no longer shown by itself from 29 December 2026)
 
 Code: [public/consent.js](../public/consent.js), loaded by the app, the homepage and the public pages (`server/customer/seo-html.ts`).
 
-- Neither Google Analytics nor PostHog loads, or saves anything, until the visitor presses "Yes". Both buttons look the same. Expect fewer visitors in both tools from the day this goes live.
+- Durga had the cookie banner removed on 29 December 2026. The question opens only with the button on `/privacy`. Neither Google Analytics nor PostHog loads, or saves anything, without a yes, so from the release with this change both see almost no visitors: only people who said yes before. How to measure without the banner is Durga's to decide.
 - The answer is in `localStorage` `as-consent` (`yes` or `no`). A yes sends the window event `as-consent`, which starts both tools without a reload.
 - "Change my cookie choice" on `/privacy` opens the question again (event `as-consent-open`). Changing yes to no deletes the `_ga` and `ph_` cookies and reloads the page.
-- Never shown on `/admin`. On a local server it shows only with `?cookies=1` (kept for that tab), so local PostHog stays off until you answer there. To test Google too: `?cookies=1&ga_test=1`.
+- Never shown on `/admin`. To test locally: open `/privacy`, press "Change my cookie choice" and answer. To test Google too: `/privacy?ga_test=1`.
+- The box no longer adds space under the page. The old space was the empty band under the footer.
 - Not covered by the question: the sign-up funnel in our own database, which uses a random id (`applystraight.aid`).
 - Test: `tests/consent.spec.ts`.

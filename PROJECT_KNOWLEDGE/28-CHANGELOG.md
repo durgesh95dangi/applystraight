@@ -1,5 +1,78 @@
 # Evidence-based changelog
 
+## 29 December 2026 · Unneeded job fields removed, 14-field manual job form, no per-scan id log
+
+Local only: not committed, not released, nothing cleaned on live. Durga: "Keep only the required one or important one. Whatever can be removed, just remove."
+
+- No longer collected, saved, shown or correctable: team, the provider's second (internal) job id, contract type, working hours, and the provider's whole record. Of that record only the last day to apply is saved (Greenhouse `application_deadline`, Recruitee `close_at`), because job pages show it. Details: [Job pipeline](JOB-PIPELINE.md), "Fields we keep".
+- The columns stay (no migration) and are written empty, so older values clear when a job is next saved. Removing a field never marks a stored job as updated.
+- The manual job form asks for 14 fields in one step; a draft needs only the company and the title. Corrections to fetched jobs work as before. Details: [Admin application](13-ADMIN-APPLICATION.md).
+- Matching no longer gives a contract job with full-time hours a partial score for people who want full time.
+- The sync worker no longer writes `public.sync_observations` (the ids every scan saw). Nothing read it, and it was the largest table on live: 3.2 GB of 7.5 GB.
+- `scripts/trim-job-source-data.mjs` trims what is already saved (dry run unless `--apply`). Not run on live.
+- Tests: `ingestion`, `job-management`, `providers`, `normalization`, `extraction` updated, with new tests for the trimmed record, the clean-up and the short form. 13 other tests in the job, ingestion, provider, normalization and synchronization files fail the same way on commit 3e236c9: they expect posting date rules or page parts that changed earlier. Two `desktop-admin` tests (collapsed sidebar, admin tables) are among the known ones listed below. At phone size the manual form test fails before and after this change because the test click does not reach the save buttons; the form itself lays out without overlap at 412 px.
+
+## 29 December 2026 · No free trial, plan cards side by side, no cookie banner
+
+Not released yet. Durga: "also remove 7 days free trail we are not giving any free trail now", "from landing page and all other pages"; "show plan card side by side where show mobnth one is recommended"; "remove cookinmg and whiote space afgter footer".
+
+- Accounts created from `FREE_TRIAL_ENDED_AT` on get no free trial; running trials last until their date. **Set that constant to the release time when this goes live.** Details: [Payments](PAYMENTS-DODO.md).
+- Every mention of the trial is gone from the homepage, pricing, terms, refund policy, job pages, guides, comparisons and llms.txt. The homepage buttons say "Find jobs"; the notes "No credit card" and "Cancel anytime" under the hero button are gone. Only people whose trial is running still read about it.
+- Monthly and Weekly are side by side from 640 px; the badge on Monthly says "Recommended" (was "Best value"). `/welcome` is wider (`max-w-2xl`) so both fit, and on phones the room for its button bar is inside the footer.
+- The cookie question no longer opens by itself, only from `/privacy`, whose text now says so. PostHog and Google Analytics stay off without a yes. Details: [Google Analytics](ANALYTICS-GOOGLE.md).
+- The empty band under the footer was the space kept for that box. A page shorter than the window keeps its footer at the bottom.
+- Tests: `billing`, `seo-pages`, `consent`, `customer-completion` updated; `consent.spec.ts` also checks the footer at 1440 x 6000 and 2560 x 1300.
+
+## 29 December 2026 · One admin table component and light borders from the primary colour
+
+- Durga: "for the first column, you can keep auto width ... for another column, you can fix the width ... the first column, you keep the minimum width ... Define table as a component", and "I want a light gray ... from the primary color ... a light gray-green", "Define this as a component or token".
+- New `src/admin/components/DataTable.tsx`: fixed layout from a colgroup, one auto column (default the first, at least 240 px), fixed widths by column kind, one-line values with "…" and a tooltip, selection, detail rows, empty/loading/error states, sortable headers and column resizing (saved per page and table). All 24 admin tables use it, including Configured ATS boards, where board names broke one letter per line. `npm run ui:check` refuses raw table parts in admin. The earlier content-sized column rules and the resize code in the shared shadcn Table were removed.
+- Borders: `--border-subtle`, `--border` and `--border-strong` in `src/theme.css` are mixed from `--primary` (light: #d2ddd2, #c0d3c5, #58886f at 4.07:1 for fields). `--line` and `--input` alias them; hover and chosen states use `--primary`; ink borders in buttons, choice cards, tabs, cards, customer pages and public pages became tokens. `scripts/check-design-tokens.mjs` refuses ink, black or hex border colours in CSS and in class names. See 19-DESIGN-SYSTEM.md, Borders.
+- Evidence: `outputs/border-colour/` (before and after) and `outputs/admin-table-fix/datatable/` (every admin page at 1536 and 1920).
+
+## 29 December 2026 · Admin period filter: Today, This week, This month, This year
+
+- Jobs, Companies and Dashboard have one filter: All time, Today, This week (from Monday), This month, This year, in India time, from the period's start to now. The dates covered show beside it; the choice is kept in the URL (`?period=week`) and remembered per page.
+- Jobs: list, count and cards cover jobs found in the period, or with "Posted on career page" the career page's posted date (jobs without one are left out, with a note saying how many).
+- Companies: an "Added <period>" card, "Jobs · <period>" column, "Most jobs" sorts by it, and "Only companies with jobs <period>".
+- Dashboard: cards, sync runs ok/failed, Needs attention, Recent activity and per-method runs follow the period.
+- Insights: a Year view with 12 monthly columns.
+- One helper `src/shared/period.ts`; existing indexes cover the date ranges (no migration). Details: [Admin application](13-ADMIN-APPLICATION.md).
+
+## 29 December 2026 · Admin tables: first column takes the spare width, actions on the right, resizable columns
+
+Local only: not committed, not deployed. Durga: "keep last action column right aligned and give all remaining width to first column", then "give an option to drag column width and resize it".
+
+- Every admin table: columns other than the first are as narrow as their content, the first takes the rest, and the last (actions) is right aligned. Long-text columns wrap at 200 px or more; on smaller screens headers wrap, then the table scrolls sideways.
+- Every admin table header can be dragged to resize (or Left/Right on the focused handle); double-click fits, "Reset columns" clears; widths are kept per page and table in the browser. Details: [13-ADMIN-APPLICATION](13-ADMIN-APPLICATION.md), "Page width and tables".
+- Checked: new `tests/admin-column-resize.spec.ts` passes; 20 admin pages at 1280, 1536, 1920 (`outputs/admin-table-fix/`); ui:check 0 admin violations; tsc clean. The same 3 admin layout tests as before fail for reasons outside this change (dashboard "About Synchronization" button removed on 27 Dec; two sidebar tests).
+
+## 29 December 2026 · Admin portal: full width, no overlapping table columns
+
+Local only: not committed, not deployed. Durga: "fix this overlapping of column in table and use full width space, for admin portal", then "not this, for all table and section" and "don't put fixed width to pages".
+
+- Every admin page now uses the full width (no max width). Admin tables size columns to their content and scroll sideways when the screen is too narrow, so badges and text no longer run into the next column.
+- Jobs table shows method names ("SAP SuccessFactors") instead of ids. Details: [13-ADMIN-APPLICATION](13-ADMIN-APPLICATION.md), "Page width and tables".
+- Checked: 20 admin pages at 1280, 1536, 1920 (`outputs/admin-table-fix/`), ui:check 0 admin violations, tsc clean. In `tests/desktop-admin.spec.ts` and `tests/admin-foundation.spec.ts`, 13 pass and 3 fail: the tables test stops at the dashboard looking for an "About Synchronization" button that the 27 Dec dashboard change removed, and two sidebar tests fail on navigation not touched here.
+
+## 29 December 2026 · Fewer jobs held for review: remote or a known country is enough
+
+Local only: not committed, not deployed. Durga: "fix all … if we get country or remote then publish it; if job is remote then don't check country or city", then "remove city strict rule".
+
+- Location rule: a job publishes when it is remote or any location has a country. The city list is never required; it only helps find a lone city's country. US states and Canadian provinces give the country ("Rollins Fork, VA", "Toronto, ON"). Details: [JOB-PIPELINE](JOB-PIPELINE.md), "Location rule".
+- Review count: jobs of inactive companies are no longer counted or listed as needing review. Nothing about them changed.
+- SmartRecruiters: details only for new role-matching jobs and jobs missing a description, with a 120 s / 1,500-detail budget and the resumable cursor. SAP SuccessFactors: the job page gives the description, and the job page is the apply link. Details: [EXTRACTION-METHODS](EXTRACTION-METHODS.md).
+- Local database: `scripts/renormalize-locations.mjs` re-read the locations of 21,377 open jobs never edited by an admin (6,463 rewritten over 2 passes) and refreshed every open job. Under the old rule 0 drafts passed the location check; now 2,058 drafts are ready for their company's next sync run to publish (the local sync worker is not running, so none were published yet), and 190 drafts of active companies stay held for location. Drafts counted as needing review went from 8,817 to 3,395.
+- Live estimate (read-only): of 4,770 drafts from active companies, about 2,571 would pass the location rule (0 under the old rule), 274 stay held for location, 1,474 lack a description or apply link, 451 have no matched role. The 6,456 drafts of inactive companies leave the review count.
+- Tests: `tests/location-rule.spec.ts` (7), `tests/detail-selection.spec.ts` (3); `tests/normalization.spec.ts` now expects "Boston, MA" to be Massachusetts, US. 11 tests in ingestion, job-management, normalization-integration and providers fail the same way on a clean copy of the last commit.
+
+## 29 December 2026 · A signed-in administrator only sees the admin site
+
+Local only: not committed, not deployed.
+
+- While an administrator is signed in, the homepage and every customer page go straight to `/admin/dashboard` (Durga). The password and email-link pages stay open. Guests and customers see no change. Details: chapter 16.
+- Test: `tests/admin-home.spec.ts`.
+
 ## 28 December 2026 · Only one administrator
 
 Live 28 December 2026. Database change only (`only_admin_v1`), run by hand on the live database; no release.
@@ -7,6 +80,18 @@ Live 28 December 2026. Database change only (`only_admin_v1`), run by hand on th
 - Durga's account is the only administrator. The role was taken from the old administrator account, and its sessions were signed out. No account or data was deleted.
 - The database refuses the role for every other account, also for `scripts/admin-role.mjs` and SQL. How it works and how to move to another email: chapter 16, "Only one administrator".
 - Checked live: giving the old administrator the role is refused (42501, rolled back). `npm run test:only-admin` passes (7 checks).
+
+## 28 December 2026 · Every public page open to search engines
+
+Local only: not committed, not deployed.
+
+Durga forwarded a Search Console notice (noindex, duplicate with another canonical, redirect) and asked for every public page to be indexed.
+
+- `/explore` and `/companies` are `index, follow` and in `/sitemaps/static.xml`. A guest's plain address now has the list in its HTML, with its data for the app, as job pages do. A search (`?q=`) keeps the plain address as its canonical.
+- Company pages are indexed from 1 open job (was 3), and a role's own page from 1 job (was 5). Role pages with a place or level still need 5.
+- `/index.html` and `/home/index.html` go to `/` (301). They were copies of the homepage; the first had no canonical.
+- Left out on purpose: sign-in, account, onboarding and admin screens, closed jobs, and companies and roles without open jobs. Redirects from `www` and `http` are right as they are.
+- Tests: seo-pages, public-search, customer and customer-completion pass, and `npm run test:runtime` (19 checks). In billing 27 of 28 pass; that failure, and 4 tests in customer-discovery, fail the same way without this change.
 
 ## 28 December 2026 · Admin forgot password at /forgot
 

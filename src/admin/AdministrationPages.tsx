@@ -1,12 +1,9 @@
 import { LiveSearchForm } from "@/admin/components/LiveSearchForm";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  type ColumnKind,
+  type DataColumn,
+} from "./components/DataTable";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -63,65 +60,78 @@ function RecordsTable({
   const visibleColumns = preferred
     .filter((key) => columns.includes(key))
     .slice(0, 5);
-  return rows.length ? (
-    <div className="cmp-table-scroll">
-      <Table containerClassName="contents" className="cmp-table">
-        <TableHeader>
-          <TableRow>
-            {visibleColumns.map((column) => (
-              <TableHead key={column}>
-                {column === "action"
-                  ? "Event"
-                  : column === "banned"
-                    ? "Suspended"
-                    : label(column)}
-              </TableHead>
-            ))}
-            <TableHead>Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row, index) => (
-            <TableRow key={row.id ?? index}>
-              {visibleColumns.map((column) => (
-                <TableCell key={column}>
-                  {row[column] == null
-                    ? "—"
-                    : typeof row[column] === "boolean"
-                      ? row[column]
-                        ? "Yes"
-                        : "No"
-                      : column.endsWith("_at")
-                        ? time(row[column])
-                        : typeof row[column] === "object"
-                          ? "See details"
-                          : String(row[column])}
-                </TableCell>
-              ))}
-              <TableCell>
-                {action ? (
-                  action(row)
-                ) : (
-                  <RecordDetails
-                    title={String(
-                      row.name ??
-                        row.company_name ??
-                        row.provider ??
-                        row.kind ??
-                        row.id ??
-                        "Record",
-                    )}
-                    data={row}
-                  />
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  ) : (
-    <p>No records match.</p>
+  const kindOf = (column: string): ColumnKind => {
+    const sample = rows.find((row) => row[column] != null)?.[column];
+    if (column.endsWith("_at")) return "date";
+    if (column === "message") return "longText";
+    if (column === "email" || column === "id" || column.endsWith("_name"))
+      return "identifier";
+    if (typeof sample === "number") return "number";
+    if (
+      typeof sample === "boolean" ||
+      ["status", "role", "severity", "outcome", "kind", "provider"].includes(
+        column,
+      )
+    )
+      return "status";
+    return "text";
+  };
+  const tableColumns: DataColumn<Row>[] = [
+    ...visibleColumns.map(
+      (column): DataColumn<Row> => ({
+        id: column,
+        header:
+          column === "action"
+            ? "Event"
+            : column === "banned"
+              ? "Suspended"
+              : label(column),
+        kind: kindOf(column),
+        cell: (row) =>
+          row[column] == null
+            ? "—"
+            : typeof row[column] === "boolean"
+              ? row[column]
+                ? "Yes"
+                : "No"
+              : column.endsWith("_at")
+                ? time(row[column])
+                : typeof row[column] === "object"
+                  ? "See details"
+                  : String(row[column]),
+      }),
+    ),
+    {
+      id: "__action",
+      header: "Action",
+      kind: "actions",
+      actions: 2,
+      cell: (row) =>
+        action ? (
+          action(row)
+        ) : (
+          <RecordDetails
+            title={String(
+              row.name ??
+                row.company_name ??
+                row.provider ??
+                row.kind ??
+                row.id ??
+                "Record",
+            )}
+            data={row}
+          />
+        ),
+    },
+  ];
+  return (
+    <DataTable
+      label={"Records: " + visibleColumns.join(", ")}
+      columns={tableColumns}
+      rows={rows}
+      rowKey={(row, index) => String(row.id ?? index)}
+      empty={<p>No records match.</p>}
+    />
   );
 }
 function Facts({ data }: { data: Row }) {

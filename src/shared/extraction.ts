@@ -49,7 +49,6 @@ export type ExtractionSummary = {
 };
 export type PreviewJob = {
   locations?: string[];
-  teams?: string[];
   workplace_type_raw?: string | null;
   employment_type_raw?: string | null;
   salary_raw?: string | null;

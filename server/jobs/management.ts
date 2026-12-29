@@ -11,6 +11,7 @@ import { Normalizer } from "../normalization/engine.ts";
 import { createNormalizationRepository } from "../normalization/repository.ts";
 import { hashes, digest } from "./content.ts";
 import {
+  removedColumns,
   saveSourceRelationships,
   sourceColumns,
   detectDuplicateCandidates,
@@ -126,14 +127,18 @@ export function createJobManagement(pool: Pool) {
     input: NormalizationInput,
     job: NormalizedJob,
     old?: JobRow,
+    sameSource = false,
   ) {
-    const hash = hashes(input, job),
-      values = {
-        ...job,
-        ...hash,
-        id,
-        last_ingestion_run_id: old?.last_ingestion_run_id ?? null,
-      };
+    const hash = hashes(input, job);
+    // Re-reading the stored source is never a source change.
+    if (sameSource && old) hash.source_content_hash = old.source_content_hash;
+    const values = {
+      ...job,
+      ...removedColumns,
+      ...hash,
+      id,
+      last_ingestion_run_id: old?.last_ingestion_run_id ?? null,
+    };
     const cols = sourceColumns.filter((key) => key !== "last_ingestion_run_id");
     if (old)
       await client.query(
@@ -314,10 +319,6 @@ export function createJobManagement(pool: Pool) {
         new Date().toISOString();
       input.source_updated_at =
         previous?.source_updated_at?.toISOString() ?? null;
-      input.raw_source_data = {
-        manual_input: body.input as Record<string, unknown>,
-        manual_selections: selections,
-      };
       const job = engine.normalizeJob(input);
       if (job.normalization_status === "invalid")
         fail("The job must have valid source identity and title.");
@@ -355,6 +356,11 @@ export function createJobManagement(pool: Pool) {
           "Use the dedicated close/reopen action with a reason.",
           "LIFECYCLE_ACTION_REQUIRED",
         );
+      // The form no longer asks for notes or a reference: keep what is saved.
+      const notes =
+        body.internal_notes === undefined
+          ? (previous?.internal_notes ?? "")
+          : (text(body.internal_notes, 10000) ?? "");
       const visibility =
         body.visibility_status ?? previous?.visibility_status ?? "draft";
       if (!["draft", "published", "hidden"].includes(String(visibility)))
@@ -363,8 +369,10 @@ export function createJobManagement(pool: Pool) {
         "update public.jobs set internal_notes=$2,manual_source_reference=$3,source_status=$4,closed_at=case when $4='closed' then coalesce(closed_at,clock_timestamp()) else null end,last_admin_modified_at=clock_timestamp() where id=$1",
         [
           jobId,
-          text(body.internal_notes, 10000) ?? "",
-          text(body.manual_source_reference, 2048),
+          notes,
+          body.manual_source_reference === undefined
+            ? (previous?.manual_source_reference ?? null)
+            : text(body.manual_source_reference, 2048),
           sourceStatus,
         ],
       );
@@ -403,7 +411,7 @@ export function createJobManagement(pool: Pool) {
         },
         {
           title: job.title_normalized,
-          internal_notes: body.internal_notes ?? "",
+          internal_notes: notes,
           source_status: sourceStatus,
           visibility_status: visibility,
         },
@@ -595,7 +603,7 @@ export function createJobManagement(pool: Pool) {
           source_published_at: row.source_published_at?.toISOString() ?? null,
         };
         const job = new Normalizer(snapshot).normalizeJob(input);
-        await saveNormalized(client, id, input, job, row);
+        await saveNormalized(client, id, input, job, row, true);
         await client.query(
           "update public.jobs set last_admin_modified_at=clock_timestamp() where id=$1",
           [id],

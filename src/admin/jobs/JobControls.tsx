@@ -13,7 +13,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useId, useRef, useState, type ReactNode } from "react";
 
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../../components/ui/button";
 import type { CompanyList } from "../../shared/companies";
 import type { EffectiveData, OverrideField } from "../../shared/job-management";
@@ -32,30 +32,6 @@ export const show = (value: unknown) =>
     : typeof value === "object"
       ? JSON.stringify(value, null, 2)
       : String(value);
-export const emptyEffective: EffectiveData = {
-  title_normalized: "",
-  normalized_role_id: null,
-  normalized_role: null,
-  job_category_id: "unclassified",
-  job_category: "Unclassified",
-  role_family: null,
-  seniority_level: "unknown",
-  departments_normalized: [],
-  teams_normalized: [],
-  locations: [],
-  workplace_type: "unknown",
-  remote_eligibility: "unknown",
-  remote_eligible_countries: [],
-  remote_eligible_regions: [],
-  employment_type: "unknown",
-  contract_type: "unknown",
-  working_hours_type: "unknown",
-  salary_ranges: [],
-  description_html_sanitized: null,
-  description_text: null,
-  apply_url: null,
-  source_job_url: null,
-};
 export function CompanyChoice({
   value,
   onChange,
@@ -198,10 +174,16 @@ export function JobViews({
   company?: string;
   active?: string;
 }) {
+  // The tabs keep the chosen period (?period=, ?period_basis=).
+  const [params] = useSearchParams();
+  const keep = ["period", "period_basis"]
+    .filter((key) => params.get(key))
+    .map((key) => `&${key}=${encodeURIComponent(params.get(key)!)}`)
+    .join("");
   const query = (view: string) =>
     company
-      ? `/admin/companies/${company}?tab=jobs&view=${view}`
-      : `/admin/jobs?view=${view}`;
+      ? `/admin/companies/${company}?tab=jobs&view=${view}${keep}`
+      : `/admin/jobs?view=${view}${keep}`;
   return (
     <nav className="job-views" aria-label="Job views">
       {[
@@ -274,7 +256,6 @@ export function EffectiveEditor({
   function listField(
     field:
       | "departments_normalized"
-      | "teams_normalized"
       | "remote_eligible_countries"
       | "remote_eligible_regions",
     label: string,
@@ -348,19 +329,7 @@ export function EffectiveEditor({
         </Label>
         {enumField("seniority_level", "Seniority", seniorities)}
         {listField("departments_normalized", "Departments")}
-        {listField("teams_normalized", "Teams")}
         {enumField("employment_type", "Employment type", employmentTypes)}
-        {enumField("working_hours_type", "Working hours", [
-          "full_time",
-          "part_time",
-          "unknown",
-        ])}
-        {enumField("contract_type", "Contract type", [
-          "permanent",
-          "fixed_term",
-          "independent",
-          "unknown",
-        ])}
         {enumField("workplace_type", "Workplace type", [
           "remote",
           "hybrid",

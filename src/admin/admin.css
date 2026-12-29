@@ -353,10 +353,12 @@
 .adm-header .adm-account-trigger {
   gap: var(--dimension-42);
 }
+/* Full width on every admin page (29 Dec 2026, Durga: "use full width space"). */
 .adm-main {
   padding: var(--dimension-10);
-  max-width: var(--dimension-43);
-  margin: 0 auto;
+  max-width: none;
+  width: 100%;
+  margin: 0;
   min-width: 0;
 }
 .adm-main > * + * {

@@ -95,7 +95,7 @@ test("Lever global/EU mapping preserves complete descriptions, categories, salar
     expect(job.source_published_at).toBe(new Date(raw.createdAt).toISOString());
     expect(job.source_updated_at).toBeNull();
     expect(job.locations_raw).toHaveLength(2);
-    expect(job.teams_raw).toEqual(["Platform"]);
+    expect(job).not.toHaveProperty("teams_raw");
     for (const content of [
       "Build reliable",
       "Responsibilities",
@@ -1027,9 +1027,9 @@ for (const provider of ["lever", "ashby"] as const) {
       const raw = await (
         await request.get("/api/admin/jobs/" + id + "/source")
       ).json();
-      expect(raw.raw_source_data.private_marker).toBe(
-        "private-provider-payload",
-      );
+      // The provider's own record is read, never stored.
+      expect(raw.raw_source_data).toBeNull();
+      expect(JSON.stringify(raw)).not.toContain("private-provider-payload");
       const before = await (
         await request.get("/api/admin/boards/" + b.id)
       ).json();

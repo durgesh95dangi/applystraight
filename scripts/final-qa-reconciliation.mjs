@@ -266,8 +266,6 @@ try {
         "workplace_type",
         "remote_eligibility",
         "employment_type",
-        "contract_type",
-        "working_hours_type",
         "source_published_at",
         "source_updated_at",
         "normalization_version",
@@ -290,7 +288,6 @@ try {
       for (const field of [
         "locations",
         "departments_normalized",
-        "teams_normalized",
         "salary_ranges",
       ]) {
         const expected = normalized[field],
@@ -308,9 +305,7 @@ try {
           facts[
             field === "departments_normalized"
               ? "departments"
-              : field === "teams_normalized"
-                ? "teams"
-                : field.replaceAll("_", " ")
+              : field.replaceAll("_", " ")
           ],
           isDeepStrictEqual(stableValue(expected), stableValue(actual)),
           "Normalized child relationships retain source meaning and multiple values",

@@ -2,7 +2,7 @@
  * Titles and descriptions for public pages, shared by the server HTML
  * (server/customer/seo.ts) and the app screens, so both always say the same.
  */
-import { FREE_TRIAL_DAYS, PREMIUM_OFFER_TEXT } from "./premium-plans.ts";
+import { PREMIUM_OFFER_TEXT } from "./premium-plans.ts";
 
 type JobText = {
   title: string;
@@ -18,7 +18,7 @@ type JobText = {
   discovered_at: string;
 };
 
-export const PRICING_DESCRIPTION = `Try Premium free for ${FREE_TRIAL_DAYS} days, no card needed. Then it’s ${PREMIUM_OFFER_TEXT}. Looking through jobs is free.`;
+export const PRICING_DESCRIPTION = `Looking through jobs is free. Premium gives you the full details and apply link of every job, for ${PREMIUM_OFFER_TEXT}.`;
 
 /**
  * The guides, comparisons and blog posts, by their own headings. Linked from
@@ -140,10 +140,10 @@ export function jobPageTitle(title: string, company: string): string {
 
 /**
  * Company pages ("AcuityMD jobs"). With fewer open jobs than this the page
- * works, but search engines are asked to leave it out: a list of one or two
- * jobs says little that the job pages don't.
+ * works, but search engines are asked to leave it out. One is enough (Durga,
+ * 28 Dec 2026: every public page in search engines; it was 3).
  */
-export const MIN_INDEXED_COMPANY_JOBS = 3;
+export const MIN_INDEXED_COMPANY_JOBS = 1;
 
 export const companyPageTitle = (company: string) => `${company} jobs`;
 

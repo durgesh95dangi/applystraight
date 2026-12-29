@@ -76,7 +76,6 @@ export class Normalizer {
       input.employment_type_raw ??
       metadata(/^(employment type|employment_type)$/i)[0] ??
       null;
-    const teamOriginal = input.teams_raw ?? metadata(/^(team|teams)$/i);
     const salaryRaw =
       input.salary_raw ?? metadata(/^(base salary|salary)$/i)[0] ?? null;
     const departments = normalizeDepartment(originalDepartments, rules);
@@ -96,7 +95,6 @@ export class Normalizer {
       senioritySource = "job-specific metadata";
       seniority = classifySeniority(seniorityEvidence, rules);
     }
-    const teams = normalizeDepartment(teamOriginal, rules, true);
     const originalLocations = [
       ...(input.structured_locations ?? []).map((row) => row.original_location),
       ...(input.locations_raw ?? []),
@@ -154,7 +152,7 @@ export class Normalizer {
       );
     if (employment.conflict)
       warnings.push(
-        "Conflicting employment or contract evidence; unresolved fields remain unknown.",
+        "Conflicting employment evidence; the employment type remains unknown.",
       );
     if (options.mode === "playground")
       warnings.push(
@@ -246,28 +244,10 @@ export class Normalizer {
       employment.ids,
     );
     record(
-      "contract_type",
-      "explicit employment evidence",
-      employmentRaw,
-      employment.ids,
-    );
-    record(
-      "working_hours_type",
-      "explicit employment evidence",
-      employmentRaw,
-      employment.ids,
-    );
-    record(
       "departments_normalized",
       "source_departments",
       originalDepartments.join("; "),
       departments.ids,
-    );
-    record(
-      "teams_normalized",
-      "job-specific team fields",
-      teamOriginal.join("; "),
-      teams.ids,
     );
     record(
       "description_html_sanitized",
@@ -298,7 +278,6 @@ export class Normalizer {
       board_id: input.board_id ?? null,
       source_provider: input.source_provider ?? null,
       external_job_id: input.external_job_id ?? null,
-      source_internal_job_id: input.source_internal_job_id ?? null,
       requisition_id: input.requisition_id ?? null,
       title_original: input.title,
       title_normalized: title.title,
@@ -311,8 +290,6 @@ export class Normalizer {
         "unknown") as NormalizedJob["seniority_level"],
       departments_original: originalDepartments,
       departments_normalized: departments.values,
-      teams_original: teamOriginal,
-      teams_normalized: teams.values,
       location_raw: input.location_raw ?? null,
       locations: geo.locations,
       workplace_type: workplace.value,
@@ -321,8 +298,6 @@ export class Normalizer {
       remote_eligible_regions: eligibility.regions,
       employment_type_original: employmentRaw,
       employment_type: employment.employment_type,
-      contract_type: employment.contract_type,
-      working_hours_type: employment.working_hours_type,
       description_html_sanitized: description.html,
       description_text: description.text,
       salary_original: salaryRaw,

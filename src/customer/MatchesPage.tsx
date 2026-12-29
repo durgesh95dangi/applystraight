@@ -311,7 +311,7 @@ function Scanning({
                   className={cn(
                     "flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-panel-close",
                     done
-                      ? "border-line bg-action text-action-foreground"
+                      ? "border-primary bg-action text-action-foreground"
                       : "border-input bg-popover",
                   )}
                   aria-hidden="true"

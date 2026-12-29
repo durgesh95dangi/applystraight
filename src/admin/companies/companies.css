@@ -1,4 +1,4 @@
-﻿@reference "../../theme.css";
+@reference "../../theme.css";
 .cmp-actions {
   @apply flex;
   @apply items-center;
@@ -384,33 +384,3 @@
   }
 }
 
-/* Company registry: scroll sideways instead of crushing columns, never break
-   headers or domains mid-word. */
-.adm-theme .cmp-table.cmp-company-table {
-  min-width: var(--dimension-128);
-}
-.adm-theme .cmp-table.cmp-company-table th {
-  white-space: normal;
-  overflow-wrap: normal;
-}
-.adm-theme .cmp-table.cmp-company-table td {
-  overflow-wrap: break-word;
-}
-.adm-theme .cmp-table.cmp-company-table th:first-child {
-  width: 21%;
-}
-.adm-theme .cmp-table.cmp-company-table th:nth-child(2) {
-  width: 16%;
-}
-.adm-theme .cmp-table.cmp-company-table th:nth-child(3),
-.adm-theme .cmp-table.cmp-company-table th:nth-child(4) {
-  width: 8%;
-}
-
-.adm-theme .cmp-table.cmp-company-table th:nth-child(5) {
-  width: 10%;
-}
-/* Five row actions side by side. */
-.adm-theme .cmp-table.cmp-company-table:has(.adm-row-actions) th:last-child {
-  width: var(--dimension-99);
-}

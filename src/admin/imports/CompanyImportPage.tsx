@@ -2,14 +2,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EmptyState } from "../components/Page";
 import { RecordDetails } from "@/admin/components/RecordDetails";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useState, type FormEvent } from "react";
@@ -230,44 +223,52 @@ export default function CompanyImportPage() {
             </span>
           }
         >
-          <div className="cmp-table-scroll">
-            <Table containerClassName="contents" className="cmp-table">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>File</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Processed / Total</TableHead>
-
-                  <TableHead>Failed rows</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {resource.data.items.map((item: Row) => (
-                  <TableRow key={item.id}>
-                    <TableCell>{item.filename}</TableCell>
-                    <TableCell>{item.status}</TableCell>
-                    <TableCell>
-                      {item.processed_rows} / {item.total_rows}
-                    </TableCell>
-
-                    <TableCell>{item.failed_rows}</TableCell>
-                    <TableCell>
-                      {new Date(item.created_at).toLocaleString()}
-                    </TableCell>
-                    <TableCell>
-                      <Button variant="outline" size="sm" asChild>
-                        <Link to={"/admin/companies/import/" + item.id}>
-                          Details
-                        </Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <DataTable
+            label="Previous imports"
+            rows={resource.data.items as Row[]}
+            rowKey={(item) => String(item.id)}
+            empty={null}
+            columns={[
+              {
+                id: "file",
+                header: "File",
+                width: "auto",
+                wrap: "ellipsis",
+                cell: (item) => item.filename,
+              },
+              { id: "status", header: "Status", kind: "status", cell: (item) => item.status },
+              {
+                id: "processed",
+                header: "Processed / Total",
+                kind: "number",
+                width: 150,
+                cell: (item) => `${item.processed_rows} / ${item.total_rows}`,
+              },
+              {
+                id: "failed",
+                header: "Failed rows",
+                kind: "number",
+                cell: (item) => item.failed_rows,
+              },
+              {
+                id: "created",
+                header: "Created",
+                kind: "date",
+                cell: (item) => new Date(item.created_at).toLocaleString(),
+              },
+              {
+                id: "action",
+                header: "Action",
+                kind: "actions",
+                width: 120,
+                cell: (item) => (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to={"/admin/companies/import/" + item.id}>Details</Link>
+                  </Button>
+                ),
+              },
+            ]}
+          />
           {!resource.data.total && (
             <EmptyState
               title="No company imports recorded."
@@ -495,76 +496,85 @@ export default function CompanyImportPage() {
                   </Button>
                 </div>
               )}
-              <div className="cmp-table-scroll">
-                <Table containerClassName="contents" className="cmp-table">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Company / Website</TableHead>
-
-                      <TableHead>Provider / Board / Region</TableHead>
-
-                      <TableHead>Validation / Processing</TableHead>
-                      <TableHead>Errors / Warnings</TableHead>
-                      <TableHead>Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {resource.data.rows.map((row: Row) => (
-                      <TableRow key={row.id}>
-                        <TableCell>
-                          <div className="adm-selected-identity">
-                            <Checkbox
-                              aria-label={"Select import row " + row.row_number}
-                              checked={selected.includes(row.id)}
-                              onCheckedChange={(checked) =>
-                                setSelected((old) =>
-                                  checked === true
-                                    ? [...old, row.id]
-                                    : old.filter((id) => id !== row.id),
-                                )
-                              }
-                            />
-                            <div>
-                              <small>
-                                {row.row_number}
-                                {row.is_excluded ? " · Excluded" : ""}
-                              </small>
-                              {row.validated_input?.company.name ??
-                                row.source_values[mapping.company_name]}
-                              <br />
-                              {row.validated_input?.company.website_url ??
-                                row.source_values[mapping.website_url]}
-                            </div>
-                          </div>
-                        </TableCell>
-
-                        <TableCell>
-                          {row.validated_input?.board?.provider ?? "Unknown"}
-                          <br />
-                          {row.validated_input?.board?.board_identifier ??
-                            "—"}{" "}
-                          · {row.validated_input?.board?.api_region ?? "—"}
-                        </TableCell>
-
-                        <TableCell>
-                          {row.validation_status} / {row.processing_status}
-                        </TableCell>
-                        <TableCell>
-                          {row.error_message}
-                          <br />
-                          {row.warnings.join(" ")}
-                        </TableCell>
-                        <TableCell>
-                          <RecordDetails
-                            title={String(row.name ?? row.id ?? "Record")}
-                            data={row}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <DataTable
+                label="Import rows"
+                rows={resource.data.rows as Row[]}
+                rowKey={(row) => String(row.id)}
+                empty={null}
+                selection={{
+                  selected,
+                  label: (row) => "Select import row " + row.row_number,
+                  onChange: (id, checked) =>
+                    setSelected((old) =>
+                      checked ? [...old, id] : old.filter((item) => item !== id),
+                    ),
+                }}
+                columns={[
+                  {
+                    id: "company",
+                    header: "Company / Website",
+                    width: "auto",
+                    cell: (row) => (
+                      <>
+                        <small>
+                          {row.row_number}
+                          {row.is_excluded ? " · Excluded" : ""}
+                        </small>
+                        {row.validated_input?.company.name ??
+                          row.source_values[mapping.company_name]}
+                        <br />
+                        {row.validated_input?.company.website_url ??
+                          row.source_values[mapping.website_url]}
+                      </>
+                    ),
+                  },
+                  {
+                    id: "board",
+                    header: "Provider / Board / Region",
+                    kind: "identifier",
+                    wrap: "wrap",
+                    cell: (row) => (
+                      <>
+                        {row.validated_input?.board?.provider ?? "Unknown"}
+                        <br />
+                        {row.validated_input?.board?.board_identifier ?? "—"}{" "}
+                        · {row.validated_input?.board?.api_region ?? "—"}
+                      </>
+                    ),
+                  },
+                  {
+                    id: "state",
+                    header: "Validation / Processing",
+                    kind: "text",
+                    cell: (row) =>
+                      `${row.validation_status} / ${row.processing_status}`,
+                  },
+                  {
+                    id: "errors",
+                    header: "Errors / Warnings",
+                    kind: "longText",
+                    cell: (row) => (
+                      <>
+                        {row.error_message}
+                        <br />
+                        {row.warnings.join(" ")}
+                      </>
+                    ),
+                  },
+                  {
+                    id: "action",
+                    header: "Action",
+                    kind: "actions",
+                    width: 120,
+                    cell: (row) => (
+                      <RecordDetails
+                        title={String(row.name ?? row.id ?? "Record")}
+                        data={row}
+                      />
+                    ),
+                  },
+                ]}
+              />
               <Paging
                 page={resource.data.page}
                 total={resource.data.total}

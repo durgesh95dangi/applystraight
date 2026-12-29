@@ -1,19 +1,16 @@
 /*
- * The cookie question, for the homepage, the public pages and the app.
- * PostHog (src/lib/analytics.ts) and Google Analytics (google-tag.js) start
- * only after "Yes". Docs: PROJECT_KNOWLEDGE/ANALYTICS-GOOGLE.md
+ * The cookie question. It never opens by itself (Durga, 29 Dec 2026): only
+ * with the button on the privacy page. PostHog (src/lib/analytics.ts) and
+ * Google Analytics (google-tag.js) start only after "Yes", so they are off
+ * for everyone who didn't say it. Docs: PROJECT_KNOWLEDGE/ANALYTICS-GOOGLE.md
  *
  * The answer is kept in localStorage "as-consent": "yes" or "no".
- * Other code listens for the window event "as-consent" and can open the
- * question again with the event "as-consent-open" (the privacy page does).
- *
- * Shown only on applystraight.com. On a local server open a page with
- * ?cookies=1 (kept for that browser tab).
+ * Other code listens for the window event "as-consent". The privacy page
+ * opens the question with the event "as-consent-open".
  */
 (function () {
   var KEY = "as-consent";
   var host = location.hostname;
-  var live = host === "applystraight.com" || host === "www.applystraight.com";
   var box = null;
 
   function read(area, key) {
@@ -23,17 +20,6 @@
       return null;
     }
   }
-
-  if (/[?&]cookies=1(&|$)/.test(location.search)) {
-    try {
-      sessionStorage.setItem("as-consent-test", "1");
-    } catch (error) {
-      // Storage unavailable: the test covers this page only.
-    }
-  }
-  var testing =
-    /[?&]cookies=1(&|$)/.test(location.search) ||
-    read("sessionStorage", "as-consent-test") === "1";
 
   // Cookies and saved ids that PostHog and Google left on earlier visits.
   function forget() {
@@ -59,7 +45,7 @@
     try {
       localStorage.setItem(KEY, value);
     } catch (error) {
-      // Storage unavailable: asked again on the next page.
+      // Storage unavailable: a yes lasts for this page only.
     }
     close();
     if (value === "no") {
@@ -74,8 +60,6 @@
   function close() {
     if (box) box.remove();
     box = null;
-    document.documentElement.style.scrollPaddingBottom = "";
-    document.body.style.paddingBottom = "";
   }
 
   function style(element, rules) {
@@ -151,14 +135,7 @@
     box.appendChild(text);
     box.appendChild(row);
     document.body.appendChild(box);
-    // The end of the page stays reachable above the box.
-    var space = box.offsetHeight + 24 + "px";
-    document.documentElement.style.scrollPaddingBottom = space;
-    document.body.style.paddingBottom = space;
   }
 
   window.addEventListener("as-consent-open", open);
-  if ((!live && !testing) || read("localStorage", KEY)) return;
-  if (document.body) open();
-  else document.addEventListener("DOMContentLoaded", open);
 })();

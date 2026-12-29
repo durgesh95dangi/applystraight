@@ -14,7 +14,6 @@ import { GUIDE_LINKS } from "../src/shared/seo-text";
 import { noHorizontalOverflow } from "./code-auth";
 import { testOrigin } from "./qa-env";
 import {
-  FREE_TRIAL_DAYS,
   planOfferText,
   PREMIUM_OFFER_TEXT,
   PREMIUM_PLANS,
@@ -71,8 +70,8 @@ test("public pages: one title, description and canonical each, in the sitemap, n
     expect(sitemap).toContain(`<loc>${testOrigin}${path}</loc>`);
   }
   expect(titles.size).toBe(CONTENT_PAGES.length);
-  expect(sitemap).not.toContain("/companies");
-  expect(sitemap).not.toContain("/explore");
+  for (const path of ["/explore", "/companies"])
+    expect(sitemap).toContain(`<loc>${testOrigin}${path}</loc>`);
   const index = await (await request.get("/sitemap.xml")).text();
   expect(index).toContain(`<loc>${testOrigin}/sitemaps/companies.xml</loc>`);
   const companies = await request.get("/sitemaps/companies.xml");
@@ -103,7 +102,8 @@ test("role pages: thin ones are not indexed, wrong addresses are 404, old forms 
   expect(uiux.headers().location).toBe(`${testOrigin}/jobs/ux-designer`);
 });
 
-test("llms.txt, and app pages that stay out of search engines", async ({
+test("llms.txt, and the job list and companies are open to search engines", async ({
+  page,
   request,
 }) => {
   const llms = await request.get("/llms.txt");
@@ -115,9 +115,36 @@ test("llms.txt, and app pages that stay out of search engines", async ({
   expect(text).not.toContain("/companies");
 
   for (const path of ["/explore", "/companies"])
-    expect(await (await get(request, path)).text(), path).toContain(
-      'content="noindex, follow"',
+    for (const address of [path, `${path}?q=designer`]) {
+      const html = await (await get(request, address)).text();
+      expect(html, address).toContain('content="index, follow"');
+      expect(html, address).not.toContain("noindex");
+      // A search is a version of the page, not a page of its own.
+      expect(html, address).toContain(
+        `<link rel="canonical" href="${testOrigin}${path}"`,
+      );
+      // The list is in the HTML of the plain address only.
+      expect(html.includes('id="page-data"'), address).toBe(address === path);
+      expect(/<h1[\s>]/.test(html), address).toBe(address === path);
+    }
+  // Google runs our scripts but may not open /api/: no error, still indexed.
+  await page.route("**/api/**", (route) => route.abort());
+  for (const path of ["/explore", "/companies"]) {
+    await page.goto(path);
+    await page.waitForFunction(() => {
+      const first = document.querySelector("#root > *");
+      return (
+        first && Object.keys(first).some((key) => key.startsWith("__react"))
+      );
+    });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.getByText(/^Unable to load/)).toHaveCount(0);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      "content",
+      "index, follow",
     );
+  }
   const pricing = await (await get(request, "/pricing")).text();
   expect(pricing).toContain('content="index, follow"');
   expect(pricing).toContain(PREMIUM_OFFER_TEXT);
@@ -141,10 +168,12 @@ test("homepage: FAQ data equals the visible answers, role links and live count a
   expect(html).not.toMatch(/\$\d/);
   expect(html).not.toContain('id="pricing"');
   expect(html).toContain('<a href="/pricing">Pricing</a>');
-  // The free trial is in the FAQ data and in the visible answer.
-  expect(
-    html.split(`Premium free for ${FREE_TRIAL_DAYS} days, no card needed.`),
-  ).toHaveLength(3);
+  // No free trial any more (Durga, 29 Dec 2026), here or on any public page.
+  for (const path of ["/", ...CONTENT_PAGES, ...Object.keys(POLICY_PAGES)])
+    expect(await (await get(request, path)).text(), path).not.toMatch(
+      /free trial|days free|free for \d+ days|no card needed|no credit card/i,
+    );
+  expect(await (await request.get("/llms.txt")).text()).not.toMatch(/trial/i);
 
   await page.goto("/");
   const visible = await page
@@ -229,10 +258,7 @@ test("homepage: every button for finding jobs opens the quiz", async ({
   expect(new Set(targets)).toEqual(new Set(["/onboarding/role"]));
   await page
     .locator(".hero")
-    .getByRole("link", {
-      name: `Start ${FREE_TRIAL_DAYS} days free trial`,
-      exact: true,
-    })
+    .getByRole("link", { name: "Find jobs", exact: true })
     .click();
   await expect(page).toHaveURL(/\/onboarding\/role$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -265,7 +291,8 @@ test("the homepage links every page in the static sitemap, and they all link bac
   const sitemap = await (await request.get("/sitemaps/static.xml")).text();
   const paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
     .map((match) => new URL(match[1]).pathname)
-    .filter((path) => path !== "/");
+    // The two lists of the app are in the sitemap, not in every footer.
+    .filter((path) => !["/", "/explore", "/companies"].includes(path));
   expect(new Set(paths)).toEqual(
     new Set([...CONTENT_PAGES, ...Object.keys(POLICY_PAGES)]),
   );
@@ -335,7 +362,7 @@ test("unknown addresses are a real 404; every screen in the router still opens",
     const robots = response.headers()["x-robots-tag"];
     if (forSearch.has(path)) expect(robots, path).toBeUndefined();
     else if (appOnly.includes(path))
-      expect(await response.text(), path).toContain("noindex, follow");
+      expect(await response.text(), path).not.toContain("noindex");
     else {
       expect(robots, path).toBe("noindex");
       expect(known, path).toContain(path);

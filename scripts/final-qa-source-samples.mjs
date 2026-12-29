@@ -148,8 +148,6 @@ try {
           workplace: normalized.workplace_type,
           remote: normalized.remote_eligibility,
           employment: normalized.employment_type,
-          contract: normalized.contract_type,
-          hours: normalized.working_hours_type,
           salary: normalized.salary_ranges,
           status: normalized.normalization_status,
           version: normalized.normalization_version,

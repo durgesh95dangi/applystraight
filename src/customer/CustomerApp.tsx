@@ -216,6 +216,10 @@ function PublicOrCustomer({ children }: { children: ReactNode }) {
   const { status, data, signOut } = useCustomerSession();
   const location = useLocation();
   const session = status === "authenticated" ? data : null;
+  // The server already sends an administrator away (server/admin-home.ts);
+  // this covers links followed inside the app.
+  if (session?.profile.role === "admin")
+    return <Navigate to="/admin/dashboard" replace />;
   const redirect = onboardingRedirect(
     session,
     location.pathname,

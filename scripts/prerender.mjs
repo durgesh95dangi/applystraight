@@ -8,6 +8,8 @@ import { createServer } from "vite";
 const vite = await createServer({
   appType: "custom",
   logLevel: "error",
+  // Its own cache: with the default one, a build breaks a running dev server.
+  cacheDir: "node_modules/.vite-prerender",
   optimizeDeps: { noDiscovery: true, include: [] },
   server: { middlewareMode: true, hmr: false, watch: null, ws: false },
 });

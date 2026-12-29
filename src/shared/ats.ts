@@ -163,6 +163,15 @@ export const boardStatusLabels: Record<BoardStatus, string> = {
   connected: "Connected",
   disconnected: "Disconnected",
 };
+/** One line per status, shown as the badge's tooltip. */
+export const boardStatusHelp: Record<BoardStatus, string> = {
+  not_verified:
+    "Added, but its connection test hasn't passed yet. It's tested again by itself.",
+  verified: "The test passed. Its first job fetch is queued.",
+  connected: "The latest job fetch worked. This is the normal state.",
+  disconnected:
+    "The latest job fetch failed. The daily sync keeps trying.",
+};
 export type BoardSummary = {
   total: number;
   enabled: number;

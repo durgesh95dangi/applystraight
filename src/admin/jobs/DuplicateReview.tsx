@@ -1,11 +1,4 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { Input } from "@/components/ui/input";
@@ -97,51 +90,57 @@ function Comparison({
       title="Side-by-side job comparison"
       description="Matching fields support review; the rule score is not proof that these are the same vacancy."
     >
-      <div
-        className="cmp-table-scroll"
-        role="region"
-        aria-label="Duplicate comparison"
-        tabIndex={0}
-      >
-        <Table containerClassName="contents" className="job-comparison">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Field</TableHead>
-              <TableHead>
-                <Link to={"/admin/jobs/" + a.job.id}>
-                  {a.effective.title_normalized}
-                </Link>
-              </TableHead>
-              <TableHead>
-                <Link to={"/admin/jobs/" + b.job.id}>
-                  {b.effective.title_normalized}
-                </Link>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {fields.map(([label, x, y]) => (
-              <TableRow
-                key={String(label)}
-                data-different={JSON.stringify(x) !== JSON.stringify(y)}
-              >
-                <TableHead scope="row">
-                  {String(label)}
-                  <small>
-                    {" "}
-                    ·{" "}
-                    {JSON.stringify(x) === JSON.stringify(y)
-                      ? "matches"
-                      : "differs"}
-                  </small>
-                </TableHead>
-                <TableCell>{show(x)}</TableCell>
-                <TableCell>{show(y)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <DataTable
+        label="Duplicate comparison"
+        className="job-comparison"
+        resizable={false}
+        rows={fields}
+        rowKey={([label]) => String(label)}
+        rowProps={([, x, y]) => ({
+          "data-different": String(JSON.stringify(x) !== JSON.stringify(y)),
+        })}
+        columns={[
+          {
+            id: "field",
+            header: "Field",
+            width: 220,
+            rowHeader: true,
+            wrap: "wrap",
+            cell: ([label, x, y]) => (
+              <>
+                {String(label)}
+                <small>
+                  {" "}
+                  ·{" "}
+                  {JSON.stringify(x) === JSON.stringify(y) ? "matches" : "differs"}
+                </small>
+              </>
+            ),
+          },
+          {
+            id: "a",
+            label: String(a.effective.title_normalized),
+            header: (
+              <Link to={"/admin/jobs/" + a.job.id}>
+                {a.effective.title_normalized}
+              </Link>
+            ),
+            width: "auto",
+            cell: ([, x]) => show(x),
+          },
+          {
+            id: "b",
+            label: String(b.effective.title_normalized),
+            header: (
+              <Link to={"/admin/jobs/" + b.job.id}>
+                {b.effective.title_normalized}
+              </Link>
+            ),
+            width: "auto",
+            cell: ([, , y]) => show(y),
+          },
+        ]}
+      />
       <Label>
         Canonical job
         <SelectField
@@ -385,51 +384,45 @@ export default function DuplicateReview() {
             onRetry={resource.reload}
           />
         ) : resource.data?.items.length ? (
-          <div
-            className="cmp-table-scroll"
-            role="region"
-            aria-label="Duplicate candidates"
-            tabIndex={0}
-          >
-            <Table containerClassName="contents" className="cmp-table">
-              <TableHeader>
-                <TableRow>
-                  {[
-                    "Company / records",
-                    "Providers",
-                    "Score",
-                    "Review",
-                    "Action",
-                  ].map((label) => (
-                    <TableHead key={label}>{label}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {resource.data.items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      {item.company_name}
-                      <p>{item.job_title}</p>
-                      <p>{item.candidate_title}</p>
-                    </TableCell>
-                    <TableCell>
-                      {item.source_provider} / {item.candidate_provider}
-                    </TableCell>
-
-                    <TableCell>{item.match_score}</TableCell>
-
-                    <TableCell>{item.review_status}</TableCell>
-                    <TableCell>
-                      <Button variant="outline" onClick={() => setPair(item)}>
-                        Compare jobs
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <DataTable
+            label="Duplicate candidates"
+            rows={resource.data.items}
+            rowKey={(item) => item.id}
+            columns={[
+              {
+                id: "company",
+                header: "Company / records",
+                width: "auto",
+                cell: (item) => (
+                  <>
+                    {item.company_name}
+                    <p>{item.job_title}</p>
+                    <p>{item.candidate_title}</p>
+                  </>
+                ),
+              },
+              {
+                id: "providers",
+                header: "Providers",
+                kind: "provider",
+                width: 220,
+                cell: (item) => `${item.source_provider} / ${item.candidate_provider}`,
+              },
+              { id: "score", header: "Score", kind: "number", cell: (item) => item.match_score },
+              { id: "review", header: "Review", kind: "status", cell: (item) => item.review_status },
+              {
+                id: "action",
+                header: "Action",
+                kind: "actions",
+                width: 160,
+                cell: (item) => (
+                  <Button variant="outline" onClick={() => setPair(item)}>
+                    Compare jobs
+                  </Button>
+                ),
+              },
+            ]}
+          />
         ) : (
           <EmptyState
             title="No duplicate candidates match"

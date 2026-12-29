@@ -17,6 +17,7 @@ import { isPublicSeoPath } from "../server/customer/seo.ts";
 import { notFound, renderTestimonials } from "../server/customer/seo-pages.ts";
 import { TESTIMONIALS } from "../src/shared/reviews.ts";
 import { SAMPLE_TESTIMONIALS } from "./sample-testimonials.mjs";
+import { adminHomeRedirect } from "../server/admin-home.ts";
 import { homeGate } from "../server/home-gate.ts";
 import { isPrivateAppPath } from "../src/shared/app-routes.ts";
 import { isAdminPath } from "../server/security.ts";
@@ -142,8 +143,9 @@ const authMail = mail
   : resend;
 /** Stand-in Dodo for automated tests and npm run dev:plans. */
 let fakeBilling = null;
+let api;
 const handle = toNodeHandler(
-  createApi(
+  (api = createApi(
     pool,
     origin,
     secret,
@@ -337,7 +339,7 @@ const handle = toNodeHandler(
           { headers: { "Content-Type": "text/html; charset=utf-8" } },
         ),
     },
-  ),
+  )),
 );
 const preview = plans
   ? planPreview({
@@ -366,8 +368,10 @@ const vite = await createServer({
   plugins: [
     {
       name: "directapply-api",
+      // Before the homepage gate in vite.config.ts.
+      enforce: "pre",
       configureServer(server) {
-        server.middlewares.use((req, res, next) => {
+        server.middlewares.use(async (req, res, next) => {
           let path;
           try {
             path = decodeURIComponent(
@@ -405,6 +409,19 @@ const vite = await createServer({
             if (req.headers.host !== new URL(origin).host)
               return res.writeHead(403).end();
             void preview(req, res);
+            return;
+          }
+          // As server/web-runtime.mjs does: no customer pages for an admin.
+          const adminHome = await adminHomeRedirect(
+            new Request(new URL(req.url, origin), {
+              method: req.method,
+              headers: { cookie: String(req.headers.cookie ?? "") },
+            }),
+            api.requireAuth,
+          );
+          if (adminHome) {
+            res.writeHead(302, Object.fromEntries(adminHome.headers));
+            res.end();
             return;
           }
           const isSeoSitemap =

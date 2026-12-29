@@ -489,7 +489,7 @@ export function createApi(
     const user = await authorization.requireAdmin(request.headers);
     await checkOrigin(request);
     return user;
-  });
+  }, atsFetch);
   const boardsApi = createBoardServices(
     pool,
     async (request) => {

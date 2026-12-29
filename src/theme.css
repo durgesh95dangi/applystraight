@@ -110,6 +110,8 @@
   /* Any light surface while it is held down. */
   --color-press: var(--press);
   --color-line: var(--line);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
   --color-destructive-hover: var(--destructive-hover);
   --color-destructive-press: var(--destructive-press);
   --color-background: var(--background);
@@ -212,9 +214,21 @@
   --card-foreground: var(--foreground);
   --popover: #ffffff;
   --popover-foreground: var(--foreground);
-  /* Ink line around cards, buttons, menus and panels. --border is the quiet
-     line inside them; --input is the line around a field. */
-  --line: #05291c;
+  /* Borders (29 Dec 2026, Durga: "a light grey ... from the primary colour,
+     so a light grey-green"). All three come from --primary, so a new
+     primary colour changes every border. See PROJECT_KNOWLEDGE/19-DESIGN-SYSTEM.md.
+       --border-subtle  row dividers inside tables and lists
+       --border         cards, panels, tables, badges, menus, dividers (default)
+       --border-strong  fields, checkboxes, switches: ≥ 3:1 on white (WCAG 1.4.11)
+     --line (the old ink line) is now the default border; --input the strong one. */
+  --border-subtle: color-mix(in srgb, var(--primary) 10%, var(--background));
+  --border: color-mix(in srgb, var(--primary) 18%, var(--background));
+  --border-strong: color-mix(
+    in srgb,
+    var(--primary) 35%,
+    color-mix(in srgb, var(--foreground) 45%, var(--background))
+  );
+  --line: var(--border);
   --primary: #0b7540;
   --primary-hover: #085a31;
   --primary-foreground: #ffffff;
@@ -243,8 +257,7 @@
   --new-foreground: #ffffff;
   --info: #1f5a63;
   --info-foreground: #ffffff;
-  --border: #c3c8bf;
-  --input: #6b8377;
+  --input: var(--border-strong);
   --ring: #0b7540;
   --overlay: rgb(5 41 28 / 35%);
   --overlay-strong: rgb(5 41 28 / 55%);
@@ -432,7 +445,6 @@
   --foreground: #e8e8e2;
   --card: #0a3425;
   --popover: #0f3b2a;
-  --line: #e8e8e2;
   --primary: #a8e6bf;
   --primary-hover: #cdebc0;
   --primary-foreground: #05291c;
@@ -454,8 +466,16 @@
   --new-foreground: #0a1a4a;
   --info: #a9d8e0;
   --info-foreground: #06282e;
-  --border: #24604a;
-  --input: #6b9482;
+  /* Same recipe as the light theme, on the dark background. */
+  --border-subtle: color-mix(in srgb, var(--primary) 12%, var(--background));
+  --border: color-mix(in srgb, var(--primary) 24%, var(--background));
+  --border-strong: color-mix(
+    in srgb,
+    var(--primary) 35%,
+    color-mix(in srgb, var(--foreground) 45%, var(--background))
+  );
+  --line: var(--border);
+  --input: var(--border-strong);
   --ring: #a3f53d;
   --overlay: rgb(0 0 0 / 45%);
   --overlay-strong: rgb(0 0 0 / 65%);
@@ -1219,7 +1239,7 @@ input[type="search"] {
       [data-slot="checkbox"],
       [data-slot="radio-group-item"]
     ):hover:not(:disabled, :focus-visible, [aria-invalid="true"]) {
-    border-color: var(--line);
+    border-color: var(--primary);
   }
 }
 :is(

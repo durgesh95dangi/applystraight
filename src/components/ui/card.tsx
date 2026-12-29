@@ -11,7 +11,7 @@ const cardVariants = cva("flex flex-col border text-card-foreground", {
       interactive:
         "border-line bg-card transition-colors hover:bg-accent active:bg-press",
       muted: "border-border bg-muted",
-      highlight: "border-line bg-accent",
+      highlight: "border-primary bg-accent",
       dashed: "border-dashed border-line bg-transparent",
       elevated: "border-line bg-popover",
     },

@@ -16,15 +16,12 @@ export const overrideFields = [
   "job_category_id",
   "seniority_level",
   "departments_normalized",
-  "teams_normalized",
   "locations",
   "workplace_type",
   "remote_eligibility",
   "remote_eligible_countries",
   "remote_eligible_regions",
   "employment_type",
-  "contract_type",
-  "working_hours_type",
   "salary_ranges",
   "description_html_sanitized",
   "apply_url",
@@ -38,15 +35,12 @@ export type EffectiveData = Pick<
   | "role_family"
   | "seniority_level"
   | "departments_normalized"
-  | "teams_normalized"
   | "locations"
   | "workplace_type"
   | "remote_eligibility"
   | "remote_eligible_countries"
   | "remote_eligible_regions"
   | "employment_type"
-  | "contract_type"
-  | "working_hours_type"
   | "salary_ranges"
   | "description_html_sanitized"
   | "description_text"
@@ -112,7 +106,6 @@ export type ManagedJob = StoredJob & {
     ReviewIssue,
     "issue_key" | "severity" | "message" | "status"
   >[];
-  source_internal_job_id: string | null;
   requisition_id: string | null;
 };
 export type JobDetail = {
@@ -152,6 +145,14 @@ export type JobCounts = JobStatistics & {
   customer_eligible: number;
   recently_published: { id: string; title: string; published_at: string }[];
   recent_activity: JobActivity[];
+  /** The period the counts cover (src/shared/period.ts); all time by default. */
+  period?: {
+    key: import("./period").Period;
+    basis: "found" | "posted";
+    start: string | null;
+    /** Posted basis: jobs found in the period that have no posted date (left out). */
+    missing_posted_date: number;
+  };
 };
 export type ManagedJobsList = Omit<StoredJobsList, "items" | "summary"> & {
   items: ManagedJob[];

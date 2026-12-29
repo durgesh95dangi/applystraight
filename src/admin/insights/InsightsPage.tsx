@@ -53,6 +53,7 @@ const periodWord: Record<View, string> = {
   day: "this day",
   week: "this week",
   month: "this month",
+  year: "this year",
 };
 
 export default function InsightsPage() {
@@ -72,15 +73,25 @@ export default function InsightsPage() {
   const view = controls.view;
   const against = previousLabel(view, data?.range);
   const inPeriod = data?.range.is_current
-    ? { day: "today", week: "this week", month: "this month" }[view]
+    ? {
+        day: "today",
+        week: "this week",
+        month: "this month",
+        year: "this year",
+      }[view]
     : periodWord[view];
   return (
     <>
       <AdminPageHeader
         title="Insights"
         description="Jobs per hour, day and month in India time, which roles have the most jobs and which companies are hiring most."
-      />
-      <InsightToolbar controls={controls} range={data?.range} />
+      >
+        <InsightToolbar
+          controls={controls}
+          range={data?.range}
+          className="adm-header-controls"
+        />
+      </AdminPageHeader>
       <BasisNote basis={controls.basis} totals={data?.totals} />
       {resource.error && (
         <ErrorState
@@ -127,7 +138,9 @@ export default function InsightsPage() {
             ? "Jobs per hour"
             : view === "week"
               ? "Jobs per day, Monday to Sunday"
-              : "Jobs per day of the month"
+              : view === "year"
+                ? "Jobs per month, January to December"
+                : "Jobs per day of the month"
         }
         description={`India time. ${basisLabels[controls.basis]} decides which time a job counts at. Empty columns later in the period have not happened yet; a lighter column is still counting.`}
       >

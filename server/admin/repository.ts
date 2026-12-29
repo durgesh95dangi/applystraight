@@ -451,7 +451,7 @@ export function createAdministration(pool: Pool) {
       ];
       rows = (
         await pool.query(
-          "select j.id,c.name,e.data->>'title_normalized' title,j.source_provider,j.normalization_status,e.needs_review,e.publication_errors,e.override_conflicts from public.jobs j join public.companies c on c.id=j.company_id join public.job_effective_values e on e.job_id=j.id where e.needs_review or cardinality(e.publication_errors)>0 order by j.first_seen_at desc,j.id limit 10000",
+          "select j.id,c.name,e.data->>'title_normalized' title,j.source_provider,j.normalization_status,e.needs_review,e.publication_errors,e.override_conflicts from public.jobs j join public.companies c on c.id=j.company_id join public.job_effective_values e on e.job_id=j.id where c.status='active' and (e.needs_review or cardinality(e.publication_errors)>0) order by j.first_seen_at desc,j.id limit 10000",
         )
       ).rows.map((row) => Object.values(row));
     } else

@@ -18,16 +18,16 @@ const buttonVariants = cva(
         destructive:
           "border-destructive bg-destructive text-destructive-foreground hover:border-destructive-hover hover:bg-destructive-hover active:bg-destructive-press aria-disabled:not-aria-busy:opacity-50",
         outline:
-          "border-line bg-popover text-foreground hover:bg-line hover:text-background hover:**:text-inherit active:border-primary-hover active:bg-primary-hover active:text-primary-foreground active:**:text-inherit aria-disabled:not-aria-busy:border-border aria-disabled:not-aria-busy:text-muted-foreground data-[state=open]:bg-line data-[state=open]:text-background data-[state=open]:**:text-inherit",
+          "border-line bg-popover text-foreground hover:bg-foreground hover:text-background hover:**:text-inherit active:border-primary-hover active:bg-primary-hover active:text-primary-foreground active:**:text-inherit aria-disabled:not-aria-busy:border-border aria-disabled:not-aria-busy:text-muted-foreground data-[state=open]:bg-foreground data-[state=open]:text-background data-[state=open]:**:text-inherit",
         secondary:
-          "border-border bg-secondary text-secondary-foreground hover:border-line hover:bg-accent active:bg-press aria-disabled:not-aria-busy:opacity-50 data-[state=open]:border-line data-[state=open]:bg-accent",
+          "border-border bg-secondary text-secondary-foreground hover:border-primary hover:bg-accent active:bg-press aria-disabled:not-aria-busy:opacity-50 data-[state=open]:border-primary data-[state=open]:bg-accent",
         ghost:
           "text-foreground hover:bg-accent hover:text-accent-foreground active:bg-press aria-disabled:not-aria-busy:opacity-50 data-[state=open]:bg-accent",
         link: "text-primary underline underline-offset-4 hover:text-primary-hover hover:decoration-2 active:text-foreground aria-disabled:not-aria-busy:opacity-50",
         // An answer or filter choice. Chosen (aria-pressed or aria-checked) is
         // light green with an ink line.
         choice:
-          "rounded-md border-input bg-popover font-medium text-foreground hover:border-line hover:bg-muted active:bg-press aria-checked:border-line aria-checked:bg-accent aria-checked:active:bg-press aria-disabled:not-aria-busy:opacity-50 aria-pressed:border-line aria-pressed:bg-accent aria-pressed:active:bg-press",
+          "rounded-md border-input bg-popover font-medium text-foreground hover:border-primary hover:bg-muted active:bg-press aria-checked:border-primary aria-checked:bg-accent aria-checked:active:bg-press aria-disabled:not-aria-busy:opacity-50 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:active:bg-press",
       },
       // On touch screens every size grows to a 44px target.
       size: {

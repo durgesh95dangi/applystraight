@@ -69,10 +69,10 @@ read on a phone. Uppercase is done in css. The html keeps normal case for search
 - **Button**: 54px (62px in the closing band), 18/28 weight 600, 24px side padding, lime with an ink border. The second
   kind has no fill and the same border.
 - **Content**: the words, lists, plans and section texts are Durga's and stay as they are. A new design changes the look only. Check with `node scripts/check-homepage-text.mjs`.
-- **Hero**: live count, two-line title, lead, one lime button, two notes with white Phosphor outline icons (`.hero-notes`) and clearly different symbols: a card struck through, and a clock with a turn-back arrow. No job list under it (Durga, 26 Dec 2026). Under it the review strip (`.reviews`, only with real reviews), then problem and fix.
+- **Hero**: live count, two-line title, lead, one lime button. The two notes under it ("No credit card", "Cancel anytime") went with the free trial (29 Dec 2026). No job list under it (Durga, 26 Dec 2026). Under it the review strip (`.reviews`, only with real reviews), then problem and fix.
 - **Problem and fix**: two cards side by side on plain white (`.compare`, `.sides`): "Other job sites" quiet grey with red crosses, ApplyStraight with a lime head, a green edge and green checks. The icons are Phosphor outline icons. Red and green icons are for this section only (Durga, 26 Dec 2026). The rows line up, so keep the same number of points in the same order. Never name another site there.
 - **Frame**: dashed lines. Nothing sits on the lines (Durga, 23 December 2026).
-- **One main button** (Durga): "Find jobs" is the homepage's call to action and opens the quiz at `/onboarding/role`; the hero button says "Start 7 days free trial" and opens the same quiz.
+- **One main button** (Durga): "Find jobs" is the homepage's call to action and opens the quiz at `/onboarding/role`. The hero button says the same.
 - **Steps**: three in one row from 901px, stacked below that. Small `(1)` tag above the title, then text and a link. No picture. This differs from the reference (stacked, with pictures) because Durga asked for it.
 - **Hero headline**: white text, no background highlights: a hand-drawn lime circle around "fresh jobs." (`mark.ring`) and a yellow arrow line under "Apply straight" (`mark.arrow`, `--sun` `#FFD35C`, used only there). Normal case, up to 64px, the only heading not in capitals. The intro is 18px and one line.
 - **Hero background**: dark green with thin stepped lines at the sides only, never behind text (`public/lines.svg`, drawn by `scripts/make-home-lines.mjs`).

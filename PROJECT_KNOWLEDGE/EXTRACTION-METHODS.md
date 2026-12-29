@@ -60,7 +60,7 @@ Written from the adapters ([ashby.ts](../server/ats/extraction/ashby.ts), [worka
 | | Ashby | Workable | SmartRecruiters |
 | --- | --- | --- | --- |
 | Request | `GET api.ashbyhq.com/posting-api/job-board/{board}?includeCompensation=true` | `GET apply.workable.com/api/v1/widget/accounts/{account}?details=true` | `GET api.smartrecruiters.com/v1/companies/{company}/postings` (offset/limit 100, max 41 pages) plus one detail per posting |
-| Descriptions | In the board response | In the account response | Detail request per posting, 8 at a time, before the role filter |
+| Descriptions | In the board response | In the account response | Detail request, 8 at a time: since 29 Dec only for new role-matching jobs and jobs missing one (see below) |
 | Job id | UUID from `jobUrl` | `shortcode` | `id` |
 | Posting date | `publishedAt`: last publish, may be later than the first posting (marked not trusted) | `published_on` (day precision) | `releasedDate` |
 | Updated field | none | none | none |
@@ -89,6 +89,20 @@ Verification on 14 December 2026: tsc (with unused checks) passed; `.local-check
 
 Live check from the server's fetcher, 22 December 2026: Gem works (gem, clarity, silkline, snout); Workday works where the tenant is not behind Cloudflare (Salesforce wd12, Zillow); Cloudflare-fronted Workday tenants (NVIDIA, Adobe, Intel, Red Hat, CrowdStrike and others) answer Node `fetch` with 429, and every Rippling board shows a Cloudflare challenge (403). The earlier browser checks did not catch this. Details in the 28-CHANGELOG entry of that day.
 
+Workday fixes, 29 December 2026 (local, not live yet):
+
+- 429 on Springer Nature and other tenants: Workday's edge rejects requests from Node's built-in `fetch` (undici) and often the first request on a new TLS connection. Workday requests now go through `keepAliveFetch` in [public-host.ts](../server/ats/public-host.ts) (node:https, kept-alive connections, a sized body) with one 1 s retry on a bare 429 (no Retry-After). Probes: built-in fetch 429 on 6 of 6 tries; node:https 200 on 5 of 6. Headers alone (User-Agent, Accept-Language, Origin, Referer) did not fix it reliably. Springer Nature test: 70 jobs.
+- Run budget per provider, in one place: `runBudget` in [engine.ts](../server/ats/extraction/engine.ts). Workday: 120 s and 1,500 detail requests (the board-sync queue expires a task after 180 s, which must also cover storing the jobs; the cursor carries on with anything left). Others keep 60 s and 250. An admin's Fetch jobs stays at 60 s.
+- Details only where needed: on scheduled runs a Workday detail is requested only for an unseen job whose title matches an import-enabled role, or a stored active job still missing its description (`needsDetail` in [import-lookup.ts](../server/ats/extraction/import-lookup.ts)). Other listed jobs are observed from the list fields.
+- Resumable listing (offset-paged methods, used by Workday): when less than 15 s (a quarter of a short budget) is left, the run stops paging and the worker stores a cursor in `sync_listing_cursors` (migration `20261229010000_listing_cursor.sql`): next offset, IDs seen so far, warning count. That run is a clean incomplete snapshot: it closes nothing. The next run carries on from the offset with the stored IDs; only the run that reaches the end has a complete snapshot (if no chunk had warnings) and may close jobs, using every ID across the chunks. A cursor older than 24 hours is ignored (restart from page 1); a failed run keeps the old cursor; the end of the list deletes it. The 20-per-page limit is Workday's own: `limit` 21, 50 or 100 answers 400 (checked on Salesforce, 29 Dec). Facets (5 on Salesforce: location, job family and so on) only narrow the list, so they don't help read all of it.
+- Local check, 29 Dec: Salesforce read 1,132 of 1,132 jobs in one 63 s run (57 list pages, 46 details). With a forced 30 s budget it took 3 runs (0→340→740→end), the last one complete. Tests: [tests/listing-cursor.spec.ts](../tests/listing-cursor.spec.ts).
+
+SmartRecruiters and SAP SuccessFactors descriptions, 29 December 2026 (local, not live yet). On live, 3,194 SmartRecruiters drafts and all 747 SuccessFactors drafts were held for no description, and the SuccessFactors ones also for no apply link.
+
+- SmartRecruiters asked for a detail for every listed posting, so big boards (Domino's, 2,000+ jobs) used up the 250-detail budget on jobs already stored. Now it uses the same `needsDetail` rule as Workday (a new job matching an import-enabled role, or a stored job missing its description) and its own budget: 120 s and 1,500 details. Its offset paging also gets the resumable cursor. A job skipped this run keeps its stored description (`mergeSource`).
+- SuccessFactors: the search page has no description. The job's own page has it as schema.org microdata (`itemprop="description"` inside the `JobPosting`), checked on NTT DATA and Wipro. The adapter's new `jobPage` hook ([successfactors.ts](../server/ats/extraction/successfactors.ts)) reads it through `requestJobPage` (the board's own host only), one page at a time, for the same `needsDetail` jobs; the description is sanitized as for every method. Budget: 120 s and 600 pages. The apply link is now the job page itself (its "Apply now" button), as for Workday.
+- Tests: [tests/detail-selection.spec.ts](../tests/detail-selection.spec.ts).
+
 Not built yet (companies from the same plan left out): iCIMS HTML lists (Yelp, PowerSchool, Cactus), Phenom (Circle), Manatal (Welocalize), a general Oracle Recruiting method (Akamai; today's Oracle adapter only serves Hexaware), page-data/HTML career sites (Revolut, Remote.com, Toptal, Surge AI, Automattic). See `outputs/remote-100/remote-100-skipped.csv`.
 
 ## Adding companies by method (15 December 2026)
@@ -104,6 +118,21 @@ Fetch Methods has an **Add companies** tab (`/admin/integrations/add`, [AddCompa
 - Check issues a signed receipt (5 minutes); add uses it or tests again. Provider slots are shared with the sync workers and do not wait, so a busy provider is retried for up to 60 seconds per row.
 
 Verification on 15 December 2026: tsc with unused checks, eslint, prettier, design-token and admin-UI checks passed; vite build passed; templates round-tripped through openpyxl and LibreOffice; a `scripts/dev.mjs --test` run (mocked ATS replies) uploaded a mixed Greenhouse file, added 3 companies with connected boards, re-upload showed them as Already set up, and the one-company form worked. No live ATS calls were made from the test.
+
+## Saving a company connects its board (29 December 2026)
+
+Before this, saving a company stored only its careers link, and the board was a second step in the ATS tab. On live, Springer Nature, Zerodha and Amazon were saved that way on 28 December, so they had no board and Sync answered 409.
+
+- When an admin creates a company, or edits its careers or website URL, [server/ats/auto-board.ts](../server/ats/auto-board.ts) runs `detectBoard` on the careers URL, then the website URL. A supported board link (Workday, Greenhouse incl. embeds, Lever, Ashby, any detected method, JSON API presets) adds the board: same validation as the ATS tab, name "{Company} careers", enabled.
+- The board is tested right away with the normal tester and a 10 s timeout. Pass: Verified, and its first fetch is queued at once (`initial_sync`, priority lane, the normal `enqueue` path, not inline in the request); the fetch makes it Connected. Fail: Not verified with the error, and a retest is planned (below). The response carries `ats_board` with the outcome, `first_fetch: "queued"` or `retest_in_minutes`, and a message such as "Greenhouse board added → tested ✓ (12 open jobs) → first fetch queued."; the company page shows it with a link to the ATS tab.
+- Automatic retests ([server/ats/board-retest.ts](../server/ats/board-retest.ts), table `board_retests`, migration `20261229020000_board_retest.sql`): after a failed test the sync worker (daily lane, maintenance step) tests the board again after 15 min, 1 h, 6 h, then daily, 8 tries at most (`RETEST_DELAYS_MINUTES`, `RETEST_MAX_ATTEMPTS`), keeping the last reason. Rows are claimed with `skip locked`, 5 per tick. A pass records the result through `directapply_auth.record_board_retest` (the worker may not write `company_boards`; the audit log names the board's creator, else the administrator), clears the retest and queues the first fetch. A pass from the ATS tab Test also clears it. After the last try `next_at` is null and the board stays Not verified with the reason; Test in the ATS tab still works.
+- Badge tooltips (`boardStatusHelp` in `src/shared/ats.ts`): one line per status. The Test and Sync buttons stay.
+- Backfill of boards that would wait for a click: `scripts/backfill-ats-boards.ts --waiting [--local]` lists Verified boards that never fetched (`--apply` queues their first fetch) and Not verified boards with no retest planned (`--apply` plans a retest due now). Local run, 29 Dec: 5 first fetches queued, 24 retests planned.
+- The connection test now reads up to 16 MB, like a real fetch. Before, large Ashby boards (OpenAI 874 jobs, Airwallex 519, Pennylane 199) failed the test with RESPONSE_TOO_LARGE although their fetch worked.
+- Never removes anything. Saving again finds the board (`exists`). A new link adds the new board and keeps the old one. A board owned by another company is not taken (`conflict`). A link that is not a supported ATS adds nothing (`none`). Career-page discovery is not run on save.
+- CSV and method imports already detected the board from the careers link and add and test it; unchanged.
+- Backfill for companies saved before this: `node --experimental-strip-types scripts/backfill-ats-boards.ts [--local]` lists them (dry run). `--apply` adds and tests them.
+- Tests: [tests/auto-board.spec.ts](../tests/auto-board.spec.ts).
 
 ## JSON API (custom) (22 December 2026)
 

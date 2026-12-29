@@ -65,6 +65,30 @@ export const adapters: Record<Provider, ExtractionAdapter> = {
   json_api: jsonApi,
   html_page: htmlPage,
 };
+// Per-provider run budget for scheduled runs, in one place. Workday lists 20
+// jobs per request and needs one detail request per new job, with a polite
+// pause, so it gets more time and more detail requests than the 60 s default.
+// The board-sync queue expires a task after 180 s (fetch plus storing the
+// jobs), so the fetch gets 120 s; a cursor carries on with whatever is left.
+// Details then go only to unseen role-matching jobs and to stored jobs still
+// missing a description, so a large board fills in over a few runs.
+export const runBudget: Partial<
+  Record<Provider, { maxDurationMs: number; maxDetailRequests: number }>
+> = {
+  workday: { maxDurationMs: 120000, maxDetailRequests: 1500 },
+  // 100 per list page, one detail per new matching job (8 at a time).
+  smartrecruiters: { maxDurationMs: 120000, maxDetailRequests: 1500 },
+  // Job pages for the description and apply link (see successfactors.ts).
+  successfactors: { maxDurationMs: 120000, maxDetailRequests: 600 },
+};
+export type ListingCursor = {
+  next_offset: number;
+  observed_ids: string[];
+  warning_count: number;
+};
+// Time kept back for storing what was read: a resumable run stops paging when
+// less than this is left.
+const RESUME_RESERVE_MS = 15000;
 export async function extractJobs(
   board: BoardSource,
   fetcher: AtsFetch = fetch,
@@ -75,6 +99,12 @@ export async function extractJobs(
     maxDurationMs?: number;
     maxDetailRequests?: number;
     needsPostingDate?: (job: ExtractedJob) => Promise<boolean>;
+    /** Detail requests (Workday): which listed jobs still need one. */
+    needsDetail?: (job: ExtractedJob) => Promise<boolean>;
+    /** Scheduled runs of offset-paged lists: carry on from a stored cursor,
+     * and return one when the time budget ends the listing early. */
+    resume?: ListingCursor | null;
+    resumable?: boolean;
     greenhouseExistingIds?: () => Promise<ReadonlySet<string>>;
     // Scheduled runs only: stored updated_at of active tracked jobs. A tracked job whose
     // Greenhouse updated_at is unchanged is observed but not re-fetched or re-ingested.
@@ -97,8 +127,11 @@ export async function extractJobs(
     origin = new URL(apiEndpoint(config)).origin,
     started = new Date(),
     timer = performance.now(),
-    deadline = timer + (options.maxDurationMs ?? 60000),
-    maxDetailRequests = options.maxDetailRequests ?? 250;
+    budget = runBudget[config.provider],
+    deadline =
+      timer + (options.maxDurationMs ?? budget?.maxDurationMs ?? 60000),
+    maxDetailRequests =
+      options.maxDetailRequests ?? budget?.maxDetailRequests ?? 250;
   const result: ExtractionResult = {
     extraction_id: crypto.randomUUID(),
     board_id: board.id,
@@ -185,7 +218,10 @@ export async function extractJobs(
             accept: "html",
             timeoutMs: Math.max(
               1,
-              Math.min(options.timeoutMs ?? 10000, deadline - performance.now()),
+              Math.min(
+                options.timeoutMs ?? 10000,
+                deadline - performance.now(),
+              ),
             ),
             maxBytes: Math.min(
               maxBytes,
@@ -255,8 +291,46 @@ export async function extractJobs(
     }
   }
 
+  // Resumable listing: offset-paged adapters only (no next-page links).
+  const resumable =
+      options.resumable === true && !!adapter.pagination && !adapter.nextPage,
+    resume =
+      resumable &&
+      options.resume &&
+      options.resume.next_offset > 0 &&
+      options.resume.next_offset % adapter.pagination!.pageSize === 0
+        ? options.resume
+        : null,
+    firstPage = resume ? resume.next_offset / adapter.pagination!.pageSize : 0;
+  if (resume) {
+    result.observed_ids.push(...resume.observed_ids);
+    result.resumed_from = resume.next_offset;
+  }
+  // Short budgets (tests) keep back a quarter of the run instead.
+  const reserveMs = Math.min(
+    RESUME_RESERVE_MS,
+    (options.maxDurationMs ?? budget?.maxDurationMs ?? 60000) / 4,
+  );
+  let budgetStopped = false,
+    jobPageBudgetWarned = false,
+    currentPage = firstPage;
   try {
-    for (let page = 0; page < maxPages; page++) {
+    for (let page = firstPage; page < maxPages; page++) {
+      currentPage = page;
+      // Out of time with pages left: store where to carry on next run.
+      if (
+        resumable &&
+        page > firstPage &&
+        deadline - performance.now() < reserveMs
+      ) {
+        budgetStopped = true;
+        result.cursor = {
+          next_offset: page * adapter.pagination!.pageSize,
+          observed_ids: [...new Set(result.observed_ids)],
+          warning_count: (resume?.warning_count ?? 0) + result.warning_count,
+        };
+        break;
+      }
       const url = new URL(nextUrl ?? endpoint);
       if (adapter.pagination && !nextUrl) {
         url.searchParams.set(
@@ -297,6 +371,9 @@ export async function extractJobs(
           fetchDetail,
           remainingMs: () => Math.max(0, deadline - performance.now()),
           warn,
+          // Scheduled runs: details only for unseen jobs that match a role.
+          needsDetail: options.needsDetail,
+          at,
         });
       }
       const existing = selectiveGreenhouse ? await selectiveGreenhouse() : null;
@@ -381,7 +458,10 @@ export async function extractJobs(
           ) !== "outsideWindow" &&
           (await options.needsPostingDate(job))
         ) {
-          if (detailRequests >= maxDetailRequests || performance.now() >= deadline)
+          if (
+            detailRequests >= maxDetailRequests ||
+            performance.now() >= deadline
+          )
             warn("Job page budget exhausted.");
           else {
             detailRequests++;
@@ -401,6 +481,56 @@ export async function extractJobs(
                   ": " +
                   error.code,
               );
+            }
+          }
+        }
+        // Job page for the description (SuccessFactors): one request at a time,
+        // on the board's own host only (jobPageUrl), within the run's budget.
+        if (
+          adapter.jobPage &&
+          options.needsDetail &&
+          !job.description_text &&
+          jobPageUrl(config, job) &&
+          (await options.needsDetail(job))
+        ) {
+          const remainingBytes = 32 * 1024 * 1024 - result.response_bytes!;
+          if (
+            detailRequests >= maxDetailRequests ||
+            performance.now() >= deadline ||
+            remainingBytes <= 0
+          ) {
+            if (!jobPageBudgetWarned) {
+              jobPageBudgetWarned = true;
+              warn(
+                "Detail fetching reached the extraction budget; some descriptions may be incomplete.",
+              );
+            }
+          } else {
+            detailRequests++;
+            result.request_count!++;
+            const tick = performance.now();
+            try {
+              const response = await requestJobPage(config, job, fetcher, {
+                timeoutMs: Math.max(
+                  1,
+                  Math.min(options.timeoutMs ?? 8000, deadline - tick),
+                ),
+                maxBytes: Math.min(remainingBytes, 2 * 1024 * 1024),
+                publicHost,
+              });
+              result.response_bytes! += response.bytes;
+              if (typeof response.data === "string")
+                job = adapter.jobPage(job, response.data);
+            } catch (error) {
+              if (!(error instanceof ProviderError)) throw error;
+              warn(
+                "Job page unavailable for job " +
+                  job.external_job_id +
+                  ": " +
+                  error.code,
+              );
+            } finally {
+              result.retrieval_ms! += performance.now() - tick;
             }
           }
         }
@@ -582,7 +712,7 @@ export async function extractJobs(
         break;
       }
     }
-    if (!terminal && !earlyStopped)
+    if (!terminal && !earlyStopped && !budgetStopped)
       warn("Required pagination did not finish within the configured limits.");
     if (earlyStop && listingIndex)
       result.incremental = {
@@ -601,10 +731,17 @@ export async function extractJobs(
       };
     if (result.skipped > 0 && result.jobs.length >= 10000)
       warn("The board exceeds the 10,000-record processing limit.");
-    result.snapshot_complete = terminal && result.warning_count === 0;
-    // An early stop with no warnings is a clean run; its snapshot stays incomplete.
+    // A resumed run is complete only when no earlier chunk had warnings either.
+    result.snapshot_complete =
+      terminal &&
+      result.warning_count === 0 &&
+      (resume?.warning_count ?? 0) === 0;
+    // An early stop, or a budget stop that left a cursor, with no warnings is a
+    // clean run; its snapshot stays incomplete, so it closes nothing.
     result.status =
-      result.snapshot_complete || (earlyStopped && result.warning_count === 0)
+      result.snapshot_complete ||
+      ((earlyStopped || budgetStopped || terminal) &&
+        result.warning_count === 0)
         ? "success"
         : "partial";
   } catch (error) {
@@ -616,6 +753,18 @@ export async function extractJobs(
       retry_after_ms: error.retryAfterMs,
     };
     result.status = result.jobs.length ? "partial" : "failed";
+    // The run timed out on a page after earlier ones: carry on from that page.
+    if (
+      resumable &&
+      error.code === "TIMEOUT" &&
+      currentPage > firstPage &&
+      performance.now() >= deadline - reserveMs
+    )
+      result.cursor = {
+        next_offset: currentPage * adapter.pagination!.pageSize,
+        observed_ids: [...new Set(result.observed_ids)],
+        warning_count: (resume?.warning_count ?? 0) + result.warning_count,
+      };
     if (result.jobs.length)
       warn(
         "A required provider request failed after earlier pages; valid records were retained.",

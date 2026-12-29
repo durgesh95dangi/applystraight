@@ -3,14 +3,7 @@ import { Label } from "@/components/ui/label";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { SearchField } from "@/components/ui/search-field";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -171,50 +164,51 @@ export default function NormalizedPreview({
       >
         Review unclassified jobs
       </Button>
-      <div
-        className="cmp-table-scroll"
-        role="region"
-        aria-label="Normalized postings table"
-        tabIndex={0}
-      >
-        <Table containerClassName="contents" className="cmp-table">
-          <TableHeader>
-            <TableRow>
-              {["Job title", "Role", "Seniority", "Quality", "Status"].map(
-                (label) => (
-                  <TableHead key={label}>{label}</TableHead>
-                ),
-              )}
-              <TableHead>Action</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.slice((page - 1) * 10, page * 10).map((job, index) => (
-              <TableRow key={job.external_job_id ?? index}>
-                <TableCell>{job.title_normalized}</TableCell>
-
-                <TableCell>{job.normalized_role ?? "Unclassified"}</TableCell>
-
-                <TableCell>{job.seniority_level}</TableCell>
-
-                <TableCell>{job.data_quality_score}/100</TableCell>
-                <TableCell>{job.normalization_status}</TableCell>
-                <TableCell>
-                  <Button
-                    aria-label={job.title_original}
-                    variant="ghost"
-                    type="button"
-                    className="adm-text-link"
-                    onClick={() => setDetail(job)}
-                  >
-                    Details
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <DataTable
+        label="Normalized postings table"
+        rows={rows.slice((page - 1) * 10, page * 10)}
+        rowKey={(job, index) => String(job.external_job_id ?? index)}
+        empty={null}
+        columns={[
+          {
+            id: "title",
+            header: "Job title",
+            width: "auto",
+            cell: (job) => job.title_normalized,
+          },
+          {
+            id: "role",
+            header: "Role",
+            kind: "text",
+            cell: (job) => job.normalized_role ?? "Unclassified",
+          },
+          { id: "seniority", header: "Seniority", kind: "status", cell: (job) => job.seniority_level },
+          {
+            id: "quality",
+            header: "Quality",
+            kind: "number",
+            cell: (job) => `${job.data_quality_score}/100`,
+          },
+          { id: "status", header: "Status", kind: "status", cell: (job) => job.normalization_status },
+          {
+            id: "action",
+            header: "Action",
+            kind: "actions",
+            width: 110,
+            cell: (job) => (
+              <Button
+                aria-label={job.title_original}
+                variant="ghost"
+                type="button"
+                className="adm-text-link"
+                onClick={() => setDetail(job)}
+              >
+                Details
+              </Button>
+            ),
+          },
+        ]}
+      />
       {!rows.length && <p>No jobs match these filters.</p>}
       {rows.length > 10 && (
         <nav className="cmp-pagination" aria-label="Normalized preview pages">
@@ -273,10 +267,6 @@ export default function NormalizedPreview({
                   {detail.remote_eligibility}{" "}
                   {detail.remote_eligible_countries.join(", ")}{" "}
                   {detail.remote_eligible_regions.join(", ")}
-                </dd>
-                <dt>Contract / hours</dt>
-                <dd>
-                  {detail.contract_type} / {detail.working_hours_type}
                 </dd>
                 <dt>Salary</dt>
                 <dd>

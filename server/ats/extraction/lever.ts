@@ -69,8 +69,6 @@ export const lever: ExtractionAdapter = {
       : department === null
         ? null
         : [];
-    const team = field(job, "teams_raw", categories, "team") as string | null;
-    if (team !== null) job.teams_raw = team ? [team] : [];
     job.employment_type_raw = field(
       job,
       "employment_type_raw",

@@ -2,9 +2,9 @@
  * Premium is sold as two plans (Durga, 23 and 26 Dec 2026):
  *   - monthly: $14.99 a month, picked first
  *   - weekly: $5 a week
- * A new account first gets Premium free for FREE_TRIAL_DAYS, without a card
- * (server/billing/dodo.ts). Prices are USD and include tax; Dodo's Adaptive
- * Currency shows India its price in INR (with UPI) at checkout.
+ * There is no free trial (Durga, 29 Dec 2026; see FREE_TRIAL_ENDED_AT).
+ * Prices are USD and include tax; Dodo's Adaptive Currency shows India its
+ * price in INR (with UPI) at checkout.
  *
  * The amount charged is the one on each plan's Dodo product
  * (DODO_PAYMENTS_PRODUCT_ID_MONTHLY and _WEEKLY). Those products must match
@@ -26,7 +26,14 @@ export type PlanId = (typeof PLAN_IDS)[number];
 
 export const DEFAULT_PLAN_ID: PlanId = PLAN_IDS[0];
 
-/** Premium for every new account, from sign-up, without a card. */
+/**
+ * The free trial without a card ended (Durga, 29 Dec 2026). An account created
+ * before this moment keeps its FREE_TRIAL_DAYS from sign-up; later ones start
+ * on the free plan. When this goes live, set it to the time of that release:
+ * until then the live site still promises the trial to everyone who signs up.
+ * The trial code and screens can go once the last one is over.
+ */
+export const FREE_TRIAL_ENDED_AT = new Date("2026-12-29T11:47:00Z");
 export const FREE_TRIAL_DAYS = 7;
 
 /**
@@ -91,8 +98,6 @@ export const PREMIUM_PRICE_TEXT = `${planPriceText("monthly")} or ${planPriceTex
 export const PREMIUM_OFFER_TEXT = WEEKLY_INTRO_ON
   ? `${planPriceText("monthly")}, or ${planOfferText("weekly", true)}`
   : PREMIUM_PRICE_TEXT;
-/** The free trial and the price after it, for people without an account. */
-export const FREE_TRIAL_TEXT = `New accounts get Premium free for ${FREE_TRIAL_DAYS} days, no card needed. After that, it’s ${PREMIUM_OFFER_TEXT}.`;
 
 /** The offer line for one account. */
 export function premiumOfferText(introAvailable: boolean) {

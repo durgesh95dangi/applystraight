@@ -1,0 +1,91 @@
+@reference "../../theme.css";
+/* DataTable (DataTable.tsx): fixed layout from a <colgroup>. The auto
+   column takes the spare width; the others keep their fixed widths, so text
+   never wraps one letter per line. */
+.adm-theme .cmp-table.dt {
+  table-layout: fixed;
+  width: 100%;
+}
+.adm-theme .cmp-table.dt th,
+.adm-theme .cmp-table.dt td {
+  vertical-align: middle;
+  max-width: none;
+}
+.adm-theme .cmp-table.dt th {
+  position: relative;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.adm-theme .cmp-table.dt .dt-head-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* One line, cut with "…"; the full value is the cell's title. */
+.adm-theme .cmp-table.dt td[data-wrap="ellipsis"] {
+  white-space: nowrap;
+}
+.adm-theme .cmp-table.dt .dt-fit {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm-theme .cmp-table.dt .dt-fit > * {
+  max-width: 100%;
+}
+/* Links and text buttons in a one-line cell stay on one line too. */
+.adm-theme
+  .cmp-table.dt
+  td[data-wrap="ellipsis"]
+  .dt-fit
+  :is(a, button, span, strong) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adm-theme .cmp-table.dt td[data-wrap="ellipsis"] .dt-fit > :is(a, button) {
+  display: inline-block;
+  vertical-align: middle;
+}
+/* Text that may wrap does so at spaces; a single long word breaks only when
+   it cannot fit at all. */
+.adm-theme .cmp-table.dt td[data-wrap="wrap"] {
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.adm-theme .cmp-table.dt td[data-wrap="wrap"] :is(p, small, span, a, strong) {
+  white-space: normal;
+}
+.adm-theme .cmp-table.dt td[data-wrap="nowrap"] {
+  white-space: nowrap;
+}
+.adm-theme .cmp-table.dt [data-align="right"] {
+  text-align: right;
+}
+.adm-theme .cmp-table.dt [data-align="center"] {
+  text-align: center;
+}
+.adm-theme .cmp-table.dt td[data-align="right"] .adm-row-actions,
+.adm-theme .cmp-table.dt td[data-align="right"] .dt-fit {
+  justify-content: flex-end;
+}
+.adm-theme .cmp-table.dt td[data-kind="actions"] .adm-row-actions {
+  flex-wrap: nowrap;
+}
+.adm-theme .cmp-table.dt td[data-kind="number"] {
+  font-variant-numeric: tabular-nums;
+}
+.adm-theme .cmp-table.dt .dt-select {
+  padding-inline: var(--space-3);
+}
+/* Row dividers are the subtle border. */
+.adm-theme .cmp-table.dt tbody tr {
+  border-bottom-color: var(--border-subtle);
+}
+.adm-theme .dt-reset {
+  position: sticky;
+  left: 0;
+}

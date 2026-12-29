@@ -236,6 +236,9 @@ export async function testConnection(
       endpoint.searchParams.set("limit", String(leverPageSize));
     }
     const response = await requestAtsJson(endpoint.href, fetcher, {
+      // Same size limit as a real fetch (16 MB): large boards (Ashby with
+      // descriptions) passed the fetch but failed a 5 MB test.
+      maxBytes: 16 * 1024 * 1024,
       ...options,
       publicHost: json,
     });

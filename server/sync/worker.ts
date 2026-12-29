@@ -5,7 +5,9 @@ import { PgBoss, type JobWithMetadata } from "pg-boss";
 import { createSyncRepository, event, type SyncLane } from "./repository.ts";
 import { createBoardRepository } from "../ats/repository.ts";
 import { importLookup } from "../ats/extraction/import-lookup.ts";
-import { extractJobs } from "../ats/extraction/engine.ts";
+import { extractJobs, type ListingCursor } from "../ats/extraction/engine.ts";
+import type { ExtractionResult } from "../ats/extraction/types.ts";
+import { retestDueBoards } from "../ats/board-retest.ts";
 import type { AtsFetch } from "../ats/http.ts";
 import { createNormalizationRepository } from "../normalization/repository.ts";
 import { Normalizer } from "../normalization/engine.ts";
@@ -31,6 +33,36 @@ export const priorityQueueName = "board-sync-priority";
 export const queueFor = (lane: string) =>
   lane === "priority" ? priorityQueueName : queueName;
 type Task = JobWithMetadata<{ run_id: string }>;
+/**
+ * Resumable listing: store where a run stopped, or clear the cursor once a run
+ * reaches the end of the list. A failed run with no new cursor keeps the old
+ * one, so a retry carries on from the same place (until it is 24 hours old).
+ */
+export async function saveListingCursor(
+  db: Pick<Pool, "query">,
+  boardId: string,
+  extraction: Pick<ExtractionResult, "cursor" | "status">,
+  resumed: boolean,
+) {
+  if (extraction.cursor)
+    await db.query(
+      // A fresh listing (not resumed) starts a new 24-hour window.
+      "insert into public.sync_listing_cursors(board_id,next_offset,observed_ids,warning_count) values($1,$2,$3,$4) on conflict(board_id) do update set next_offset=excluded.next_offset,observed_ids=excluded.observed_ids,warning_count=excluded.warning_count,updated_at=clock_timestamp(),started_at=case when $5 then sync_listing_cursors.started_at else clock_timestamp() end",
+      [
+        boardId,
+        extraction.cursor.next_offset,
+        extraction.cursor.observed_ids.slice(0, 20000),
+        extraction.cursor.warning_count,
+        resumed,
+      ],
+    );
+  else if (extraction.status !== "failed")
+    await db.query(
+      "delete from public.sync_listing_cursors where board_id=$1",
+      [boardId],
+    );
+}
+
 export async function fence(client: PoolClient, id: string, token: string) {
   await client.query(
     "select set_config('directapply.sync_run_id',$1,true),set_config('directapply.sync_token',$2,true)",
@@ -206,6 +238,9 @@ export function createSyncWorker(
       // Role tags: tag jobs with no tag or older rules, then (if enabled)
       // send a few unclear titles to the AI step. Each job is asked once.
       await tagStaleJobs(pool, 500);
+      // Boards whose connection test failed are tested again on a backoff;
+      // a pass queues their first fetch (no clicks needed).
+      await retestDueBoards(pool, fetcher, repository.enqueue);
       if (aiClassifierConfig().enabled)
         await classifyUnclearJobs(pool, { limit: 20 });
       // Posting score and grade: hourly, so a burst of new jobs is caught fast.
@@ -377,10 +412,9 @@ export function createSyncWorker(
         ).rows[0].v !== run.processing_version
       )
         throw new Error("NORMALIZATION_CHANGED");
-      await client.query(
-        "insert into public.sync_observations(run_id,external_job_id) select $1,unnest($2::text[]) on conflict do nothing",
-        [run.id, ids],
-      );
+      // The ids a scan saw are not logged per run (29 Dec 2026): nothing read the
+      // log and it was the largest table. public.job_listings keeps the last time
+      // each id was seen. Older rows still age out in maintenance.
       // Even invalid content with a trustworthy identity is an observation, never an absence.
       const seen = (
         await client.query(
@@ -603,6 +637,14 @@ export function createSyncWorker(
       );
       await event(pool, "extraction.started", id, workerId);
       const lookup = importLookup(pool, board);
+      // Resumable listing: carry on from the last run's cursor (24 h at most).
+      const resume =
+        (
+          await pool.query<ListingCursor>(
+            "select next_offset,observed_ids,warning_count from public.sync_listing_cursors where board_id=$1 and started_at>clock_timestamp()-interval '24 hours'",
+            [board.id],
+          )
+        ).rows[0] ?? null;
       const extraction = await withProviderSlot(
         pool,
         board.provider,
@@ -614,8 +656,12 @@ export function createSyncWorker(
             greenhouseKnownUpdatedAt: lookup.knownUpdatedAt,
             greenhouseListingContext: lookup.listingContext,
             needsPostingDate: lookup.needsPostingDate,
+            needsDetail: lookup.needsDetail,
+            resume,
+            resumable: true,
           }),
       );
+      await saveListingCursor(pool, board.id, extraction, resume !== null);
       await event(
         pool,
         "extraction.completed",
@@ -751,7 +797,8 @@ export function createSyncWorker(
           extraction.error?.code ?? null,
         ],
       );
-      if (extraction.error)
+      // A timeout that left a cursor is not a failure: the next run carries on.
+      if (extraction.error && !extraction.cursor)
         throw Object.assign(new Error(extraction.error.code), {
           retryAfterMs: extraction.error.retry_after_ms,
         });

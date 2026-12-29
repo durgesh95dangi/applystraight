@@ -2,6 +2,8 @@ import type { Pool } from "pg";
 import { CustomerError } from "../../src/shared/customer.ts";
 import {
   buildJobSlug,
+  validateCompanyDirectoryParams,
+  type CustomerCompanyDirectoryResponse,
   type CustomerCompanyProfile,
   type CustomerJobDetail,
   type CustomerJobDetailResponse,
@@ -14,6 +16,7 @@ import {
   LOCKED_TITLE,
 } from "../../src/shared/job-summary.ts";
 import {
+  EXPLORE_DEFAULT_WINDOW,
   parseCustomerSearchParams,
   type CustomerFeedResponse,
 } from "../../src/shared/jobs-discovery.ts";
@@ -31,8 +34,12 @@ import {
   POPULAR_SEARCHES,
   PRICING_DESCRIPTION,
 } from "../../src/shared/seo-text.ts";
+import { homeGate } from "../home-gate.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
-import { getPublicCompanyProfile } from "./companies-directory.ts";
+import {
+  getPublicCompanyProfile,
+  listPublicCompanies,
+} from "./companies-directory.ts";
 import { customerListedSql } from "./duplicates.ts";
 import { countryNameFromCode } from "./eligibility.ts";
 import { getPublicJobDetail } from "./job-detail.ts";
@@ -73,12 +80,12 @@ const APP_PAGES: Record<
     title: "Explore jobs",
     description:
       "Search and filter tech and design jobs from company careers pages, newest first.",
-    index: false,
+    index: true,
   },
   "/companies": {
     title: "Companies",
     description: "Companies with jobs on ApplyStraight.",
-    index: false,
+    index: true,
   },
   "/pricing": {
     title: "Pricing",
@@ -132,7 +139,7 @@ const SALARY_UNIT_MAP: Record<string, string> = {
 };
 
 /**
- * Off (Durga, 26 Dec 2026): applying needs the free trial or Premium, and
+ * Off (Durga, 26 Dec 2026): applying needs Premium, and
  * Google doesn't allow JobPosting data on jobs people must pay to apply to.
  * Google's Indexing API is only for pages with that data, so it stays off too
  * (web-runtime.mjs), even with a key. Job pages stay open to normal search.
@@ -321,7 +328,7 @@ type AvailableJob = Extract<
 /**
  * The job page as plain HTML inside the app's root element, for readers that
  * don't run scripts. The app replaces it with the same words: our two lines,
- * then what the free trial and Premium add. Search engines get exactly what a
+ * then what Premium adds. Search engines get exactly what a
  * guest gets, so `detail` must be locked (lockApplyLinks).
  */
 function jobBodyHtml(detail: AvailableJob): string {
@@ -352,6 +359,71 @@ function companyBodyHtml(
 <p>${escapeHtmlAttr(companyLead(company.name, company.active_job_count, feed.items[0]?.discovered_at))}</p>
 ${company.description ? `<p>${escapeHtmlAttr(company.description)}</p>` : ""}
 ${rows.length ? `<section><h2 class="font-semibold">Open roles at ${escapeHtmlAttr(company.name)}</h2><ul>${rows.join("")}</ul></section>` : ""}`);
+}
+
+/** One job of a list: title, company, place and when it was found. */
+const jobListItem = (job: CustomerFeedResponse["items"][number]) => {
+  const place = jobPlaceText(job);
+  return `<li>${link(`/jobs/${job.slug}`, jobPageTitle(job.title, job.company_name))}${place ? `, ${escapeHtmlAttr(place)}` : ""}. Found ${daysAgo(job.discovered_at)}</li>`;
+};
+
+/**
+ * The first screen of /explore and /companies, as a guest gets it: the list as
+ * plain HTML, and its data for the app. Only for the plain address of someone
+ * without a session: searches and signed-in lists come from the API. A failed
+ * query leaves the page as the app alone draws it.
+ */
+async function browsePage(
+  pool: Pool,
+  request: Request,
+  path: string,
+): Promise<{ body?: string; data?: { path: string; value: unknown } }> {
+  if (path !== "/explore" && path !== "/companies") return {};
+  const root = new Request(new URL("/", request.url), {
+    headers: { cookie: request.headers.get("cookie") ?? "" },
+  });
+  if (new URL(request.url).search || homeGate(root) === "explore") return {};
+  try {
+    if (path === "/explore") {
+      const filters = parseCustomerSearchParams(new URLSearchParams());
+      // The same list as ExplorePage.tsx asks for.
+      filters.discovered = EXPLORE_DEFAULT_WINDOW;
+      filters.sort = "discovered";
+      const feed = lockApplyLinks(
+        await searchPublicJobs(pool, filters),
+      ) as CustomerFeedResponse;
+      return {
+        body: shell(
+          `<h1 class="text-2xl font-semibold">Find a job</h1><ul>${feed.items.map(jobListItem).join("")}</ul>`,
+        ),
+        data: { path, value: feed },
+      };
+    }
+    const directory = lockApplyLinks(
+      await listPublicCompanies(
+        pool,
+        validateCompanyDirectoryParams(new URLSearchParams()),
+      ),
+    ) as CustomerCompanyDirectoryResponse;
+    return {
+      body: shell(
+        `<h1 class="text-2xl font-semibold">Companies</h1><ul>${directory.items.map((item) => `<li>${link(`/companies/${item.slug}`, companyPageTitle(item.name))} (${item.active_job_count.toLocaleString("en-US")})</li>`).join("")}</ul>`,
+      ),
+      data: { path, value: directory },
+    };
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        level: "error",
+        service: "web",
+        event: "seo.browse_page_failed",
+        path,
+        code: (error as { code?: string } | null)?.code ?? "UNKNOWN",
+      }),
+    );
+    return {};
+  }
 }
 
 export function injectDocumentSeoHtml(
@@ -612,7 +684,8 @@ export async function renderPublicSeoHtmlResponse(
   }
 
   const appPage = APP_PAGES[path];
-  if (appPage)
+  if (appPage) {
+    const browse = await browsePage(pool, request, path);
     return new Response(
       injectDocumentSeoHtml(baseHtml, {
         title: `${appPage.title} | ApplyStraight`,
@@ -625,7 +698,8 @@ export async function renderPublicSeoHtmlResponse(
               path === "/pricing" ? premiumJsonLd(origin) : null,
             ]
           : [],
-        body: (await prerendered?.(path)) ?? undefined,
+        body: browse.body ?? (await prerendered?.(path)) ?? undefined,
+        data: browse.data,
       }),
       {
         headers: {
@@ -634,6 +708,7 @@ export async function renderPublicSeoHtmlResponse(
         },
       },
     );
+  }
 
   return new Response(baseHtml, {
     status: baseResponse.status,
@@ -664,7 +739,7 @@ const urlset = (urls: string[]) =>
 /**
  * /sitemap.xml lists four kinds of files: static pages, role pages, company
  * pages and jobs. Only open jobs and pages meant for search engines are in
- * them. /explore and the company directory are left out on purpose.
+ * them. /explore and /companies are in the static file (Durga, 28 Dec 2026).
  */
 export async function renderDynamicSitemapResponse(
   pool: Pool,
@@ -699,7 +774,8 @@ export async function renderDynamicSitemapResponse(
             sitemapUrl(
               origin,
               item,
-              PAGE_UPDATED[item as keyof typeof PAGE_UPDATED],
+              // Lists of jobs change with the newest one, like /jobs.
+              PAGE_UPDATED[item as keyof typeof PAGE_UPDATED] ?? newestJob,
             ),
           ),
       ]),

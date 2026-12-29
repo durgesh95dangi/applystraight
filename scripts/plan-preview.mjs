@@ -5,12 +5,13 @@
 // this file; the live site runs server/web-runtime.mjs.
 import { randomBytes } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
+import { FREE_TRIAL_ENDED_AT } from "../src/shared/premium-plans.ts";
 
 const DAY = 86_400_000;
 const VIEWS = {
   visitor: ["Visitor", "Not signed in"],
-  free: ["Free account", "The 7-day trial is over"],
-  trial: ["Free trial", "Signed up yesterday"],
+  free: ["Free account", "What every new account gets"],
+  trial: ["Free trial", "Signed up just before the trial was removed"],
   premium: ["Premium", "A monthly plan that is active"],
 };
 
@@ -20,7 +21,10 @@ export function planPreview({ pool, origin, productId }) {
 
   async function prepare(view) {
     const email = `preview-${view}@example.test`;
-    const signedUp = new Date(Date.now() - (view === "trial" ? 1 : 30) * DAY);
+    const signedUp =
+      view === "trial"
+        ? new Date(FREE_TRIAL_ENDED_AT.getTime() - 1000)
+        : new Date(Date.now() - 30 * DAY);
     const { rows } = await pool.query(
       `insert into directapply_auth."user" (name, email, "emailVerified", role, "createdAt")
        values ($1, $2, true, 'user', $3)

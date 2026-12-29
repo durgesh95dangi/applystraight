@@ -12,15 +12,7 @@ import { ChoiceCard, ChoiceCardGroup } from "@/components/ui/choice-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminPageHeader, SectionCard } from "../components/Page";
 import { FeedbackNotice } from "../components/FeedbackNotice";
@@ -487,121 +479,128 @@ function Results({
           Start over
         </Button>
       </div>
-      <div
-        className="cmp-table-scroll"
-        role="region"
-        aria-label="Check results"
-        tabIndex={0}
-      >
-        <Table
-          containerClassName="contents"
-          className="cmp-table ats-results-table"
-        >
-          <TableCaption className="adm-sr-only">
-            Check results for each row
-          </TableCaption>
-          <TableHeader>
-            <TableRow>
-              {["Company", "Board", "Result", "Jobs found", "Details"].map(
-                (title) => (
-                  <TableHead key={title} scope="col">
-                    {title}
-                  </TableHead>
-                ),
-              )}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {shown.map((row) => {
+      <DataTable
+        label="Check results"
+        caption="Check results for each row"
+        className="ats-results-table"
+        rows={shown}
+        rowKey={(row) => String(row.row_number)}
+        empty={null}
+        columns={[
+          {
+            id: "company",
+            header: "Company",
+            width: "auto",
+            cell: (row) => {
               const value = outcome(row),
-                issue = problem(row),
-                stage = stageText(row),
                 companyId = row.result?.company_id ?? row.check?.company?.id;
               return (
-                <TableRow key={row.row_number}>
-                  <TableCell>
-                    {companyId && value !== "failed" ? (
-                      <Link
-                        className="adm-text-link"
-                        to={`/admin/companies/${companyId}`}
-                      >
-                        {row.result?.company_name ||
-                          row.check?.company?.name ||
-                          row.input.company_name}
-                      </Link>
-                    ) : (
-                      row.input.company_name || "—"
-                    )}
-                    <p className="cmp-help">
-                      Row {row.row_number}
-                      {row.check?.website_domain
-                        ? " · " + row.check.website_domain
-                        : ""}
-                    </p>
-                  </TableCell>
-                  <TableCell className="wrap-anywhere">
-                    {row.check?.board_identifier ? (
-                      <>
-                        {row.check.board_url ? (
-                          <a
-                            className="adm-text-link"
-                            href={row.check.board_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {row.check.board_identifier}
-                          </a>
-                        ) : (
-                          row.check.board_identifier
-                        )}
-                        {row.check.api_region &&
-                          row.check.api_region !== "global" && (
-                            <p className="cmp-help">
-                              Region {row.check.api_region}
-                            </p>
-                          )}
-                      </>
-                    ) : (
-                      row.input.board || "—"
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <OutcomeBadge value={value} />
-                  </TableCell>
-                  <TableCell>{row.check?.job_count ?? "—"}</TableCell>
-                  <TableCell>
-                    {issue && (
-                      <p>
-                        {stage && <strong>{stage}: </strong>}
-                        {issue}
-                      </p>
-                    )}
-                    {value === "ready" && !issue && (
-                      <p>
-                        {row.check?.company
-                          ? `Adds the board to ${row.check.company.name}.`
-                          : "Adds a new company and its board."}
-                      </p>
-                    )}
-                    {value === "added" && (
-                      <p>
-                        {row.result?.company_created
-                          ? "Company and board added. It syncs on its schedule."
-                          : "Board added to the existing company."}
-                      </p>
-                    )}
-                    {row.check?.notes.map((note) => (
-                      <p key={note} className="cmp-help">
-                        {note}
-                      </p>
-                    ))}
-                  </TableCell>
-                </TableRow>
+                <>
+                  {companyId && value !== "failed" ? (
+                    <Link
+                      className="adm-text-link"
+                      to={`/admin/companies/${companyId}`}
+                    >
+                      {row.result?.company_name ||
+                        row.check?.company?.name ||
+                        row.input.company_name}
+                    </Link>
+                  ) : (
+                    row.input.company_name || "—"
+                  )}
+                  <p className="cmp-help">
+                    Row {row.row_number}
+                    {row.check?.website_domain
+                      ? " · " + row.check.website_domain
+                      : ""}
+                  </p>
+                </>
               );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+            },
+          },
+          {
+            id: "board",
+            header: "Board",
+            kind: "identifier",
+            wrap: "wrap",
+            cell: (row) =>
+              row.check?.board_identifier ? (
+                <>
+                  {row.check.board_url ? (
+                    <a
+                      className="adm-text-link"
+                      href={row.check.board_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {row.check.board_identifier}
+                    </a>
+                  ) : (
+                    row.check.board_identifier
+                  )}
+                  {row.check.api_region && row.check.api_region !== "global" && (
+                    <p className="cmp-help">Region {row.check.api_region}</p>
+                  )}
+                </>
+              ) : (
+                row.input.board || "—"
+              ),
+          },
+          {
+            id: "result",
+            header: "Result",
+            kind: "status",
+            wrap: "nowrap",
+            cell: (row) => <OutcomeBadge value={outcome(row)} />,
+          },
+          {
+            id: "jobs",
+            header: "Jobs found",
+            kind: "number",
+            cell: (row) => row.check?.job_count ?? "—",
+          },
+          {
+            id: "details",
+            header: "Details",
+            kind: "longText",
+            width: 320,
+            cell: (row) => {
+              const value = outcome(row),
+                issue = problem(row),
+                stage = stageText(row);
+              return (
+                <>
+                  {issue && (
+                    <p>
+                      {stage && <strong>{stage}: </strong>}
+                      {issue}
+                    </p>
+                  )}
+                  {value === "ready" && !issue && (
+                    <p>
+                      {row.check?.company
+                        ? `Adds the board to ${row.check.company.name}.`
+                        : "Adds a new company and its board."}
+                    </p>
+                  )}
+                  {value === "added" && (
+                    <p>
+                      {row.result?.company_created
+                        ? "Company and board added. It syncs on its schedule."
+                        : "Board added to the existing company."}
+                    </p>
+                  )}
+                  {row.check?.notes.map((note) => (
+                    <p key={note} className="cmp-help">
+                      {note}
+                    </p>
+                  ))}
+                </>
+              );
+            },
+          },
+        ]}
+      />
     </SectionCard>
   );
 }

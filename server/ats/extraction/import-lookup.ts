@@ -68,10 +68,30 @@ export function importLookup(
         (result) => new Set(result.rows.map((row) => row.external_job_id)),
       ));
   }
+  // Active stored jobs that still have no description (a run hit its budget).
+  let bare: Promise<Set<string>> | undefined;
+  function withoutDescription() {
+    return (bare ??= db
+      .query<{ external_job_id: string }>(
+        "select external_job_id from public.jobs where board_id=$1 and source_status='active' and description_text is null",
+        [board.id],
+      )
+      .then(
+        (result) => new Set(result.rows.map((row) => row.external_job_id)),
+      ));
+  }
   return {
     existingIds,
     knownUpdatedAt,
     listingContext,
+    /** Detail requests (Workday): unseen jobs that match a role, and stored
+     * active jobs still missing their description. */
+    async needsDetail(job: ExtractedJob) {
+      if ((await withoutDescription()).has(job.external_job_id)) return true;
+      if ((await existingIds()).has(job.external_job_id)) return false;
+      policy ??= loadConfiguration(db).then(createAdmissionPolicy);
+      return (await policy).roleDecision(job, board.company_name) === "admit";
+    },
     async needsPostingDate(job: ExtractedJob) {
       if ((await existingIds()).has(job.external_job_id)) return false;
       policy ??= loadConfiguration(db).then(createAdmissionPolicy);

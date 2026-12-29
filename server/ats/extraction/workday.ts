@@ -75,11 +75,23 @@ export const workday: ExtractionAdapter = {
   async enrich(records, board, context) {
     const parts = workdayParts(board.board_identifier);
     if (!parts) return;
-    const recent = records.filter((record) => {
-      if (!object(record) || !string(record.externalPath)) return false;
+    const recent: unknown[] = [];
+    for (const record of records) {
+      if (!object(record) || !string(record.externalPath)) continue;
       const age = workdayPostedAgeDays(record.postedOn);
-      return age === null || age <= DETAIL_MAX_AGE_DAYS;
-    });
+      if (age !== null && age > DETAIL_MAX_AGE_DAYS) continue;
+      // Scheduled runs skip the detail of a job already stored or matching
+      // no role: its list fields are enough to observe it.
+      if (context.needsDetail) {
+        const listed = workday.map(
+          record,
+          board,
+          context.at ?? new Date().toISOString(),
+        );
+        if (listed && !(await context.needsDetail(listed))) continue;
+      }
+      recent.push(record);
+    }
     let warned = false;
     await enrichConcurrently(recent, 4, context, async (record) => {
       if (!object(record)) return;

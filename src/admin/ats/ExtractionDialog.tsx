@@ -8,14 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import {
   Dialog,
   DialogClose,
@@ -54,7 +47,6 @@ function JobDetails({
           ["Company", company],
           ["Raw location", job.location_raw],
           ["Source locations", job.locations?.join("; ")],
-          ["Teams", job.teams?.join(", ")],
           ["Workplace", job.workplace_type_raw],
           ["Employment", job.employment_type_raw],
           ["Compensation", job.salary_raw],
@@ -295,59 +287,56 @@ function Results({ result }: { result: ExtractionPreview }) {
               </SelectField>
             </div>
           </div>
-          <div
-            className="cmp-table-scroll"
-            role="region"
-            aria-label="Extracted postings"
-            tabIndex={0}
-          >
-            <Table containerClassName="contents" className="cmp-table">
-              <TableHeader>
-                <TableRow>
-                  {[
-                    "Job title",
-                    "Raw location",
-                    "Department",
-                    "Updated",
-                    "Validation",
-                  ].map((h) => (
-                    <TableHead key={h} scope="col">
-                      {h}
-                    </TableHead>
-                  ))}
-                  <TableHead>Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.slice((page - 1) * 10, page * 10).map((j, i) => (
-                  <TableRow key={i}>
-                    <TableCell>{j.title}</TableCell>
-                    <TableCell>{j.location_raw ?? "Unavailable"}</TableCell>
-                    <TableCell>
-                      {j.departments.join(", ") || "Unavailable"}
-                    </TableCell>
-
-                    <TableCell>{when(j.source_updated_at)}</TableCell>
-
-                    <TableCell>
-                      {j.extraction_warnings.length ? "Warnings" : "Valid"}
-                    </TableCell>
-                    <TableCell>
-                      <Button
-                        aria-label={j.title}
-                        variant="ghost"
-                        type="button"
-                        className="adm-text-link"
-                        onClick={() => setDetail(j)}
-                      >
-                        Details
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <DataTable
+            label="Extracted postings"
+            rows={rows.slice((page - 1) * 10, page * 10)}
+            rowKey={(_, index) => String(index)}
+            empty={null}
+            columns={[
+              { id: "title", header: "Job title", width: "auto", cell: (j) => j.title },
+              {
+                id: "location",
+                header: "Raw location",
+                kind: "text",
+                cell: (j) => j.location_raw ?? "Unavailable",
+              },
+              {
+                id: "department",
+                header: "Department",
+                kind: "text",
+                cell: (j) => j.departments.join(", ") || "Unavailable",
+              },
+              {
+                id: "updated",
+                header: "Updated",
+                kind: "date",
+                cell: (j) => when(j.source_updated_at),
+              },
+              {
+                id: "validation",
+                header: "Validation",
+                kind: "status",
+                cell: (j) => (j.extraction_warnings.length ? "Warnings" : "Valid"),
+              },
+              {
+                id: "action",
+                header: "Action",
+                kind: "actions",
+                width: 110,
+                cell: (j) => (
+                  <Button
+                    aria-label={j.title}
+                    variant="ghost"
+                    type="button"
+                    className="adm-text-link"
+                    onClick={() => setDetail(j)}
+                  >
+                    Details
+                  </Button>
+                ),
+              },
+            ]}
+          />
           {rows.length === 0 && <p>No preview postings match these filters.</p>}
           {rows.length > 10 && (
             <nav className="cmp-pagination" aria-label="Preview pages">

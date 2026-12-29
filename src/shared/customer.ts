@@ -321,7 +321,7 @@ export type CustomerPublicJob = {
   discovered_at: string;
   /** Empty while apply_locked. */
   apply_url: string;
-  /** The viewer has no free trial or Premium (server/customer/premium-access.ts). */
+  /** The viewer has no Premium (server/customer/premium-access.ts). */
   apply_locked?: boolean;
 };
 

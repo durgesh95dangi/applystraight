@@ -41,8 +41,8 @@ export function ChoiceCard({
       className={cn(
         "flex h-auto min-h-14 w-full cursor-pointer items-start justify-between gap-3 rounded-md border p-4 text-left font-normal whitespace-normal transition-colors active:bg-press disabled:pointer-events-none disabled:opacity-50",
         checked
-          ? "border-line bg-accent text-accent-foreground"
-          : "border-input bg-popover text-foreground hover:border-line hover:bg-muted",
+          ? "border-primary bg-accent text-accent-foreground"
+          : "border-input bg-popover text-foreground hover:border-primary hover:bg-muted",
         className,
       )}
     >

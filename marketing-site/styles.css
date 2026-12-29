@@ -115,12 +115,7 @@ ul, ol{list-style: none}
 .live{display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 28px; padding: 6px 14px 6px 8px; background: var(--white); border: 1px solid var(--ink); border-radius: var(--r-tag); font-size: 16px; line-height: 22px}
 .live > span{text-align: left; text-wrap: balance}
 .live > b{padding: 2px 8px; border-radius: 2px; background: var(--lime); font: 700 14px/22px var(--mono)}
-.hero-notes{display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; margin-top: 24px; font-size: 16px; line-height: 24px}
-.hero-notes li{display: flex; align-items: center; gap: 10px}
-/* Phosphor icons. It has no "no card" icon, so this is its card with its own slash */
-.hero-notes svg{flex: none; width: 24px; height: 24px; fill: currentColor}
-.hero-notes .hit, .hero-notes .gap{fill: none; stroke: currentColor; stroke-width: 16; stroke-linecap: round}
-.hero-notes .gap{stroke: var(--ink); stroke-width: 48}
+
 /* reviews: only real ones, from src/shared/reviews.ts */
 .reviews{display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; padding: 64px 0; text-align: left}
 .reviews li{display: flex; flex-direction: column; flex: 1 1 300px; max-width: 416px; padding: 24px; border: 1px solid var(--ink); background: var(--white)}
@@ -250,7 +245,10 @@ details[open] .pm{transform: rotate(180deg)}
 /* phone bar */
 .mbar{display: none}
 
-/* footer */
+/* footer. On a page shorter than the window it stays at the bottom, with
+   nothing under it */
+body{min-height: 100vh}
+.footer{position: sticky; top: 100vh}
 .footer{padding: 72px 0 32px; background: var(--ink); color: var(--paper); font-size: 15px; line-height: 22px; overflow: hidden}
 .footer .wrap{max-width: 1248px}
 .footer h2{display: flex; align-items: center; gap: 16px; margin-bottom: 12px; font: 400 14px/20px var(--mono); letter-spacing: -0.02em; text-transform: none; color: var(--mint)}

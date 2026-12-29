@@ -14,11 +14,56 @@ import {
   customerEligibility,
 } from "./effective.ts";
 import { fail } from "./management-validation.ts";
+import {
+  parsePeriod,
+  periodStart,
+  type Period,
+} from "../../src/shared/period.ts";
+
+/** Which time a job counts at for the period filter (as on Insights). */
+export type PeriodBasis = "found" | "posted";
+export type PeriodScope = {
+  period: Period;
+  basis: PeriodBasis;
+  start: Date | null;
+};
+const periodColumn: Record<PeriodBasis, string> = {
+  found: "j.first_seen_at",
+  posted: "j.source_published_at",
+};
+/** Reads ?period= and ?period_basis= (defaults: all time, found by us). */
+export function readPeriod(params: URLSearchParams): PeriodScope {
+  const period = parsePeriod(params.get("period"));
+  if (!period)
+    fail(
+      "Choose today, this week, this month, this year or all time.",
+      "INVALID_QUERY",
+    );
+  const basis = (params.get("period_basis") || "found") as PeriodBasis;
+  if (!Object.hasOwn(periodColumn, basis))
+    fail("Choose found or posted.", "INVALID_QUERY");
+  return { period: period!, basis, start: periodStart(period!) };
+}
+/**
+ * SQL condition for "in the period" (empty for all time). On the posted
+ * basis a job without a posted date is left out.
+ */
+export function periodCondition(
+  scope: PeriodScope | undefined,
+  bind: (value: unknown) => string,
+) {
+  if (!scope?.start) return "";
+  const column = periodColumn[scope.basis];
+  return `${column}>=${bind(scope.start)}::timestamptz and ${column}<=now()`;
+}
 const joins =
   "from public.jobs j join public.companies c on c.id=j.company_id join public.job_effective_values e on e.job_id=j.id left join public.company_boards b on b.id=j.board_id left join public.job_roles r on r.id=e.normalized_role_id join public.job_categories cat on cat.id=e.job_category_id";
+// Only actionable jobs count as needing review (29 Dec 2026): jobs of an
+// inactive company can't be published, so they stay out of the review queue
+// and its counts. Their data and flags are unchanged.
 const needsReview =
-  "(e.needs_review or (j.canonical_job_id is not null and exists(select 1 from public.jobs root join public.companies rc on rc.id=root.company_id where root.id=j.canonical_job_id and (root.source_status<>'active' or rc.status<>'active' or root.admin_blocked))))";
-const selection = `j.normalization_version,j.id,j.company_id,c.name company_name,c.logo_url company_logo_url,c.status company_status,j.board_id,b.board_name,j.source_provider,j.external_job_id,j.source_internal_job_id,j.requisition_id,j.title_original,e.title_normalized,e.normalized_role_id,r.name normalized_role,e.job_category_id,cat.name job_category,e.data->>'role_family' role_family,e.seniority_level,e.workplace_type,e.employment_type,j.source_status,j.visibility_status,j.first_seen_at,j.last_seen_at,j.source_updated_at,j.source_published_at,j.published_at,j.admin_version version,e.data->'locations' locations,e.data_quality_score,e.normalization_status,${needsReview} needs_review,e.has_overrides,e.override_conflicts,j.duplicate_suppressed,j.canonical_job_id,j.admin_blocked,(${customerEligibility}) is_customer_eligible,e.publication_errors,coalesce((select jsonb_agg(jsonb_build_object('issue_key',i.issue_key,'severity',i.severity,'message',i.message,'status',i.status) order by i.severity,i.issue_key) from public.job_review_issues i where i.job_id=j.id and i.status='open'),'[]'::jsonb) review_issues`;
+  "(c.status='active' and e.needs_review or c.status='active' and (j.canonical_job_id is not null and exists(select 1 from public.jobs root join public.companies rc on rc.id=root.company_id where root.id=j.canonical_job_id and (root.source_status<>'active' or rc.status<>'active' or root.admin_blocked))))";
+const selection = `j.normalization_version,j.id,j.company_id,c.name company_name,c.logo_url company_logo_url,c.status company_status,j.board_id,b.board_name,j.source_provider,j.external_job_id,j.requisition_id,j.title_original,e.title_normalized,e.normalized_role_id,r.name normalized_role,e.job_category_id,cat.name job_category,e.data->>'role_family' role_family,e.seniority_level,e.workplace_type,e.employment_type,j.source_status,j.visibility_status,j.first_seen_at,j.last_seen_at,j.source_updated_at,j.source_published_at,j.published_at,j.admin_version version,e.data->'locations' locations,e.data_quality_score,e.normalization_status,${needsReview} needs_review,e.has_overrides,e.override_conflicts,j.duplicate_suppressed,j.canonical_job_id,j.admin_blocked,(${customerEligibility}) is_customer_eligible,e.publication_errors,coalesce((select jsonb_agg(jsonb_build_object('issue_key',i.issue_key,'severity',i.severity,'message',i.message,'status',i.status) order by i.severity,i.issue_key) from public.job_review_issues i where i.job_id=j.id and i.status='open'),'[]'::jsonb) review_issues`;
 function dto(row: Record<string, any>) {
   const result = { ...row };
   for (const [key, value] of Object.entries(result))
@@ -60,9 +105,19 @@ export function createManagementQueries(pool: Pool) {
       )
     ).rows;
   }
-  async function statistics(company?: string): Promise<JobCounts> {
-    const values = company ? [company] : [],
-      filter = company ? "where j.company_id=$1" : "";
+  async function statistics(
+    company?: string,
+    scope?: PeriodScope,
+  ): Promise<JobCounts> {
+    const values: unknown[] = company ? [company] : [];
+    const inPeriod = periodCondition(scope, (value) => {
+      values.push(value);
+      return "$" + values.length;
+    });
+    const conditions = [company ? "j.company_id=$1" : "", inPeriod].filter(
+      Boolean,
+    );
+    const filter = conditions.length ? "where " + conditions.join(" and ") : "";
     const row = (
       await pool.query(
         `select count(*)::int total,count(*) filter(where j.source_status='active')::int active,count(*) filter(where j.visibility_status='draft')::int draft,count(*) filter(where j.visibility_status='published')::int published,count(*) filter(where j.visibility_status='hidden')::int hidden,count(*) filter(where j.source_status='closed')::int closed,count(*) filter(where ${needsReview})::int needs_review,count(*) filter(where j.source_provider='manual')::int manual,count(*) filter(where ${customerEligibility})::int customer_eligible,count(*) filter(where j.first_seen_at>=date_trunc('day',now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')::int discovered_today,count(*) filter(where j.first_seen_at>=now()-interval '24 hours' and j.first_seen_at<=now())::int discovered_24h ${joins} ${filter}`,
@@ -71,14 +126,24 @@ export function createManagementQueries(pool: Pool) {
     ).rows[0];
     const candidates = (
       await pool.query(
-        `select count(*)::int n from public.job_duplicate_candidates d join public.jobs j on j.id=d.job_id where d.review_status='pending' ${company ? "and j.company_id=$1" : ""}`,
+        `select count(*)::int n from public.job_duplicate_candidates d join public.jobs j on j.id=d.job_id where d.review_status='pending' ${company ? "and j.company_id=$1" : ""} ${scope?.start ? `and d.detected_at>=$${values.length}::timestamptz` : ""}`,
         values,
       )
     ).rows[0].n;
+    // On the posted basis, jobs found in the period without a posted date are left out.
+    const missingPosted =
+      scope?.start && scope.basis === "posted"
+        ? (
+            await pool.query(
+              `select count(*)::int n from public.jobs j where j.source_published_at is null and j.first_seen_at>=$1::timestamptz ${company ? "and j.company_id=$2" : ""}`,
+              company ? [scope.start, company] : [scope.start],
+            )
+          ).rows[0].n
+        : 0;
     const recent = (
       await pool.query(
-        `select j.id,e.title_normalized title,j.published_at ${joins} where j.visibility_status='published' ${company ? "and j.company_id=$1" : ""} order by j.published_at desc,j.id desc limit 5`,
-        values,
+        `select j.id,e.title_normalized title,j.published_at ${joins} where j.visibility_status='published' ${company ? "and j.company_id=$1" : ""} ${scope?.start ? `and j.published_at>=$${company ? 2 : 1}::timestamptz` : ""} order by j.published_at desc,j.id desc limit 5`,
+        [...(company ? [company] : []), ...(scope?.start ? [scope.start] : [])],
       )
     ).rows.map((row) => ({
       ...row,
@@ -88,6 +153,12 @@ export function createManagementQueries(pool: Pool) {
       ...row,
       potential_duplicates: candidates,
       today_timezone: "Asia/Kolkata",
+      period: {
+        key: scope?.period ?? "all",
+        basis: scope?.basis ?? "found",
+        start: scope?.start?.toISOString() ?? null,
+        missing_posted_date: missingPosted,
+      },
       recent_ingestions: (
         await history(
           new URLSearchParams(
@@ -98,7 +169,11 @@ export function createManagementQueries(pool: Pool) {
         )
       ).items,
       recently_published: recent,
-      recent_activity: await activity(),
+      // With a period, only job activity inside it.
+      recent_activity: (await activity()).filter(
+        (event: { created_at: string | Date }) =>
+          !scope?.start || new Date(event.created_at) >= scope.start,
+      ),
     } as JobCounts;
   }
   async function list(params: URLSearchParams): Promise<ManagedJobsList> {
@@ -129,6 +204,8 @@ export function createManagementQueries(pool: Pool) {
       "page_size",
       "view",
       "discovered_within",
+      "period",
+      "period_basis",
     ];
     const dates = {
       source_published: "j.source_published_at",
@@ -312,7 +389,7 @@ export function createManagementQueries(pool: Pool) {
         role: "e.normalized_role_id is null",
         // Same rule as auto-publish: no recognised place and not remote.
         location:
-          "not (e.workplace_type='remote' or exists(select 1 from jsonb_array_elements(coalesce(e.data->'locations','[]'::jsonb)) l where l->>'normalization_status'='normalized'))",
+          "not (e.workplace_type='remote' or exists(select 1 from jsonb_array_elements(coalesce(e.data->'locations','[]'::jsonb)) l where l->>'location_type'='remote' or coalesce(l->>'country_code','')<>''))",
         application_url: "nullif(e.data->>'apply_url','') is null",
         description: "nullif(e.data->>'description_text','') is null",
         salary: "jsonb_array_length(e.data->'salary_ranges')=0",
@@ -330,6 +407,10 @@ export function createManagementQueries(pool: Pool) {
         "j.first_seen_at>=now()-interval '24 hours' and j.first_seen_at<=now()",
       );
     }
+    // Today / this week / this month / this year, India time (src/shared/period.ts).
+    const scope = readPeriod(params);
+    const inPeriod = periodCondition(scope, bind);
+    if (inPeriod) where.push(inPeriod);
     const view = params.get("view");
     if (view) {
       const views: Record<string, string> = {
@@ -370,7 +451,7 @@ export function createManagementQueries(pool: Pool) {
       const term = bind(q),
         pattern = bind("%" + q.replace(/[\\%_]/g, "\\$&") + "%");
       where.push(
-        `(e.search_document @@ plainto_tsquery('simple',${term}) or j.search_document @@ plainto_tsquery('simple',${term}) or j.id::text=${term} or c.name ilike ${pattern} or r.name ilike ${pattern} or j.external_job_id ilike ${pattern} or j.source_internal_job_id ilike ${pattern} or j.requisition_id ilike ${pattern} or exists(select 1 from public.job_effective_locations l where l.job_id=j.id and (l.city ilike ${pattern} or l.country ilike ${pattern} or l.original_location ilike ${pattern})))`,
+        `(e.search_document @@ plainto_tsquery('simple',${term}) or j.search_document @@ plainto_tsquery('simple',${term}) or j.id::text=${term} or c.name ilike ${pattern} or r.name ilike ${pattern} or j.external_job_id ilike ${pattern} or j.requisition_id ilike ${pattern} or exists(select 1 from public.job_effective_locations l where l.job_id=j.id and (l.city ilike ${pattern} or l.country ilike ${pattern} or l.original_location ilike ${pattern})))`,
       );
     }
     const filter = where.length ? "where " + where.join(" and ") : "",
@@ -383,7 +464,7 @@ export function createManagementQueries(pool: Pool) {
           [...values, size, (page - 1) * size],
         )
       ).rows.map(dto),
-      summary = await statistics(company ?? undefined);
+      summary = await statistics(company ?? undefined, scope);
     return {
       items: rows,
       total,
@@ -462,7 +543,6 @@ export function createManagementQueries(pool: Pool) {
         title: stored?.title ?? base.title_original,
         location: stored?.location_raw ?? base.location_raw,
         departments: stored?.source_departments ?? null,
-        teams: stored?.teams_raw ?? null,
         employment_information:
           stored?.employment_type_raw ?? base.employment_type_original,
         source_published_at: base.source_published_at?.toISOString() ?? null,

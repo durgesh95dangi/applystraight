@@ -57,13 +57,18 @@ export function AdminPageHeader({
 export function StatusBadge({
   children,
   tone = "neutral",
+  title,
 }: {
   children: ReactNode;
   tone?: "neutral" | "success";
+  /** Tooltip explaining the status. */
+  title?: string;
 }) {
   return (
     <Badge
       variant="outline"
+      // A badge cut short in a narrow table cell shows its full text on hover.
+      title={title ?? (typeof children === "string" ? children : undefined)}
       className={`adm-badge adm-badge-${tone} transition-none`}
     >
       {children}

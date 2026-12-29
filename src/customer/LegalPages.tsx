@@ -14,7 +14,6 @@ import {
 } from "@/components/customer/PlanPicker";
 import {
   firstPayment,
-  FREE_TRIAL_DAYS,
   money,
   planOfferText,
   planPriceText,
@@ -321,21 +320,18 @@ export function PricingPage() {
   const intro =
     WEEKLY_INTRO_ON &&
     (account ? account.introAvailable : status !== "authenticated");
-  // The free trial, for someone without an account and while it is running.
-  const trialNote = !billing?.enabled
-    ? null
-    : status === "guest"
-      ? `New accounts get Premium free for ${FREE_TRIAL_DAYS} days, no card needed.`
-      : account?.plan === "free" && account.trialEndsAt
-        ? `Your free trial is on until ${trialDate(account.trialEndsAt)}. If you pay now, your paid plan starts today.`
-        : null;
+  // Accounts from before the free trial ended, while theirs is running.
+  const trialNote =
+    billing?.enabled && account?.plan === "free" && account.trialEndsAt
+      ? `Your free trial is on until ${trialDate(account.trialEndsAt)}. If you pay now, your paid plan starts today.`
+      : null;
 
   return (
     <CustomerPageContainer className="public-page max-w-4xl space-y-6">
       <PageHeader
         eyebrow="Pricing"
         title="Looking is free. Premium lets you apply."
-        description="Everyone can see all jobs. The full details and apply links come with the free trial and Premium."
+        description="Everyone can see all jobs. The full details and apply links come with Premium."
       />
 
       <div className="pricing-frame mx-auto w-full max-w-2xl">
@@ -368,12 +364,6 @@ export function PricingPage() {
       </div>
 
       <Section title="How billing works">
-        <p>
-          A new account gets Premium free for {FREE_TRIAL_DAYS} days from
-          sign-up. We don’t ask for a card, and nothing is charged when the days
-          are over. You then keep the free plan, which shows every job without
-          its full details and apply link, unless you choose to pay.
-        </p>
         <p>
           Premium comes as two plans, in US dollars with tax included. Monthly
           is {planPriceText("monthly")}. Weekly is {FIRST_WEEK}. Both give you
@@ -429,17 +419,11 @@ export function RefundPolicyPage() {
       <Section title="What you pay for">
         <p>
           Browsing jobs and your personalized feed are free. The full details
-          and apply links of jobs come with the free trial and Premium. The only
-          paid product is ApplyStraight Premium, a subscription that renews
-          automatically until you cancel. The prices are in US dollars with tax
-          included.
+          and apply links of jobs come with Premium. The only paid product is
+          ApplyStraight Premium, a subscription that renews automatically until
+          you cancel. The prices are in US dollars with tax included.
         </p>
-        <p>
-          A new account gets Premium free for {FREE_TRIAL_DAYS} days from
-          sign-up, without a card. Nothing is charged when the free days end, so
-          there is nothing to cancel. Your account then moves to the free plan,
-          unless you choose to pay.
-        </p>
+
         <ul className="list-disc space-y-1 pl-5">
           <li>
             Monthly: {MONTHLY} when you start, then {MONTHLY} every month.
@@ -549,8 +533,8 @@ export function PrivacyPage() {
 
       <Section title="How we learn what to improve">
         <p>
-          We ask first. PostHog and Google Analytics, described here, only run
-          if you say yes to our cookie question.
+          PostHog and Google Analytics, described here, are off unless you say
+          yes to them under “Cookies” on this page.
         </p>
         <p>
           We use PostHog, a product analytics service, to see how people use
@@ -695,13 +679,9 @@ export function TermsPage() {
           Browsing jobs is free. ApplyStraight Premium is an optional
           subscription, in US dollars with tax included. Every job and its
           company is free to see. The full details and the apply link of a job
-          are part of the free trial and Premium, whatever the job’s age.
+          are part of Premium, whatever the job’s age.
         </p>
-        <p>
-          A new account gets Premium free for {FREE_TRIAL_DAYS} days from
-          sign-up, without a card. When the free days end, nothing is charged
-          and the account moves to the free plan, unless you choose to pay.
-        </p>
+
         <p>
           There are two plans. Monthly is {MONTHLY} when you start, then{" "}
           {MONTHLY} every month until you cancel. Weekly is {FIRST_WEEK} until

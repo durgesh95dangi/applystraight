@@ -12,6 +12,10 @@ The per-IP limit uses the connection address: the local runtimes overwrite any c
 
 An email-code account sets a password as step 4 of first onboarding (`/onboarding/password`); the finishing step is refused (409 `PASSWORD_FIRST`) until it does. Google and admin accounts are not asked, and finished accounts are never asked again. `POST /api/customer/password` calls Better Auth `setPassword` (server-only) and refuses if a credential password already exists; `GET` returns `{ has_password }`. Older code accounts can still add one from Settings (`/set-password`). Customers sign in with it at `/login` (standard email + password form; `/login/password` redirects there). Older accounts without a password use "Forgot password?" on `/login`. Audited as `auth.password_set`.
 
+## Administrators stay out of the customer site (29 Dec 2026)
+
+While an administrator is signed in, the homepage and every customer page (jobs, companies, profile, sign-in, pricing, policies) answer with a redirect to `/admin/dashboard`, before any page is sent (`adminHomeRedirect` in `server/admin-home.ts`, used by `server/web-runtime.mjs` and `scripts/dev.mjs`). The password and email-link pages stay open. `CustomerApp.tsx` does the same for links followed inside the app. To see the site as a customer, use a private window. Test: `tests/admin-home.spec.ts`.
+
 ## Only one administrator (28 Dec 2026)
 
 `directapply_auth.only_admin` holds the one email that may be an administrator. A database trigger refuses the role for every other account, whoever asks: the website, `scripts/admin-role.mjs` or SQL. The website's logins can't read or change that row; only the database owner can. While the table is empty (development, tests) any number of administrators is allowed. To move to another email: update the row, give the new account the role, let it sign in, then take the role from the old one. Test: `npm run test:only-admin`.

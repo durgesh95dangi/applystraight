@@ -160,9 +160,6 @@ export async function getPublicJobDetail(
     select
       ${CARD_PROJECTION_SQL},
       r.role_family,
-      e.data->'teams_normalized' as teams,
-      e.contract_type,
-      coalesce(e.data->>'working_hours_type', j.working_hours_type) as working_hours_type,
       e.data->>'description_html_sanitized' as description_html,
       e.data->>'description_text' as description_text,
       coalesce(j.last_seen_at, j.last_source_observed_at, j.first_seen_at) as last_checked_at,
@@ -408,13 +405,6 @@ export async function getPublicJobDetail(
       remote_eligible_regions: baseCard.remote_eligible_regions,
     }),
     role_family: typeof row.role_family === "string" ? row.role_family : null,
-    teams: Array.isArray(row.teams)
-      ? (row.teams as unknown[]).filter(
-          (t): t is string => typeof t === "string" && t.length > 0,
-        )
-      : [],
-    contract_type: String(row.contract_type ?? "unknown"),
-    working_hours_type: String(row.working_hours_type ?? "unknown"),
     description_html:
       typeof row.description_html === "string" ? row.description_html : null,
     description_text:

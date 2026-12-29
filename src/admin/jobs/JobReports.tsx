@@ -3,14 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import {
   jobReportReasonLabels,
   jobReportReasons,
@@ -227,118 +220,124 @@ export default function JobReports({ jobId }: { jobId?: string }) {
             description="Customer reports on public job listings will appear here for review."
           />
         ) : (
-          <div
-            className="cmp-table-scroll"
-            role="region"
-            aria-label="Customer job reports"
-            tabIndex={0}
-          >
-            <Table containerClassName="contents" className="cmp-table">
-              <TableHeader>
-                <TableRow>
-                  {[
-                    "Job / Company",
-                    "Reason & Details",
-                    "Status",
-                    "Submitted",
-                    "Actions",
-                  ].map((label) => (
-                    <TableHead key={label}>{label}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((report) => (
-                  <TableRow key={report.id}>
-                    <TableCell>
-                      <Link
-                        className="adm-text-link"
-                        to={`/admin/jobs/${report.job_id}`}
-                      >
-                        <strong>{report.job_title}</strong>
-                      </Link>
-                      <p>{report.company_name}</p>
-                      <small>
-                        {report.job_source_status} ·{" "}
-                        {report.job_visibility_status} · Open reports:{" "}
-                        {report.open_report_count}
-                      </small>
-                    </TableCell>
-                    <TableCell>
-                      <strong>{jobReportReasonLabels[report.reason]}</strong>
-                      {report.description && <p>{report.description}</p>}
-                      {report.resolution_notes && (
-                        <small>Resolution: {report.resolution_notes}</small>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge>
-                        {formatReportStatus(report.status)}
-                      </StatusBadge>
+          <DataTable
+            label="Customer job reports"
+            rows={items}
+            rowKey={(report) => report.id}
+            columns={[
+              {
+                id: "job",
+                header: "Job / Company",
+                width: "auto",
+                cell: (report) => (
+                  <>
+                    <Link
+                      className="adm-text-link"
+                      to={`/admin/jobs/${report.job_id}`}
+                    >
+                      <strong>{report.job_title}</strong>
+                    </Link>
+                    <p>{report.company_name}</p>
+                    <small>
+                      {report.job_source_status} ·{" "}
+                      {report.job_visibility_status} · Open reports:{" "}
+                      {report.open_report_count}
+                    </small>
+                  </>
+                ),
+              },
+              {
+                id: "reason",
+                header: "Reason & Details",
+                kind: "longText",
+                cell: (report) => (
+                  <>
+                    <strong>{jobReportReasonLabels[report.reason]}</strong>
+                    {report.description && <p>{report.description}</p>}
+                    {report.resolution_notes && (
+                      <small>Resolution: {report.resolution_notes}</small>
+                    )}
+                  </>
+                ),
+              },
+              {
+                id: "status",
+                header: "Status",
+                kind: "status",
+                wrap: "nowrap",
+                cell: (report) => (
+                  <>
+                    <StatusBadge>{formatReportStatus(report.status)}</StatusBadge>
+                    <p>
+                      {report.reporter_type === "customer" ? "Customer" : "Guest"}
+                    </p>
+                  </>
+                ),
+              },
+              {
+                id: "submitted",
+                header: "Submitted",
+                kind: "date",
+                wrap: "wrap",
+                cell: (report) => (
+                  <>
+                    {date(report.created_at)}
+                    {report.reviewed_at && (
                       <p>
-                        {report.reporter_type === "customer"
-                          ? "Customer"
-                          : "Guest"}
+                        Reviewed {date(report.reviewed_at)}
+                        {report.reviewed_by_name
+                          ? ` by ${report.reviewed_by_name}`
+                          : ""}
                       </p>
-                    </TableCell>
-                    <TableCell>
-                      {date(report.created_at)}
-                      {report.reviewed_at && (
-                        <p>
-                          Reviewed {date(report.reviewed_at)}
-                          {report.reviewed_by_name
-                            ? ` by ${report.reviewed_by_name}`
-                            : ""}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="cmp-actions">
-                        <Button asChild variant="outline" size="sm">
-                          <Link to={`/admin/jobs/${report.job_id}`}>
-                            Open job
-                          </Link>
+                    )}
+                  </>
+                ),
+              },
+              {
+                id: "actions",
+                header: "Actions",
+                kind: "actions",
+                width: 200,
+                wrap: "wrap",
+                cell: (report) => (
+                  <div className="cmp-actions">
+                    <Button asChild variant="outline" size="sm">
+                      <Link to={`/admin/jobs/${report.job_id}`}>Open job</Link>
+                    </Button>
+                    {report.status === "pending" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setOperation({ report, action: "start_review" })
+                        }
+                      >
+                        Mark under review
+                      </Button>
+                    )}
+                    {(report.status === "pending" ||
+                      report.status === "under_review") && (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() => setOperation({ report, action: "resolve" })}
+                        >
+                          Resolve
                         </Button>
-                        {report.status === "pending" && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              setOperation({ report, action: "start_review" })
-                            }
-                          >
-                            Mark under review
-                          </Button>
-                        )}
-                        {(report.status === "pending" ||
-                          report.status === "under_review") && (
-                          <>
-                            <Button
-                              size="sm"
-                              onClick={() =>
-                                setOperation({ report, action: "resolve" })
-                              }
-                            >
-                              Resolve
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                setOperation({ report, action: "dismiss" })
-                              }
-                            >
-                              Dismiss
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setOperation({ report, action: "dismiss" })}
+                        >
+                          Dismiss
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+          />
         )}
 
         {resource.data && resource.data.pages > 1 && (

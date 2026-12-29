@@ -7,14 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import {
   SectionCard,
   LoadingSkeleton,
@@ -307,93 +300,91 @@ export function RoleJobs({ config }: { config: IntelligenceConfig }) {
         ) : (
           <>
             <div className="rj-table" aria-busy={resource.loading}>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead
-                      aria-sort={
-                        sort === "name"
-                          ? dir === "asc"
-                            ? "ascending"
-                            : "descending"
-                          : undefined
-                      }
-                    >
+              <DataTable
+                label="Jobs per role"
+                rows={data.rows}
+                rowKey={(row) => String(row.id)}
+                columns={[
+                  {
+                    id: "role",
+                    label: "Role",
+                    width: "auto",
+                    minWidth: 240,
+                    resizable: false,
+                    sort:
+                      sort === "name"
+                        ? dir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : undefined,
+                    header: (
                       <SortButton
                         label="Role"
                         active={sort === "name"}
                         dir={dir}
                         onClick={() => sortBy("name")}
                       />
-                    </TableHead>
-                    {columns.map(([key, label]) => (
-                      <TableHead
-                        key={key}
-                        className="rj-num"
-                        aria-sort={
-                          sort === key
-                            ? dir === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : undefined
-                        }
-                      >
-                        <SortButton
-                          label={label}
-                          active={sort === key}
-                          dir={dir}
-                          onClick={() => sortBy(key)}
-                        />
-                      </TableHead>
-                    ))}
-                    <TableHead title="New jobs per week for the last 8 weeks, newest on the right">
-                      Last 8 weeks
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.rows.map((row, index) => (
-                    <TableRow key={row.id}>
-                      <TableCell>
-                        <div className="rj-role">
-                          <span className="rj-rank">
-                            {(data.page - 1) * data.page_size + index + 1}
-                          </span>
-                          <div>
-                            <Link
-                              className="adm-text-link"
-                              to={`/admin/intelligence/roles/${row.id}`}
-                            >
-                              {row.name}
-                            </Link>
-                            {!row.is_enabled && (
-                              <Badge variant="outline" className="rj-off">
-                                Off
-                              </Badge>
-                            )}
-                            <div className="ji-help">
-                              {row.category_name ?? row.category_id} ·{" "}
-                              {ago(row.latest_job_at)}
-                            </div>
+                    ),
+                    cell: (row, index) => (
+                      <div className="rj-role">
+                        <span className="rj-rank">
+                          {(data.page - 1) * data.page_size + index + 1}
+                        </span>
+                        <div>
+                          <Link
+                            className="adm-text-link"
+                            to={`/admin/intelligence/roles/${row.id}`}
+                          >
+                            {row.name}
+                          </Link>
+                          {!row.is_enabled && (
+                            <Badge variant="outline" className="rj-off">
+                              Off
+                            </Badge>
+                          )}
+                          <div className="ji-help">
+                            {row.category_name ?? row.category_id} ·{" "}
+                            {ago(row.latest_job_at)}
                           </div>
                         </div>
-                      </TableCell>
-                      {columns.map(([key]) => (
-                        <TableCell
-                          key={key}
-                          className="rj-num"
-                          data-active={sort === key ? "true" : undefined}
-                        >
-                          {number(row[key])}
-                        </TableCell>
-                      ))}
-                      <TableCell>
-                        <Sparkline values={sparklines?.[row.id]} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                      </div>
+                    ),
+                  },
+                  ...columns.map(([key, label]) => ({
+                    id: key,
+                    label,
+                    kind: "number" as const,
+                    className: "rj-num",
+                    sort:
+                      sort === key
+                        ? dir === "asc"
+                          ? ("ascending" as const)
+                          : ("descending" as const)
+                        : undefined,
+                    header: (
+                      <SortButton
+                        label={label}
+                        active={sort === key}
+                        dir={dir}
+                        onClick={() => sortBy(key)}
+                      />
+                    ),
+                    cell: (row: (typeof data.rows)[number]) => (
+                      <span data-active={sort === key ? "true" : undefined}>
+                        {number(row[key])}
+                      </span>
+                    ),
+                  })),
+                  {
+                    id: "trend",
+                    header: "Last 8 weeks",
+                    headerTitle:
+                      "New jobs per week for the last 8 weeks, newest on the right",
+                    kind: "sparkline",
+                    cell: (row) => <Sparkline values={sparklines?.[row.id]} />,
+                  },
+                ]}
+              />
             </div>
             <div className="ji-toolbar">
               <span>

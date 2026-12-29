@@ -83,6 +83,22 @@ async function scan(directory) {
           flag(node, "Use shadcn Select/SelectField for every dropdown.");
         const component = name.match(/components\/ui\/(.+)$/)?.[1];
         if (component) usage[component] = (usage[component] ?? 0) + 1;
+        // Every admin table is the shared DataTable (29 Dec 2026): fixed column
+        // widths, one auto column with a minimum, resizing. Only DataTable
+        // itself may use the raw table parts.
+        const relativeFile = relative(process.cwd(), file).replaceAll(
+          "\\",
+          "/",
+        );
+        if (
+          component === "table" &&
+          relativeFile.startsWith("src/admin/") &&
+          relativeFile !== "src/admin/components/DataTable.tsx"
+        )
+          flag(
+            node,
+            "Use DataTable (src/admin/components/DataTable.tsx) instead of the raw table parts.",
+          );
       }
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const name = node.tagName.getText(tree);

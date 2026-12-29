@@ -78,7 +78,7 @@ Inputs and declared outputs are recorded from actual signatures. Inferred return
 - `public.normalization_rule_versions`
 - `public.sync_board_settings`
 - `public.sync_job_results`
-- `public.sync_observations`
+- `public.sync_observations` (only deletes old rows; not written since 29 December 2026)
 - `public.sync_runs`
 - `public.sync_workers`
 

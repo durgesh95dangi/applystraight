@@ -2,7 +2,7 @@
 //
 // While payments are on, they get every job with its title, company, place,
 // work type and found date, however old the job is. The apply link and the full
-// details are only for the free trial and Premium: the company's text, pay,
+// details are only for Premium: the company's text, pay,
 // skills, posted date, last day to apply, contract and hours. So are the links
 // that lead around it: the company's careers page, website and LinkedIn.
 // Everything is left out here, on the server, so it is not in the page source.
@@ -50,9 +50,6 @@ const LOCKED_JOB_FIELDS: Json = {
   description_excerpt: null,
   salary_ranges: [],
   skills: [],
-  teams: [],
-  contract_type: "unknown",
-  working_hours_type: "unknown",
   source_published_at: null,
   source_updated_at: null,
   application_deadline: null,
@@ -83,7 +80,7 @@ export function lockApplyLinks(value: unknown): unknown {
 }
 
 export const PREMIUM_REQUIRED = {
-  error: "The apply link is part of the free trial and Premium.",
+  error: "The apply link is part of Premium.",
   code: "PREMIUM_REQUIRED",
 };
 

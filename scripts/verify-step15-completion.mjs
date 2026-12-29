@@ -675,7 +675,7 @@ try {
     canonicalHtml.includes("Senior Product Designer at Notion | ApplyStraight"),
   );
   assert.ok(canonicalHtml.includes("application/ld+json"));
-  // Applying needs the free trial or Premium, so no Google for Jobs data.
+  // Applying needs Premium, so no Google for Jobs data.
   assert.equal(canonicalHtml.includes("JobPosting"), false);
 
   const redirectRes = await renderPublicSeoHtmlResponse(

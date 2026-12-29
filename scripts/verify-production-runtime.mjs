@@ -216,6 +216,11 @@ try {
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get("x-robots-tag"), "noindex", path);
   }
+  for (const path of ["/index.html", "/home/index.html"]) {
+    const copy = await fetch(network + path, { redirect: "manual" });
+    assert.equal(copy.status, 301, path);
+    assert.equal(copy.headers.get("location"), "/", path);
+  }
   const favicon = await fetch(network + "/favicon.ico");
   assert.equal(favicon.status, 200);
   assert.equal(favicon.headers.get("content-type"), "image/x-icon");
@@ -307,6 +312,14 @@ try {
     "https://untrusted.example.test",
   );
   assert.equal(csrf.status, 403);
+  for (const path of ["/", "/explore", "/login", "/pricing"]) {
+    const sent = await fetch(network + path, {
+      redirect: "manual",
+      headers: { cookie },
+    });
+    assert.equal(sent.status, 302, path);
+    assert.equal(sent.headers.get("location"), "/admin/dashboard", path);
+  }
   passed(
     "Real signup/sign-in, HTTPS cookies, role-change session revocation, fresh admin login and CSRF through Node HTTP",
   );
@@ -393,7 +406,7 @@ try {
   const seoJobDoc = await fetch(network + `/jobs/${detailJson.job.slug}`);
   assert.equal(seoJobDoc.status, 200);
   const seoJobHtml = await seoJobDoc.text();
-  // Applying needs the free trial or Premium: no Google for Jobs data.
+  // Applying needs Premium: no Google for Jobs data.
   assert(!seoJobHtml.includes('"@type":"JobPosting"'));
   assert(!seoJobHtml.includes("STANDALONE_PRIVATE_JOB_NOTE"));
   const outdatedJobRedirect = await fetch(

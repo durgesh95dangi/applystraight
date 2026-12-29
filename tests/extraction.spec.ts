@@ -49,7 +49,6 @@ test("Greenhouse maps source fields independently and exposes only safe preview 
   });
   expect(run.jobs[0]).toMatchObject({
     external_job_id: "123",
-    source_internal_job_id: "12",
     source_published_at: "2025-03-01T00:00:00.000Z",
     source_updated_at: "2026-01-01T00:00:00.000Z",
     description_text: "Working & learning",

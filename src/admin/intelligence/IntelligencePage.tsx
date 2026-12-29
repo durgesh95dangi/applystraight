@@ -15,13 +15,10 @@ import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from "@/components/ui/table";
+  DataTable,
+  type ColumnKind,
+  type DataColumn,
+} from "../components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
@@ -181,60 +178,67 @@ function Records({
   action?: (row: Row) => ReactNode;
   cell?: (row: Row, key: string) => ReactNode;
 }) {
+  const kindOf = (c: string): ColumnKind =>
+    ["evidence", "details", "record", "description", "message"].includes(c)
+      ? "longText"
+      : c.endsWith("_at")
+        ? "date"
+        : /(^|_)(count|score|weight|priority|order|jobs|total)$/.test(c)
+          ? "number"
+          : /(^|_)(status|enabled|type|indicator|mandatory|level)$/.test(c)
+            ? "status"
+            : /(^|_)(id|slug|key|alias)$/.test(c)
+              ? "identifier"
+              : "text";
   return (
-    <div className="cmp-table-scroll">
-      <Table
-        className={
-          columns.length > 6
-            ? "cmp-table ji-wide"
-            : columns.some((c) => ["evidence", "details", "record"].includes(c))
-              ? "cmp-table ji-evidence"
-              : "cmp-table"
-        }
-      >
-        <TableHeader>
-          <TableRow>
-            {columns.map((c) => (
-              <TableHead key={c}>{human(c)}</TableHead>
-            ))}
-            {action && <TableHead>Actions</TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row, i) => (
-            <TableRow key={row.id ?? row.job_id ?? i}>
-              {columns.map((c) => (
-                <TableCell key={c}>
-                  {cell?.(row, c) ??
-                    (c === "evidence" && Array.isArray(row[c]) ? (
-                      <div className="ji-evidence-list">
-                        {row[c].map((entry: Row, index: number) => (
-                          <div key={index}>
-                            <strong>
-                              {human(String(entry.source ?? "Evidence"))} ·{" "}
-                              {String(entry.alias ?? "")}
-                            </strong>
-                            <p>{String(entry.excerpt ?? "")}</p>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      display(row[c])
-                    ))}
-                </TableCell>
-              ))}
-              {action && <TableCell>{action(row)}</TableCell>}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {!rows.length && (
+    <DataTable
+      label={"Records: " + columns.join(", ")}
+      rows={rows}
+      rowKey={(row, i) => String(row.id ?? row.job_id ?? i)}
+      empty={
         <EmptyState
           title="No records found"
           description="Adjust the filters or create the first record."
         />
-      )}
-    </div>
+      }
+      columns={[
+        ...columns.map(
+          (c): DataColumn<Row> => ({
+            id: c,
+            header: human(c),
+            kind: kindOf(c),
+            cell: (row) =>
+              cell?.(row, c) ??
+              (c === "evidence" && Array.isArray(row[c]) ? (
+                <div className="ji-evidence-list">
+                  {row[c].map((entry: Row, index: number) => (
+                    <div key={index}>
+                      <strong>
+                        {human(String(entry.source ?? "Evidence"))} ·{" "}
+                        {String(entry.alias ?? "")}
+                      </strong>
+                      <p>{String(entry.excerpt ?? "")}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                display(row[c])
+              )),
+          }),
+        ),
+        ...(action
+          ? [
+              {
+                id: "__actions",
+                header: "Actions",
+                kind: "actions" as const,
+                actions: 2,
+                cell: (row: Row) => action(row),
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 function defaultValues(parent?: { key: string; id: string }): Row {
@@ -1342,82 +1346,87 @@ function Review({
         ) : (
           resource.data && (
             <>
-              <div className="cmp-table-scroll">
-                <Table className="cmp-table">
-                  <TableHeader>
-                    <TableRow>
-                      {[
-                        "Original title",
-                        "Company",
-                        "Status",
-                        "Suggestion",
-                        "Last processed",
-                        "Actions",
-                      ].map((x) => (
-                        <TableHead key={x}>{x}</TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {resource.data.rows.map((row) => (
-                      <TableRow key={row.id}>
-                        <TableCell>
-                          <div className="adm-selected-identity">
-                            <Checkbox
-                              aria-label={`Select ${row.title_original}`}
-                              checked={selected.includes(row.id)}
-                              onCheckedChange={(checked) =>
-                                setSelected(
-                                  checked
-                                    ? [...selected, row.id]
-                                    : selected.filter((id) => id !== row.id),
-                                )
-                              }
-                            />
-                            <span>{row.title_original}</span>
-                          </div>
-                        </TableCell>
-
-                        <TableCell>{row.company_name}</TableCell>
-                        <TableCell>{row.error_code ?? row.status}</TableCell>
-                        <TableCell>
-                          {row.result?.assigned
-                            ?.map((r: Row) => `${r.name} (${r.score})`)
-                            .join(", ") || "No supported role"}
-                        </TableCell>
-                        <TableCell>
-                          {row.last_classified_at ?? "Pending"}
-                        </TableCell>
-                        <TableCell>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setOpen(row);
-                              setRoles(
-                                row.result?.assigned?.map(
-                                  (r: Row) => r.role_id,
-                                ) ?? [],
-                              );
-                              setSkills(
-                                row.result?.skills?.map(
-                                  (s: Row) => s.skill_id,
-                                ) ?? [],
-                              );
-                              setCorrectSkills(false);
-                              setAlias(false);
-                              setReason("");
-                              setSelected([]);
-                            }}
-                          >
-                            Review
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <DataTable
+                label="Classification review queue"
+                rows={resource.data.rows}
+                rowKey={(row) => String(row.id)}
+                empty={null}
+                selection={{
+                  selected,
+                  label: (row) => `Select ${row.title_original}`,
+                  onChange: (id, checked) =>
+                    setSelected(
+                      checked
+                        ? [...selected, id]
+                        : selected.filter((item) => item !== id),
+                    ),
+                }}
+                columns={[
+                  {
+                    id: "title",
+                    header: "Original title",
+                    width: "auto",
+                    cell: (row) => row.title_original,
+                  },
+                  {
+                    id: "company",
+                    header: "Company",
+                    kind: "text",
+                    cell: (row) => row.company_name,
+                  },
+                  {
+                    id: "status",
+                    header: "Status",
+                    kind: "status",
+                    cell: (row) => row.error_code ?? row.status,
+                  },
+                  {
+                    id: "suggestion",
+                    header: "Suggestion",
+                    kind: "longText",
+                    width: 240,
+                    cell: (row) =>
+                      row.result?.assigned
+                        ?.map((r: Row) => `${r.name} (${r.score})`)
+                        .join(", ") || "No supported role",
+                  },
+                  {
+                    id: "processed",
+                    header: "Last processed",
+                    kind: "date",
+                    cell: (row) => row.last_classified_at ?? "Pending",
+                  },
+                  {
+                    id: "actions",
+                    header: "Actions",
+                    kind: "actions",
+                    width: 110,
+                    cell: (row) => (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setOpen(row);
+                          setRoles(
+                            row.result?.assigned?.map((r: Row) => r.role_id) ??
+                              [],
+                          );
+                          setSkills(
+                            row.result?.skills?.map((s: Row) => s.skill_id) ??
+                              [],
+                          );
+                          setCorrectSkills(false);
+                          setAlias(false);
+                          setReason("");
+                          setSelected([]);
+                        }}
+                      >
+                        Review
+                      </Button>
+                    ),
+                  },
+                ]}
+              />
               <Pager page={page} total={resource.data.total} onPage={setPage} />
             </>
           )
@@ -2207,30 +2216,45 @@ function Flagged() {
           description="Customers have not marked any job as not relevant in this period."
         />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Role chosen</TableHead>
-              <TableHead>Job title</TableHead>
-              <TableHead>Job tagged as</TableHead>
-              <TableHead>Flags</TableHead>
-              <TableHead>Customers</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.rows.map((row) => (
-              <TableRow key={`${row.role_id ?? "none"}:${row.title}`}>
-                <TableCell>{row.role_name ?? row.role_id ?? "None"}</TableCell>
-                <TableCell>
-                  <strong>{row.title}</strong>
-                </TableCell>
-                <TableCell>{row.job_role_id ?? "No role"}</TableCell>
-                <TableCell>{row.flags.toLocaleString()}</TableCell>
-                <TableCell>{row.users.toLocaleString()}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataTable
+          label="Not relevant flags"
+          rows={data.rows}
+          rowKey={(row) => `${row.role_id ?? "none"}:${row.title}`}
+          columns={[
+            {
+              id: "role",
+              header: "Role chosen",
+              kind: "text",
+              width: 200,
+              cell: (row) => row.role_name ?? row.role_id ?? "None",
+            },
+            {
+              id: "title",
+              header: "Job title",
+              width: "auto",
+              cell: (row) => <strong>{row.title}</strong>,
+            },
+            {
+              id: "tagged",
+              header: "Job tagged as",
+              kind: "identifier",
+              width: 200,
+              cell: (row) => row.job_role_id ?? "No role",
+            },
+            {
+              id: "flags",
+              header: "Flags",
+              kind: "number",
+              cell: (row) => row.flags.toLocaleString(),
+            },
+            {
+              id: "customers",
+              header: "Customers",
+              kind: "number",
+              cell: (row) => row.users.toLocaleString(),
+            },
+          ]}
+        />
       )}
     </SectionCard>
   );
@@ -2327,60 +2351,74 @@ function Unmatched({
             {data.total_titles.toLocaleString()} titles ·{" "}
             {data.total_jobs.toLocaleString()} open jobs
           </p>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Title</TableHead>
-                <TableHead>Open jobs</TableHead>
-                <TableHead>Companies</TableHead>
-                <TableHead>Add to role</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.rows.map((row) => (
-                <TableRow key={row.title_key}>
-                  <TableCell>
+          <DataTable
+            label="Unmatched titles"
+            rows={data.rows}
+            rowKey={(row) => row.title_key}
+            columns={[
+              {
+                id: "title",
+                header: "Title",
+                width: "auto",
+                cell: (row) => (
+                  <>
                     <strong>{row.sample_title}</strong>
                     {row.sample_companies?.length ? (
                       <div className="ji-help">
                         {row.sample_companies.join(", ")}
                       </div>
                     ) : null}
-                  </TableCell>
-                  <TableCell>{row.open_jobs.toLocaleString()}</TableCell>
-                  <TableCell>{row.companies.toLocaleString()}</TableCell>
-                  <TableCell>
-                    <div className="ji-toolbar">
-                      <SelectField
-                        aria-label={`Role for ${row.sample_title}`}
-                        value={choice[row.title_key] ?? ""}
-                        onValueChange={(value) =>
-                          setChoice((prev) => ({
-                            ...prev,
-                            [row.title_key]: value,
-                          }))
-                        }
-                      >
-                        <SelectOption value="">Choose role</SelectOption>
-                        {roles.map((role) => (
-                          <SelectOption key={role.id} value={role.id}>
-                            {role.name}
-                          </SelectOption>
-                        ))}
-                      </SelectField>
-                      <Button
-                        size="sm"
-                        disabled={!!busy || !choice[row.title_key]}
-                        onClick={() => addAlias(row)}
-                      >
-                        Add alias
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                  </>
+                ),
+              },
+              {
+                id: "jobs",
+                header: "Open jobs",
+                kind: "number",
+                cell: (row) => row.open_jobs.toLocaleString(),
+              },
+              {
+                id: "companies",
+                header: "Companies",
+                kind: "number",
+                cell: (row) => row.companies.toLocaleString(),
+              },
+              {
+                id: "add",
+                header: "Add to role",
+                kind: "actions",
+                width: 340,
+                cell: (row) => (
+                  <div className="ji-toolbar">
+                    <SelectField
+                      aria-label={`Role for ${row.sample_title}`}
+                      value={choice[row.title_key] ?? ""}
+                      onValueChange={(value) =>
+                        setChoice((prev) => ({
+                          ...prev,
+                          [row.title_key]: value,
+                        }))
+                      }
+                    >
+                      <SelectOption value="">Choose role</SelectOption>
+                      {roles.map((role) => (
+                        <SelectOption key={role.id} value={role.id}>
+                          {role.name}
+                        </SelectOption>
+                      ))}
+                    </SelectField>
+                    <Button
+                      size="sm"
+                      disabled={!!busy || !choice[row.title_key]}
+                      onClick={() => addAlias(row)}
+                    >
+                      Add alias
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+          />
           <Pager page={data.page} total={data.total_titles} onPage={setPage} />
         </>
       )}

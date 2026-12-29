@@ -8,6 +8,8 @@ import { extractionMethods } from "../shared/extraction-methods";
 import type { CompanyDashboard } from "../shared/companies";
 import { companyRequest, useCompanyResource } from "./companies/api";
 import { FeedbackNotice } from "./components/FeedbackNotice";
+import { PeriodFilter, usePeriod } from "./components/PeriodFilter";
+import { periodWords } from "../shared/period";
 import {
   AdminPageHeader,
   EmptyState,
@@ -126,7 +128,15 @@ const friendlyAction = (action: string) =>
     .replace(/^\w/, (c) => c.toUpperCase());
 
 export default function Dashboard() {
-  const resource = useCompanyResource<CompanyDashboard>("/api/admin/dashboard"),
+  // Period filter (29 Dec 2026): the cards and sections cover today, this
+  // week (from Monday), this month or this year, India time.
+  const { period, setPeriod } = usePeriod("dashboard");
+  const words = periodWords[period],
+    scoped = period !== "all";
+  const resource = useCompanyResource<CompanyDashboard>(
+      "/api/admin/dashboard" + (scoped ? "?period=" + period : ""),
+      { keepPreviousData: true },
+    ),
     data = resource.data,
     jobs = data?.jobs,
     sync = data?.synchronization;
@@ -175,18 +185,21 @@ export default function Dashboard() {
   ]
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
     .slice(0, 5);
+  const periodQuery = scoped ? "period=" + period : "";
+  const withPeriod = (to: string) =>
+    periodQuery ? to + (to.includes("?") ? "&" : "?") + periodQuery : to;
   const metrics = [
     {
-      title: "Found · 24h",
-      value: jobs?.discovered_24h,
+      title: scoped ? "Found " + words : "Found · 24h",
+      value: scoped ? jobs?.total : jobs?.discovered_24h,
       supporting:
         "Unique jobs first discovered and stored in the rolling last 24 hours, including imported and manually added jobs. Repeated imports and updates to older jobs do not increase this count. This is a rolling window, not a calendar-day total.",
       to: "/admin/jobs",
       label: "View explored jobs",
     },
     {
-      title: "Stored jobs",
-      value: jobs?.total,
+      title: scoped ? "Still active " + words : "Stored jobs",
+      value: scoped ? jobs?.active : jobs?.total,
       supporting: jobs
         ? amount(jobs.active) +
           " jobs still active at their source; " +
@@ -197,7 +210,7 @@ export default function Dashboard() {
       label: "Manage jobs",
     },
     {
-      title: "Published",
+      title: scoped ? "Published " + words : "Published",
       value: jobs?.published,
       supporting: jobs
         ? amount(jobs.customer_eligible) +
@@ -207,7 +220,7 @@ export default function Dashboard() {
       label: "View published jobs",
     },
     {
-      title: "Needs review",
+      title: scoped ? "Needs review " + words : "Needs review",
       value: jobs?.needs_review,
       supporting:
         "Jobs flagged by data quality checks or conflicts between source updates and administrator corrections. Review flags may describe optional missing information; blocking issues prevent publication.",
@@ -215,8 +228,8 @@ export default function Dashboard() {
       label: "Review jobs",
     },
     {
-      title: "Companies",
-      value: data?.summary.total,
+      title: scoped ? "Companies added " + words : "Companies",
+      value: scoped ? data?.summary.added_in_period : data?.summary.total,
       supporting: data
         ? amount(data.summary.active) +
           " active companies; " +
@@ -256,7 +269,12 @@ export default function Dashboard() {
   return (
     <>
       <AdminPageHeader title="Dashboard" description="">
-        <div className="cmp-actions">
+        <div className="cmp-actions adm-header-controls">
+          <PeriodFilter
+            period={period}
+            onChange={setPeriod}
+            label="Show dashboard for"
+          />
           <Button asChild variant="outline">
             <Link to="/admin/companies/new">
               <AddIcon />
@@ -288,7 +306,7 @@ export default function Dashboard() {
             title={metric.title}
             value={metric.value ?? null}
             info={metric.supporting}
-            to={metric.to}
+            to={withPeriod(metric.to)}
             linkLabel={metric.label}
             loading={resource.loading}
           />
@@ -352,10 +370,23 @@ export default function Dashboard() {
               <dt>Pending</dt>
               <dd>{amount(sync?.pending)}</dd>
             </div>
-            <div>
-              <dt>Failed today</dt>
-              <dd>{amount(sync?.failed_today)}</dd>
-            </div>
+            {scoped ? (
+              <>
+                <div>
+                  <dt>Runs ok {words}</dt>
+                  <dd>{amount(sync?.completed_period)}</dd>
+                </div>
+                <div>
+                  <dt>Failed {words}</dt>
+                  <dd>{amount(sync?.failed_period)}</dd>
+                </div>
+              </>
+            ) : (
+              <div>
+                <dt>Failed today</dt>
+                <dd>{amount(sync?.failed_today)}</dd>
+              </div>
+            )}
           </dl>
           <div className="adm-sync-next">
             <span>Next scheduled synchronization</span>
@@ -370,7 +401,11 @@ export default function Dashboard() {
             <Link to="/admin/jobs/duplicates">
               <span>
                 <strong>Review duplicate candidates</strong>
-                <small>Compare source records before making a decision</small>
+                <small>
+                  {scoped
+                    ? "Detected " + words + ", still to decide"
+                    : "Compare source records before making a decision"}
+                </small>
               </span>
               <b>{amount(jobs?.potential_duplicates)}</b>
               <NextIcon />
@@ -378,7 +413,11 @@ export default function Dashboard() {
             <Link to="/admin/monitoring?tab=Alerts">
               <span>
                 <strong>Operational alerts</strong>
-                <small>Provider, queue and source freshness issues</small>
+                <small>
+                  {scoped
+                    ? "Open, and seen again " + words
+                    : "Provider, queue and source freshness issues"}
+                </small>
               </span>
               <b>{amount(data?.operations.open_alerts)}</b>
               <NextIcon />
@@ -442,6 +481,15 @@ export default function Dashboard() {
                             : ""}{" "}
                           · {amount(activity.failed_24h)} failed ·{" "}
                           {amount(activity.not_fetched_24h)} not fetched
+                        </small>
+                      )}
+                      {scoped && data?.boards.period && (
+                        <small>
+                          Runs {words}:{" "}
+                          {amount(data.boards.period[provider.id]?.ok ?? 0)} ok
+                          ·{" "}
+                          {amount(data.boards.period[provider.id]?.failed ?? 0)}{" "}
+                          failed
                         </small>
                       )}
                     </div>

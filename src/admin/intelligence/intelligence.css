@@ -133,34 +133,14 @@
 .ji-workspace form {
   min-width: 0;
 }
-.adm-theme .ji-workspace .cmp-table {
-  table-layout: auto;
-  min-width: 100%;
-}
-.adm-theme .ji-workspace .cmp-table.ji-wide {
-  min-width: var(--table-comparison-min-width);
-}
-.adm-theme .ji-workspace .cmp-table.ji-evidence {
-  min-width: var(--table-evidence-min-width);
-}
-.adm-theme .ji-workspace .cmp-table td {
-  min-width: var(--table-cell-min-width);
-  vertical-align: top;
-  overflow-wrap: break-word;
-}
+/* Table widths come from DataTable (IntelligencePage.tsx). */
 .ji-evidence-list {
-  min-width: var(--evidence-min-width);
   max-width: var(--evidence-max-width);
   line-height: var(--line-height-caption);
 }
 .ji-evidence-list p {
   margin: var(--space-1) 0 var(--space-3);
   white-space: normal;
-}
-.adm-theme .ji-workspace .cmp-table th {
-  white-space: nowrap;
-  overflow-wrap: normal;
-  word-break: normal;
 }
 @media (max-width: 760px) {
   .ji-form,
@@ -611,7 +591,7 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.rj-num[data-active="true"] {
+.rj-num:has([data-active="true"]) {
   font-weight: var(--weight-600);
   background: var(--adm-soft);
 }
@@ -640,9 +620,4 @@
 .rj-off {
   margin-left: var(--space-2);
 }
-.rj-table table {
-  min-width: calc(var(--space-unit) * 190);
-}
-.rj-table td:first-child {
-  min-width: calc(var(--space-unit) * 60);
-}
+/* Column widths come from DataTable (RoleJobs.tsx). */

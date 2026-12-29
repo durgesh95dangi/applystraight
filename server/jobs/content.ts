@@ -7,13 +7,11 @@ import type {
 import { validateTimestamp } from "../normalization/values.ts";
 import { dedupeKey } from "./dedupe.ts";
 const sourceFields = [
-  "source_internal_job_id",
   "requisition_id",
   "title",
   "location_raw",
   "locations_raw",
   "structured_locations",
-  "teams_raw",
   "description_html",
   "description_text",
   "source_departments",
@@ -68,10 +66,47 @@ export function mergeSource(
     accepted.source_updated_at = previous.source_updated_at;
   return accepted;
 }
+// Fields we stopped collecting (29 Dec 2026). They stay in the hashes as fixed
+// empty values, so a job that never had them keeps its hash.
+const removedSourceFields = { source_internal_job_id: null, teams_raw: null };
+export function sourceHash(source: NormalizationInput) {
+  return digest({
+    ...removedSourceFields,
+    ...Object.fromEntries(
+      sourceFields.map((key) => [key, source[key] ?? null]),
+    ),
+  });
+}
+/**
+ * A stored job whose hash still counts a removed field is not a changed job.
+ * Compares what we kept of it with the new record, and keeps the stored hash
+ * when they match, so removing a field never marks thousands of jobs updated.
+ */
+export function unchangedSourceHash(
+  stored: { hash?: string | null; input?: NormalizationInput | null },
+  current: string,
+) {
+  return stored.hash &&
+    stored.hash !== current &&
+    stored.input &&
+    sourceHash(stored.input) === current
+    ? stored.hash
+    : current;
+}
+/**
+ * The one part of a provider's own record that a page shows: the last day to
+ * apply (server/customer/job-detail.ts). The rest is never stored.
+ */
+const deadlineFields: Record<string, string> = {
+  greenhouse: "application_deadline",
+  recruitee: "close_at",
+};
+export function storedSourceData(source: NormalizationInput) {
+  const field = deadlineFields[source.source_provider ?? ""],
+    value = field ? source.raw_source_data?.[field] : null;
+  return typeof value === "string" && value ? { [field]: value } : null;
+}
 export function hashes(source: NormalizationInput, job: NormalizedJob) {
-  const original = Object.fromEntries(
-    sourceFields.map((key) => [key, source[key] ?? null]),
-  );
   const business = {
     title: job.title_normalized,
     role: job.normalized_role_id,
@@ -83,21 +118,21 @@ export function hashes(source: NormalizationInput, job: NormalizedJob) {
     locations: job.locations,
     departments: job.departments_normalized,
     departments_original: job.departments_original,
-    teams: job.teams_normalized,
-    teams_original: job.teams_original,
+    teams: [],
+    teams_original: [],
     workplace: job.workplace_type,
     eligibility: job.remote_eligibility,
     countries: job.remote_eligible_countries,
     regions: job.remote_eligible_regions,
     employment: job.employment_type,
-    contract: job.contract_type,
-    hours: job.working_hours_type,
+    contract: "unknown",
+    hours: "unknown",
     salary: job.salary_ranges,
     apply_url: job.apply_url,
     source_job_url: job.source_job_url,
   };
   return {
-    source_content_hash: digest(original),
+    source_content_hash: sourceHash(source),
     normalized_content_hash: digest(business),
     locations_hash: digest(job.locations),
     // Same opening under another source id (see server/jobs/dedupe.ts).
@@ -105,12 +140,12 @@ export function hashes(source: NormalizationInput, job: NormalizedJob) {
     departments_hash: digest({
       departments_original: job.departments_original,
       departments_normalized: job.departments_normalized,
-      teams_original: job.teams_original,
-      teams_normalized: job.teams_normalized,
+      teams_original: [],
+      teams_normalized: [],
     }),
     salary_hash: digest([job.salary_original, job.salary_ranges]),
     payload_hash: digest([
-      source.raw_source_data ?? null,
+      storedSourceData(source),
       source.source_metadata ?? null,
     ]),
   };
@@ -173,5 +208,8 @@ export function validateJobForStorage(
 export function acceptedInput(source: NormalizationInput) {
   const { raw_source_data, source_metadata, ...input } = source;
   void raw_source_data;
-  return { ...input, source_metadata: source_metadata ?? null };
+  // Records saved before 29 Dec 2026 can still carry the removed fields.
+  const kept: Record<string, unknown> = { ...input };
+  for (const field of Object.keys(removedSourceFields)) delete kept[field];
+  return { ...kept, source_metadata: source_metadata ?? null };
 }

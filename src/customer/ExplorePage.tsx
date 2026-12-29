@@ -22,6 +22,7 @@ import {
   fetchJobFilterFacets,
   fetchPublicJobs,
 } from "@/lib/customer/discovery";
+import { readPageData } from "@/lib/customer/page-data";
 import { useCustomerSession } from "@/lib/customer/session";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { track } from "@/lib/onboarding-analytics";
@@ -479,8 +480,6 @@ export function ExplorePage() {
     description:
       "Search and filter publicly available jobs collected directly from official company career pages.",
     canonicalPath: "/explore",
-    // Role pages (/jobs/...) are the ones for search engines.
-    robots: "noindex, follow",
   });
   const parsedState = useMemo(() => {
     try {
@@ -576,8 +575,14 @@ export function ExplorePage() {
   const queryKey = useMemo(() => toUrlParams(filters).toString(), [filters]);
 
   const [facets, setFacets] = useState<CustomerFilterFacets | null>(null);
-  const [feed, setFeed] = useState<CustomerFeedResponse | null>(null);
-  const [items, setItems] = useState<CustomerJobCardItem[]>([]);
+  // From the page's own HTML when a guest opened it directly (page-data.ts):
+  // the list without a search.
+  const [first] = useState(() =>
+    searchParams.size ? null : readPageData<CustomerFeedResponse>("/explore"),
+  );
+  const [firstKey] = useState(queryKey);
+  const [feed, setFeed] = useState<CustomerFeedResponse | null>(first);
+  const [items, setItems] = useState<CustomerJobCardItem[]>(first?.items ?? []);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -656,6 +661,8 @@ export function ExplorePage() {
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
+        // The list from the HTML stays: search engines can't open the API.
+        if (first && queryKey === firstKey && reloadNonce === 0) return;
         setError(
           err instanceof Error
             ? err.message
@@ -667,7 +674,7 @@ export function ExplorePage() {
       });
 
     return () => controller.abort();
-  }, [queryKey, paramError, reloadNonce, typedRolesOnly]);
+  }, [queryKey, paramError, reloadNonce, typedRolesOnly, first, firstKey]);
 
   // Preserve scroll position when returning to Explore from a job detail page
   useEffect(() => {

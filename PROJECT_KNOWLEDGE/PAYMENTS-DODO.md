@@ -2,13 +2,13 @@
 
 > **See the Free, trial and Premium views locally:** run `npm run dev:plans` instead of `npm run dev` and open `http://127.0.0.1:5173/__preview`. Payments are on with the stand-in Dodo (`scripts/fake-dodo.mjs`), so nothing real is charged and no key is needed. The page signs you in as one of three local accounts (`preview-…@example.test`), or signs you out for the visitor view. It exists only in `scripts/dev.mjs`, never on the live site. Admins always see everything.
 
-Premium is sold through Dodo Payments' hosted checkout as two plans: $14.99 a month or $5 a week. A new account first gets it free for 7 days without a card. Code: `server/billing/dodo.ts` (server), `src/shared/premium-plans.ts` (the plans, prices and trial length, shared by server and screens), `src/components/customer/PlanPicker.tsx` (the plan picker and checkout note on `/welcome` and `/pricing`), `src/components/customer/PlanCard.tsx` and `PremiumAction` in `src/customer/LegalPages.tsx` (screens), migration `20261219010000_billing_subscriptions.sql`.
+Premium is sold through Dodo Payments' hosted checkout as two plans: $14.99 a month or $5 a week. There is no free trial (Durga, 29 Dec 2026). Code: `server/billing/dodo.ts` (server), `src/shared/premium-plans.ts` (the plans and prices, shared by server and screens), `src/components/customer/PlanPicker.tsx` (the plan picker and checkout note on `/welcome` and `/pricing`), `src/components/customer/PlanCard.tsx` and `PremiumAction` in `src/customer/LegalPages.tsx` (screens), migration `20261219010000_billing_subscriptions.sql`.
 
 ## The plans (Durga, 23 and 26 Dec 2026)
 
 | Plan | Price (USD, tax included) | Live product in Dodo | Setting |
 | --- | --- | --- | --- |
-| Monthly, picked first, "Best value" | $14.99 every month | `pdt_0NugXI6mJKCdqB3yiHnfo`, no trial | `DODO_PAYMENTS_PRODUCT_ID_MONTHLY` |
+| Monthly, picked first, "Recommended" | $14.99 every month | `pdt_0NugXI6mJKCdqB3yiHnfo`, no trial | `DODO_PAYMENTS_PRODUCT_ID_MONTHLY` |
 | Weekly | $5 every week | `pdt_0NugX9yBUP4MftSJ9CZ8p`, still has its 7-day trial with trial amount $1; checkout turns it off | `DODO_PAYMENTS_PRODUCT_ID_WEEKLY` |
 
 - Both renew until cancelled and give the same thing: the apply link of every job. See [Customer application](14-CUSTOMER-APPLICATION.md).
@@ -57,7 +57,7 @@ Dodo reviews every domain against its live site before it can take payments ([Ac
 | Dodo asks for | Where it is |
 | --- | --- |
 | What you sell | `/terms` "The service", `/pricing`, landing page |
-| Pricing with billing interval | `/pricing`: $14.99 USD billed every month, or $5 billed every week, tax included; new accounts get 7 days free without a card |
+| Pricing with billing interval | `/pricing`: $14.99 USD billed every month, or $5 billed every week, tax included |
 | Terms of Service | `/terms` |
 | Privacy Policy | `/privacy` (incl. cookies and data retention) |
 | Refund and Cancellation Policy | `/refund-policy`: cancel steps (Profile → Your plan → Manage billing → Dodo portal) and refunds |
@@ -93,7 +93,9 @@ Test-mode subscriptions are stored with `mode='test'` and never count as Premium
 - `GET /api/billing/status` (public): `{enabled, mode}` for the pricing page.
 - `GET /api/customer/billing`: plan (`free`/`premium`), status, renewal date, `can_manage`, plus `plans`, `intro_available` (the weekly plan's first week is $1 for this account; always false while that offer is off), `subscription.first_period` (inside a $1 week bought before the offer ended; the next charge is the first at full price) and `trial_ends_at` (the free trial's end, or null once it is over).
 - **What Premium unlocks on the server:** the apply links (`server/customer/premium-access.ts`; see [Customer application](14-CUSTOMER-APPLICATION.md)).
-- **Free trial without a card (Durga, 26 Dec 2026):** Premium access for `FREE_TRIAL_DAYS` (7) from sign-up (`directapply_auth."user"."createdAt"`), with nothing charged at the end. Accounts created before 21 Dec 2026 13:00 UTC (`OLD_TRIAL_CUTOFF`) keep `OLD_TRIAL_DAYS` (14); that part of the code can go after 4 Jan 2027. It is not a Dodo trial; Dodo is only used when the person chooses to pay, and a paid plan starts that day. The API still says `plan: "free"` during the trial. No email is sent before it ends; the bottom bar counts the last 3 days.
+- **No free trial (Durga, 29 Dec 2026):** accounts created from `FREE_TRIAL_ENDED_AT` (`src/shared/premium-plans.ts`) on start on the free plan. Accounts from before it keep the days they were promised: `FREE_TRIAL_DAYS` (7) from sign-up (`directapply_auth."user"."createdAt"`), or `OLD_TRIAL_DAYS` (14) for those from before 21 Dec 2026 13:00 UTC (`OLD_TRIAL_CUTOFF`, over by 4 Jan 2027). It was never a Dodo trial. The API says `plan: "free"` with a `trial_ends_at` during it, and the bottom bar counts the last 3 days.
+- **At the release that removes the trial:** set `FREE_TRIAL_ENDED_AT` to the time of that release. Until then the live site promises the trial to everyone who signs up. All trial code, screens and tests can go 7 days after it.
+- **Plan cards:** `/pricing` and `/welcome` show Monthly and Weekly side by side from 640 px, one above the other on phones (Durga, 29 Dec 2026).
 - `POST /api/customer/billing/checkout`: creates a Dodo checkout session (`POST /checkouts`) with `metadata.user_id` and `metadata.mode`; returns `checkout_url`. Return URL `/profile?billing=done#plan` (the Plan card re-checks for ~30 s while the webhook arrives). 409 if already Premium.
 - `POST /api/customer/billing/portal`: Dodo customer portal link (cancel, change card or UPI, invoices).
 - `POST /api/customer/billing/cancel` and `/resume` (21 Dec 2026): cancel at the end of the paid month, or keep a plan whose cancellation is scheduled (`PATCH /subscriptions/{id}` `cancel_at_next_billing_date`). Both answer with the new summary. Profile → Your plan shows "Cancel Premium" (with a confirm step) and "Keep Premium". Premium stays on until the period ends.

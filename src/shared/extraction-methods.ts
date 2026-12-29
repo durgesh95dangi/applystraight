@@ -296,7 +296,6 @@ const greenhouse: Omit<ExtractionMethod, "recipe"> = {
       target: "external_job_id",
       note: "Stable posting id; the job's identity on this board",
     },
-    { source: "internal_job_id", target: "source_internal_job_id" },
     { source: "requisition_id", target: "requisition_id" },
     { source: "title", target: "title" },
     { source: "location.name", target: "location_raw" },
@@ -397,7 +396,6 @@ const ashby: Omit<ExtractionMethod, "recipe"> = {
       note: "postalAddress gives city, region and country",
     },
     { source: "department", target: "source_departments" },
-    { source: "team", target: "teams_raw" },
     { source: "employmentType", target: "employment_type_raw" },
     {
       source: "workplaceType",
@@ -593,7 +591,6 @@ const smartrecruiters: Omit<ExtractionMethod, "recipe"> = {
       note: "Hybrid, Remote, or Onsite when both are false",
     },
     { source: "department.label", target: "source_departments" },
-    { source: "function.label", target: "teams_raw" },
     { source: "typeOfEmployment.label", target: "employment_type_raw" },
     { source: "language.code", target: "source_language" },
     {
@@ -827,7 +824,6 @@ const gem: Omit<ExtractionMethod, "recipe"> = {
   },
   fields: [
     { source: "id", target: "external_job_id" },
-    { source: "internal_job_id", target: "source_internal_job_id" },
     { source: "requisition_id", target: "requisition_id" },
     { source: "title", target: "title" },
     { source: "location.name", target: "location_raw" },

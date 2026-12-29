@@ -1,6 +1,6 @@
 # Public pages for search engines and AI assistants
 
-Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durga the same day: company names are public on job pages; jobs older than 2 days are free to apply to (ended on 26 December: the apply link is only for the free trial and Premium). On 26 December Durga asked for company pages too (first it was role pages only).
+Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durga the same day: company names are public on job pages; jobs older than 2 days are free to apply to (ended on 26 December: the apply link is only for Premium). On 26 December Durga asked for company pages too (first it was role pages only).
 
 ## Pages
 
@@ -29,17 +29,17 @@ Dates are in `src/shared/page-dates.ts`: the "Last updated" line and the sitemap
 
 Decided by Durga on 26 December 2026; the short version for guests on 27 December.
 
-- Guests, Free accounts and search engines get a short job page: title, company, place, tags, found date, about two lines about the job (`jobTeaser`), and the list of what the free trial and Premium add. The company's text, pay, skills and dates are not in the HTML. Search engines get exactly what a guest gets; showing them more would be cloaking.
+- Guests, Free accounts and search engines get a short job page: title, company, place, tags, found date, about two lines about the job (`jobTeaser`), and the list of what Premium adds. The company's text, pay, skills and dates are not in the HTML. Search engines get exactly what a guest gets; showing them more would be cloaking.
 - **Cost of this:** job pages have much less text for search engines than before, so they may rank lower or be left out of results. Role pages and company pages keep their lists and are the stronger pages for search now.
-- With the free trial or Premium, a job page starts with our own summary, "In short": pay, where, visa, level, posted date, freshness, last day to apply when the company gives one, and up to 8 skills. Then the link to the original. The company's full text is below, folded under "Read full description".
+- With Premium, a job page starts with our own summary, "In short": pay, where, visa, level, posted date, freshness, last day to apply when the company gives one, and up to 8 skills. Then the link to the original. The company's full text is below, folded under "Read full description".
 - The words of both versions are in `src/shared/job-summary.ts`. The visa line is read from the company's text by fixed rules. Anything unclear says "Read that part before you apply".
 - Skills come from `job_skills` (`SKILLS_SQL` in `job-detail.ts`): the role's own first. Words that legal and benefits text puts on most jobs show only when they belong to the role.
 - `robots.txt` blocks `/api/`, so the server also puts the page's API answer in the HTML (`#page-data`, as a guest gets it). The app starts with it (`src/lib/customer/page-data.ts`), asks the API for a fresh one, and keeps the first if that fails. While nothing is known the app leaves the robots tag alone. Before this, the app could replace the page with an error and `noindex` when Google ran it.
-- A company page with fewer than 3 open jobs (`MIN_INDEXED_COMPANY_JOBS`) opens but is `noindex` and not in `/sitemaps/companies.xml`.
+- A company page without open jobs (`MIN_INDEXED_COMPANY_JOBS` is 1; it was 3 until 28 December) opens but is `noindex` and not in `/sitemaps/companies.xml`.
 
 ## No JobPosting data, and no Google Indexing API
 
-Decided by Durga on 26 December 2026. Applying needs the free trial or Premium, and Google's job posting rules don't allow jobs that people must pay to apply to. So job pages carry no JobPosting data and can't be in Google's job listings box. They stay `index, follow`, in the sitemap, with their title, description and summary, for normal search results.
+Decided by Durga on 26 December 2026. Applying needs Premium, and Google's job posting rules don't allow jobs that people must pay to apply to. So job pages carry no JobPosting data and can't be in Google's job listings box. They stay `index, follow`, in the sitemap, with their title, description and summary, for normal search results.
 
 Google offers its Indexing API only for pages with that data, so it stays off too, even when a key is set. One switch covers both: `JOB_PAGES_HAVE_JOB_DATA` in `server/customer/seo.ts`. The code, the table `google_indexing_log` and the notes below are kept in case applying becomes free again.
 
@@ -64,13 +64,14 @@ Setup, by the owner of the Google account:
 
 ## Rules
 
-- A role page with fewer than 5 jobs (`MIN_INDEXED_JOBS`) opens but is `noindex` and not in the sitemap. An unknown role or place is 404.
-- `/companies` and `/explore` work for people using the app. They are `noindex`, not in the sitemap, and not linked from public pages.
+- A role page with a place or level and fewer than 5 jobs (`MIN_INDEXED_JOBS`), or a role without jobs, opens but is `noindex` and not in the sitemap. An unknown role or place is 404.
+- `/companies` and `/explore` are open to search engines and in the static sitemap (Durga, 28 Dec 2026). A guest's plain address has the first list in its HTML (`browsePage` in `seo.ts`), locked as for any guest. Searches and signed-in visitors get the app alone. They are not in every page's footer.
+- `/index.html` and `/home/index.html` redirect to `/` (`homeCopyRedirect`).
 - While JobPosting data is on (it is off, see above): `datePosted` is the company's date or the day we found the job. `directApply` is always false. `validThrough` is sent only when the company gives a last day to apply (some Greenhouse and Recruitee jobs), because Google asks to leave it out otherwise; after that day the job has no JobPosting data. Every place has a country, and a remote job that names no country and no place (worldwide, a region such as EMEA, unknown) gets no JobPosting data.
 - Closed jobs: 200, `noindex`, no JobPosting data, similar jobs for 30 days, then 410. They leave the sitemap at once.
 - Sitemap `lastmod` is a real date: the page's own, or for `/` and `/jobs` when the newest job was found.
 - Every number on a page comes from the database. Facts about other sites come from those sites, linked on the page; check them again before changing `CHECKED_ON` in `seo-content.ts`.
-- Every page in the static sitemap is linked from the homepage and from the footer of the other public pages. A new guide or post goes in `GUIDE_LINKS` (`src/shared/seo-text.ts`) and in the homepage's own footer; `tests/seo-pages.spec.ts` fails when one is missing.
+- Every page in the static sitemap, except `/explore` and `/companies`, is linked from the homepage and from the footer of the other public pages. A new guide or post goes in `GUIDE_LINKS` (`src/shared/seo-text.ts`) and in the homepage's own footer; `tests/seo-pages.spec.ts` fails when one is missing.
 - "Popular searches" (`POPULAR_SEARCHES` in `src/shared/seo-text.ts`, and the homepage's own footer) is a fixed list. Add only pages that have plenty of jobs; `tests/public-search.spec.ts` fails when the two lists differ.
 - The homepage is `marketing-site/index.html`. Its live count (careers pages checked in the last 24 hours) is filled in by the server. It shows no jobs (Durga, 26 Dec 2026); if the database doesn't answer in 3 seconds the file's own text is shown. The review strip and the testimonials come from `src/shared/reviews.ts` (real ones only); each is left out while its list is empty.
 

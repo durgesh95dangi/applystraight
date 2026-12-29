@@ -66,6 +66,7 @@ export function PlanPicker({
     <div className="space-y-2">
       <RadioGroup
         aria-label="Choose a plan"
+        className="sm:grid-cols-2"
         value={plan}
         onValueChange={(value) => isPlanId(value) && onChange(value)}
       >
@@ -79,8 +80,8 @@ export function PlanPicker({
               className={cn(
                 "flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors active:bg-press",
                 plan === option
-                  ? "border-line bg-accent"
-                  : "border-input bg-popover hover:border-line hover:bg-muted",
+                  ? "border-primary bg-accent"
+                  : "border-input bg-popover hover:border-primary hover:bg-muted",
               )}
             >
               <RadioGroupItem
@@ -91,7 +92,7 @@ export function PlanPicker({
               <span className="min-w-0 flex-1 space-y-1">
                 <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
                   {name}
-                  {option === "monthly" && <Badge>Best value</Badge>}
+                  {option === "monthly" && <Badge>Recommended</Badge>}
                 </span>
                 <span className="block text-foreground">
                   <span className="font-display text-2xl font-bold tracking-tight">

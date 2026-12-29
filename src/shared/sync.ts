@@ -129,7 +129,7 @@ export const publicationRequirementLabels: Record<
   string
 > = {
   role: "Matched to a job role",
-  location: "Known location, or marked remote",
+  location: "Remote, or a known country (a city is not needed)",
   employment_type: "Known employment type (full-time, contract…)",
   seniority: "Known seniority level",
   no_open_warnings: "No open review warnings (duplicates, conflicts…)",

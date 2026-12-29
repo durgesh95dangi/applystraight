@@ -111,7 +111,7 @@ export function WelcomePage() {
 
   const premium = billing?.plan === "premium";
   const intro = billing?.intro_available === true;
-  // Every new account starts with a free trial, without a card.
+  // Only accounts from before the free trial ended (29 Dec 2026).
   const trialDays = trialDaysLeft(billing);
   const inTrial = Boolean(billing?.enabled) && !premium && trialDays > 0;
   useEffect(() => {
@@ -139,7 +139,7 @@ export function WelcomePage() {
   const headline = answers && jobs ? roleJobsPhrase(answers, jobs) : "";
 
   return (
-    <CustomerPageContainer className="max-w-lg space-y-8 pt-2">
+    <CustomerPageContainer className="max-w-2xl space-y-8 pt-2">
       <section
         aria-labelledby="welcome-count"
         className="space-y-3 text-center"

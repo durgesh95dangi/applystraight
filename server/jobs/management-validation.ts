@@ -101,15 +101,6 @@ export function validateSelections(
         "location_restricted",
         "unknown",
       ]);
-    else if (field === "contract_type")
-      value = enumeration(input, [
-        "permanent",
-        "fixed_term",
-        "independent",
-        "unknown",
-      ]);
-    else if (field === "working_hours_type")
-      value = enumeration(input, ["full_time", "part_time", "unknown"]);
     else if (field === "description_html_sanitized")
       value = sanitizeDescription(text(input, 60000)).html;
     else if (field === "apply_url") {
@@ -226,7 +217,6 @@ export function manualInput(
     "title",
     "location_raw",
     "locations_raw",
-    "teams_raw",
     "source_departments",
     "description_html",
     "description_text",
@@ -241,8 +231,7 @@ export function manualInput(
   ]);
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(raw)) {
-    if (["locations_raw", "teams_raw"].includes(key))
-      result[key] = strings(value);
+    if (key === "locations_raw") result[key] = strings(value);
     else if (key === "source_departments") {
       if (!Array.isArray(value) || value.length > 30)
         fail("Use at most 30 departments.");

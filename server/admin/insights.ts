@@ -7,6 +7,7 @@ import type { Pool } from "pg";
  *   day   → one calendar day, 24 hourly points (00:00 to 23:00)
  *   week  → one Monday-to-Sunday week, 7 daily points
  *   month → one calendar month, a point for every day (1 to 28/29/30/31)
+ *   year  → one calendar year (1 Jan to 31 Dec), 12 monthly points
  * Hours and days that have not happened yet come back as null, so the line
  * stops at "now" instead of dropping to zero.
  *
@@ -25,13 +26,17 @@ import type { Pool } from "pg";
  * Roles come from job_role_tags (the role customers see).
  */
 
-export type InsightView = "day" | "week" | "month";
+export type InsightView = "day" | "week" | "month" | "year";
 export type InsightBasis = "found" | "posted";
 const TZ = "Asia/Kolkata";
-const views: Record<InsightView, { step: "hour" | "day"; max: number }> = {
+const views: Record<
+  InsightView,
+  { step: "hour" | "day" | "month"; max: number }
+> = {
   day: { step: "hour", max: 400 },
   week: { step: "day", max: 104 },
   month: { step: "day", max: 36 },
+  year: { step: "month", max: 10 },
 };
 const timeOf: Record<InsightBasis, string> = {
   found: "j.first_seen_at",
@@ -75,7 +80,8 @@ export function createInsightsService(
       route = path.slice(base.length),
       params = url.searchParams;
     const view = (params.get("view") ?? "day") as InsightView;
-    if (!views[view]) return bad("Choose day, week or month.");
+    if (!Object.hasOwn(views, view))
+      return bad("Choose day, week, month or year.");
     const basis = (params.get("basis") ?? "found") as InsightBasis;
     if (!timeOf[basis]) return bad("Choose found or posted.");
     const offset = Math.trunc(Number(params.get("offset") ?? 0));

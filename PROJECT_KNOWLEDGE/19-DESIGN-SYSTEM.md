@@ -24,6 +24,22 @@ One design system covers the whole product: public pages, quiz, sign-in, signed-
 - Type scale (each step has size, line height and tracking tokens and a `text-<step>` utility): h1 38px, h2 28px, h3 22px, h4 18px, h5 16px, body-lg 16px, body 15px, small 14px, caption 13px, overline 12px. Public pages and the quiz (`.public-site`, `.public-flow`) read larger: body 17px, body-lg 18px, caption 15px.
 - Tailwind `text-xs/sm/base/lg/xl/2xl/3xl` resolve to caption/body/body-lg/h4/h3/h2/h1.
 
+## Borders (29 December 2026)
+
+Every border is a light grey-green made from the primary colour (Durga: "a light grey ... from the primary colour"). Three tokens in `src/theme.css`, mixed from `--primary` with the page colours, so a new primary changes every border:
+
+| Token | Tailwind | Recipe (light) | Value (light / dark) | Contrast on white card / page | Use for |
+|---|---|---|---|---|---|
+| `--border-subtle` | `border-border-subtle` | 10% primary + background | #d2ddd2 / #194030 | 1.40:1 / 1.14:1 | Row dividers inside tables and lists |
+| `--border` | `border` (default), `border-border`, `border-line` | 18% primary + background | #c0d3c5 / #2c5643 | 1.57:1 / 1.27:1 | Cards, stat tiles, panels, tables, badges, menus, dialogs, outline buttons, dividers, sidebar and top bar lines |
+| `--border-strong` | `border-border-strong`, `border-input` | 35% primary + (45% foreground + background) | #58886f / #80a38f | 4.07:1 / 3.31:1 | Fields, selects, checkboxes, radios, switches: the edge that shows where a control is, which needs at least 3:1 (WCAG 1.4.11) |
+
+- `--line` (the old ink line) and `--input` are kept as aliases of `--border` and `--border-strong`, so existing `border-line` and `border-input` classes follow the tokens.
+- States use colour, not ink: hover on a field or a choice turns the edge `--primary`; chosen cards and choices use `border-primary`; keyboard focus keeps the `--ring` outline. The outline button still fills with ink (`bg-foreground`) on hover.
+- Decorative borders (cards, tables) are lighter than 3:1 on purpose: they separate areas and are not the only way to find a control.
+- Dark theme uses the same recipe on the dark background (24% for `--border`).
+- **Enforced**: `scripts/check-design-tokens.mjs` (run by `npm run lint`) refuses, in admin and customer code alike, any CSS `border*`, `outline*` or `column-rule` colour that uses the ink (`--foreground`, `--band`, `--primary-hover`, black…) and any `border-`/`divide-`/`outline-` class with `foreground`, `black`, `band` or a hex colour. Literal colours outside theme.css were already refused.
+
 ## States, the same for every control
 
 | State | Look |

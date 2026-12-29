@@ -369,11 +369,15 @@ export function createSyncRepository(pool: Pool) {
       client.release();
     }
   }
-  async function statistics() {
+  /** Queue state, today's runs and, with a period start, that period's runs. */
+  async function statistics(periodStart: Date | null = null) {
     const day =
       "(date_trunc('day',clock_timestamp() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')";
     return (
-      await pool.query(`select
+      await pool.query(
+        `select
+      count(*) filter(where status='completed' and completed_at>=coalesce($1::timestamptz,'-infinity'))::int completed_period,count(*) filter(where status='failed' and completed_at>=coalesce($1::timestamptz,'-infinity'))::int failed_period,
+      coalesce(sum(new_jobs) filter(where completed_at>=coalesce($1::timestamptz,'-infinity')),0)::int new_period,
       (select count(*)::int from public.company_boards) configured_boards,
       (select count(*)::int from public.company_boards b join public.companies c on c.id=b.company_id join public.company_sync_schedules cs on cs.company_id=b.company_id where cs.enabled and b.is_enabled and b.last_successful_test_at is not null and c.status='active') automatic_boards,
       (select count(*)::int from public.sync_workers where kind='worker' and stopped_at is null and heartbeat_at>clock_timestamp()-interval '90 seconds') active_workers,
@@ -385,7 +389,9 @@ export function createSyncRepository(pool: Pool) {
       coalesce(sum(new_jobs) filter(where completed_at>=${day}),0)::int new_today,coalesce(sum(updated_jobs) filter(where completed_at>=${day}),0)::int updated_today,
       coalesce(sum(closed_jobs) filter(where completed_at>=${day}),0)::int closed_today,coalesce(sum(reopened_jobs) filter(where completed_at>=${day}),0)::int reopened_today,
       max(completed_at) filter(where status='completed') last_success_at,
-      extract(epoch from clock_timestamp()-min(scheduled_at) filter(where status in ('pending','retry'))) oldest_wait_seconds from public.sync_runs`)
+      extract(epoch from clock_timestamp()-min(scheduled_at) filter(where status in ('pending','retry'))) oldest_wait_seconds from public.sync_runs`,
+        [periodStart],
+      )
     ).rows[0];
   }
   async function overview(params: URLSearchParams) {

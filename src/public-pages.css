@@ -181,7 +181,7 @@
 /* job page: white panels with an ink border */
 :is(.job-head, .job-section) {
   gap: 0;
-  border: var(--border-width-thin) solid var(--foreground);
+  border: var(--border-width-thin) solid var(--border);
   border-radius: 0;
   background-color: var(--popover);
 }
@@ -196,7 +196,7 @@
   color: var(--foreground);
 }
 .job-section > [data-slot="card-header"] {
-  border-bottom: var(--border-width-thin) solid var(--foreground);
+  border-bottom: var(--border-width-thin) solid var(--border);
 }
 aside .job-section h2 {
   font-size: var(--public-side-heading);
@@ -338,7 +338,7 @@ aside .job-section h2 {
   left: 50%;
   width: var(--public-window);
   transform: translateX(-50%);
-  border-top: var(--border-width-thin) dashed var(--foreground);
+  border-top: var(--border-width-thin) dashed var(--border);
 }
 .public-site .public-section > * {
   padding-inline: 0;
@@ -365,7 +365,7 @@ aside .job-section h2 {
   margin: var(--dimension-42) auto var(--public-section-gap);
 }
 .public-site .pricing-frame > [data-slot="card"] {
-  border: var(--border-width-thin) solid var(--foreground);
+  border: var(--border-width-thin) solid var(--border);
   border-radius: 0;
   background-color: transparent;
 }
@@ -378,7 +378,7 @@ aside .job-section h2 {
 }
 .public-site .pricing-frame ul:not(details ul) {
   padding-top: var(--dimension-21);
-  border-top: var(--border-width-thin) dashed var(--foreground);
+  border-top: var(--border-width-thin) dashed var(--border);
   font-size: var(--font-size-body);
 }
 .public-site .pricing-frame label .text-2xl {
@@ -411,7 +411,7 @@ aside .job-section h2 {
 }
 .public-flow main [data-slot="card"]:not([data-variant="interactive"]) {
   gap: 0;
-  border: var(--border-width-thin) solid var(--foreground);
+  border: var(--border-width-thin) solid var(--border);
   border-radius: 0;
   background-color: var(--popover);
 }
@@ -453,22 +453,20 @@ aside .job-section h2 {
     z-index: var(--z-control);
     padding: var(--dimension-24) var(--dimension-38)
       calc(var(--dimension-24) + env(safe-area-inset-bottom));
-    border-top: var(--border-width-thin) solid var(--foreground);
+    border-top: var(--border-width-thin) solid var(--border);
     background-color: var(--popover);
   }
   .public-flow [data-slot="phone-action"] > [data-slot="card-footer"] {
     padding: 0;
     border: 0;
   }
-  .public-flow:has([data-slot="phone-action"]) {
+  /* Room for that bar: inside the footer when there is one, so nothing
+     shows under it. */
+  .public-flow:has([data-slot="phone-action"]):not(:has(.site-footer)),
+  .public-flow:has([data-slot="phone-action"]) .site-footer {
     padding-bottom: calc(
       var(--dimension-26) + var(--dimension-44) + env(safe-area-inset-bottom)
     );
-  }
-  body:has(.public-flow [data-slot="phone-action"]) [aria-label="Cookies"] {
-    bottom: calc(
-      var(--dimension-26) + var(--dimension-83) + env(safe-area-inset-bottom)
-    ) !important;
   }
   .public-flow main > div {
     padding-block: var(--dimension-38);

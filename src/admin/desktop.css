@@ -1,9 +1,13 @@
 @reference "../theme.css";
 /* Shared desktop list controls and modal panels. */
+/* Columns size to their content (29 Dec 2026): a column is never narrower
+   than its widest badge or button, long text wraps, and when the columns
+   need more room than the screen has, the table scrolls sideways instead of
+   overlapping. (Fixed layout squeezed badges into the next column.) */
 .adm-theme .cmp-table {
   width: 100%;
   min-width: 0;
-  table-layout: fixed;
+  table-layout: auto;
 }
 .adm-theme .adm-section {
   display: block;
@@ -42,15 +46,6 @@
   vertical-align: middle;
   overflow-wrap: anywhere;
   white-space: normal;
-}
-.adm-theme .cmp-table th:first-child {
-  width: 28%;
-}
-.adm-theme .cmp-table th:last-child {
-  width: var(--dimension-108);
-}
-.adm-theme .cmp-table:has(.adm-row-actions) th:last-child {
-  width: var(--dimension-109);
 }
 .adm-theme .cmp-table td > p,
 .adm-theme .cmp-table td > small {
@@ -522,7 +517,7 @@
     min-width: var(--dimension-128);
   }
   .adm-desktop-list .job-table {
-    min-width: 0;
+    min-width: var(--dimension-101);
   }
   .job-counts {
     @apply flex;
@@ -1446,4 +1441,87 @@
 }
 .adm-theme .cmp-facts {
   overflow-wrap: anywhere;
+}
+
+/* No cap on a cell's width in auto layout: a cap pushed long titles over
+   the next column. Long words still wrap (overflow-wrap). */
+.adm-theme .cmp-table td {
+  max-width: none;
+}
+/* Every admin table (29 Dec 2026): a badge keeps its words on one line, and
+   the auto table layout gives its column room for it. */
+.adm-theme .cmp-table td [data-slot="badge"],
+.adm-theme .cmp-table td .adm-badge {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.adm-theme .cmp-table td > .adm-badge + .adm-badge {
+  margin-top: var(--dimension-25);
+}
+.adm-theme .cmp-table td > .adm-badge + small {
+  display: block;
+}
+
+/* Column widths for every admin table now come from DataTable
+   (components/DataTable.tsx, data-table.css). */
+
+/* Period filter (components/PeriodFilter.tsx): a dropdown in the title row,
+   right of the title, with the dates it covers in small text under it. */
+.adm-theme .adm-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+.adm-theme .adm-period-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+.adm-theme .adm-period-select {
+  min-width: var(--dimension-94);
+}
+.adm-theme .adm-period-range {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  color: var(--adm-muted);
+  white-space: nowrap;
+}
+/* Title left, controls right; they wrap under the title on narrow screens. */
+.adm-theme .adm-page-header {
+  flex-wrap: wrap;
+  row-gap: var(--space-3);
+}
+.adm-theme .adm-page-header .adm-period,
+.adm-theme .adm-page-header .adm-header-controls {
+  margin-left: auto;
+}
+.adm-theme .adm-header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+.adm-theme .adm-period-note {
+  margin: calc(var(--dimension-20) * -0.5) 0 var(--dimension-20);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  color: var(--adm-muted);
+}
+/* Five stat cards (Companies with a period: the "Added" card) share one row
+   on wide screens instead of leaving one card alone on a second row. */
+@media (min-width: 1280px) {
+  .adm-theme .adm-stats-grid:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--dimension-24);
+  }
+}
+/* The period dropdown inside a company page, where there is no title row. */
+.adm-theme .adm-period-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--dimension-20);
 }

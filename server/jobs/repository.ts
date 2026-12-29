@@ -18,6 +18,8 @@ import {
   digest,
   hashes,
   mergeSource,
+  storedSourceData,
+  unchangedSourceHash,
   validateJobForStorage,
 } from "./content.ts";
 import type { RunContext } from "./runs.ts";
@@ -94,6 +96,13 @@ export const sourceColumns = [
   "dedupe_key",
   "last_ingestion_run_id",
 ];
+// Columns of the fields we stopped collecting: always written empty, so older
+// values clear when a job is next saved.
+export const removedColumns = {
+  source_internal_job_id: null,
+  contract_type: "unknown",
+  working_hours_type: "unknown",
+};
 const identity = new Set([
   "company_id",
   "board_id",
@@ -174,20 +183,12 @@ export async function saveSourceRelationships(
               original_value: row.job.salary_original,
               compensation_type: "base",
             }))
-          : [
-              ...[...new Set(row.job.departments_normalized)].map((name) => ({
-                job_id: row.id,
-                kind: "department",
-                original_names: row.job.departments_original,
-                normalized_name: name,
-              })),
-              ...[...new Set(row.job.teams_normalized)].map((name) => ({
-                job_id: row.id,
-                kind: "team",
-                original_names: row.job.teams_original,
-                normalized_name: name,
-              })),
-            ],
+          : [...new Set(row.job.departments_normalized)].map((name) => ({
+              job_id: row.id,
+              kind: "department",
+              original_names: row.job.departments_original,
+              normalized_name: name,
+            })),
     );
     if (children.length) {
       const columns =
@@ -224,7 +225,7 @@ export async function saveSourceRelationships(
   const payloads = prepared.map((row) => ({
     job_id: row.id,
     source_provider: row.job.source_provider,
-    raw_source_data: row.source.raw_source_data ?? null,
+    raw_source_data: storedSourceData(row.source),
     source_metadata: row.source.source_metadata ?? null,
     accepted_input: acceptedInput(row.source),
     payload_hash: row.hash.payload_hash,
@@ -432,6 +433,10 @@ export function createJobRepository(pool: Pool) {
           throw error;
         }
         const hash = hashes(accepted, job);
+        hash.source_content_hash = unchangedSourceHash(
+          { hash: old?.source_content_hash, input: old?.accepted_input },
+          hash.source_content_hash,
+        );
         if (!old) counts.new_jobs++;
         else if (old.source_content_hash !== hash.source_content_hash)
           counts.updated_jobs++;
@@ -452,6 +457,7 @@ export function createJobRepository(pool: Pool) {
       if (prepared.length) {
         const rows = prepared.map((row) => ({
           ...row.job,
+          ...removedColumns,
           ...row.hash,
           id: row.id,
           last_ingestion_run_id: context.id,

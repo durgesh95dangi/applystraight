@@ -11,15 +11,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useState } from "react";
@@ -29,6 +21,7 @@ import { AddIcon, ExternalIcon } from "@/components/ui/icons";
 
 import {
   boardStatusIds,
+  boardStatusHelp,
   boardStatusLabels,
   providers,
   type BoardList,
@@ -59,7 +52,10 @@ import { BoardSyncSettings } from "../SynchronizationPage";
 
 export function BoardConnectionBadge({ board }: { board: CompanyBoard }) {
   return (
-    <StatusBadge tone={board.status === "connected" ? "success" : "neutral"}>
+    <StatusBadge
+      tone={board.status === "connected" ? "success" : "neutral"}
+      title={boardStatusHelp[board.status] ?? boardStatusHelp.not_verified}
+    >
       {boardStatusLabels[board.status] ?? "Not verified"}
     </StatusBadge>
   );
@@ -468,86 +464,96 @@ export default function BoardWorkspace({
               onAdd={() => setForm("new")}
             />
             {resource.data.items.length ? (
-              <div
-                className="cmp-table-scroll"
-                role="region"
-                aria-label="ATS board records"
-                tabIndex={0}
-              >
-                <Table
-                  containerClassName="contents"
-                  className="cmp-table ats-table"
-                >
-                  <TableCaption className="adm-sr-only">
-                    ATS board configurations and connection tests
-                  </TableCaption>
-                  <TableHeader>
-                    <TableRow>
-                      {[
-                        ...(!company ? ["Company"] : []),
-                        "Board",
-                        "Provider",
-                        "Connection",
-                        "Stored jobs",
-                        "Actions",
-                      ].map((title) => (
-                        <TableHead key={title} scope="col">
-                          {title}
-                        </TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {resource.data.items.map((board) => (
-                      <TableRow key={board.id}>
-                        {!company && (
-                          <TableCell>
+              <DataTable
+                label="ATS board records"
+                caption="ATS board configurations and connection tests"
+                className="ats-table"
+                rows={resource.data.items}
+                rowKey={(board) => board.id}
+                columns={[
+                  ...(!company
+                    ? [
+                        {
+                          id: "company",
+                          header: "Company",
+                          width: "auto" as const,
+                          cell: (board: (typeof resource.data.items)[number]) => (
                             <Link
                               className="adm-text-link"
                               to={`/admin/companies/${board.company_id}?tab=ats`}
                             >
                               {board.company_name}
                             </Link>
-                          </TableCell>
+                          ),
+                        },
+                      ]
+                    : []),
+                  {
+                    id: "board",
+                    header: "Board",
+                    kind: company ? "text" : "identifier",
+                    width: company ? ("auto" as const) : undefined,
+                    title: (board) => board.board_name,
+                    cell: (board) => (
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        className="adm-text-link"
+                        onClick={() => setView(board)}
+                      >
+                        {board.board_name}
+                      </Button>
+                    ),
+                  },
+                  {
+                    id: "provider",
+                    header: "Provider",
+                    kind: "provider",
+                    wrap: "wrap",
+                    cell: (board) => (
+                      <>
+                        {providers[board.provider].label}
+                        {!providers[board.provider].extractionEndpoint && (
+                          <small className="ats-extraction-hint">
+                            Extraction unavailable
+                          </small>
                         )}
-                        <TableCell>
-                          <Button
-                            variant="ghost"
-                            type="button"
-                            className="adm-text-link"
-                            onClick={() => setView(board)}
-                          >
-                            {board.board_name}
-                          </Button>
-                        </TableCell>
-                        <TableCell>
-                          {providers[board.provider].label}
-                          {!providers[board.provider].extractionEndpoint && (
-                            <small className="ats-extraction-hint">
-                              Extraction unavailable
-                            </small>
-                          )}
-                        </TableCell>
-
-                        <TableCell>
-                          <BoardConnectionBadge board={board} />
-                        </TableCell>
-
-                        <TableCell>
-                          <Link
-                            className="adm-text-link"
-                            to={
-                              "/admin/jobs?board_id=" +
-                              board.id +
-                              "&company_id=" +
-                              board.company_id
-                            }
-                          >
-                            {board.stored_job_count ?? 0} stored jobs
-                          </Link>
-                        </TableCell>
-
-                        <TableCell>
+                      </>
+                    ),
+                  },
+                  {
+                    id: "connection",
+                    header: "Connection",
+                    kind: "status",
+                    wrap: "nowrap",
+                    cell: (board) => <BoardConnectionBadge board={board} />,
+                  },
+                  {
+                    id: "stored",
+                    header: "Stored jobs",
+                    kind: "number",
+                    width: 140,
+                    align: "left",
+                    cell: (board) => (
+                      <Link
+                        className="adm-text-link"
+                        to={
+                          "/admin/jobs?board_id=" +
+                          board.id +
+                          "&company_id=" +
+                          board.company_id
+                        }
+                      >
+                        {board.stored_job_count ?? 0} stored jobs
+                      </Link>
+                    ),
+                  },
+                  {
+                    id: "actions",
+                    header: "Actions",
+                    kind: "actions",
+                    actions: 4,
+                    cell: (board) => (
                           <RowActions
                             view={{
                               onClick: () => setView(board),
@@ -658,12 +664,10 @@ export default function BoardWorkspace({
                               ),
                             }}
                           />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                    ),
+                  },
+                ]}
+              />
             ) : (
               <EmptyState
                 title={

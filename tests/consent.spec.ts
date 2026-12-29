@@ -1,9 +1,9 @@
 ﻿import { expect, test, type Page } from "@playwright/test";
 
 /**
- * The cookie question (public/consent.js). On a local server it shows only
- * with ?cookies=1, so other tests never meet it. Google's address is stubbed:
- * nothing leaves the machine.
+ * The cookie question (public/consent.js) opens only from the privacy page
+ * (Durga, 29 Dec 2026). Google's address is stubbed: nothing leaves the
+ * machine.
  */
 async function countGoogle(page: Page) {
   const calls: string[] = [];
@@ -19,32 +19,63 @@ const answer = (page: Page) =>
   page.evaluate(() => localStorage.getItem("as-consent"));
 
 for (const path of ["/", "/jobs", "/pricing"])
-  test(`Google starts only after a yes on ${path}`, async ({ page }) => {
+  test(`No cookie question and no Google on ${path}, unless the person said yes before`, async ({
+    page,
+  }) => {
     const calls = await countGoogle(page);
-    await page.goto(`${path}?cookies=1&ga_test=1`);
-    await expect(question(page)).toBeVisible();
+    await page.goto(`${path}?ga_test=1`);
     await page.waitForLoadState("networkidle");
+    await expect(question(page)).toHaveCount(0);
     expect(calls).toEqual([]);
+    expect(await answer(page)).toBeNull();
 
-    await question(page).getByRole("button", { name: "Yes" }).click();
-    await expect(question(page)).toBeHidden();
-    await expect.poll(() => calls.length).toBe(1);
-
-    // Remembered: not asked again, and Google starts by itself.
+    await page.evaluate(() => localStorage.setItem("as-consent", "yes"));
     await page.reload();
-    await expect.poll(() => calls.length).toBe(2);
-    await expect(question(page)).toBeHidden();
+    await expect.poll(() => calls.length).toBe(1);
+    await expect(question(page)).toHaveCount(0);
+  });
+
+for (const path of ["/", "/about", "/pricing", "/explore", "/privacy"])
+  test(`Nothing under the footer on ${path}, also in a very tall or wide window`, async ({
+    page,
+  }) => {
+    for (const size of [null, [1440, 6000], [2560, 1300]] as const) {
+      if (size) await page.setViewportSize({ width: size[0], height: size[1] });
+      await page.goto(path);
+      const footer = page.locator("footer").last();
+      await expect(footer).toBeVisible();
+      // The space under the footer, and the page's sideways scroll.
+      const space = () =>
+        footer.evaluate((element) => [
+          // A fraction of a pixel is rounding, not space.
+          Math.abs(
+            Math.round(
+              document.documentElement.scrollHeight -
+                window.scrollY -
+                element.getBoundingClientRect().bottom,
+            ),
+          ),
+          Math.max(
+            0,
+            document.documentElement.scrollWidth - window.innerWidth - 1,
+          ),
+        ]);
+      await expect.poll(space).toEqual([0, 0]);
+    }
   });
 
 test("No is kept, and the privacy page can change the answer", async ({
   page,
 }) => {
   const calls = await countGoogle(page);
-  await page.goto("/privacy?cookies=1&ga_test=1");
+  await page.goto("/privacy?ga_test=1");
+  const change = page.getByRole("button", { name: "Change my cookie choice" });
+  await expect(change).toBeEnabled();
+  await expect(question(page)).toBeHidden();
+  await change.click();
   await question(page).getByRole("button", { name: "No thanks" }).click();
   expect(await answer(page)).toBe("no");
   await page.reload();
-  const change = page.getByRole("button", { name: "Change my cookie choice" });
   await expect(change).toBeEnabled();
   await expect(question(page)).toBeHidden();
   expect(calls).toEqual([]);
@@ -79,9 +110,9 @@ test("The pricing page has no postal address; the policy pages do", async ({
 }) => {
   await page.goto("/pricing");
   await expect(
-    page.getByText("For people who want to apply to new jobs first."),
+    page.getByText("For people who are ready to apply."),
   ).toBeVisible();
-  await expect(page.getByText(/is operated by/)).not.toContainText("465449");
+  await expect(page.getByText(/465449/)).toHaveCount(0);
   await page.goto("/terms");
   await expect(page.getByText(/is operated by/)).toContainText("465449");
 });

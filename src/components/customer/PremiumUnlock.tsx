@@ -65,7 +65,7 @@ export function PremiumUnlockBar({
 
 /**
  * Takes the place of "Apply directly" for a Free customer, or for a guest
- * (`signupHref`), who starts with the free trial. No price here (Durga,
+ * (`signupHref`), who signs up first. No price here (Durga,
  * 27 Dec 2026): the plans are one click away.
  */
 export function UnlockApplyButton({

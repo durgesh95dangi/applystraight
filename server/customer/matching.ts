@@ -433,7 +433,6 @@ export async function getPersonalizedRecommendations(
               else to_jsonb(j.remote_eligible_regions)
          end as remote_eligible_regions,
          e.employment_type,
-         e.data->>'working_hours_type' as working_hours_type,
          e.seniority_level,
          e.data->'salary_ranges' as salary_ranges,
          left(nullif(btrim(e.data->>'description_text'), ''), 260) as description_excerpt,
@@ -640,17 +639,9 @@ export async function getPersonalizedRecommendations(
       if (empStrict) {
         totalApplicable += weights.employment_weight;
         const jobEmp = String(row.employment_type ?? "unknown");
-        const workingHours = String(row.working_hours_type ?? "unknown");
         if (preferences.employment_types.includes(jobEmp as any)) {
           totalEarned += weights.employment_weight;
           reasons.push("Matches your preferred employment type");
-        } else if (
-          jobEmp === "contract" &&
-          preferences.employment_types.includes("full_time") &&
-          workingHours === "full_time"
-        ) {
-          totalEarned += weights.employment_weight * 0.6;
-          moveToBroader = true;
         } else if (jobEmp === "unknown") {
           totalEarned += weights.employment_weight * 0.45;
           moveToBroader = true;

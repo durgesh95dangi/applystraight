@@ -290,6 +290,12 @@ export function createBoardRepository(
         );
         board = result.rows[0].id;
       }
+      // A passed test (ATS tab or save) ends any automatic retests.
+      if (test?.status === "connected")
+        await client.query(
+          "delete from public.board_retests where board_id=$1",
+          [board],
+        );
       const row = (
         await client.query(`select ${selection} ${join} where b.id=$1`, [board])
       ).rows[0];

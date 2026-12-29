@@ -1,14 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import { AdminPageHeader, SectionCard, StatusBadge } from "../components/Page";
 import { methodStatus, providers, type Provider } from "../../shared/ats";
 import {
@@ -37,104 +29,102 @@ function MethodTable({
   const boards = useCompanyResource<CompanyDashboard>("/api/admin/dashboard")
     .data?.boards;
   const n = (value?: number) => (value ?? 0).toLocaleString();
+  const status = (provider: Provider) =>
+    boards
+      ? methodStatus(boards.providers[provider], boards.activity?.[provider])
+      : null;
   return (
-    <div
-      className="cmp-table-scroll"
-      role="region"
-      aria-label="Extraction methods"
-      tabIndex={0}
-    >
-      <Table containerClassName="contents" className="cmp-table">
-        <TableCaption className="adm-sr-only">
-          Extraction methods and how each one runs every 24 hours
-        </TableCaption>
-        <TableHeader>
-          <TableRow>
-            {[
-              "Method",
-              "Source",
-              "Posting date",
-              "24-hour run",
-              "In use",
-              "Sheet",
-            ].map((title) => (
-              <TableHead key={title} scope="col">
-                {title}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {methods.map((method) => (
-            <TableRow
-              key={method.provider}
-              data-state={method.provider === selected ? "selected" : undefined}
+    <DataTable
+      label="Extraction methods"
+      caption="Extraction methods and how each one runs every 24 hours"
+      rows={methods}
+      rowKey={(method) => method.provider}
+      rowProps={(method) => ({
+        "data-state": method.provider === selected ? "selected" : undefined,
+      })}
+      columns={[
+        {
+          id: "method",
+          header: "Method",
+          width: "auto",
+          minWidth: 200,
+          cell: (method) => (
+            <Button
+              variant="link"
+              className="h-auto px-0"
+              onClick={() => onSelect(method.provider)}
             >
-              <TableCell>
-                <Button
-                  variant="link"
-                  className="h-auto px-0"
-                  onClick={() => onSelect(method.provider)}
-                >
-                  {method.label}
-                </Button>
-              </TableCell>
-              <TableCell>
-                {method.provider === "json_api"
-                  ? "Any open JSON API"
-                  : method.provider === "html_page"
-                    ? "Any HTML careers page"
-                    : method.kind === "public_ats_api"
-                      ? "Public ATS API"
-                      : "Employer-specific API"}
-              </TableCell>
-              <TableCell>
-                {method.postingDate.field ??
-                  (method.postingDate.trusted ? "Provided" : "Not verified")}
-              </TableCell>
-              <TableCell>{method.incremental.strategy}</TableCell>
-              <TableCell>
-                {boards ? (
-                  <>
-                    <StatusBadge
-                      tone={
-                        methodStatus(
-                          boards.providers[method.provider],
-                          boards.activity?.[method.provider],
-                        ).tone
-                      }
-                    >
-                      {
-                        methodStatus(
-                          boards.providers[method.provider],
-                          boards.activity?.[method.provider],
-                        ).label
-                      }
-                    </StatusBadge>
-                    <br />
-                    {n(boards.activity?.[method.provider]?.companies)} companies
-                    {boards.activity?.[method.provider]?.boards
-                      ? ` · 24h: ${n(boards.activity[method.provider].ok_24h)} ok · ${n(boards.activity[method.provider].partial_24h + boards.activity[method.provider].failed_24h)} failed · ${n(boards.activity[method.provider].not_fetched_24h)} not fetched`
-                      : ""}
-                  </>
-                ) : (
-                  "…"
-                )}
-              </TableCell>
-              <TableCell>
-                <StatusBadge
-                  tone={method.status === "documented" ? "success" : "neutral"}
-                >
-                  {method.status === "documented"
-                    ? "Documented"
-                    : "Adapter only"}
-                </StatusBadge>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+              {method.label}
+            </Button>
+          ),
+        },
+        {
+          id: "source",
+          header: "Source",
+          kind: "text",
+          wrap: "wrap",
+          cell: (method) =>
+            method.provider === "json_api"
+              ? "Any open JSON API"
+              : method.provider === "html_page"
+                ? "Any HTML careers page"
+                : method.kind === "public_ats_api"
+                  ? "Public ATS API"
+                  : "Employer-specific API",
+        },
+        {
+          id: "posting",
+          header: "Posting date",
+          kind: "identifier",
+          width: 180,
+          cell: (method) =>
+            method.postingDate.field ??
+            (method.postingDate.trusted ? "Provided" : "Not verified"),
+        },
+        {
+          id: "run",
+          header: "24-hour run",
+          kind: "longText",
+          width: 240,
+          cell: (method) => method.incremental.strategy,
+        },
+        {
+          id: "use",
+          header: "In use",
+          kind: "longText",
+          width: 260,
+          cell: (method) => {
+            const state = status(method.provider);
+            const activity = boards?.activity?.[method.provider];
+            return state ? (
+              <>
+                <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
+                <br />
+                {n(activity?.companies)} companies
+                {activity?.boards
+                  ? ` · 24h: ${n(activity.ok_24h)} ok · ${n(activity.partial_24h + activity.failed_24h)} failed · ${n(activity.not_fetched_24h)} not fetched`
+                  : ""}
+              </>
+            ) : (
+              "…"
+            );
+          },
+        },
+        {
+          id: "sheet",
+          header: "Sheet",
+          kind: "status",
+          wrap: "nowrap",
+          cell: (method) => (
+            <StatusBadge
+              tone={method.status === "documented" ? "success" : "neutral"}
+            >
+              {method.status === "documented" ? "Documented" : "Adapter only"}
+            </StatusBadge>
+          ),
+        },
+      ]}
+    />
   );
 }
 

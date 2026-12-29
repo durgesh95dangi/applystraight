@@ -53,8 +53,18 @@ export function HiringTrend({
   const view = controls.view;
   const against = previousLabel(view, data?.range);
   const inPeriod = data?.range.is_current
-    ? { day: "today", week: "this week", month: "this month" }[view]
-    : { day: "this day", week: "this week", month: "this month" }[view];
+    ? {
+        day: "today",
+        week: "this week",
+        month: "this month",
+        year: "this year",
+      }[view]
+    : {
+        day: "this day",
+        week: "this week",
+        month: "this month",
+        year: "this year",
+      }[view];
   const ranked = kind === "role" ? data?.top_companies : data?.top_roles;
   const spread = kind === "role" ? data?.totals.companies : data?.totals.roles;
   return (

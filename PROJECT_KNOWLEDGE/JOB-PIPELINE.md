@@ -6,6 +6,16 @@ Decided by Durga on 11 December 2026. Rationale and competitor research: [recomm
 
 `server/sync/worker.ts` no longer calls `prune_expired_jobs`, and migration `20261211010000_keep_jobs_no_pruning.sql` makes that function a no-op returning 0. Jobs stay in `public.jobs` and are closed only when they disappear from complete snapshots (existing lifecycle rules). Re-enabling any deletion needs Durga's approval. Before this, the 09:00 IST prune deleted every job first seen before the cutoff, which is why counts went from 20 to 0 each morning.
 
+## Fields we keep (29 December 2026)
+
+Fetched and saved: title, description, locations, workplace, employment type, seniority, departments, salary, job link, apply link, posted and updated dates, requisition id, and what the role and location rules derive.
+
+- **Not collected any more:** team, second (internal) job id, contract type, working hours. Their columns remain and are written as null or `unknown` (`removedColumns` in `server/jobs/repository.ts`); `job_departments` gets no `team` rows.
+- **Provider record:** read in memory during a fetch, not stored. `raw_source_data` holds only the last day to apply (`storedSourceData` in `server/jobs/content.ts`), or null.
+- **Hashes:** the removed fields stay in the hashes as fixed empty values. When a stored hash still counted one, `unchangedSourceHash` compares the saved input and keeps the old hash, so the job is not reported as updated.
+- **Older rows:** `scripts/trim-job-source-data.mjs`, after the release that stops saving these fields. It frees space inside the table; `vacuum (full, analyze) directapply_auth.job_source_payloads` returns it to the disk, locks the table while it runs and needs room for a second copy.
+- **Per-scan id log:** `public.sync_observations` is no longer written. `public.job_listings.last_seen_at` records when an id was last seen. Older rows still age out in worker maintenance.
+
 ## New = unseen job ID
 
 `server/jobs/admission.ts`: an ID not stored for the board is new. The posting date only filters stale listings via `publicationWindowDecision(value, now, maxAgeDays)` (rolling, no 09:00 calendar day):
@@ -50,12 +60,28 @@ TypeScript passed on the device. In a Linux container with a copy of the code: a
 Durga chose the recommended set. Migration `20261211030000_auto_publish_requirements.sql` turns the global `publication_policy` to `auto` and stores `publication_requirements` in `sync_settings.configuration` (`role` and `location` on; `employment_type`, `seniority`, `no_open_warnings` off).
 
 - Always required (unchanged, `publicationErrors` in `server/jobs/effective.ts`): title, official apply URL, description, active, not a duplicate, not blocked.
-- Extra requirements become SQL in `server/jobs/publication-rules.ts` `publicationRequirementSql()`. Location = workplace type remote or at least one normalized location.
+- Extra requirements become SQL in `server/jobs/publication-rules.ts` `publicationRequirementSql()`. Location = workplace type remote or at least one normalized location. (Changed 29 December 2026: remote, or any location with a country; see below.)
 - `server/sync/worker.ts` reconcile now publishes every draft on the run's board that was never published and never admin-edited and meets the rule, not only jobs created by that run. The migration relaxes `guard_job_write` to match (`old.board_id` = the run's board and `old.published_at is null`).
 - Admin: Synchronization → Overview → Auto-publish card (`src/admin/AutoPublishSettings.tsx`) with the switch, checkboxes and counts of drafts missing each field. API `GET/PATCH /api/admin/sync/publication`. Boards with `sync_board_settings.publication_policy='draft'` stay manual.
 - Held jobs keep the existing review warnings ("No classified role", "Location is missing or ambiguous").
 
 Verification: migrations applied to fresh PostgreSQL 16; requirement and held-count SQL ran as the worker and server roles; `scripts/verify-sync.mjs` passed 36/36 and exited 0. UI not run in a browser.
+
+## Location rule: remote, or a known country (29 December 2026)
+
+Local only: not committed, not deployed. Durga: "if we get country or remote then publish it; if job is remote then don't check country or city", then "remove city strict rule".
+
+- The location requirement passes when the job is remote (workplace type, or a location such as "Remote", "Anywhere", "Work from home", "Worldwide") or any one location has a country. A city is never required; the city list (`city_alias` rules) only helps find the country of a lone city name such as "Berlin".
+- SQL: `publicationRequirementSql()` and `heldDraftCountsSql()` in `server/jobs/publication-rules.ts`, the `missing=location` filter in `server/jobs/management-queries.ts`, and `ambiguous_locations` in `server/monitoring/repository.ts` all check `location_type='remote'` or a `country_code`. The "Location is missing or ambiguous" review issue uses the same test (`server/jobs/effective.ts`).
+- Reading a place (`server/normalization/locations.ts`):
+  - A known country in the last part keeps the city as written ("Austin, Texas, United States", "London, UK"), unless the city list puts that city in another country ("Bangalore, US" keeps only the country).
+  - US states and Canadian provinces by code or name give the country: "Rollins Fork, VA" (Virginia, not the Vatican), "New York, NY 10001", "Boston, MA", "Toronto, ON". "Georgia" after a city is the US state.
+  - DE, IN and ID after a city are as often Germany, India and Indonesia: they count only with a ZIP code ("Indianapolis, IN 46204") or the city list.
+  - Other forms: "Munich (Germany)", "India - Pune", "San Francisco, CA • New York, NY • United States", native names (Deutschland, Nederland, España, México…), extra fields after "|", and a work style at the end ("Denver, CO - Hybrid", "Madrid Office").
+  - Still held: a lone city the list doesn't know ("Austin", "Dublin"), "London" and "Paris" alone (ambiguous on purpose), and text with no place.
+- Stored jobs: `node scripts/renormalize-locations.mjs --local` (dry run), then `--apply --actor <admin email>`. It re-reads the locations of open jobs never edited by an admin from their stored source input, rewrites only jobs whose locations change, and refreshes every open job's customer view and review issues. It never publishes; each company's next sync run publishes drafts that now pass (auto-publish).
+- Review count: jobs of inactive companies are no longer counted or listed as needing review (`needsReview` in `server/jobs/management-queries.ts`, the quality export in `server/admin/repository.ts`, `needs_review` in `server/monitoring/repository.ts`). Their data and flags are unchanged.
+- Tests: `tests/location-rule.spec.ts`; `tests/normalization.spec.ts` now expects "Boston, MA" to be Massachusetts, US.
 
 ## Schedule guard speed fix (11 December 2026)
 

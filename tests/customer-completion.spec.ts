@@ -241,7 +241,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       await jobLink.click();
       const jobPanel = page.getByRole("dialog", { name: jobTitle });
       const readMore = "Read full description";
-      // A guest gets two lines; the rest is for the free trial and Premium.
+      // A guest gets two lines; the rest is for Premium.
       await expect(jobPanel.getByText("Full job details")).toBeVisible();
       await expect(jobPanel.getByText(readMore)).toHaveCount(0);
       await expect(page).toHaveURL(feedUrl);
@@ -378,7 +378,14 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       // Then straight back to the job.
       await expect(page).toHaveURL(canonicalPath, { timeout: 20000 });
 
-      // In the free trial: sanitized full description, headings, pay, XSS safety
+      // With Premium: sanitized full description, headings, pay, XSS safety
+      await db.query(
+        `insert into public.customer_subscriptions
+           (user_id, mode, provider_subscription_id, product_id, status, current_period_end)
+         values ($1::uuid, 'test', 'sub_completion_' || $1::uuid::text, 'pdt_test_monthly', 'active', now() + interval '7 days')`,
+        [custCreds.userId],
+      );
+      await page.reload();
       await page.getByText(readMore, { exact: true }).click();
       await expect(
         page.getByRole("heading", { name: "Responsibilities" }),
@@ -461,6 +468,14 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       headers: { origin },
       data: { open_to_any_role: true, open_to_any_location: true },
     });
+
+    // The apply link needs Premium.
+    await db.query(
+      `insert into public.customer_subscriptions
+         (user_id, mode, provider_subscription_id, product_id, status, current_period_end)
+       values ($1::uuid, 'test', 'sub_lifecycle_' || $1::uuid::text, 'pdt_test_monthly', 'active', now() + interval '7 days')`,
+      [cust.userId],
+    );
 
     const page = await custCtx.newPage();
     try {

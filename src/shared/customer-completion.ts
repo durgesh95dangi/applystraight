@@ -338,9 +338,6 @@ export function validateCompanyDirectoryParams(
 
 export type CustomerJobDetail = CustomerJobCardItem & {
   role_family: string | null;
-  teams: string[];
-  contract_type: string;
-  working_hours_type: string;
   description_html: string | null;
   description_text: string | null;
   last_checked_at: string;

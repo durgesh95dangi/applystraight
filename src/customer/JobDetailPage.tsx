@@ -161,7 +161,7 @@ export function JobDetailContent({
 
   const activeJob = detail?.availability === "available" ? detail.job : null;
   const closedJob = detail?.availability === "closed" ? detail.job : null;
-  // The viewer has no free trial or Premium: the server leaves the apply
+  // The viewer has no Premium: the server leaves the apply
   // link and the full details out (server/customer/premium-access.ts).
   const applyLocked = activeJob?.apply_locked === true;
   // Guests sign up first; /welcome then offers Premium.
@@ -427,14 +427,7 @@ export function JobDetailContent({
   const locationHeadline = formatJobLocationHeadline(job);
   const employmentLabel = formatEnumLabel(job.employment_type);
   const levelLabel = formatEnumLabel(job.seniority_level);
-  // "Full time" can come as the employment type and as the hours.
-  const jobTypeLabels = [
-    ...new Set([
-      employmentLabel,
-      formatEnumLabel(job.contract_type),
-      formatEnumLabel(job.working_hours_type),
-    ]),
-  ].filter(Boolean);
+  const jobTypeLabels = [employmentLabel].filter(Boolean);
   // The line above the tags already says it, except for several places.
   const workplaceLabel = /^(Remote|Hybrid|Onsite)/.test(locationHeadline)
     ? null
@@ -518,7 +511,7 @@ export function JobDetailContent({
             <CardContent className="space-y-5 p-5 sm:p-6">
               <Link
                 to={`/companies/${job.company_slug}`}
-                className="flex items-center gap-3 rounded-md border border-input bg-popover p-3 transition-colors hover:border-line hover:bg-accent active:bg-press"
+                className="flex items-center gap-3 rounded-md border border-input bg-popover p-3 transition-colors hover:border-primary hover:bg-accent active:bg-press"
               >
                 <Avatar
                   name={job.company_name}
@@ -658,7 +651,7 @@ export function JobDetailContent({
           </Card>
 
           {/* The company's own full text, sanitized and folded; or, without
-              access, what the free trial and Premium add. */}
+              access, what Premium adds. */}
           <Card className="job-section">
             <CardHeader divided>
               <CardTitle className="text-lg">

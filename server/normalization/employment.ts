@@ -11,21 +11,12 @@ export function normalizeEmploymentType(
   rules: RuleEngine,
 ) {
   const text = (raw ?? "").replace(/([a-z])([A-Z])/g, "$1 $2");
-  const result = rules.resolve("employment", text),
-    contract = rules.resolve("contract", text);
-  const type = (result.rule?.normalized_output.value ??
-    "unknown") as NormalizedJob["employment_type"];
+  const result = rules.resolve("employment", text);
   return {
-    employment_type: type,
-    working_hours_type: (type === "full_time" || type === "part_time"
-      ? type
-      : "unknown") as NormalizedJob["working_hours_type"],
-    contract_type: (contract.rule?.normalized_output.value ??
-      "unknown") as NormalizedJob["contract_type"],
-    ids: [result.rule?.id, contract.rule?.id].filter(
-      (id): id is string => !!id,
-    ),
-    conflict: result.conflict || contract.conflict,
+    employment_type: (result.rule?.normalized_output.value ??
+      "unknown") as NormalizedJob["employment_type"],
+    ids: result.rule ? [result.rule.id] : [],
+    conflict: result.conflict,
   };
 }
 const TITLE_REMOTE =

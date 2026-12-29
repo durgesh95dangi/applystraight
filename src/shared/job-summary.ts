@@ -237,7 +237,7 @@ export function jobTeaser(job: CustomerJobDetail): string {
  * says that this company gives its pay or a last day.
  */
 export const LOCKED_TITLE = "Full job details";
-export const LOCKED_INTRO = "These come with the free trial and Premium:";
+export const LOCKED_INTRO = "These come with Premium:";
 export const LOCKED_DETAILS = [
   "The full job description",
   "Pay, when the company gives it",

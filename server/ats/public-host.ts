@@ -2,7 +2,7 @@
 // the name must resolve only to public addresses, and the request connects to
 // the address that was checked, so a second DNS answer cannot change the target.
 import { resolve4 } from "node:dns/promises";
-import { request } from "node:https";
+import { Agent, request } from "node:https";
 import { Readable } from "node:stream";
 import ipaddr from "ipaddr.js";
 
@@ -64,7 +64,23 @@ export async function resolvePublicAddresses(hostname: string) {
  * A fetch that connects to `address` with TLS for the original host name
  * (certificate checked against the name). Redirects are never followed.
  */
-export function pinnedFetch(address: string) {
+// Kept-alive connections for providers that throttle a new TLS connection per
+// request (Workday). The host name is resolved normally.
+const keepAlive = new Agent({ keepAlive: true, maxSockets: 4 });
+// Workday's edge often answers the first request on a new connection with a
+// bare 429 (no Retry-After) and serves the next one; one short retry on the
+// kept-alive connection covers that. A 429 with Retry-After is returned as is.
+export async function keepAliveFetch(target: string, init: RequestInit = {}) {
+  const send = pinnedFetch(new URL(target).hostname, keepAlive);
+  const first = await send(target, init);
+  if (first.status !== 429 || first.headers.has("retry-after")) return first;
+  await first.arrayBuffer().catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  if (init.signal?.aborted) return first;
+  return send(target, init);
+}
+
+export function pinnedFetch(address: string, agent: Agent | false = false) {
   return (target: string, init: RequestInit = {}) =>
     new Promise<Response>((resolve, reject) => {
       const url = new URL(target);
@@ -72,6 +88,9 @@ export function pinnedFetch(address: string) {
       new Headers(init.headers).forEach((value, key) => {
         headers[key] = value;
       });
+      // Send a sized body (Content-Length), as browsers do, not a chunked one.
+      if (typeof init.body === "string")
+        headers["content-length"] = String(Buffer.byteLength(init.body));
       const req = request(
         {
           protocol: "https:",
@@ -81,7 +100,7 @@ export function pinnedFetch(address: string) {
           method: init.method ?? "GET",
           path: url.pathname + url.search,
           headers,
-          agent: false,
+          agent,
           signal: init.signal ?? undefined,
         },
         (res) => {

@@ -39,7 +39,6 @@ function project(job: ExtractedJob): PreviewJob {
     locations: (job.locations_raw ?? [])
       .slice(0, 30)
       .map((value) => clip(value, 400)),
-    teams: (job.teams_raw ?? []).slice(0, 30).map((value) => clip(value, 200)),
     workplace_type_raw: job.workplace_type_raw
       ? clip(job.workplace_type_raw, 200)
       : null,
@@ -71,6 +70,8 @@ export function extractionPreview(
     jobs,
     observed_ids: _observed,
     identity_complete: _identity,
+    cursor: _cursor,
+    resumed_from: _resumed,
     ...summary
   } = result;
   const preview: PreviewJob[] = [],

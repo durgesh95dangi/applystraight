@@ -49,7 +49,23 @@ export const smartrecruiters: ExtractionAdapter = {
     const base = apiEndpoint(board);
     let warnedLimit = false,
       warnedFailure = false;
-    await enrichConcurrently(records, 8, context, async (record) => {
+    // Scheduled runs: a detail only for a new job that matches a role, or a
+    // stored job still missing its description (29 Dec 2026). Large boards
+    // (Domino's, 2,000+ jobs) used to spend the whole budget on known jobs.
+    // A job skipped here keeps its stored description (mergeSource).
+    const wanted: unknown[] = [];
+    for (const record of records) {
+      if (context.needsDetail) {
+        const listed = smartrecruiters.map(
+          record,
+          board,
+          context.at ?? new Date().toISOString(),
+        );
+        if (listed && !(await context.needsDetail(listed))) continue;
+      }
+      wanted.push(record);
+    }
+    await enrichConcurrently(wanted, 8, context, async (record) => {
       if (!object(record)) return;
       const id = token(record.id);
       if (!id) return;
@@ -141,12 +157,6 @@ export const smartrecruiters: ExtractionAdapter = {
       job.source_departments = [{ name: dept.trim() }];
       job.source_field_presence!.source_departments = "present";
     }
-    const fn = object(detail?.function)
-      ? string(detail.function.label)
-      : object(value.function)
-        ? string(value.function.label)
-        : null;
-    if (fn?.trim()) job.teams_raw = [fn.trim()];
 
     const emp = object(detail?.typeOfEmployment)
       ? string(detail.typeOfEmployment.label)

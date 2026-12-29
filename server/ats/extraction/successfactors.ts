@@ -1,4 +1,5 @@
-import { baseJob, object, string } from "./mapping.ts";
+import { DomUtils, parseDocument } from "htmlparser2";
+import { baseJob, description, object, string } from "./mapping.ts";
 import type { ExtractionAdapter } from "./types.ts";
 import { ProviderError } from "../http.ts";
 import { publicationTimestamp } from "../../normalization/values.ts";
@@ -64,11 +65,35 @@ export const successfactors: ExtractionAdapter = {
     )
       return null;
     const job = baseJob(board, r.id, r.title, at, r);
-    job.source_job_url = string(r.url);
+    // The job's own page is where a candidate applies (its "Apply now" button),
+    // as for Workday. 29 Dec 2026: these jobs were held for no apply link.
+    job.source_job_url = job.apply_url = string(r.url);
+    if (job.apply_url)
+      job.source_field_presence!.source_job_url =
+        job.source_field_presence!.apply_url = "present";
     job.location_raw = string(r.location);
     job.source_published_at = sapPublicationDate(r.date);
     if (job.source_published_at)
       job.source_field_presence!.source_published_at = "present";
     return job;
+  },
+  // The search page has no description; the job page has it as schema.org
+  // microdata (itemprop="description") on every SAP career site we use.
+  jobPage(job, page) {
+    const doc = parseDocument(page);
+    const posting = DomUtils.findOne(
+      (el) => /(?:^|\/)JobPosting$/.test(el.attribs.itemtype ?? ""),
+      doc.children,
+    );
+    const node = DomUtils.findOne(
+      (el) => el.attribs.itemprop === "description",
+      posting ? posting.children : doc.children,
+    );
+    const next = {
+      ...job,
+      source_field_presence: { ...job.source_field_presence },
+    };
+    description(next, node ? DomUtils.getInnerHTML(node) : null);
+    return next.description_text ? next : job;
   },
 };

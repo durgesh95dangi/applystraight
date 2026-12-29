@@ -11,6 +11,7 @@ import type { AuthenticatedUser } from "../authorization.ts";
 import {
   DEFAULT_PLAN_ID,
   FREE_TRIAL_DAYS,
+  FREE_TRIAL_ENDED_AT,
   isPlanId,
   PLAN_IDS,
   PREMIUM_PLANS,
@@ -41,8 +42,8 @@ export const DODO_BASE_URL: Record<BillingMode, string> = {
 };
 
 /**
- * Every account gets Premium for FREE_TRIAL_DAYS from sign-up, without a card
- * (Durga, 26 Dec 2026). Accounts created before this moment were promised 14
+ * Accounts from before FREE_TRIAL_ENDED_AT have Premium for FREE_TRIAL_DAYS
+ * from sign-up, without a card (Durga, 26 and 29 Dec 2026). Accounts created before this moment were promised 14
  * days (19 Dec 2026) and keep them.
  */
 export const OLD_TRIAL_DAYS = 14;
@@ -319,9 +320,10 @@ export function createBillingService(
   }
 
   /**
-   * The free trial, without a card: FREE_TRIAL_DAYS from sign-up, or 14 for
-   * accounts from before OLD_TRIAL_CUTOFF. Returns when it ends, or null once
-   * it has. It isn't a Dodo trial and nothing is charged at the end. Only
+   * The free trial of an account from before FREE_TRIAL_ENDED_AT:
+   * FREE_TRIAL_DAYS from sign-up, or 14 for accounts from before
+   * OLD_TRIAL_CUTOFF. Newer accounts have none. Returns when it ends, or null
+   * once it has. It isn't a Dodo trial and nothing is charged at the end. Only
    * while payments are on.
    */
   async function trialEndsAt(userId: string) {
@@ -332,6 +334,7 @@ export function createBillingService(
     );
     if (!rows[0]) return null;
     const created = rows[0].created_at.getTime();
+    if (created >= FREE_TRIAL_ENDED_AT.getTime()) return null;
     const days =
       created < OLD_TRIAL_CUTOFF.getTime() ? OLD_TRIAL_DAYS : FREE_TRIAL_DAYS;
     const ends = new Date(created + days * 86_400_000);

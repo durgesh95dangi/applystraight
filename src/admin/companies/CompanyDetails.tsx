@@ -197,6 +197,14 @@ export default function CompanyDetails() {
           }}
         >
           {notice || location.state.notice}
+          {!notice && location.state?.noticeLink && (
+            <>
+              {" "}
+              <Link to={location.state.noticeLink.to}>
+                {location.state.noticeLink.label}
+              </Link>
+            </>
+          )}
         </FeedbackNotice>
       )}
       <div className="cmp-details-links">

@@ -4,6 +4,7 @@ import { jobPageUrl } from "./job-page.ts";
 import { sapRequest, parseSapPage } from "./sap-search.ts";
 import {
   PublicHostError,
+  keepAliveFetch,
   pinnedFetch,
   resolvePublicAddresses,
 } from "./public-host.ts";
@@ -232,6 +233,11 @@ async function requestAts(
     // Connect to the checked address. An injected fetcher (tests) is used as is.
     if (fetcher === fetch) fetcher = pinnedFetch(addresses[0]);
   }
+  // Workday answers Node's built-in fetch with 429 on some tenants (Springer
+  // Nature, 29 Dec 2026) but serves the same request over plain node:https.
+  // An injected fetcher (tests) is used as is.
+  if (fetcher === fetch && workdayHost.test(url.hostname))
+    fetcher = keepAliveFetch;
   const controller = new AbortController(),
     limit = options.maxBytes ?? 5 * 1024 * 1024;
   let http: number | null = null,

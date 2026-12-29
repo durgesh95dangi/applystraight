@@ -92,9 +92,12 @@ export function ExternalCompanyLink({
 export function CompanyStats({
   summary,
   loading,
+  addedTitle,
 }: {
   summary?: CompanySummary;
   loading: boolean;
+  /** "Added this week": shows the companies added in the chosen period. */
+  addedTitle?: string;
 }) {
   return (
     <div className="adm-stats-grid">
@@ -104,6 +107,7 @@ export function CompanyStats({
           ["Active companies", "active"],
           ["Inactive companies", "inactive"],
           ["With career pages", "with_careers"],
+          ...(addedTitle ? ([[addedTitle, "added_in_period"]] as const) : []),
         ] as const
       ).map(([title, key]) => (
         <StatCard
