@@ -92,7 +92,7 @@ export function PeriodFilter({
         </SelectField>
         {range && (
           <span className="adm-period-range" aria-live="polite">
-            {range}
+            {range}, India time
           </span>
         )}
       </div>

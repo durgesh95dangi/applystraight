@@ -1103,41 +1103,30 @@ test("rolling 24-hour discovery KPI counts unique first discoveries and reaches 
   ).rows[0].n;
   expect(dashboard.jobs.discovered_24h).toBe(expected);
   await page.setViewportSize({ width: 1440, height: 1000 });
+  // All time has no rolling 24-hour card (Durga, 29 Dec 2026); "Found" shows
+  // once a period is chosen.
   await page.goto("/admin/dashboard");
+  await expect(page.locator(".adm-dashboard-metrics > .adm-stat")).toHaveCount(
+    4,
+  );
+  await expect(
+    page.getByRole("link", { name: "View explored jobs", exact: true }),
+  ).toHaveCount(0);
+  await page.goto("/admin/dashboard?period=today");
   const card = page.locator(".adm-stat").filter({
     has: page.getByRole("link", {
       name: "View explored jobs",
       exact: true,
     }),
   });
-  await expect(card.locator(".adm-stat-value")).toHaveText(
-    expected.toLocaleString(),
-  );
   await expect(page.locator(".adm-dashboard-metrics > .adm-stat")).toHaveCount(
     5,
   );
-  await card
-    .getByRole("button", {
-      name: "About Found · 24h",
-      exact: true,
-    })
-    .focus();
-  await expect(
-    page
-      .locator('[data-slot="tooltip-content"]')
-      .filter({ hasText: /Unique jobs first discovered/ }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(
-    page
-      .locator('[data-slot="tooltip-content"]')
-      .filter({ hasText: /Unique jobs first discovered/ }),
-  ).toBeHidden();
-  expect(
-    await card
-      .locator(".adm-info-icon > circle")
-      .evaluate((e) => getComputedStyle(e).fill),
-  ).toBe("rgb(146, 153, 159)");
+  await expect(card.locator(".adm-stat-title")).toHaveText("Found today");
+  await expect(card.getByRole("link")).toHaveAttribute(
+    "href",
+    "/admin/jobs?period=today",
+  );
   await page
     .getByRole("link", { name: "View explored jobs", exact: true })
     .focus();

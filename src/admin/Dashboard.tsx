@@ -188,15 +188,23 @@ export default function Dashboard() {
   const periodQuery = scoped ? "period=" + period : "";
   const withPeriod = (to: string) =>
     periodQuery ? to + (to.includes("?") ? "&" : "?") + periodQuery : to;
+  // "Found" only for a chosen period (Durga, 29 Dec 2026: no rolling 24 hours
+  // by default). For all time, Stored jobs already counts every job found.
   const metrics = [
-    {
-      title: scoped ? "Found " + words : "Found · 24h",
-      value: scoped ? jobs?.total : jobs?.discovered_24h,
-      supporting:
-        "Unique jobs first discovered and stored in the rolling last 24 hours, including imported and manually added jobs. Repeated imports and updates to older jobs do not increase this count. This is a rolling window, not a calendar-day total.",
-      to: "/admin/jobs",
-      label: "View explored jobs",
-    },
+    ...(scoped
+      ? [
+          {
+            title: "Found " + words,
+            value: jobs?.total,
+            supporting:
+              "Unique jobs first found " +
+              words +
+              " (India time), including imported and manually added jobs. Repeated imports and updates to older jobs do not increase this count.",
+            to: "/admin/jobs",
+            label: "View explored jobs",
+          },
+        ]
+      : []),
     {
       title: scoped ? "Still active " + words : "Stored jobs",
       value: scoped ? jobs?.active : jobs?.total,

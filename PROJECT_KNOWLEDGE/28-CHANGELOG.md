@@ -1,5 +1,13 @@
 # Evidence-based changelog
 
+## 29 December 2026 · Dashboard: no rolling 24-hour card by default
+
+Local only: not released. Durga: "dont show found 24 horu defual it should come when user choose today and also with which timezone we are checking".
+
+- All time shows four cards; "Found <period>" appears once Today, This week, This month or This year is chosen, and links to the jobs list for that period.
+- The dates under the period filter now end with ", India time" (Asia/Kolkata), instead of only in a tooltip.
+- Test: 	ests/job-management.spec.ts (rolling 24-hour KPI test now checks both views).
+
 ## 29 December 2026 · Unneeded job fields removed, 14-field manual job form, no per-scan id log
 
 Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`. Run on live after it: `scripts/trim-job-source-data.mjs --apply` trimmed 29,097 saved jobs (245 MB of text, 49 deadlines kept), then `vacuum full` took `job_source_payloads` from 541 MB to 212 MB. Durga: "Keep only the required one or important one. Whatever can be removed, just remove."
