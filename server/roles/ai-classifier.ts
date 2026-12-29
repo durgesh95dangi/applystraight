@@ -226,7 +226,10 @@ export function createGeminiClassifier(
         signal: AbortSignal.timeout(60_000),
       },
     );
+    // 429: free limit reached. 402: the key's project is on prepaid billing
+    // with no credits left. Either way, stop quietly and try again later.
     if (response.status === 429) throw new AiLimitError("GEMINI_RATE_LIMITED");
+    if (response.status === 402) throw new AiLimitError("GEMINI_NO_CREDITS");
     if (!response.ok) throw new Error(`GEMINI_HTTP_${response.status}`);
     const body = (await response.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] } }[];

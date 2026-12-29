@@ -9,7 +9,7 @@ env_file=/etc/directapply/worker.env
 [[ -f $env_file ]] || { echo "$env_file not found." >&2; exit 1; }
 read -rsp "Paste the Gemini API key, then press Enter: " key
 echo
-[[ $key =~ ^[A-Za-z0-9_-]{20,200}$ ]] || { echo "That does not look like an API key. Nothing changed." >&2; exit 1; }
+[[ $key =~ ^[A-Za-z0-9._-]{20,200}$ ]] || { echo "That does not look like an API key. Nothing changed." >&2; exit 1; }
 cp -p "$env_file" "$env_file.bak-$(date -u +%Y%m%d%H%M%S)-gemini"
 tmp=$(mktemp)
 grep -vE '^(ROLE_AI_CLASSIFIER|ROLE_AI_PROVIDER|GEMINI_API_KEY)=' "$env_file" > "$tmp" || true
