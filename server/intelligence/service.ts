@@ -86,6 +86,51 @@ export function createIntelligenceService(
         days,
       });
     }
+    if (method === "GET" && route === "/ai-roles") {
+      // AI role check (29 Dec 2026): new roles it suggested, and the latest
+      // jobs it gave a role. A suggestion whose name now matches a role is
+      // marked created.
+      await pool.query(
+        `update public.role_suggestions s set status='created', role_id=r.id, decided_at=clock_timestamp(), updated_at=clock_timestamp()
+           from public.job_roles r
+          where s.status='open' and lower(r.name)=lower(s.name)`,
+      );
+      const [suggestions, jobs, totals] = await Promise.all([
+        pool.query(
+          `select s.key, s.name, s.definition, s.example_titles, s.job_count, s.status, s.role_id, s.updated_at
+             from public.role_suggestions s
+            order by (s.status='open') desc, s.job_count desc, s.name limit 200`,
+        ),
+        pool.query(
+          `select t.job_id, j.title_original title, t.role_id, r.name role_name, t.ai_model, t.ai_classified_at
+             from public.job_role_tags t join public.jobs j on j.id=t.job_id
+             left join public.job_roles r on r.id=t.role_id
+            where t.match_source='ai'
+            order by t.ai_classified_at desc nulls last limit 100`,
+        ),
+        pool.query(
+          `select count(*) filter (where match_source='ai')::int ai_roles,
+                  count(*) filter (where ai_classified_at > clock_timestamp()-interval '24 hours')::int asked_24h
+             from public.job_role_tags`,
+        ),
+      ]);
+      return Response.json({
+        suggestions: suggestions.rows,
+        jobs: jobs.rows,
+        totals: totals.rows[0],
+      });
+    }
+    const dismiss = /^\/ai-roles\/suggestions\/(.+)\/dismiss$/.exec(route);
+    if (method === "POST" && dismiss) {
+      const key = decodeURIComponent(dismiss[1]).slice(0, 80);
+      const result = await pool.query(
+        `update public.role_suggestions set status='dismissed', decided_by=$2, decided_at=clock_timestamp(), updated_at=clock_timestamp()
+          where key=$1 and status='open'`,
+        [key, actor.id],
+      );
+      if (!result.rowCount) invalid("Suggestion not found.", 404);
+      return Response.json({ ok: true });
+    }
     if (method === "GET" && route === "/role-jobs") {
       // Jobs found per role (job_role_tags, the role customers see) in the
       // last 24 hours, the last 7 days, this calendar month (UTC) and all time,

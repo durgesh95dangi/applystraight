@@ -52,7 +52,9 @@ Keys live only in the server's private env file, never in the repository or chat
 
 An AI role is the job's role: with no Job Intelligence primary role, `refreshEffectiveJobs` uses `job_role_tags.role_id` where `match_source='ai'`, so `normalized_role_id` is set, the "No classified role" review reason clears at once (the worker and `roles:ai` refresh those jobs right away) and the job auto-publishes at its board's next scan. Admin overrides still win.
 
-New roles: when no role fits and the title is a real, common kind of job, Gemini also returns a short role name and a one-sentence definition. These go to `public.role_suggestions` (same name ignoring case and punctuation shares one row with a job count and up to 5 example titles; status open, created or dismissed). Roles are never created automatically; an administrator creates the role in Job Intelligence. List them with `npm run roles:suggestions`.
+New roles: when no role fits and the title is a real, common kind of job, Gemini also returns a short role name and a one-sentence definition. These go to `public.role_suggestions` (same name ignoring case and punctuation shares one row with a job count and up to 5 example titles; status open, created or dismissed). Roles are never created automatically; an administrator creates the role in Job Intelligence. List them with `npm run roles:suggestions`, or in the admin under Job Intelligence, "AI roles" (`GET /api/admin/intelligence/ai-roles`): the suggestions with a Dismiss button, and the latest 100 jobs whose role was set by the AI. A suggestion is marked created once a role with the same name exists.
+
+Scope (Durga, 29 Dec 2026: "it should be only use for role mapping and job which needs to review for now"): the AI is asked only for jobs that are in review (`job_effective_values.needs_review`) and have no role, and it only maps roles. It changes nothing else on a job.
 
 ## Not relevant
 

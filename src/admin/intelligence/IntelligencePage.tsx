@@ -64,6 +64,7 @@ const primaryTabs = [
   ["roles", "Roles"],
   ["role-jobs", "Jobs by role"],
   ["unmatched", "Titles without a role"],
+  ["ai-roles", "AI roles"],
   ["tester", "Test a title"],
   ["skills", "Skills"],
 ] as const;
@@ -85,6 +86,7 @@ const names: Record<string, string> = {
   rules: "Matching rules",
   review: "Jobs to check",
   unmatched: "Titles without a role",
+  "ai-roles": "AI roles",
   "role-jobs": "Jobs by role",
   tester: "Test a title",
   transfer: "Import and Export",
@@ -2257,6 +2259,194 @@ function Flagged() {
     </SectionCard>
   );
 }
+type SuggestionRow = {
+  key: string;
+  name: string;
+  definition: string;
+  example_titles: string[];
+  job_count: number;
+  status: "open" | "created" | "dismissed";
+  role_id: string | null;
+};
+type AiJobRow = {
+  job_id: string;
+  title: string;
+  role_id: string | null;
+  role_name: string | null;
+  ai_model: string | null;
+  ai_classified_at: string | null;
+};
+const suggestionStatus: Record<SuggestionRow["status"], string> = {
+  open: "Waiting for you",
+  created: "Role created",
+  dismissed: "Dismissed",
+};
+/** AI role check: new roles it suggested, and the jobs it gave a role. */
+function AiRoles() {
+  const resource = useRetainedResource<{
+    suggestions: SuggestionRow[];
+    jobs: AiJobRow[];
+    totals: { ai_roles: number; asked_24h: number };
+  }>(`${base}/ai-roles`);
+  const [message, setMessage] = useState(""),
+    [busy, setBusy] = useState("");
+  const data = resource.data;
+  async function dismiss(row: SuggestionRow) {
+    setBusy(row.key);
+    try {
+      await send(
+        `/ai-roles/suggestions/${encodeURIComponent(row.key)}/dismiss`,
+        {},
+      );
+      setMessage(`Dismissed "${row.name}".`);
+      resource.reload();
+    } catch (error) {
+      setMessage((error as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+  if (resource.error)
+    return (
+      <ErrorState
+        description={resource.error.message}
+        onRetry={resource.reload}
+      />
+    );
+  if (!data) return <LoadingSkeleton />;
+  return (
+    <>
+      <SectionCard title="New roles the AI suggested">
+        <p className="ji-help">
+          The AI only maps roles, and only for jobs in review whose title fits
+          no role. When a title is a real kind of job that has no role yet, it
+          names and defines one here. Nothing is created by itself: to add a
+          suggested role, create it under Roles with the same name, and it is
+          marked here as created. {data.totals.ai_roles.toLocaleString()} jobs
+          have a role from the AI; {data.totals.asked_24h.toLocaleString()} were
+          checked in the last 24 hours.
+        </p>
+        <Notice>{message}</Notice>
+        {!data.suggestions.length ? (
+          <EmptyState
+            title="No suggestions yet"
+            description="New roles the AI suggests will show here."
+          />
+        ) : (
+          <DataTable
+            label="Suggested roles"
+            rows={data.suggestions}
+            rowKey={(row) => row.key}
+            columns={[
+              {
+                id: "name",
+                header: "Suggested role",
+                width: 200,
+                cell: (row) => <strong>{row.name}</strong>,
+              },
+              {
+                id: "definition",
+                header: "What it does",
+                kind: "longText",
+                width: "auto",
+                cell: (row) => row.definition,
+              },
+              {
+                id: "examples",
+                header: "Example titles",
+                kind: "longText",
+                width: 240,
+                cell: (row) => row.example_titles.join(", "),
+              },
+              {
+                id: "jobs",
+                header: "Jobs",
+                kind: "number",
+                cell: (row) => row.job_count.toLocaleString(),
+              },
+              {
+                id: "status",
+                header: "Status",
+                kind: "status",
+                width: 150,
+                cell: (row) => suggestionStatus[row.status],
+              },
+              {
+                id: "action",
+                header: "",
+                width: 120,
+                cell: (row) =>
+                  row.status === "open" ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy === row.key}
+                      onClick={() => dismiss(row)}
+                    >
+                      Dismiss
+                    </Button>
+                  ) : null,
+              },
+            ]}
+          />
+        )}
+      </SectionCard>
+      <SectionCard title="Jobs the AI gave a role">
+        <p className="ji-help">
+          The latest 100 jobs whose role was set by the AI. A title rule always
+          wins over the AI, and a role you set on a job wins over both.
+        </p>
+        {!data.jobs.length ? (
+          <EmptyState
+            title="No AI roles yet"
+            description="Jobs will show here once the AI role check runs."
+          />
+        ) : (
+          <DataTable
+            label="Jobs with an AI role"
+            rows={data.jobs}
+            rowKey={(row) => row.job_id}
+            columns={[
+              {
+                id: "title",
+                header: "Job title",
+                width: "auto",
+                cell: (row) => (
+                  <Link
+                    className="adm-text-link"
+                    to={`/admin/jobs/${row.job_id}`}
+                  >
+                    {row.title}
+                  </Link>
+                ),
+              },
+              {
+                id: "role",
+                header: "Role set by AI",
+                width: 220,
+                cell: (row) => row.role_name ?? row.role_id ?? "None",
+              },
+              {
+                id: "when",
+                header: "Checked",
+                kind: "date",
+                width: 180,
+                cell: (row) =>
+                  row.ai_classified_at
+                    ? new Date(row.ai_classified_at).toLocaleString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })
+                    : "—",
+              },
+            ]}
+          />
+        )}
+      </SectionCard>
+    </>
+  );
+}
 function Unmatched({
   config,
   changed,
@@ -2479,6 +2669,7 @@ export default function IntelligencePage() {
   else if (section === "unmatched")
     content = <Unmatched config={config} changed={resource.reload} />;
   else if (section === "flagged") content = <Flagged />;
+  else if (section === "ai-roles") content = <AiRoles />;
   else if (section === "role-jobs") content = <RoleJobs config={config} />;
   else if (section === "roles" && !tableView)
     content = (

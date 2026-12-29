@@ -348,7 +348,10 @@ export async function classifyUnclearJobs(
       `select t.job_id, j.title_original title, left(j.description_text, $1) description,
               t.ai_input_hash, t.rule_candidates, t.rule_status
          from public.job_role_tags t join public.jobs j on j.id = t.job_id
+         join public.job_effective_values e on e.job_id = j.id
         where t.match_source = 'none'
+          -- Durga, 29 Dec 2026: role mapping only, and only for jobs in review.
+          and e.needs_review and e.normalized_role_id is null
           and ($3 or j.source_status = 'active')
         order by (t.ai_input_hash is null) desc, j.first_seen_at desc, j.id
         limit $2`,
