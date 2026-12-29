@@ -2,7 +2,7 @@
 
 ## 29 December 2026 · Unneeded job fields removed, 14-field manual job form, no per-scan id log
 
-Local only: not committed, not released, nothing cleaned on live. Durga: "Keep only the required one or important one. Whatever can be removed, just remove."
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`. Run on live after it: `scripts/trim-job-source-data.mjs --apply` trimmed 29,097 saved jobs (245 MB of text, 49 deadlines kept), then `vacuum full` took `job_source_payloads` from 541 MB to 212 MB. Durga: "Keep only the required one or important one. Whatever can be removed, just remove."
 
 - No longer collected, saved, shown or correctable: team, the provider's second (internal) job id, contract type, working hours, and the provider's whole record. Of that record only the last day to apply is saved (Greenhouse `application_deadline`, Recruitee `close_at`), because job pages show it. Details: [Job pipeline](JOB-PIPELINE.md), "Fields we keep".
 - The columns stay (no migration) and are written empty, so older values clear when a job is next saved. Removing a field never marks a stored job as updated.
@@ -14,7 +14,7 @@ Local only: not committed, not released, nothing cleaned on live. Durga: "Keep o
 
 ## 29 December 2026 · No free trial, plan cards side by side, no cookie banner
 
-Not released yet. Durga: "also remove 7 days free trail we are not giving any free trail now", "from landing page and all other pages"; "show plan card side by side where show mobnth one is recommended"; "remove cookinmg and whiote space afgter footer".
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`. `FREE_TRIAL_ENDED_AT` is 29 Dec 2026 16:00 UTC. Durga: "also remove 7 days free trail we are not giving any free trail now", "from landing page and all other pages"; "show plan card side by side where show mobnth one is recommended"; "remove cookinmg and whiote space afgter footer".
 
 - Accounts created from `FREE_TRIAL_ENDED_AT` on get no free trial; running trials last until their date. **Set that constant to the release time when this goes live.** Details: [Payments](PAYMENTS-DODO.md).
 - Every mention of the trial is gone from the homepage, pricing, terms, refund policy, job pages, guides, comparisons and llms.txt. The homepage buttons say "Find jobs"; the notes "No credit card" and "Cancel anytime" under the hero button are gone. Only people whose trial is running still read about it.
@@ -25,12 +25,16 @@ Not released yet. Durga: "also remove 7 days free trail we are not giving any fr
 
 ## 29 December 2026 · One admin table component and light borders from the primary colour
 
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`.
+
 - Durga: "for the first column, you can keep auto width ... for another column, you can fix the width ... the first column, you keep the minimum width ... Define table as a component", and "I want a light gray ... from the primary color ... a light gray-green", "Define this as a component or token".
 - New `src/admin/components/DataTable.tsx`: fixed layout from a colgroup, one auto column (default the first, at least 240 px), fixed widths by column kind, one-line values with "…" and a tooltip, selection, detail rows, empty/loading/error states, sortable headers and column resizing (saved per page and table). All 24 admin tables use it, including Configured ATS boards, where board names broke one letter per line. `npm run ui:check` refuses raw table parts in admin. The earlier content-sized column rules and the resize code in the shared shadcn Table were removed.
 - Borders: `--border-subtle`, `--border` and `--border-strong` in `src/theme.css` are mixed from `--primary` (light: #d2ddd2, #c0d3c5, #58886f at 4.07:1 for fields). `--line` and `--input` alias them; hover and chosen states use `--primary`; ink borders in buttons, choice cards, tabs, cards, customer pages and public pages became tokens. `scripts/check-design-tokens.mjs` refuses ink, black or hex border colours in CSS and in class names. See 19-DESIGN-SYSTEM.md, Borders.
 - Evidence: `outputs/border-colour/` (before and after) and `outputs/admin-table-fix/datatable/` (every admin page at 1536 and 1920).
 
 ## 29 December 2026 · Admin period filter: Today, This week, This month, This year
+
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`.
 
 - Jobs, Companies and Dashboard have one filter: All time, Today, This week (from Monday), This month, This year, in India time, from the period's start to now. The dates covered show beside it; the choice is kept in the URL (`?period=week`) and remembered per page.
 - Jobs: list, count and cards cover jobs found in the period, or with "Posted on career page" the career page's posted date (jobs without one are left out, with a note saying how many).
@@ -41,7 +45,7 @@ Not released yet. Durga: "also remove 7 days free trail we are not giving any fr
 
 ## 29 December 2026 · Admin tables: first column takes the spare width, actions on the right, resizable columns
 
-Local only: not committed, not deployed. Durga: "keep last action column right aligned and give all remaining width to first column", then "give an option to drag column width and resize it".
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`. Durga: "keep last action column right aligned and give all remaining width to first column", then "give an option to drag column width and resize it".
 
 - Every admin table: columns other than the first are as narrow as their content, the first takes the rest, and the last (actions) is right aligned. Long-text columns wrap at 200 px or more; on smaller screens headers wrap, then the table scrolls sideways.
 - Every admin table header can be dragged to resize (or Left/Right on the focused handle); double-click fits, "Reset columns" clears; widths are kept per page and table in the browser. Details: [13-ADMIN-APPLICATION](13-ADMIN-APPLICATION.md), "Page width and tables".
@@ -49,7 +53,7 @@ Local only: not committed, not deployed. Durga: "keep last action column right a
 
 ## 29 December 2026 · Admin portal: full width, no overlapping table columns
 
-Local only: not committed, not deployed. Durga: "fix this overlapping of column in table and use full width space, for admin portal", then "not this, for all table and section" and "don't put fixed width to pages".
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`. Durga: "fix this overlapping of column in table and use full width space, for admin portal", then "not this, for all table and section" and "don't put fixed width to pages".
 
 - Every admin page now uses the full width (no max width). Admin tables size columns to their content and scroll sideways when the screen is too narrow, so badges and text no longer run into the next column.
 - Jobs table shows method names ("SAP SuccessFactors") instead of ids. Details: [13-ADMIN-APPLICATION](13-ADMIN-APPLICATION.md), "Page width and tables".
@@ -57,7 +61,7 @@ Local only: not committed, not deployed. Durga: "fix this overlapping of column 
 
 ## 29 December 2026 · Fewer jobs held for review: remote or a known country is enough
 
-Local only: not committed, not deployed. Durga: "fix all … if we get country or remote then publish it; if job is remote then don't check country or city", then "remove city strict rule".
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`. The data scripts were only dry-run on live (they wait for Durga's yes): `renormalize-locations.mjs` would give 8,582 of 27,950 open jobs new locations; `backfill-ats-boards.ts` finds 11 companies with an ATS link and no board, and `--waiting` 20 Not verified boards to retest. Durga: "fix all … if we get country or remote then publish it; if job is remote then don't check country or city", then "remove city strict rule".
 
 - Location rule: a job publishes when it is remote or any location has a country. The city list is never required; it only helps find a lone city's country. US states and Canadian provinces give the country ("Rollins Fork, VA", "Toronto, ON"). Details: [JOB-PIPELINE](JOB-PIPELINE.md), "Location rule".
 - Review count: jobs of inactive companies are no longer counted or listed as needing review. Nothing about them changed.
@@ -68,7 +72,7 @@ Local only: not committed, not deployed. Durga: "fix all … if we get country o
 
 ## 29 December 2026 · A signed-in administrator only sees the admin site
 
-Local only: not committed, not deployed.
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`.
 
 - While an administrator is signed in, the homepage and every customer page go straight to `/admin/dashboard` (Durga). The password and email-link pages stay open. Guests and customers see no change. Details: chapter 16.
 - Test: `tests/admin-home.spec.ts`.
