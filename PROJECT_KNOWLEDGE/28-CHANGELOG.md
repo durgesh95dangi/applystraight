@@ -2,7 +2,7 @@
 
 ## 29 December 2026 · AI role check on the free Gemini Flash tier, with new-role suggestions
 
-Not live yet (needs a release and a free Google AI Studio key on the server). Durga: "add gemini flash for now" and "also if we found new role it should define it".
+Live 29 December 2026, about 18:05 UTC, release `20261229175335-680a22197bb6`. Durga: "add gemini flash for now" and "also if we found new role it should define it".
 
 - The AI role check can use Gemini (`ROLE_AI_PROVIDER=gemini`, `GEMINI_API_KEY`), 20 titles per request, at most 500 requests a day by default. On live 3,425 open jobs wait for a role (29 Dec), about 170 requests.
 - An AI role now counts as the job's role for review and auto-publishing (before, it only changed what customers filter on). Its review reason clears at once; the job publishes at its board's next scan.
