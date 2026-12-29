@@ -2,7 +2,7 @@
 
 ## 29 December 2026 · After payment, people land on the jobs home
 
-Live 29 December 2026, about 19:40 UTC, release `20261229192429-70385c5975fa`, approved by Durga ("deploy and push the code"). Durga: "after payment user is redirecting to profile but her eshould redirect to home".
+Live 29 December 2026, 19:30 UTC, release `20261229192429-70385c5975fa`, approved by Durga ("deploy and push the code"). Durga: "after payment user is redirecting to profile but her eshould redirect to home".
 
 - Checkout returns to `/explore?billing=done` instead of the profile. The confirmation messages moved there with it; a failed payment now says so. Details: [Payments](PAYMENTS-DODO.md).
 - Job cards: once a customer opens a job from its card (View job or the title), the card and its button turn a little grey, like a visited link. Durga: "if user clicked on apply button of any card make it a little grey". Kept per account in that browser only (`src/lib/customer/opened-jobs.ts`, last 1,000 jobs); nothing is sent to the server.
