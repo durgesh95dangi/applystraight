@@ -33,7 +33,7 @@ export const DEFAULT_PLAN_ID: PlanId = PLAN_IDS[0];
  * until then the live site still promises the trial to everyone who signs up.
  * The trial code and screens can go once the last one is over.
  */
-export const FREE_TRIAL_ENDED_AT = new Date("2026-12-29T11:47:00Z");
+export const FREE_TRIAL_ENDED_AT = new Date("2026-12-29T16:00:00Z");
 export const FREE_TRIAL_DAYS = 7;
 
 /**
