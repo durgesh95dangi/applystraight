@@ -1,12 +1,21 @@
 # Evidence-based changelog
 
+## 29 December 2026 · AI role check on the free Gemini Flash tier, with new-role suggestions
+
+Not live yet (needs a release and a free Google AI Studio key on the server). Durga: "add gemini flash for now" and "also if we found new role it should define it".
+
+- The AI role check can use Gemini (`ROLE_AI_PROVIDER=gemini`, `GEMINI_API_KEY`), 20 titles per request, at most 500 requests a day by default. On live 3,425 open jobs wait for a role (29 Dec), about 170 requests.
+- An AI role now counts as the job's role for review and auto-publishing (before, it only changed what customers filter on). Its review reason clears at once; the job publishes at its board's next scan.
+- When no role fits, the AI names and defines a new role. Suggestions are saved in `public.role_suggestions` (migration `role_suggestions_v1`) with a job count and example titles, and listed with `npm run roles:suggestions`. Nothing is created automatically.
+- Tests: `server/roles/ai-classifier.test.ts` (4, in `npm run test:roles`, 32/32) and a new step 5b in `scripts/verify-role-tags.mjs`, which passes. Earlier steps of that check already fail on the committed code (stale role-rule expectations), unchanged here.
+- Details: [Role rules](ROLE-RULES.md), "AI for unclear titles".
 ## 29 December 2026 · Dashboard: no rolling 24-hour card by default
 
 Live 29 December 2026, release `20261229163149-138de821f78b`. Durga: "dont show found 24 horu defual it should come when user choose today and also with which timezone we are checking".
 
 - All time shows four cards; "Found <period>" appears once Today, This week, This month or This year is chosen, and links to the jobs list for that period.
 - The dates under the period filter now end with ", India time" (Asia/Kolkata), instead of only in a tooltip.
-- Test: 	ests/job-management.spec.ts (rolling 24-hour KPI test now checks both views).
+- Test: `tests/job-management.spec.ts (rolling 24-hour KPI test now checks both views).
 
 ## 29 December 2026 · Unneeded job fields removed, 14-field manual job form, no per-scan id log
 

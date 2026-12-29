@@ -23,6 +23,7 @@ import { tagStaleJobs } from "../roles/repository.ts";
 import {
   aiClassifierConfig,
   classifyUnclearJobs,
+  refreshAiRoles,
 } from "../roles/ai-classifier.ts";
 import { connectGuarded } from "../pg-client.ts";
 import { createListingIndex } from "../jobs/listings.ts";
@@ -243,8 +244,10 @@ export function createSyncWorker(
       // Boards whose connection test failed are tested again on a backoff;
       // a pass queues their first fetch (no clicks needed).
       await retestDueBoards(pool, fetcher, repository.enqueue);
-      if (aiClassifierConfig().enabled)
-        await classifyUnclearJobs(pool, { limit: 20 });
+      if (aiClassifierConfig().enabled) {
+        const ai = await classifyUnclearJobs(pool, { limit: 20 });
+        if (ai.assignedIds.length) await refreshAiRoles(pool, ai.assignedIds);
+      }
       // Posting score and grade: hourly, so a burst of new jobs is caught fast.
       if (Date.now() - lastTierRefresh > 3_600_000) {
         await pool.query("select directapply_auth.refresh_company_grades()");

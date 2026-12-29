@@ -41,7 +41,18 @@ Roles in the config file are curated. Enabled roles in the DB that are not in th
 
 ## AI for unclear titles
 
-Off unless `ROLE_AI_CLASSIFIER=on` and `ANTHROPIC_API_KEY` is set (`ROLE_AI_MODEL` optional, default `claude-opus-5-5`). Sends title + first 500 characters of the description, gets back one role id or `none` (structured output). Asked once per job; the answer is cached with a hash of the input and only re-asked if the title or description changes. Runs 20 jobs per worker cycle, or `npm run roles:ai -- --limit 200`. A rule match always wins over AI.
+Off unless `ROLE_AI_CLASSIFIER=on` and the provider's key is set. Sends title + first 500 characters of the description, gets back one role id or `none` (structured output). Asked once per job; the answer is cached with a hash of the input and only re-asked if the title or description changes. Runs 20 jobs per worker cycle, or `npm run roles:ai -- --limit 200`. A rule match always wins over AI.
+
+Providers (29 Dec 2026, Durga: "add gemini flash for now", free tier, no Groq backup yet):
+
+- `ROLE_AI_PROVIDER=gemini` with `GEMINI_API_KEY` (a free Google AI Studio key). Default model `gemini-flash-latest` (Google's alias for its current Flash model; `ROLE_AI_MODEL` overrides it). 20 jobs per request; at most `ROLE_AI_DAILY_REQUESTS` requests in 24 hours (default 500, under the free limit; counted from `job_role_tags.ai_classified_at`, one timestamp per request). A 429 (free limit reached) stops the run quietly and the next cycle tries again; those jobs stay in review. On the free tier Google may use the titles sent to improve its models; titles are public job data with no personal data.
+- Otherwise (`ROLE_AI_PROVIDER` unset) the Claude API with `ANTHROPIC_API_KEY`, default `claude-opus-5-5`, one job per request.
+
+Keys live only in the server's private env file, never in the repository or chat. To save the Gemini key on live: `ssh -t scraper-1 sudo bash /opt/directapply/current/scripts/deploy/set-gemini-key.sh` (reads the key without showing it, writes `/etc/directapply/worker.env` with a dated backup, restarts both sync workers). Then clear the backlog with `npm run roles:ai -- --limit 3500` from `/opt/directapply/current` with the worker env loaded, or let the worker take 20 a cycle.
+
+An AI role is the job's role: with no Job Intelligence primary role, `refreshEffectiveJobs` uses `job_role_tags.role_id` where `match_source='ai'`, so `normalized_role_id` is set, the "No classified role" review reason clears at once (the worker and `roles:ai` refresh those jobs right away) and the job auto-publishes at its board's next scan. Admin overrides still win.
+
+New roles: when no role fits and the title is a real, common kind of job, Gemini also returns a short role name and a one-sentence definition. These go to `public.role_suggestions` (same name ignoring case and punctuation shares one row with a job count and up to 5 example titles; status open, created or dismissed). Roles are never created automatically; an administrator creates the role in Job Intelligence. List them with `npm run roles:suggestions`.
 
 ## Not relevant
 

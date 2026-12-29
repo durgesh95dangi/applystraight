@@ -18,7 +18,10 @@ import {
   loadRoleRules,
 } from "../server/roles/repository.ts";
 import { saveRelevanceFlag } from "../server/roles/flags.ts";
-import { classifyUnclearJobs } from "../server/roles/ai-classifier.ts";
+import {
+  classifyUnclearJobs,
+  refreshAiRoles,
+} from "../server/roles/ai-classifier.ts";
 import { parseCustomerSearchParams } from "../src/shared/jobs-discovery.ts";
 
 const url = process.env.DATABASE_URL;
@@ -299,6 +302,63 @@ try {
   );
   assert.equal((await tag("Designer")).role_id, "graphic-designer");
   console.log("ai cache: ok");
+
+  // 5b. Batch answers (Gemini path): "none" with a new role stores a
+  // suggestion; a role answer becomes the job's effective role at once.
+  const designer = jobIds.get("Designer");
+  await owner.query(
+    "update public.job_role_tags set ai_input_hash=null, ai_role_id=null, role_id=null, match_source='none' where job_id=$1",
+    [designer],
+  );
+  const suggest = await classifyUnclearJobs(owner, {
+    batchClassifier: async (inputs) =>
+      inputs.map(() => ({
+        role_id: null,
+        raw: "{}",
+        new_role: {
+          name: "Generalist Designer",
+          definition: "Designs across brand, product and print.",
+        },
+      })),
+    limit: 10,
+  });
+  assert.equal(suggest.suggested, 1);
+  const suggestion = (
+    await owner.query("select * from public.role_suggestions")
+  ).rows;
+  assert.equal(suggestion.length, 1);
+  assert.equal(suggestion[0].name, "Generalist Designer");
+  assert.equal(suggestion[0].status, "open");
+  assert.deepEqual(suggestion[0].example_titles, ["Designer"]);
+  await owner.query(
+    "update public.job_role_tags set ai_input_hash=null where job_id=$1",
+    [designer],
+  );
+  const batched = await classifyUnclearJobs(owner, {
+    batchClassifier: async (inputs) =>
+      inputs.map(() => ({ role_id: "graphic-designer", raw: "{}" })),
+    batchSize: 20,
+    limit: 10,
+  });
+  assert.deepEqual(batched.assignedIds, [designer]);
+  await refreshAiRoles(owner, batched.assignedIds);
+  const effective = (
+    await owner.query(
+      "select normalized_role_id from public.job_effective_values where job_id=$1",
+      [designer],
+    )
+  ).rows[0];
+  assert.equal(effective.normalized_role_id, "graphic-designer");
+  assert.equal(
+    (
+      await owner.query(
+        "select count(*)::int n from public.job_review_issues where job_id=$1 and issue_key='role' and status='open'",
+        [designer],
+      )
+    ).rows[0].n,
+    0,
+  );
+  console.log("ai batch, suggestions and effective role: ok");
 
   // 6. The web role can read and write the new tables.
   const server = new Pool({

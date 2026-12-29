@@ -105,6 +105,16 @@ export async function refreshEffectiveJobs(client: PoolClient, ids: string[]) {
       )
     ).rows.map((r) => [r.job_id, r.role_id]),
   );
+  // With no Job Intelligence role, the AI role check's answer counts as the
+  // job's role (29 Dec 2026), so a job it classified can auto-publish.
+  // Admin overrides still win below.
+  for (const r of (
+    await client.query(
+      "select job_id,role_id from public.job_role_tags where match_source='ai' and role_id is not null and job_id=any($1::uuid[])",
+      [affected],
+    )
+  ).rows)
+    if (!primary.has(r.job_id)) primary.set(r.job_id, r.role_id);
   const primaryRoles = new Map<string, string>(
     (
       await client.query(
