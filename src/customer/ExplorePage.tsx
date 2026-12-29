@@ -15,6 +15,10 @@ import {
   LoadingSkeleton,
 } from "@/components/customer/Feedback";
 import { JobCard } from "@/components/customer/JobCard";
+import {
+  PAYMENT_RETURN_PARAMS,
+  PaymentReturn,
+} from "@/components/customer/PaymentReturn";
 import { RolePrompt } from "@/components/customer/RolePrompt";
 import { formatEnumLabel } from "@/components/customer/Formatting";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
@@ -531,7 +535,11 @@ export function ExplorePage() {
   const showMatches =
     status === "authenticated" &&
     [...searchParams.keys()].every(
-      (key) => barOnlyKeys.has(key) || key === "welcome" || key === "pick",
+      (key) =>
+        barOnlyKeys.has(key) ||
+        key === "welcome" ||
+        key === "pick" ||
+        PAYMENT_RETURN_PARAMS.includes(key),
     );
   const { filters: urlFilters, paramError } = parsedState;
   // One event per search the person commits (the box updates the address).
@@ -590,6 +598,15 @@ export function ExplorePage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  // Premium came on while this page was open: the list was loaded without the
+  // details that come with it.
+  const [paid, setPaid] = useState(false);
+  const stale = paid && items.some((item) => item.apply_locked);
+  useEffect(() => {
+    if (!stale) return;
+    setPaid(false);
+    setReloadNonce((n) => n + 1);
+  }, [stale]);
 
   function commitFilters(next: CustomerSearchFilters) {
     // The preferred role is applied by the page, not written to the address.
@@ -888,6 +905,7 @@ export function ExplorePage() {
 
   return (
     <CustomerPageContainer className="max-w-feed space-y-6">
+      <PaymentReturn onPremium={() => setPaid(true)} />
       <RolePrompt />
       <section aria-label="Job filters" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">

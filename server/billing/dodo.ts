@@ -616,7 +616,8 @@ export function createBillingService(
         allowed_payment_method_types: CHECKOUT_PAYMENT_METHODS,
         mandate_min_amount_inr_paise: INR_MANDATE_CEILING_PAISE,
         show_saved_payment_methods: true,
-        return_url: `${origin}/profile?billing=done#plan`,
+        // The jobs home, which says that Premium is on (PaymentReturn.tsx).
+        return_url: `${origin}/explore?billing=done`,
         cancel_url: `${origin}/pricing`,
         metadata: { user_id: user.id, mode: config.mode, plan },
       }),

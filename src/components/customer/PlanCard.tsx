@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { PremiumIcon } from "@/components/ui/icons";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,68 +89,28 @@ export function PlanCard() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [params] = useSearchParams();
   const returned = params.get("billing") === "done";
-  // Back from checkout and still waiting for Dodo's confirmation.
-  const [confirming, setConfirming] = useState(returned);
-  // Email-code accounts have no password (none is asked at sign-up, 21 Dec
-  // 2026); once they have paid, offer one, optional.
-  const [noPassword, setNoPassword] = useState(false);
   useEffect(() => {
-    if (!returned) return;
     let active = true;
-    void customerRequest<{ has_password: boolean }>("/api/customer/password")
+    void customerRequest<BillingSummary>("/api/customer/billing")
       .then((res) => {
-        if (active) setNoPassword(!res.has_password);
+        if (active) setSummary(res);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [returned]);
-
-  useEffect(() => {
-    let active = true;
-    let tries = 0;
-    let timer = 0;
-    setConfirming(returned);
-    // After checkout, the payment confirmation can take a few seconds to
-    // arrive, so check again for up to about 30 seconds.
-    const load = () =>
-      customerRequest<BillingSummary>("/api/customer/billing")
-        .then((res) => {
-          if (!active) return;
-          setSummary(res);
-          // Back from checkout and Premium is on: count it once.
-          if (returned && res.plan === "premium") {
-            setConfirming(false);
-            const key = `applystraight.premium-seen.${res.subscription?.current_period_end ?? ""}`;
-            if (!sessionStorage.getItem(key)) {
-              sessionStorage.setItem(key, "1");
-              capture("premium_started", { mode: res.mode });
-            }
-          }
-          if (returned && res.plan !== "premium") {
-            if (tries++ < 10) timer = window.setTimeout(load, 3000);
-            else setConfirming(false);
-          }
-        })
-        .catch(() => {
-          if (active) setConfirming(false);
-        });
-    void load();
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [returned]);
+  }, []);
 
   // The card appears only once billing has loaded, after the profile page has
-  // already tried to scroll to #plan, so scroll here (e.g. back from checkout).
+  // already tried to scroll to #plan, so scroll here (e.g. back from billing).
   const loaded = summary !== null;
   useEffect(() => {
     if (loaded && window.location.hash === "#plan")
       document.getElementById("plan")?.scrollIntoView({ block: "start" });
   }, [loaded]);
 
+  // Checkouts opened before 30 Dec 2026 come back here: on to the jobs home.
+  if (returned) return <Navigate replace to={`/explore?${params}`} />;
   if (!summary || (!summary.enabled && !summary.subscription)) return null;
 
   const sub = summary.subscription;
@@ -275,7 +235,7 @@ export function PlanCard() {
               {problem ? "Update payment method" : "Manage billing"}
             </Button>
           )}
-          {!premium && !problem && !confirming && summary.enabled && (
+          {!premium && !problem && summary.enabled && (
             <Button asChild className="min-h-11">
               <Link
                 to="/pricing"
@@ -312,42 +272,6 @@ export function PlanCard() {
         {notice && (
           <Alert variant="success" role="status">
             <AlertDescription>{notice}</AlertDescription>
-          </Alert>
-        )}
-        {returned && premium && sub?.can_cancel && !notice && (
-          <Alert variant="success" role="status">
-            <AlertDescription>
-              Payment received. You're on Premium: you can apply to every job
-              now, new ones too.
-            </AlertDescription>
-          </Alert>
-        )}
-        {returned && premium && noPassword && (
-          <p className="text-caption">
-            Optional: sign in without waiting for an email code.{" "}
-            <Link
-              className="text-link"
-              to="/set-password?next=%2Fprofile%23plan"
-            >
-              Set a password
-            </Link>
-          </p>
-        )}
-        {returned && !premium && !problem && confirming && (
-          <Alert variant="info" role="status">
-            <AlertDescription>
-              Thanks. We're confirming your payment. This usually takes a few
-              seconds.
-            </AlertDescription>
-          </Alert>
-        )}
-        {returned && !premium && !problem && !confirming && (
-          <Alert variant="info" role="status">
-            <AlertDescription>
-              We haven't had the payment confirmation yet. If you paid, Premium
-              turns on by itself within a few minutes, so there's no need to pay
-              again. Questions? Email hello@applystraight.com.
-            </AlertDescription>
           </Alert>
         )}
         {error && (

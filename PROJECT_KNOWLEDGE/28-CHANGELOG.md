@@ -1,5 +1,13 @@
 # Evidence-based changelog
 
+## 29 December 2026 · After payment, people land on the jobs home
+
+Release approved by Durga on 30 December 2026 ("deploy and push the code"). Durga: "after payment user is redirecting to profile but her eshould redirect to home".
+
+- Checkout returns to `/explore?billing=done` instead of the profile. The confirmation messages moved there with it; a failed payment now says so. Details: [Payments](PAYMENTS-DODO.md).
+- Job cards: once a customer opens a job from its card (View job or the title), the card and its button turn a little grey, like a visited link. Durga: "if user clicked on apply button of any card make it a little grey". Kept per account in that browser only (`src/lib/customer/opened-jobs.ts`, last 1,000 jobs); nothing is sent to the server.
+- Tests: `tests/billing.spec.ts`, `tests/onboarding.spec.ts`.
+
 ## 29 December 2026 · AI role check on the free Gemini Flash tier, with new-role suggestions
 
 Live 29 December 2026, about 18:05 UTC, release `20261229175335-680a22197bb6`. Durga: "add gemini flash for now" and "also if we found new role it should define it".

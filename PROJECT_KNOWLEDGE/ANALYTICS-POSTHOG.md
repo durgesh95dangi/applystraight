@@ -38,7 +38,7 @@ Added 19 December 2026. Code: [src/lib/analytics.ts](../src/lib/analytics.ts), s
 | `premium_checkout_started` | The pay button on `/pricing` and the `/welcome` paywall | `from` (`pricing`, `onboarding`), `plan` (`monthly`, `weekly`) |
 | `paywall_viewed` | `/welcome` loaded its count and plan | `from`, `jobs_total`, `checkout_enabled`, `plan`, `trial_days_left` |
 | `paywall_skipped` | "Not now, show me my jobs" on `/welcome` | `from` |
-| `premium_started` | profile after checkout, once Premium shows | `mode` |
+| `premium_started` | jobs home (`/explore`) after checkout, once Premium shows | `mode` |
 | `billing_portal_opened` | Manage billing | |
 
 The database funnel event `job_apply_clicked` (a "View job" click on Explore) is not mirrored; PostHog's `job_viewed` covers it.

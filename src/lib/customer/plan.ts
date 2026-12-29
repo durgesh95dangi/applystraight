@@ -58,6 +58,18 @@ export function usePlan() {
   return useSyncExternalStore(subscribe, current, current);
 }
 
+/** Just back from checkout, waiting for the payment to be confirmed. */
+let confirming = false;
+export function setPaymentConfirming(next: boolean) {
+  if (confirming === next) return;
+  confirming = next;
+  listeners.forEach((l) => l());
+}
+const isConfirming = () => confirming;
+export function usePaymentConfirming() {
+  return useSyncExternalStore(subscribe, isConfirming, isConfirming);
+}
+
 export type PremiumLock = "locked" | "open" | "loading";
 
 /** "locked": signed in, checkout on, not Premium, free trial over. Guests have their own card. */

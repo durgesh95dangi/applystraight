@@ -336,6 +336,20 @@ test("questions first, then email code sign-up, then first results, with every f
       order.indexOf(event.event_name) >= order.indexOf("code_verified");
     expect(event.user_id, event.event_name).toBe(signedIn ? userId : null);
   }
+  // The opened job is a little grey in the list, also after a reload.
+  await page.goBack(); // closes the job panel
+  await page.reload();
+  const opened = forYou.locator('[data-slot="card"][data-opened]');
+  await expect(opened).toHaveCount(1, { timeout: 20000 });
+  await expect(
+    opened.getByRole("link", {
+      name: `View job: ${jobTitle}`,
+    }),
+  ).toHaveAccessibleName(/\(opened before\)$/);
+  if (process.env.SHOT_DIR)
+    await page.screenshot({
+      path: `${process.env.SHOT_DIR}/opened-job-${test.info().project.name}.png`,
+    });
   // No email address or code is ever stored in an event.
   expect(JSON.stringify(events)).not.toContain(email);
   expect(JSON.stringify(events)).not.toContain(code);

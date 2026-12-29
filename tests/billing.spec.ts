@@ -279,8 +279,34 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
     },
   ]);
 
-  // Back from checkout, the profile shows Premium and Manage billing.
-  await page.goto("/profile?billing=done#plan");
+  // Back from checkout: the jobs home says Premium is on. What the checkout
+  // added to the address, such as the email, is gone from it.
+  await page.goto(
+    `/explore?billing=done&subscription_id=${subscriptionId}&status=active&email=${encodeURIComponent(email)}`,
+  );
+  await expect(page.getByText(/Payment received/)).toBeVisible();
+  await expect(page).toHaveURL(/\/explore$/);
+  await expect(page.getByRole("heading", { name: "Your jobs" })).toBeVisible();
+  // This account already has a password: none is offered.
+  await expect(page.getByRole("link", { name: "Set a password" })).toHaveCount(
+    0,
+  );
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  if (process.env.SHOT_DIR)
+    await page.screenshot({
+      path: `${process.env.SHOT_DIR}/paid-home-${test.info().project.name}.png`,
+    });
+  // Said once, not after a reload.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Your jobs" })).toBeVisible();
+  await expect(page.getByText(/Payment received/)).toHaveCount(0);
+  // A checkout opened before the change still comes back to the profile.
+  await page.goto("/profile?billing=done&status=active#plan");
+  await expect(page).toHaveURL(/\/explore$/);
+  await expect(page.getByText(/Payment received/)).toBeVisible();
+
+  // The profile shows Premium and Manage billing.
+  await page.goto("/profile#plan");
   await expect(plan.getByText("Your plan: Premium, weekly")).toBeVisible();
   await expect(
     plan.getByText(
@@ -292,11 +318,6 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
   await expect(
     plan.getByText(/^\$5 a week, renews until you cancel\./),
   ).toBeVisible();
-  await expect(plan.getByText(/Payment received/)).toBeVisible();
-  // This account already has a password: none is offered.
-  await expect(plan.getByRole("link", { name: "Set a password" })).toHaveCount(
-    0,
-  );
   await expect(
     plan.getByRole("button", { name: "Manage billing" }),
   ).toBeVisible();
@@ -762,7 +783,7 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
     billing_address: { country: "IN" },
     mandate_min_amount_inr_paise: 300000,
     product_cart: [{ product_id: "pdt_test_monthly", quantity: 1 }],
-    return_url: `${origin}/profile?billing=done#plan`,
+    return_url: `${origin}/explore?billing=done`,
   });
   expect(sent.discount_codes).toBeUndefined();
   // Monthly never starts with a trial.
@@ -777,17 +798,28 @@ test("Monthly plan: UPI for India, cancel and keep from the profile, failed rene
       timestamp: new Date().toISOString(),
       data: { payload_type: "Subscription", subscription_id: subscriptionId },
     });
-  // Back from checkout before Dodo confirms: no second Get Premium, and the
-  // card switches to Premium by itself once the webhook lands.
-  await page.goto("/profile?billing=done#plan");
+  // The payment failed: says so, with a way to try again.
+  await page.goto("/explore?billing=done&status=failed");
+  await expect(page.getByText(/Your payment didn't go through/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Try again" })).toHaveAttribute(
+    "href",
+    "/pricing",
+  );
+  await expect(page).toHaveURL(/\/explore$/);
+
+  // Back from checkout before Dodo confirms: no Get Premium bar, and it
+  // switches to Premium by itself once the webhook lands.
+  await page.goto("/explore?billing=done&status=active");
   await expect(page.getByText(/We're confirming your payment/)).toBeVisible();
-  await expect(
-    page.locator("#plan").getByRole("link", { name: "Get Premium" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Your jobs" })).toBeVisible();
+  const bar = page.getByRole("region", { name: "Get Premium" });
+  await expect(bar).toHaveCount(0);
   expect((await webhook("subscription.active")).status()).toBe(200);
   await expect(page.getByText(/Payment received/)).toBeVisible({
     timeout: 10_000,
   });
+  await expect(page).toHaveURL(/\/explore$/);
+  await expect(bar).toHaveCount(0);
 
   // Cancel from the profile: asks first, keeps Premium to the end of the month.
   await page.goto("/profile#plan");
@@ -1024,13 +1056,10 @@ test("The Premium bar: there before paying, gone after, back when the plan ends"
   await expect(bar).toHaveCount(0);
   // Back from checkout: signed up with a code only, so a password is
   // offered now, optional.
-  await page.goto("/profile?billing=done#plan");
+  await page.goto("/explore?billing=done");
   await expect(
-    page.locator("#plan").getByText("Your plan: Premium"),
-  ).toBeVisible();
-  await expect(
-    page.locator("#plan").getByRole("link", { name: "Set a password" }),
-  ).toHaveAttribute("href", "/set-password?next=%2Fprofile%23plan");
+    page.getByRole("link", { name: "Set a password" }),
+  ).toHaveAttribute("href", "/set-password?next=%2Fexplore");
 
   // The plan ends: the paywall is back.
   await endPlan(email);

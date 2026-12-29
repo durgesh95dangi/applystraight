@@ -7,6 +7,7 @@ import {
 import { useContext, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { useOptionalCustomerSession } from "@/lib/customer/session";
+import { useOpenedJob } from "@/lib/customer/opened-jobs";
 import {
   markJobNotRelevant,
   undoJobNotRelevant,
@@ -44,6 +45,7 @@ export function JobCard({
   );
   const openDetails = useContext(JobDetailsContext);
   const session = useOptionalCustomerSession();
+  const [opened, markOpened] = useOpenedJob(job.id);
   const card = job as Partial<CustomerJobCardItem>;
   const companySlug = card.company_slug;
   const slug = card.slug || buildJobSlug(job.title, job.company_name, job.id);
@@ -54,6 +56,7 @@ export function JobCard({
   const places = cardPlaces(job, workplace === "Remote");
 
   function showDetails(event: MouseEvent<HTMLAnchorElement>) {
+    markOpened();
     if (
       !openDetails ||
       event.defaultPrevented ||
@@ -68,8 +71,18 @@ export function JobCard({
     openDetails(slug, job.title, event.currentTarget);
   }
 
+  // A middle click opens the job in a new tab.
+  function openInNewTab(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button === 1) markOpened();
+  }
+
   return (
-    <Card variant="interactive" padding="none" className="h-full min-w-0">
+    <Card
+      variant="interactive"
+      padding="none"
+      data-opened={opened || undefined}
+      className={cn("h-full min-w-0", opened && "bg-muted")}
+    >
       <CardContent
         className={cn(
           "flex min-w-0 flex-wrap items-start gap-3 p-4 sm:flex-nowrap",
@@ -83,8 +96,9 @@ export function JobCard({
               <Link
                 to={jobPath}
                 onClick={showDetails}
+                onAuxClick={openInNewTab}
                 aria-haspopup={openDetails ? "dialog" : undefined}
-                className="hover:link"
+                className={cn("hover:link", opened && "text-muted-foreground")}
               >
                 {job.title}
               </Link>
@@ -143,7 +157,11 @@ export function JobCard({
         <Button
           asChild
           size="sm"
-          className="w-full shrink-0 basis-full sm:w-auto sm:basis-auto"
+          variant={opened ? "secondary" : "default"}
+          className={cn(
+            "w-full shrink-0 basis-full sm:w-auto sm:basis-auto",
+            opened && "text-muted-foreground",
+          )}
         >
           <Link
             to={jobPath}
@@ -151,8 +169,9 @@ export function JobCard({
               onApply?.();
               showDetails(event);
             }}
+            onAuxClick={openInNewTab}
             aria-haspopup={openDetails ? "dialog" : undefined}
-            aria-label={`View job: ${job.title} at ${job.company_name}`}
+            aria-label={`View job: ${job.title} at ${job.company_name}${opened ? " (opened before)" : ""}`}
           >
             {/* Opens our job page; "Apply directly" there goes to the company. */}
             View job

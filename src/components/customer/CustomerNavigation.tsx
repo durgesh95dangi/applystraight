@@ -29,7 +29,12 @@ import {
 import { cn } from "@/lib/utils";
 import type { CustomerOnboardingData } from "../../shared/customer";
 import type { CustomerSuggestion } from "../../shared/jobs-discovery";
-import { trialDaysLeft, usePlan, usePremiumLock } from "@/lib/customer/plan";
+import {
+  trialDaysLeft,
+  usePaymentConfirming,
+  usePlan,
+  usePremiumLock,
+} from "@/lib/customer/plan";
 import { GUIDE_LINKS, POPULAR_SEARCHES } from "@/shared/seo-text";
 import { Avatar } from "./Feedback";
 import { PremiumUnlockBar } from "./PremiumUnlock";
@@ -423,6 +428,7 @@ export function CustomerLayout({
 }) {
   const lock = usePremiumLock();
   const plan = usePlan();
+  const paying = usePaymentConfirming();
   // Last 3 days of the free trial: a reminder in the same bar.
   const trialDays = trialDaysLeft(plan);
   const trialEnding =
@@ -437,6 +443,7 @@ export function CustomerLayout({
   const showUnlockBar =
     Boolean(session) &&
     !hideNavigation &&
+    !paying &&
     (lock === "locked" || trialEnding) &&
     !/^\/(jobs|pricing|profile|privacy|terms|refund-policy)(\/|$)/.test(
       pathname,
