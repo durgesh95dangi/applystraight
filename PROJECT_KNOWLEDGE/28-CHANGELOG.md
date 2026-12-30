@@ -1,5 +1,11 @@
 # Evidence-based changelog
 
+## 30 December 2026 · The reason is optional when an admin reviews or corrects a job
+
+Durga: "when someone review a job make correction reason as optional".
+
+- The correction reason on the job edit page and the reason in the confirm dialog (publish, unpublish, hide, mark as fixed, ignore, bulk actions) are optional. Left empty, the server saves "No reason given", so the history still has a row (`reason()` in `server/jobs/management-validation.ts`).
+
 ## 30 December 2026 · New jobs in the administrator's Telegram
 
 Live 30 December 2026, 12:05 UTC (5:35 PM India time), release `20261230115931-b8bb593beb25`, approved by Durga ("YES RELEASE"). Durga: "whenever a new job is posted, it should come to the Telegram as well" and "this for admin only".

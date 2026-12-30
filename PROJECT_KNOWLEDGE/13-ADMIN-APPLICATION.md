@@ -72,7 +72,7 @@ The company list can be sorted by recently updated/added, company name A to Z or
 - **Administrators** (view only). Administrator accounts, including your own, can't be suspended or signed out from this page; the server enforces this with 403 `ADMIN_ACCOUNT_PROTECTED`. Administrator access changes use `scripts/admin-role.mjs`.
 
 **Reviewing a flagged job.** Dashboard stat cards are clickable as whole cards. "Needs review" opens `/admin/jobs?view=review`, where each row lists up to two open issues and has a **Review** button. The job page opens with a checklist:
-1. **Fix what's flagged.** Each item is marked "Blocks publishing" or "Optional". The actions are **Edit job to fix**, and for optional warnings **Mark as fixed** (resolve) or **Ignore** (dismiss). Each action uses the existing confirm dialog with a reason.
+1. **Fix what's flagged.** Each item is marked "Blocks publishing" or "Optional". The actions are **Edit job to fix**, and for optional warnings **Mark as fixed** (resolve) or **Ignore** (dismiss). Each action uses the existing confirm dialog. Its reason, like the correction reason when you edit a job, is optional since 30 Dec 2026 (Durga: "make correction reason as optional"); left empty it is saved as "No reason given".
 2. **Publish.** The single **Publish Job** button, disabled until nothing blocks publishing.
 
 Issues already handled appear under "Review history" in the Overview tab.

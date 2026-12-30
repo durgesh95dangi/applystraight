@@ -37,10 +37,16 @@ export function text(
     fail("Check text length and content.");
   return (value as string).trim();
 }
+/**
+ * The reason for an administrator's change. Optional (Durga, 30 Dec 2026:
+ * "make correction reason as optional"): left empty, or shorter than the
+ * three characters the history tables keep, it is saved as "No reason given".
+ */
+export const NO_REASON = "No reason given";
 export function reason(value: unknown) {
-  const result = text(value, 1000, true)!;
-  if (result.length < 3) fail("Provide a reason of at least three characters.");
-  return result;
+  const result = (text(value, 1000) ?? "").trim();
+  if (!result) return NO_REASON;
+  return result.length < 3 ? `${NO_REASON} (${result})` : result;
 }
 export function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))

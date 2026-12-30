@@ -482,10 +482,8 @@ function CorrectionForm({
       </SectionCard>
       <SectionCard title="Administrator information">
         <Label>
-          Correction reason
+          Correction reason (optional)
           <Textarea
-            required
-            minLength={3}
             maxLength={1000}
             value={why}
             onChange={(event) => setWhy(event.target.value)}

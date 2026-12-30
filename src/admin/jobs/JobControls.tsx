@@ -140,19 +140,17 @@ export function ConfirmOperation({
         <DialogDescription>{description}</DialogDescription>
         {children}
         <Label>
-          Reason
+          Reason (optional)
           <Textarea
             value={reason}
             maxLength={1000}
             onChange={(event) => setReason(event.target.value)}
-            required
-            minLength={3}
           />
         </Label>
         {error && <p role="alert">{error}</p>}
         <div className="cmp-actions">
           <Button
-            disabled={busy || reason.trim().length < 3}
+            disabled={busy}
             onClick={() => void submit()}
           >
             {busy ? "Working…" : "Confirm"}
