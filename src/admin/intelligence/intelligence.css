@@ -621,3 +621,15 @@
   margin-left: var(--space-2);
 }
 /* Column widths come from DataTable (RoleJobs.tsx). */
+
+/* Approve an AI role suggestion (30 Dec 2026). */
+.ji-approve {
+  display: grid;
+  gap: var(--space-4, 1rem);
+  margin-top: var(--space-4, 1rem);
+}
+.ji-approve-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}

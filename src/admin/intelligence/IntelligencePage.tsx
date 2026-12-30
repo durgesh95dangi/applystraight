@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   DataTable,
@@ -2289,10 +2290,249 @@ type MissedTitleRow = {
 const suggestionStatus: Record<SuggestionRow["status"], string> = {
   open: "Waiting for you",
   created: "Role created",
-  dismissed: "Dismissed",
+  dismissed: "Rejected",
 };
+const slugOf = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+const sameText = (a: unknown, b: unknown) =>
+  String(a ?? "")
+    .trim()
+    .toLowerCase() ===
+  String(b ?? "")
+    .trim()
+    .toLowerCase();
+/**
+ * Approve an AI role suggestion (Durga, 30 Dec 2026: "there is no option to
+ * approve or decline"): edit its name and definition, choose where it sits,
+ * then the role is created, its name and example titles become its job
+ * titles, and stored jobs with those titles get the role in the background.
+ */
+function ReviewSuggestion({
+  row,
+  config,
+  onDone,
+  onReject,
+}: {
+  row: SuggestionRow;
+  config: IntelligenceConfig;
+  onDone: (message: string) => void;
+  onReject: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false),
+    [name, setName] = useState(row.name),
+    [definition, setDefinition] = useState(row.definition),
+    [category, setCategory] = useState(""),
+    [family, setFamily] = useState(""),
+    [isOn, setIsOn] = useState(true),
+    [onboarding, setOnboarding] = useState(false),
+    [importJobs, setImportJobs] = useState(true),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const categories = (config.categories as IntelligenceRow[])
+    .filter((c) => c.is_enabled)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const families = (config.families as IntelligenceRow[])
+    .filter((f) => f.category_id === category && f.is_enabled)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const slug = slugOf(name);
+  const taken = (config.roles as IntelligenceRow[]).some(
+    (r) => r.id === slug || r.slug === slug || sameText(r.name, name),
+  );
+  async function approve() {
+    setBusy(true);
+    setError("");
+    let version = Number(config.version);
+    try {
+      await send("/roles", {
+        id: slug,
+        name: name.trim(),
+        slug,
+        category_id: category,
+        family_id: family,
+        description: definition.trim() || undefined,
+        is_enabled: isOn,
+        onboarding_enabled: onboarding,
+        import_enabled: importJobs,
+        expected_version: version,
+      });
+      version += 1;
+      const existing = new Set(
+        (config.aliases as IntelligenceRow[]).map((a) =>
+          String(a.title ?? "")
+            .trim()
+            .toLowerCase(),
+        ),
+      );
+      const titles = [...new Set([name.trim(), ...row.example_titles])].filter(
+        (title) => title && !existing.has(title.trim().toLowerCase()),
+      );
+      let added = 0;
+      for (const title of titles) {
+        try {
+          await send("/aliases", {
+            role_id: slug,
+            title: title.slice(0, 200),
+            match_type: "normalized",
+            is_enabled: true,
+            expected_version: version,
+          });
+          version += 1;
+          added += 1;
+        } catch {
+          // A title another role already owns stays with that role.
+        }
+      }
+      setOpen(false);
+      onDone(
+        `Created ${name.trim()} with ${added} job title${added === 1 ? "" : "s"}. Stored jobs with those titles get the role in the background, and new ones ${importJobs ? "are imported" : "are not imported"} from the next scan.`,
+      );
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Sheet open={open} onOpenChange={(next) => !busy && setOpen(next)}>
+      <SheetTrigger asChild>
+        <Button size="sm" variant="outline">
+          Review
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        className="adm-theme adm-record-details"
+        overlayClassName="adm-theme adm-panel-overlay"
+      >
+        <SheetTitle>Review “{row.name}”</SheetTitle>
+        <SheetDescription>
+          The same form as Add role, filled in from what the AI found. Fill in
+          anything empty, change anything you like, then approve or reject. On
+          approve, its name and the example titles become its job titles.
+        </SheetDescription>
+        <form
+          className="ji-approve"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!busy && slug && !taken && category && family) void approve();
+          }}
+        >
+          <Label>
+            Role name
+            <Input
+              value={name}
+              maxLength={200}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Label>
+          {taken && name.trim() && (
+            <p role="alert">A role with this name already exists.</p>
+          )}
+          <Label>
+            Definition
+            <Textarea
+              value={definition}
+              maxLength={1000}
+              onChange={(event) => setDefinition(event.target.value)}
+            />
+          </Label>
+          <Label>
+            Category
+            <SelectField
+              aria-label="Category"
+              value={category}
+              onValueChange={(value) => {
+                setCategory(value);
+                setFamily("");
+              }}
+            >
+              <SelectOption value="">Choose</SelectOption>
+              {categories.map((c) => (
+                <SelectOption key={String(c.id)} value={String(c.id)}>
+                  {String(c.name)}
+                </SelectOption>
+              ))}
+            </SelectField>
+          </Label>
+          <Label>
+            Family
+            <SelectField
+              aria-label="Family"
+              value={family}
+              disabled={!category}
+              onValueChange={setFamily}
+            >
+              <SelectOption value="">Choose</SelectOption>
+              {families.map((f) => (
+                <SelectOption key={String(f.id)} value={String(f.id)}>
+                  {String(f.name)}
+                </SelectOption>
+              ))}
+            </SelectField>
+          </Label>
+          <Label className="ji-approve-check">
+            <Switch checked={isOn} onCheckedChange={setIsOn} />
+            On
+          </Label>
+          <Label className="ji-approve-check">
+            <Switch checked={onboarding} onCheckedChange={setOnboarding} />
+            Shown in onboarding
+          </Label>
+          <Label className="ji-approve-check">
+            <Switch checked={importJobs} onCheckedChange={setImportJobs} />
+            Import new jobs
+          </Label>
+          <p className="ji-help">
+            Example titles: {row.example_titles.join(", ") || "none"}
+          </p>
+          {error && <p role="alert">{error}</p>}
+          <div className="cmp-actions">
+            <Button
+              type="submit"
+              disabled={busy || !slug || taken || !category || !family}
+            >
+              {busy ? "Working…" : "Approve"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await onReject();
+                  setOpen(false);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Reject
+            </Button>
+            <SheetClose asChild>
+              <Button type="button" variant="outline" disabled={busy}>
+                Cancel
+              </Button>
+            </SheetClose>
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}
 /** AI role check: new roles it suggested, and the jobs it gave a role. */
-function AiRoles() {
+function AiRoles({
+  config,
+  changed,
+}: {
+  config: IntelligenceConfig;
+  changed: () => void;
+}) {
   const resource = useRetainedResource<{
     suggestions: SuggestionRow[];
     jobs: AiJobRow[];
@@ -2356,7 +2596,7 @@ function AiRoles() {
         `/ai-roles/suggestions/${encodeURIComponent(row.key)}/dismiss`,
         {},
       );
-      setMessage(`Dismissed "${row.name}".`);
+      setMessage(`Rejected "${row.name}".`);
       resource.reload();
     } catch (error) {
       setMessage((error as Error).message);
@@ -2378,11 +2618,11 @@ function AiRoles() {
         <p className="ji-help">
           The AI only maps roles, and only for jobs in review whose title fits
           no role. When a title is a real kind of job that has no role yet, it
-          names and defines one here. Nothing is created by itself: to add a
-          suggested role, create it under Roles with the same name, and it is
-          marked here as created. {data.totals.ai_roles.toLocaleString()} jobs
-          have a role from the AI; {data.totals.asked_24h.toLocaleString()} were
-          checked in the last 24 hours.
+          names and defines one here. Nothing is created by itself: Review opens
+          the Add role form filled in from what the AI found, with Approve and
+          Reject. {data.totals.ai_roles.toLocaleString()} jobs have a role from
+          the AI; {data.totals.asked_24h.toLocaleString()} were checked in the
+          last 24 hours.
         </p>
         <Notice>{message}</Notice>
         {!data.suggestions.length ? (
@@ -2432,17 +2672,19 @@ function AiRoles() {
               {
                 id: "action",
                 header: "",
-                width: 120,
+                width: 110,
                 cell: (row) =>
                   row.status === "open" ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busy === row.key}
-                      onClick={() => dismiss(row)}
-                    >
-                      Dismiss
-                    </Button>
+                    <ReviewSuggestion
+                      row={row}
+                      config={config}
+                      onDone={(text) => {
+                        setMessage(text);
+                        changed();
+                        resource.reload();
+                      }}
+                      onReject={() => dismiss(row)}
+                    />
                   ) : null,
               },
             ]}
@@ -2531,10 +2773,10 @@ function AiRoles() {
         <p className="ji-help">
           Only tech jobs are imported. A title that fits no role is still
           imported when it has a clear tech word, or when the AI says it is a
-          tech job. These titles were not imported because the AI and the
-          words disagree: a word that is often tech but the AI said no, or no
-          tech word but the AI said yes. If one is a tech job, choose
-          "This is tech" and its jobs are imported at the company's next scan.{" "}
+          tech job. These titles were not imported because the AI and the words
+          disagree: a word that is often tech but the AI said no, or no tech
+          word but the AI said yes. If one is a tech job, choose "This is tech"
+          and its jobs are imported at the company's next scan.{" "}
           {(data.title_totals?.asked_24h ?? 0).toLocaleString()} titles were
           checked in the last 24 hours, and{" "}
           {(data.title_totals?.tech_24h ?? 0).toLocaleString()} were tech.
@@ -2827,7 +3069,8 @@ export default function IntelligencePage() {
   else if (section === "unmatched")
     content = <Unmatched config={config} changed={resource.reload} />;
   else if (section === "flagged") content = <Flagged />;
-  else if (section === "ai-roles") content = <AiRoles />;
+  else if (section === "ai-roles")
+    content = <AiRoles config={config} changed={resource.reload} />;
   else if (section === "role-jobs") content = <RoleJobs config={config} />;
   else if (section === "roles" && !tableView)
     content = (

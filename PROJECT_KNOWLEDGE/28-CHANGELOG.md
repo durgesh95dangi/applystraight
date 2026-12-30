@@ -1,5 +1,9 @@
 # Evidence-based changelog
 
+## 30 December 2026 · Review button for AI role suggestions
+
+Durga: "After waiting for you, give a button called Review ... It's completely the same role form (add role form) ... we can autofill that." Each open suggestion under Job Intelligence, AI roles, has a Review button. It opens the Add role form filled in from the AI (name, definition), with category and family left for the administrator, On, Shown in onboarding and Import new jobs switches, and Approve or Reject. Approve creates the role and adds its name and example titles as its job titles, so stored jobs with those titles get the role in the background; Reject is the old Dismiss.
+
 ## 30 December 2026 · Clearer on/off switches in admin
 
 Durga: "make them proper toggle now i have proplem as visiblity". The shared switch (`src/components/ui/switch.tsx`, used for role On, In onboarding and Import, and auto-publish) now has a white knob that sits left when off on a grey track and moves right on a dark green track when on, plus a focus ring for keyboard use. Before, the knob was grey on a lime track and hard to read.
