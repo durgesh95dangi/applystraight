@@ -16,11 +16,31 @@ Fetched and saved: title, description, locations, workplace, employment type, se
 - **Older rows:** `scripts/trim-job-source-data.mjs`, after the release that stops saving these fields. It frees space inside the table; `vacuum (full, analyze) directapply_auth.job_source_payloads` returns it to the disk, locks the table while it runs and needs room for a second copy.
 - **Per-scan id log:** `public.sync_observations` is no longer written. `public.job_listings.last_seen_at` records when an id was last seen. Older rows still age out in worker maintenance.
 
+## Smart scan: read only what is new (30 December 2026)
+
+Durga: "scrape less and still get last 24 hour posted jobs". Code: `server/sync/scan-plan.ts` (the plan), `server/ats/extraction/engine.ts` (carries it out), `server/sync/worker.ts` (stores the result). Applies to scheduled scans; Sync Now always reads everything.
+
+| Provider | A scheduled scan |
+|---|---|
+| Greenhouse, Ashby, Teamtailor | Sends the ETag of the last clean read. "304 Not Modified" = nothing changed: one empty answer, and every open job counts as seen |
+| SmartRecruiters, over 100 open listings | `releasedAfter` = last scan minus 48 hours. Smaller boards: the whole list is one request anyway |
+| Workday, SuccessFactors, JSON API, HTML page | Stops at the first page with only known or old jobs. The engine checks the order as it reads (40+ jobs, 80% dated, at most 10% out of order); a list that isn't newest first (Wipro, HCLTech) is read to the end |
+| Lever, Workable, Recruitee, Gem, BambooHR, Rippling, Oracle | No usable header or filter (tested on live boards). The whole list, and only new ids are opened |
+
+- **Job pages:** only for an unseen id that matches a role and is recent enough (`needsDetail` in `import-lookup.ts`), or a stored job still without a description. Before this, matching jobs that were too old to be added were opened again on every scan, which was most of the SmartRecruiters traffic. BambooHR opened every job on every scan.
+- **Full list every 72 hours** for the date filter and early stop, because neither can tell that a job is gone. It comes after 20 hours when a job is waiting to be confirmed closed. An ETag is also dropped after 72 hours.
+- **State:** `public.board_list_state` keeps `full_read_at`, the ETag (only after a clean, fully stored read) and `state_key` (extraction revision, board, normalization, role settings and tech titles). When the key differs, the list is read again. Raise `EXTRACTION_REVISION` when a mapping changes.
+- **304 and closing:** a job missing at the last read is still missing, so a 304 counts as its next confirmation.
+- **Not noticed until something else changes:** an edited description on a SmartRecruiters or BambooHR job already stored.
+- **Watch it:** `sync_events` rows `extraction.planned` with `mode`, `unchanged`, `newest_only` and `requests`.
+- Tests: `npm run test:smart-scan`.
+
 ## New = unseen job ID
 
-`server/jobs/admission.ts`: an ID not stored for the board is new. The posting date only filters stale listings via `publicationWindowDecision(value, now, maxAgeDays)` (rolling, no 09:00 calendar day):
+`server/jobs/admission.ts`: an ID not stored for the board is new. The posting date only filters stale listings via `newJobWindow(value, now, options)` (rolling, no 09:00 calendar day):
 
-- `NEW_JOB_MAX_AGE_DAYS = 30` normally, `BASELINE_MAX_AGE_DAYS = 7` on a board's first sync and, forever, for any listing first recorded on a baseline run (`job_listings.is_baseline`), so a newly added company's back catalogue never appears as new.
+- `NEW_JOB_MAX_AGE_DAYS = 2` normally (30 until 30 December 2026; a strict 24 hours would have missed 6% of 4,647 jobs, two days 3%). It grows to the time since the last full read plus a day, 30 at most, so jobs posted while a board was failing are not lost. A date without a time counts to the end of its day. A job is judged on the day the index first saw it, for 7 days, so one whose page failed or whose title was marked tech later still gets in.
+- `BASELINE_MAX_AGE_DAYS = 7` on a board's first sync and, forever, for any listing first recorded on a baseline run (`job_listings.is_baseline`), so a newly added company's back catalogue never appears as new.
 - Unknown dates are admitted (Lever without `createdAt`, HTML pages). Constants are in `src/shared/jobs-discovery.ts`.
 - `policy.decide(source, company, now, { baseline })`. Baseline is computed in `server/jobs/repository.ts` and `server/jobs/service.ts` (forecast).
 

@@ -39,9 +39,43 @@ export function publicationWindowDecision(
 }
 
 export type AdmissionOptions = {
-  /** True on a board's first successful sync: use the shorter baseline age. */
+  /** True on a board's first successful sync: use the baseline age. */
   baseline?: boolean;
+  /** Longer than NEW_JOB_MAX_AGE_DAYS after a gap in full scans (scan-plan.ts). */
+  maxAgeDays?: number;
+  /** When the listing index first saw this job. */
+  firstSeenAt?: Date | string | null;
 };
+
+/** A job is judged on the day we first saw it for this long, so one whose page
+ * failed, or whose title was marked tech later, is not lost. */
+const FIRST_SEEN_GRACE_DAYS = 7;
+
+/**
+ * The age limit for a job not stored yet. A posting date without a time counts
+ * to the end of its day: "28 Dec" may mean late on the 28th.
+ */
+export function newJobWindow(
+  value: unknown,
+  now: number,
+  options: AdmissionOptions = {},
+): PublicationWindow {
+  const published = publicationTimestamp(value);
+  if (!published) return "unknownDate";
+  if (options.baseline)
+    return publicationWindowDecision(published, now, BASELINE_MAX_AGE_DAYS);
+  const seen = options.firstSeenAt
+    ? new Date(options.firstSeenAt).getTime()
+    : NaN;
+  const at =
+    seen < now && now - seen <= FIRST_SEEN_GRACE_DAYS * DAY_MS ? seen : now;
+  const dateOnly = Date.parse(published) % DAY_MS === 0;
+  return publicationWindowDecision(
+    published,
+    at,
+    (options.maxAgeDays ?? NEW_JOB_MAX_AGE_DAYS) + (dateOnly ? 1 : 0),
+  );
+}
 
 /**
  * Titles marked tech in public.title_tech_checks (by the AI or an
@@ -79,7 +113,8 @@ export function createAdmissionPolicy(
    * matches no import role (the role is then found by the AI or in review).
    */
   const isTechTitle = (title: string | null | undefined) =>
-    techSignal(title ?? "") === "strong" || techTitles.has(titleKey(title ?? ""));
+    techSignal(title ?? "") === "strong" ||
+    techTitles.has(titleKey(title ?? ""));
   const enabled = new Set(
     config.roles
       .filter(
@@ -176,11 +211,7 @@ export function createAdmissionPolicy(
       now: number,
       options: AdmissionOptions = {},
     ) {
-      const window = publicationWindowDecision(
-        source.source_published_at,
-        now,
-        options.baseline ? BASELINE_MAX_AGE_DAYS : NEW_JOB_MAX_AGE_DAYS,
-      );
+      const window = newJobWindow(source.source_published_at, now, options);
       return window === "outsideWindow"
         ? window
         : roleDecision(source, company);

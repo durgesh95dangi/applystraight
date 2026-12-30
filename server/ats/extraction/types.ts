@@ -35,6 +35,13 @@ export type ExtractedJob = {
 export type ExtractionResult = ExtractionSummary & {
   jobs: ExtractedJob[];
   observed_ids: string[];
+  /** The provider answered "304 Not Modified": the list is as we last read it. */
+  unchanged?: boolean;
+  /** A clean read of only the newest jobs (early stop or date filter): it
+   * can't tell which jobs are gone. */
+  newest_only?: boolean;
+  /** ETag of a list read whole in one request. */
+  list_etag?: string | null;
   /** Resumable listing: where the next run carries on (budget ran out). */
   cursor?: {
     next_offset: number;

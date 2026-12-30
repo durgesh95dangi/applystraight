@@ -70,7 +70,7 @@ export const DAILY_JOB_CUTOFF_HOUR = 9;
  * than BASELINE_MAX_AGE_DAYS on a board's first sync (so adding a company does
  * not flood "new" with its back catalogue). Unknown dates are admitted.
  */
-export const NEW_JOB_MAX_AGE_DAYS = 30;
+export const NEW_JOB_MAX_AGE_DAYS = 2;
 export const BASELINE_MAX_AGE_DAYS = 7;
 /** "New" feeds and counters look back this many hours on first_seen_at. */
 export const NEW_JOB_LOOKBACK_HOURS = 24;

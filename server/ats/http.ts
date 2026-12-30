@@ -172,7 +172,13 @@ export function workdayRequest(url: URL) {
 export function requestAtsJson(
   endpoint: string,
   fetcher: AtsFetch = fetch,
-  options: { timeoutMs?: number; maxBytes?: number; publicHost?: boolean } = {},
+  options: {
+    timeoutMs?: number;
+    maxBytes?: number;
+    publicHost?: boolean;
+    /** ETag of our last copy: an unchanged list comes back as notModified. */
+    ifNoneMatch?: string | null;
+  } = {},
 ) {
   return requestAts(endpoint, fetcher, options).then(body);
 }
@@ -192,6 +198,8 @@ function body(response: Awaited<ReturnType<typeof requestAts>>): {
   http: number;
   bytes: number;
   data: unknown;
+  etag?: string | null;
+  notModified?: boolean;
 } {
   if ("location" in response)
     throw new ProviderError("REDIRECT_BLOCKED", response.http);
@@ -201,10 +209,21 @@ function body(response: Awaited<ReturnType<typeof requestAts>>): {
 async function requestAts(
   endpoint: string,
   fetcher: AtsFetch = fetch,
-  options: { timeoutMs?: number; maxBytes?: number; publicHost?: boolean } = {},
+  options: {
+    timeoutMs?: number;
+    maxBytes?: number;
+    publicHost?: boolean;
+    ifNoneMatch?: string | null;
+  } = {},
   mode: "json" | "job_page" | "html" | "text" = "json",
 ): Promise<
-  | { http: number; bytes: number; data: unknown }
+  | {
+      http: number;
+      bytes: number;
+      data: unknown;
+      etag?: string | null;
+      notModified?: boolean;
+    }
   | { http: number; location: string }
 > {
   const htmlPage = mode !== "json",
@@ -272,6 +291,9 @@ async function requestAts(
                 : htmlPage
                   ? "text/html"
                   : "application/json",
+            ...(options.ifNoneMatch
+              ? { "If-None-Match": options.ifNoneMatch }
+              : {}),
           },
           ...sap?.init,
           ...workday?.init,
@@ -283,6 +305,8 @@ async function requestAts(
     http = response.status;
     if (http === 206 || response.headers.has("Content-Range"))
       throw new ProviderError("INVALID_RESPONSE", http);
+    if (http === 304 && options.ifNoneMatch)
+      return { http, bytes: 0, data: null, notModified: true };
     if (http >= 300 && http < 400) {
       const location = response.headers.get("location");
       // HTML page boards follow same-site redirects (requestPublicPage).
@@ -361,6 +385,7 @@ async function requestAts(
       return {
         http,
         bytes: size,
+        etag: response.headers.get("etag"),
         data: htmlPage
           ? parts.join("")
           : ((sap

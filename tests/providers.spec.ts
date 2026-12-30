@@ -263,7 +263,7 @@ test("Greenhouse skips details for indexed titles without an enabled role and ba
     { id: 1, title: "Indexed, no role", first_published: days(1) },
     { id: 2, title: "Indexed, role added later", first_published: days(1) },
     { id: 3, title: "Baseline back catalogue", first_published: days(10) },
-    { id: 4, title: "Not indexed yet", first_published: days(10) },
+    { id: 4, title: "Not indexed yet", first_published: days(1) },
   ];
   const details: number[] = [];
   const result = await extractJobs(

@@ -208,3 +208,5 @@ A customer profile has a unique user relationship; it is not the illustrative on
 ```
 
 Owner credentials are for trusted migration operations. Production web and worker connections need dedicated logins granted their corresponding group; no role in the role list above is a public default credential.
+
+`public.board_list_state` (board_id, etag, state_key, full_read_at) remembers when a board's whole list was last read and its ETag. Worker only. Migration `20261230070000_smart_scan.sql`. See [Job pipeline](JOB-PIPELINE.md).

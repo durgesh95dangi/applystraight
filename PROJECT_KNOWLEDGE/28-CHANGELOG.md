@@ -1,5 +1,15 @@
 # Evidence-based changelog
 
+## 30 December 2026 · Smart scan: read only what is new
+
+Durga: "use etag then date filter ... build complete system which scrape less and still get last 24 hour posted jobs", then "once its done test and deploy". In the 24 hours before, scans made about 85,000 requests and downloaded 6.4 GB; SmartRecruiters alone made 48,179 requests, while reading all its lists takes about 1,900.
+
+- `server/sync/scan-plan.ts`: ETag for Greenhouse, Ashby and Teamtailor, a date filter for SmartRecruiters, an early stop for Workday, SuccessFactors and custom boards, a full list every 72 hours. Migration `20261230070000_smart_scan.sql` (`public.board_list_state`).
+- Job pages are opened only for new, recent, role-matching jobs, on BambooHR too.
+- New jobs are added when posted in the last 2 days (30 before), longer after a gap in full reads.
+- A clean early stop or filtered scan now counts as a success for "overdue" boards; "outdated observations" counts from 4 days.
+- Details: [Job pipeline](JOB-PIPELINE.md). Tests: `npm run test:smart-scan`.
+
 ## 30 December 2026 · Admin faster: shared counts, quieter refreshes, Ollama last
 
 Durga: "my admin is so slow now" and "reduce the load". Both processors were 90 to 96% busy with a load of 14: 16 identical admin dashboard counts over every job ran at once, about 9 seconds each, and Ollama used most of a core.
