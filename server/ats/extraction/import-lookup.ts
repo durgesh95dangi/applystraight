@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import {
   loadAdmissionPolicy,
+  newJobWindow,
   type AdmissionPolicy,
 } from "../../jobs/admission.ts";
 import { isBaselineBoard } from "../../jobs/listings.ts";
@@ -10,6 +11,7 @@ import type { ExtractedJob } from "./types.ts";
 export function importLookup(
   db: Pick<PoolClient, "query">,
   board: { id: string; company_name: string },
+  options: { maxNewJobAgeDays?: number } = {},
 ) {
   let ids: Promise<Set<string>> | undefined;
   let policy: Promise<AdmissionPolicy> | undefined;
@@ -44,8 +46,10 @@ export function importLookup(
         external_job_id: string;
         is_baseline: boolean;
         role_ids: string[] | null;
+        first_seen_at: Date;
+        source_published_at: Date | null;
       }>(
-        "select external_job_id,is_baseline,role_ids from public.job_listings where board_id=$1",
+        "select external_job_id,is_baseline,role_ids,first_seen_at,source_published_at from public.job_listings where board_id=$1",
         [board.id],
       ),
       policy,
@@ -54,7 +58,12 @@ export function importLookup(
       listings: new Map(
         result.rows.map((row) => [
           row.external_job_id,
-          { is_baseline: row.is_baseline, role_ids: row.role_ids ?? [] },
+          {
+            is_baseline: row.is_baseline,
+            role_ids: row.role_ids ?? [],
+            first_seen_at: row.first_seen_at,
+            source_published_at: row.source_published_at?.toISOString() ?? null,
+          },
         ]),
       ),
       enabledRoleIds: admission.enabledRoleIds,
@@ -83,6 +92,23 @@ export function importLookup(
         (result) => new Set(result.rows.map((row) => row.external_job_id)),
       ));
   }
+  // Too old to be added, so its page is never worth a request. The list may
+  // have no date (BambooHR): the index keeps the one its page gave.
+  async function tooOld(job: ExtractedJob) {
+    const context = await listingContext(),
+      listed = context.listings.get(job.external_job_id);
+    return (
+      newJobWindow(
+        job.source_published_at ?? listed?.source_published_at,
+        Date.now(),
+        {
+          baseline: context.baseline || listed?.is_baseline,
+          firstSeenAt: listed?.first_seen_at,
+          maxAgeDays: options.maxNewJobAgeDays,
+        },
+      ) === "outsideWindow"
+    );
+  }
   return {
     existingIds,
     knownUpdatedAt,
@@ -92,11 +118,13 @@ export function importLookup(
     async needsDetail(job: ExtractedJob) {
       if ((await withoutDescription()).has(job.external_job_id)) return true;
       if ((await existingIds()).has(job.external_job_id)) return false;
+      if (await tooOld(job)) return false;
       policy ??= loadAdmissionPolicy(db);
       return (await policy).roleDecision(job, board.company_name) === "admit";
     },
     async needsPostingDate(job: ExtractedJob) {
       if ((await existingIds()).has(job.external_job_id)) return false;
+      if (await tooOld(job)) return false;
       policy ??= loadAdmissionPolicy(db);
       return (await policy).roleDecision(job, board.company_name) === "admit";
     },

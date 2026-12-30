@@ -42,7 +42,21 @@ export const bamboohr: ExtractionAdapter = {
     );
     let warnedLimit = false,
       warnedFailure = false;
-    await enrichConcurrently(records, 8, context, async (record) => {
+    // Scheduled runs: a job page only for a new job that matches a role, or a
+    // stored job still missing its description (30 Dec 2026).
+    const wanted: unknown[] = [];
+    for (const record of records) {
+      if (context.needsDetail) {
+        const listed = bamboohr.map(
+          record,
+          board,
+          context.at ?? new Date().toISOString(),
+        );
+        if (listed && !(await context.needsDetail(listed))) continue;
+      }
+      wanted.push(record);
+    }
+    await enrichConcurrently(wanted, 8, context, async (record) => {
       if (!object(record)) return;
       const id = recordId(record);
       if (!id) return;
@@ -181,6 +195,8 @@ export const bamboohr: ExtractionAdapter = {
 
     const minExp = string(detail?.minimumExperience)?.trim() || null,
       datePosted = string(detail?.datePosted)?.trim() || null;
+    // Only the job page has these; without it the stored ones are kept.
+    if (!detail) return job;
     job.source_metadata = [
       ...(minExp ? [{ name: "Seniority", value: minExp }] : []),
       ...(datePosted

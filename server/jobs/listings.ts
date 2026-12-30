@@ -160,6 +160,18 @@ export function createListingIndex(pool: Pool) {
     return { recorded: list.length, baseline };
   }
 
+  /** The list is as we last read it (304): every open listing was seen again. */
+  async function touch(boardId: string) {
+    return (
+      (
+        await pool.query(
+          "update public.job_listings set last_seen_at=clock_timestamp() where board_id=$1 and closed_at is null",
+          [boardId],
+        )
+      ).rowCount ?? 0
+    );
+  }
+
   /**
    * After a taxonomy change, reclassify stored open titles in bounded batches.
    * Companies with newly matched, not-yet-imported listings for an
@@ -203,5 +215,5 @@ export function createListingIndex(pool: Pool) {
     return titles.length;
   }
 
-  return { record, reclassify };
+  return { record, touch, reclassify };
 }

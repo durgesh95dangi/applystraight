@@ -45,6 +45,7 @@
     "test:listing": "node --experimental-strip-types --test server/customer/listing-rules.test.ts server/customer/job-summary.test.ts src/shared/new-job.test.ts",
     "test:fast-jobs": "node --experimental-strip-types scripts/verify-fast-jobs.mjs",
     "test:sync": "node --experimental-strip-types scripts/verify-sync.mjs",
+    "test:smart-scan": "node --experimental-strip-types --test server/sync/scan-plan.test.ts && node --experimental-strip-types scripts/verify-smart-scan.mjs",
     "test:scan-lanes": "node --experimental-strip-types scripts/verify-scan-lanes.mjs",
     "test:only-admin": "node --experimental-strip-types scripts/verify-only-admin.mjs",
     "test:admin-completion": "node --experimental-strip-types scripts/verify-admin-completion.mjs",

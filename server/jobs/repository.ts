@@ -363,26 +363,43 @@ export function createJobRepository(pool: Pool) {
           [context.board.id, context.sync?.id ?? null],
         )
       ).rows[0].seen;
-      const baselineIds = new Set<string>(
+      const listed = new Map<
+        string,
+        {
+          is_baseline: boolean;
+          first_seen_at: Date;
+          source_published_at: Date | null;
+        }
+      >(
         (
           await client.query(
-            "select external_job_id from public.job_listings where board_id=$1 and is_baseline and external_job_id=any($2::text[])",
+            "select external_job_id,is_baseline,first_seen_at,source_published_at from public.job_listings where board_id=$1 and external_job_id=any($2::text[])",
             [context.board.id, sources.map((s) => s.external_job_id)],
           )
-        ).rows.map((row) => row.external_job_id),
+        ).rows.map((row) => [row.external_job_id, row]),
       );
       const importTime = lease.import_time.getTime();
       for (const source of sources) {
         const old = byId.get(source.external_job_id),
           observed = Date.parse(source.extracted_at ?? "");
         if (!old) {
+          const listing = listed.get(String(source.external_job_id));
           const decision = policy.decide(
-            source,
+            // A list without dates (BambooHR): the index keeps the date the
+            // job's page gave, so an old job is not taken for a new one.
+            source.source_published_at || !listing?.source_published_at
+              ? source
+              : {
+                  ...source,
+                  source_published_at:
+                    listing.source_published_at.toISOString(),
+                },
             board.company_name,
             importTime,
             {
-              baseline:
-                baseline || baselineIds.has(String(source.external_job_id)),
+              baseline: baseline || listing?.is_baseline === true,
+              firstSeenAt: listing?.first_seen_at,
+              maxAgeDays: context.maxNewJobAgeDays,
             },
           );
           if (decision !== "admit") {

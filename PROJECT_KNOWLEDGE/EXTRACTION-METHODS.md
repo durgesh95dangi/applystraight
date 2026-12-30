@@ -36,7 +36,7 @@ The token must be 1–128 letters, numbers, hyphens or underscores. The board is
 ### Every 24 hours
 
 1. Read the light list for the whole board. Every listed id is recorded as observed, so open jobs are never closed by mistake.
-2. A job is new when its id is unseen. Unseen ids posted more than 30 days ago (7 days on a board's first sync, see `src/shared/jobs-discovery.ts`) are stale and excluded without a detail request.
+2. A job is new when its id is unseen. Unseen ids posted more than 2 days ago (7 days on a board's first sync, see `src/shared/jobs-discovery.ts`) are stale and excluded without a detail request.
 3. Every other unseen id, including undated ones, gets one detail request; the enabled-role admission policy then decides.
 4. Tracked active ids whose `updated_at` equals the stored `source_updated_at` are skipped: no detail request and no re-ingestion (`greenhouseKnownUpdatedAt`, scheduled sync only).
 4a. Ids already in the listing index (`public.job_listings`) but not stored as jobs get no detail request when their title-only `role_ids` match no import-enabled role, or when they are baseline back catalogue older than 7 days (`greenhouseListingContext`). Adding a role or alias reclassifies the index, and the next run fetches the newly matching ids.
@@ -78,7 +78,7 @@ Added for the "100 remote companies" plan (Notion page "Extraction plan: 100 rem
 | Paste | `https://{host}.wd{N}.myworkdayjobs.com/{site}` | `https://ats.rippling.com/{board}/jobs` | `https://jobs.gem.com/{board}` | `https://job-boards.eu.greenhouse.io/{token}` |
 | Identifier | `{host}.wd{N}/{tenant}/{site}` (e.g. `osv-chegg.wd5/osv_chegg/Chegg`) | board slug | board slug | token, region `eu` |
 | List | `POST /wday/cxs/{tenant}/{site}/jobs`, body offset/limit, 20 per page, max 100 pages | `GET api/v2/board/{board}/jobs?page=&pageSize=100` | `GET api.gem.com/job_board/v0/{board}/job_posts/` | `GET boards-api.eu.greenhouse.io/v1/boards/{token}/jobs` |
-| Detail | `GET /wday/cxs/{tenant}/{site}{externalPath}`, only for jobs posted in the last 30 days, 4 at a time | none | none (inline) | same as Greenhouse |
+| Detail | `GET /wday/cxs/{tenant}/{site}{externalPath}`, only for new jobs posted in the last 2 days that match a role, 4 at a time | none | none (inline) | same as Greenhouse |
 | Job id | requisition id (after the last `_` in externalPath) | UUID | Gem id | Greenhouse id |
 | Posting date | detail `startDate`; else day-precision from "Posted N Days Ago" ("30+" = 31 days) | none (first_seen) | `first_published_at` | `first_published` |
 | Workplace | `remoteType` | `locations[].workplaceType` | `location_type` | not provided |
@@ -187,7 +187,7 @@ Adding another company: open its careers page with the browser's network tab, fi
 
 Every method now declares its run recipe in `src/shared/extraction-methods.ts` (`runRecipes`): how the list is read, where the job ID comes from, what makes a job new, which field is the posting date, when job details are requested, when a run stops, and one line on how it limits itself to new jobs. /admin/methods shows it under "How a run works". The rules shared by every method:
 
-- **New job** = an ID not yet in `public.job_listings` for that board. Its `first_seen_at` is the discovery date. The posting date only filters stale listings (older than 30 days are not admitted; 7 days on a board's first sync).
+- **New job** = an ID not yet in `public.job_listings` for that board. Its `first_seen_at` is the discovery date. The posting date only filters stale listings (older than 2 days are not admitted; 7 days on a board's first sync). Scheduled scans read less per provider: see [Smart scan](JOB-PIPELINE.md).
 - **Stops**: end of the list, the page cap, or the run budget (60 seconds, 32 MB, 10,000 jobs). A run cut short is partial and never closes missing jobs.
 - **Details** (per-job requests) only where the list lacks the description or date; the method table says when.
 
@@ -203,7 +203,7 @@ Every method now declares its run recipe in `src/shared/extraction-methods.ts` (
 | BambooHR | one response | id | detail datePosted | every job |
 | SAP SuccessFactors | search pages | id in link | listed date | none |
 | Oracle | offset pages | Id | PostedDate | none |
-| Workday | POST pages of 20 | id after the last _ | detail startDate, else "Posted N days ago" | only jobs posted in the last 30 days |
+| Workday | POST pages of 20 | id after the last _ | detail startDate, else "Posted N days ago" | only new jobs posted in the last 2 days |
 | Rippling | pages of 100 | UUID | detail createdOn (≤150 jobs) else none | every job on boards ≤150 |
 | Gem | one response | id | first_published_at / created_at | none |
 | JSON API (custom) | page/offset, ≤50 pages | mapped id | mapped posted_at, else none | optional job page on detail_hosts for a date |

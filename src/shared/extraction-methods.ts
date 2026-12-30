@@ -59,7 +59,7 @@ export type RunRecipe = {
   last24h: string;
 };
 const sharedNewness =
-  "An ID not yet in public.job_listings for this board is new; its first_seen_at is the discovery date. The posting date only filters stale listings: older than 30 days are not admitted (7 days on a board's first sync).";
+  "An ID not yet in public.job_listings for this board is new; its first_seen_at is the discovery date. The posting date only filters stale listings: posted more than 2 days before we first saw them are not admitted (7 days on a board's first sync; longer after a gap in full reads).";
 const sharedStop =
   "End of the list, the page cap, or the run budget (60 seconds, 32 MB, 10,000 jobs). A run that stops early is partial and never closes missing jobs.";
 const fullList =
@@ -167,7 +167,7 @@ export const runRecipes: Record<Provider, RunRecipe> = {
     newness: sharedNewness,
     date: "The detail's startDate, else an approximate day from 'Posted N Days Ago' (30+ = 31 days).",
     details:
-      "GET {externalPath} only for jobs the list shows as posted in the last 30 days, 4 at a time.",
+      "GET {externalPath} only for new jobs posted in the last 2 days that match a role, 4 at a time.",
     stop: sharedStop + " Also a page shorter than 20.",
     last24h:
       "The whole list is paged every run, but details are read only for recently posted jobs.",
@@ -282,7 +282,7 @@ const greenhouse: Omit<ExtractionMethod, "recipe"> = {
     steps: [
       "Read the light list (ids, titles, dates, locations) for the whole board.",
       "Every listed id is recorded as seen, so open jobs are never closed by mistake.",
-      "Unseen ids posted more than 30 days ago (7 days on a board's first sync) are excluded without a detail request.",
+      "Unseen ids posted more than 2 days ago (7 days on a board's first sync) are excluded without a detail request.",
       "Every other unseen id, including undated ones, gets one detail request; the role filter then decides admission.",
       "Tracked ids with an unchanged updated_at are skipped: no detail request and no re-ingestion.",
       "Ids already in the listing index but not stored as jobs are skipped when their title matches no import-enabled role or they are baseline back catalogue. Adding a role reclassifies the index, so newly matching ids are fetched on the next run.",
@@ -330,7 +330,7 @@ function fullFeedSteps(read: string, extra: string[] = []): string[] {
     read,
     "Every listed id is recorded as seen, so open jobs are never closed by mistake. A stored job is closed only after it is missing from 2 complete runs and for at least 6 hours (sync settings).",
     ...extra,
-    "Unseen ids posted more than 30 days ago (7 days on a board's first sync) are not admitted. Undated ids are admitted.",
+    "Unseen ids posted more than 2 days ago (7 days on a board's first sync) are not admitted. Undated ids are admitted.",
     "Every other unseen id is classified; it is stored only when it matches an import-enabled role.",
     "Tracked ids are re-mapped every run, but a job is only rewritten when its content hash changed.",
   ];
@@ -659,7 +659,7 @@ const workday: Omit<ExtractionMethod, "recipe"> = {
       name: "Job detail",
       method: "GET",
       url: "https://{host}.wd{N}.myworkdayjobs.com/wday/cxs/{tenant}/{site}{externalPath}",
-      note: "jobPostingInfo: jobDescription, startDate, timeType, location, additionalLocations, remoteType, jobReqId, externalUrl, country. Requested only for jobs the list shows as posted in the last 30 days, 4 at a time.",
+      note: "jobPostingInfo: jobDescription, startDate, timeType, location, additionalLocations, remoteType, jobReqId, externalUrl, country. Requested only for new jobs posted in the last 2 days that match a role, 4 at a time.",
     },
   ],
   pagination:
@@ -667,7 +667,7 @@ const workday: Omit<ExtractionMethod, "recipe"> = {
   postingDate: {
     field: "startDate (detail)",
     trusted: true,
-    note: 'startDate is the posting date. Jobs without a detail request get a day-precision date from the list text ("Posted 3 Days Ago"); "Posted 30+ Days Ago" is stored as 31 days, so it stays outside the 30-day window.',
+    note: 'startDate is the posting date. Jobs without a detail request get a day-precision date from the list text ("Posted 3 Days Ago"); "Posted 30+ Days Ago" is stored as 31 days, so it is never added as new.',
   },
   updatedField: null,
   incremental: {
@@ -676,7 +676,7 @@ const workday: Omit<ExtractionMethod, "recipe"> = {
     steps: [
       "POST the list page by page until a page has fewer than 20 jobs.",
       "Every listed job is observed by its requisition id (the text after the last '_' in externalPath), so open jobs are never closed by mistake.",
-      "Jobs posted in the last 30 days get one detail request for description, date and locations; older jobs keep list fields only and are not admitted.",
+      "New jobs posted in the last 2 days get one detail request for description, date and locations; older jobs keep list fields only and are not admitted.",
       "Tracked jobs are rewritten only when their content hash changes; a job closes after it is missing from 2 complete runs and for at least 6 hours.",
     ],
   },
@@ -818,7 +818,7 @@ const gem: Omit<ExtractionMethod, "recipe"> = {
     strategy: "Full feed every run",
     steps: [
       "Read the whole board; every id is observed.",
-      "Unseen ids older than 30 days are not admitted; others are stored when their title matches an import-enabled role.",
+      "Unseen ids older than 2 days are not admitted; others are stored when their title matches an import-enabled role.",
       "Tracked jobs are rewritten only when their content hash changes.",
     ],
   },
