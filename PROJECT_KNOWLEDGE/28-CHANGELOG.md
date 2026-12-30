@@ -2,11 +2,12 @@
 
 ## 30 December 2026 · New jobs in the administrator's Telegram
 
-Not deployed yet. Durga: "whenever a new job is posted, it should come to the Telegram as well" and "this for admin only".
+Live 30 December 2026, 12:05 UTC (5:35 PM India time), release `20261230115931-b8bb593beb25`, approved by Durga ("YES RELEASE"). Durga: "whenever a new job is posted, it should come to the Telegram as well" and "this for admin only".
 
 - The web server sends each newly listed job once to one private Telegram chat. Off until the bot token and chat id are set. Migration `20261230030000_telegram_new_jobs.sql` adds two small tables.
 - `npm run telegram:connect` links the chat by a link or a typed code, and keeps waiting when a connection to Telegram drops. The bot is connected and its test message was sent.
-- Checks: `npm run test:telegram` on a throwaway database with a pretend Telegram, and the type check. Not checked: a real job message. Details: [New jobs in Telegram](TELEGRAM-NEW-JOBS.md).
+- The server had 1.3 GB free, too little for a release. With Durga's approval ("YES DELETE") the releases `20261228035257-ff7acaeb98b8` and `20261228044520-466394997cbc` and their database backups were deleted. 3.0 GB was free after this release; each release takes about 1.5 GB.
+- Checks: `npm run test:telegram` on a throwaway database with a pretend Telegram, and the type check. On the live site the first real job message was accepted by Telegram at 12:09 UTC. Details: [New jobs in Telegram](TELEGRAM-NEW-JOBS.md).
 
 ## 30 December 2026 · Tech jobs only, without missing any
 

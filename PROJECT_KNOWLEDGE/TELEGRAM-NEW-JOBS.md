@@ -1,6 +1,6 @@
 # New jobs in the administrator's Telegram
 
-Durga, 30 December 2026: "whenever a new job is posted, it should come to the Telegram as well", "this for admin only".
+Durga, 30 December 2026: "whenever a new job is posted, it should come to the Telegram as well", "this for admin only". Live since 30 December 2026, 12:05 UTC, release `20261230115931-b8bb593beb25`.
 
 `server/admin/telegram-jobs.ts` runs in the Node web server every minute. It is off until both settings exist, and only runs on an https address, so a local copy never sends.
 
