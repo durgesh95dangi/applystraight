@@ -10,6 +10,7 @@ import {
   loadAdmissionPolicy,
   type AdmissionPolicy,
 } from "./admission.ts";
+import { placeDecision } from "./place-filter.ts";
 import { saveRoleTags } from "../roles/repository.ts";
 import type { Normalizer } from "../normalization/engine.ts";
 import {
@@ -416,6 +417,12 @@ export function createJobRepository(pool: Pool) {
             normalizer.normalizeJob(accepted),
             policy.role(accepted, board.company_name),
           );
+        // A new job is stored only when it is remote, or in the US or India,
+        // or its place cannot be read (server/jobs/place-filter.ts).
+        if (!old && placeDecision(job) === "skip") {
+          counts.excluded_records++;
+          continue;
+        }
         try {
           validateJobForStorage(
             job,

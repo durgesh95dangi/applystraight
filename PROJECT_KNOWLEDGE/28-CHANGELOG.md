@@ -1,5 +1,9 @@
 # Evidence-based changelog
 
+## 30 December 2026 · Only US, India and remote jobs are stored
+
+New jobs that are not remote and whose every known place is outside the US and India are no longer stored; jobs with no readable country are kept. Details and measurements: [Job pipeline](JOB-PIPELINE.md). Not live until released.
+
 ## 30 December 2026 · Admin faster: shared counts, quieter refreshes, Ollama last
 
 Durga: "my admin is so slow now" and "reduce the load". Both processors were 90 to 96% busy with a load of 14: 16 identical admin dashboard counts over every job ran at once, about 9 seconds each, and Ollama used most of a core.

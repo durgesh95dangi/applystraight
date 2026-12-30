@@ -16,6 +16,10 @@ Fetched and saved: title, description, locations, workplace, employment type, se
 - **Older rows:** `scripts/trim-job-source-data.mjs`, after the release that stops saving these fields. It frees space inside the table; `vacuum (full, analyze) directapply_auth.job_source_payloads` returns it to the disk, locks the table while it runs and needs room for a second copy.
 - **Per-scan id log:** `public.sync_observations` is no longer written. `public.job_listings.last_seen_at` records when an id was last seen. Older rows still age out in worker maintenance.
 
+## Only US, India and remote jobs are stored (30 December 2026)
+
+Durga: "only store jobs which are remote us or india based ... i dont want to scrape jobs from other country which is in office or hybrid". `server/jobs/place-filter.ts` runs on each new job after its locations are normalized (`server/jobs/repository.ts`). It is kept when it is remote (workplace remote, a remote location, or remote-eligible in the US or India), or when any place is in the US or India, whatever its workplace. It is also kept when no place has a known country, so a job whose location cannot be read is not lost. Otherwise (every known country elsewhere, on-site, hybrid or not stated) it is not stored and counts as an excluded record. Jobs already stored are not touched. Measured on jobs first seen 23 to 30 Dec 2026: 7,872 new jobs, 2,702 would have been skipped (1,092 with a tech role; mostly GB, FR, CA, DE, CN), 1,205 kept with no readable country. Tests: `server/jobs/place-filter.test.ts`; the sync checks use New York postings (`usAshbyPosting`, `usLeverPosting` in `tests/fixtures/providers.ts`).
+
 ## New = unseen job ID
 
 `server/jobs/admission.ts`: an ID not stored for the board is new. The posting date only filters stale listings via `publicationWindowDecision(value, now, maxAgeDays)` (rolling, no 09:00 calendar day):
