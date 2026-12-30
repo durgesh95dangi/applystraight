@@ -2,7 +2,7 @@
 
 ## 30 December 2026 · AI role mapping moved from Google Gemini to Ollama on our own server
 
-Durga: "can we use Ollama", "scraping and this one should go parallelly", "Remove the Google one and its logic" and "Test it and then deploy it, and also push it to GitHub".
+Live 30 December 2026, about 08:14 UTC (1:44 PM India time), release `20261230081011-001165dc1535`. Durga: "can we use Ollama", "scraping and this one should go parallelly", "Remove the Google one and its logic" and "Test it and then deploy it, and also push it to GitHub".
 
 - The Gemini step, its key script `scripts/deploy/set-gemini-key.sh` and its settings are removed. Google never ran: the key's project had no prepaid credit (HTTP 402).
 - Ollama runs on the live server (CPU-only, `127.0.0.1` only, lower priority than scans) with the open `qwen2.5:1.5b` and `all-minilm` models. No key, no daily limit, no job data sent outside.
