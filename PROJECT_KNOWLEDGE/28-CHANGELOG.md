@@ -1,5 +1,9 @@
 # Evidence-based changelog
 
+## 30 December 2026 · Clearer on/off switches in admin
+
+Durga: "make them proper toggle now i have proplem as visiblity". The shared switch (`src/components/ui/switch.tsx`, used for role On, In onboarding and Import, and auto-publish) now has a white knob that sits left when off on a grey track and moves right on a dark green track when on, plus a focus ring for keyboard use. Before, the knob was grey on a lime track and hard to read.
+
 ## 30 December 2026 · The reason is optional when an admin reviews or corrects a job
 
 Durga: "when someone review a job make correction reason as optional".
