@@ -51,8 +51,8 @@ export const setClosedDaysAgo = (db: Pool, jobId: string, days: number) =>
 
 /** Clears every send and request limit so tests don't trip each other. */
 /**
- * Ends the account's free trial (7 days from sign-up) by moving the sign-up
- * back 20 days, which is past the 14 days older accounts get as well.
+ * Ends the account's free trial (14 days from sign-up, the number a test
+ * database starts with) by moving the sign-up back 20 days.
  */
 export const endTrial = (db: Pool, email: string) =>
   setSignedUpAt(db, email, new Date(Date.now() - 20 * 86_400_000));

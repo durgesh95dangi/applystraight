@@ -47,6 +47,11 @@ import {
 } from "@/components/customer/Formatting";
 import { JobCard } from "@/components/customer/JobCard";
 import { UnlockApplyButton } from "@/components/customer/PremiumUnlock";
+import {
+  SignUpToApplyButton,
+  TrialOfferLine,
+} from "@/components/customer/SignUpToApply";
+import { FREE_TRIAL_ON } from "@/shared/paywall";
 import { useOptionalCustomerSession } from "@/lib/customer/session";
 import {
   CustomerPageContainer,
@@ -168,10 +173,13 @@ export function JobDetailContent({
   // The viewer has no Premium: the server leaves the apply
   // link and the full details out (server/customer/premium-access.ts).
   const applyLocked = activeJob?.apply_locked === true;
+  // With the launch offer on, only the apply link is left out.
+  const detailsLocked = !FREE_TRIAL_ON && applyLocked;
+  // It needs an account first, then (after the free trial) a plan.
+  const askSignUp = FREE_TRIAL_ON && applyLocked && guest;
   // Guests sign up first; /welcome then offers Premium.
-  const unlockHref = guest
-    ? `/signup?next=${encodeURIComponent(`/jobs/${slug}`)}`
-    : undefined;
+  const signupHref = `/signup?next=${encodeURIComponent(`/jobs/${slug}`)}`;
+  const unlockHref = guest ? signupHref : undefined;
 
   useCustomerDocumentMeta({
     enabled: !embedded,
@@ -602,7 +610,7 @@ export function JobDetailContent({
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 p-5 sm:p-6">
-              {applyLocked ? (
+              {detailsLocked ? (
                 <p className="text-foreground">{jobTeaser(job)}</p>
               ) : (
                 <dl className="space-y-3 text-sm">
@@ -659,13 +667,13 @@ export function JobDetailContent({
           <Card className="job-section">
             <CardHeader divided>
               <CardTitle className="text-lg">
-                <h2>{applyLocked ? LOCKED_TITLE : "Job description"}</h2>
+                <h2>{detailsLocked ? LOCKED_TITLE : "Job description"}</h2>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6 p-5 sm:p-6">
-              {checkingAccess ? (
+              {!FREE_TRIAL_ON && checkingAccess ? (
                 <Skeleton className="h-40" />
-              ) : applyLocked ? (
+              ) : detailsLocked ? (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">
                     {LOCKED_INTRO}
@@ -748,6 +756,14 @@ export function JobDetailContent({
             <CardContent className="space-y-4 p-5">
               {checkingAccess ? (
                 <Skeleton className="h-12" />
+              ) : askSignUp ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    {shareButton}
+                    <SignUpToApplyButton href={signupHref} />
+                  </div>
+                  <TrialOfferLine />
+                </div>
               ) : applyLocked ? (
                 <div className="flex items-center gap-2">
                   {shareButton}
@@ -864,6 +880,14 @@ export function JobDetailContent({
         {/* One line: the Share icon, then Apply in the rest of the width. */}
         {checkingAccess ? (
           <Skeleton className="h-12" />
+        ) : askSignUp ? (
+          <div className="space-y-2">
+            <TrialOfferLine />
+            <div className="flex items-center gap-2">
+              {shareButton}
+              <SignUpToApplyButton href={signupHref} />
+            </div>
+          </div>
         ) : applyLocked ? (
           <div className="flex items-center gap-2">
             {shareButton}

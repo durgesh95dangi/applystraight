@@ -23,6 +23,7 @@ import { adminDefaults } from "../shared/admin";
 import { atsProviderIds } from "../shared/ats";
 import "./synchronization.css";
 import { RecordDetails } from "./components/RecordDetails";
+import { FreeTrialSettings } from "./FreeTrialSettings";
 type Row = Record<string, any>;
 const label = (key: string) => key.replaceAll("_", " "),
   time = (value: unknown) =>
@@ -785,6 +786,7 @@ export function AdministrationSettings() {
           onRetry={resource.reload}
         />
       )}
+      <FreeTrialSettings />
       <SectionCard title="Fetch methods and synchronization">
         <div className="cmp-actions">
           <Button variant="outline" asChild>

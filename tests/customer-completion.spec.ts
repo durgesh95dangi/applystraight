@@ -1,4 +1,5 @@
 import { testOrigin, testDatabasePort } from "./qa-env";
+import { FREE_TRIAL_ON } from "../src/shared/paywall";
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
@@ -13,6 +14,8 @@ const dbConfig = {
   password: process.env.DIRECTAPPLY_TEST_DB_PASSWORD,
 };
 const db = new Pool(dbConfig);
+const applyButton = FREE_TRIAL_ON ? "Sign up to apply" : "Apply with Premium";
+
 test.use({ actionTimeout: 15000 });
 
 test.beforeEach(async () => {
@@ -242,8 +245,13 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       const jobPanel = page.getByRole("dialog", { name: jobTitle });
       const readMore = "Read full description";
       // A guest gets two lines; the rest is for Premium.
-      await expect(jobPanel.getByText("Full job details")).toBeVisible();
-      await expect(jobPanel.getByText(readMore)).toHaveCount(0);
+      // With the launch offer, all but the apply link.
+      await expect(
+        jobPanel.getByText(FREE_TRIAL_ON ? readMore : "Full job details"),
+      ).toBeVisible();
+      await expect(
+        jobPanel.getByText(FREE_TRIAL_ON ? "Full job details" : readMore),
+      ).toHaveCount(0);
       await expect(page).toHaveURL(feedUrl);
       await page.keyboard.press("Escape");
       await expect(jobPanel).toBeHidden();
@@ -258,9 +266,11 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       await expect(
         page.getByRole("heading", { name: jobTitle, exact: true }),
       ).toBeVisible();
-      await expect(page.getByText("Full job details")).toBeVisible();
-      for (const locked of ["end-to-end delivery", "150,000", "150000"])
-        expect(await page.content()).not.toContain(locked);
+      await expect(
+        page.getByText(FREE_TRIAL_ON ? readMore : "Full job details"),
+      ).toBeVisible();
+      for (const locked of ["end-to-end delivery", "150,000"])
+        expect((await page.content()).includes(locked)).toBe(FREE_TRIAL_ON);
       await expect(
         page.getByRole("link", { name: peerTitle }).first(),
       ).toBeVisible();
@@ -300,7 +310,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
         page.getByRole("link", { name: /Apply directly/i }),
       ).toHaveCount(0);
       await expect(
-        page.locator("a:visible", { hasText: "Apply with Premium" }).first(),
+        page.locator("a:visible", { hasText: applyButton }).first(),
       ).toBeVisible();
 
       // 5. Company Profile & Company Directory checks
@@ -351,7 +361,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
         await page.setViewportSize({ width: 390, height: 844 });
         const applyBox = await page
           .getByRole("region", { name: "Apply action bar" })
-          .getByRole("link", { name: /Apply with Premium/i })
+          .getByRole("link", { name: applyButton })
           .boundingBox();
         expect(applyBox?.height ?? 0).toBeGreaterThanOrEqual(44);
       }

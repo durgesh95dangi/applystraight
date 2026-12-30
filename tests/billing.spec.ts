@@ -28,12 +28,19 @@ import {
 } from "./code-auth";
 import { FAKE_DODO_WEBHOOK_SECRET } from "../scripts/fake-dodo.mjs";
 import {
-  FREE_TRIAL_DAYS,
-  FREE_TRIAL_ENDED_AT,
+  FREE_TRIAL_ON,
+  TRIAL_DAYS_SLOT,
+  TRIAL_OFFER as OFFER,
+} from "../src/shared/paywall";
+import {
   PREMIUM_OFFER_TEXT,
   WEEKLY_INTRO_ENDED_AT,
   WEEKLY_INTRO_ON,
 } from "../src/shared/premium-plans";
+
+/** The days a new database starts with (database/migrations, free_trial_days). */
+const TRIAL_DAYS = 14;
+const TRIAL_OFFER = OFFER.replace(TRIAL_DAYS_SLOT, String(TRIAL_DAYS));
 
 // Premium through Dodo Payments in test mode. The test server answers Dodo
 // calls with scripts/fake-dodo.mjs, so nothing leaves the machine; webhooks
@@ -144,18 +151,22 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
   await expect(
     page.getByText("About 30% cheaper than paying weekly"),
   ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Get Premium for $14.99" }),
-  ).toBeVisible();
+  const start = (name: string) =>
+    page.getByRole("link", {
+      name: FREE_TRIAL_ON ? "Start free trial" : name,
+      exact: true,
+    });
+  await expect(start("Get Premium for $14.99")).toBeVisible();
   await page.getByRole("radio", { name: /^Weekly/ }).click();
   await expect(
     page.getByText(WEEKLY_INTRO_ON ? "Then $5 a week" : "Renews every week", {
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: weeklyFirstPay })).toBeVisible();
-  // No free trial any more (Durga, 29 Dec 2026).
-  await expect(page.getByText(/free trial|no card needed/i)).toHaveCount(0);
+  await expect(start(weeklyFirstPay)).toBeVisible();
+  // No free trial without the launch offer (Durga, 29 Dec 2026).
+  if (!FREE_TRIAL_ON)
+    await expect(page.getByText(/free trial|no card needed/i)).toHaveCount(0);
   // The two plans sit side by side; one above the other on a phone.
   const [monthlyCard, weeklyCard] = await Promise.all(
     [/^Monthly/, /^Weekly/].map((name) =>
@@ -394,9 +405,10 @@ test("Premium checkout, signed webhook, plan on profile, and webhook safety", as
   );
 });
 
-test("New accounts get no free trial; one that is running lasts until its date", async ({
+test("A new account gets its free days from sign-up, then a reminder, then the plans", async ({
   page,
 }) => {
+  test.skip(!FREE_TRIAL_ON, "The launch offer is off (src/shared/paywall.ts)");
   const email = makeEmail();
   await signUpWithCode(page, email);
   await expect(page).toHaveURL(/\/onboarding\/role/);
@@ -415,12 +427,17 @@ test("New accounts get no free trial; one that is running lasts until its date",
     (await page.request.get("/api/customer/billing")).json();
   expect(await billing()).toMatchObject({
     plan: "free",
-    trial_ends_at: null,
     subscription: null,
   });
-  // Right after sign-up: the plans, and nothing about a trial.
-  await expect(page.getByRole("radio", { name: /^Monthly/ })).toBeChecked();
-  await expect(page.getByText(/free trial/i)).toHaveCount(0);
+  const signedUp = (
+    await db.query<{ at: Date }>(
+      'select "createdAt" at from directapply_auth."user" where email = $1',
+      [email],
+    )
+  ).rows[0].at.getTime();
+  expect((await billing()).trial_ends_at).toBe(
+    new Date(signedUp + TRIAL_DAYS * DAY).toISOString(),
+  );
   // Nothing under the footer, also with the button bar of a phone.
   await expect
     .poll(() =>
@@ -438,20 +455,11 @@ test("New accounts get no free trial; one that is running lasts until its date",
     .toBe(0);
   if (process.env.SHOT_DIR)
     await page.screenshot({
-      path: `${process.env.SHOT_DIR}/welcome-plans-${test.info().project.name}.png`,
+      path: `${process.env.SHOT_DIR}/welcome-trial-${test.info().project.name}.png`,
       fullPage: true,
     });
   expect(await noHorizontalOverflow(page)).toBe(true);
 
-  // An account from just before the trial ended keeps its days.
-  const last = FREE_TRIAL_ENDED_AT.getTime() - 1000;
-  const lastEnd = last + FREE_TRIAL_DAYS * DAY;
-  await setSignedUpAt(db, email, new Date(last));
-  expect((await billing()).trial_ends_at).toBe(
-    lastEnd > Date.now() ? new Date(lastEnd).toISOString() : null,
-  );
-  test.skip(lastEnd < Date.now(), "Every free trial is over.");
-  await page.reload();
   await expect(page.getByText("Your free trial is on")).toBeVisible();
   await expect(page.getByText(/nothing is charged when it ends/)).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(0);
@@ -462,7 +470,7 @@ test("New accounts get no free trial; one that is running lasts until its date",
   await expect(
     page.getByRole("region", { name: "Job search results" }),
   ).toBeVisible();
-  if (lastEnd - Date.now() > 3 * DAY) await expect(bar).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
   await page.goto("/profile#plan");
   const plan = page.locator("#plan");
   await expect(plan.getByText("Your plan: Free trial")).toBeVisible();
@@ -473,12 +481,10 @@ test("New accounts get no free trial; one that is running lasts until its date",
   await expect(page.getByText(/your paid plan starts today/)).toBeVisible();
 
   // The last days: a reminder. Then the free plan, with nothing charged.
-  const nearEnd = Date.now() - (FREE_TRIAL_DAYS - 1.5) * DAY;
+  const nearEnd = Date.now() - (TRIAL_DAYS - 1.5) * DAY;
   await setSignedUpAt(db, email, new Date(nearEnd));
   await page.goto("/explore");
-  // 14 days for accounts from before the old cutoff, so no reminder there yet.
-  if (nearEnd >= OLD_TRIAL_CUTOFF && nearEnd < FREE_TRIAL_ENDED_AT.getTime())
-    await expect(bar.getByText(/Your free trial ends in 2 days/)).toBeVisible();
+  await expect(bar.getByText(/Your free trial ends in 2 days/)).toBeVisible();
   await endTrial(db, email);
   expect(await billing()).toMatchObject({
     plan: "free",
@@ -504,13 +510,6 @@ test("Accounts from before 21 Dec 2026 keep their 14 days, and a $1 week bought 
   expect((await billing()).trial_ends_at).toBe(
     oldEnd > Date.now() ? new Date(oldEnd).toISOString() : null,
   );
-  // One second later: 7 days from sign-up.
-  await setSignedUpAt(db, email, new Date(OLD_TRIAL_CUTOFF));
-  const newEnd = OLD_TRIAL_CUTOFF + FREE_TRIAL_DAYS * DAY;
-  expect((await billing()).trial_ends_at).toBe(
-    newEnd > Date.now() ? new Date(newEnd).toISOString() : null,
-  );
-
   test.skip(!WEEKLY_INTRO_ENDED_AT, "The $1 week is on sale again.");
   const ended = WEEKLY_INTRO_ENDED_AT!.getTime();
   const weekly = async (startedAt: number) => {
@@ -724,6 +723,7 @@ test("A failed first payment leaves the first offer open, a plan that ran closes
 test("The plan a visitor picks is still picked after sign-up", async ({
   page,
 }) => {
+  test.skip(FREE_TRIAL_ON, "Everyone starts with the free trial.");
   await page.goto("/pricing");
   await page.getByRole("radio", { name: /^Weekly/ }).click();
   await page.getByRole("link", { name: weeklyFirstPay }).click();
@@ -1179,11 +1179,137 @@ async function publishJob(
 const html = async (request: APIRequestContext, path: string) =>
   (await request.get(path, { headers: { accept: "text/html" } })).text();
 
+test("Launch offer: every detail is open, an account has the apply link for its free days, then the plans", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.skip(!FREE_TRIAL_ON, "The launch offer is off (src/shared/paywall.ts)");
+  const job = await publishJob(browser);
+  await expect
+    .poll(async () => (await request.get(`/api/jobs/${job.id}`)).status(), {
+      timeout: 60000,
+    })
+    .toBe(200);
+  // A guest gets everything but the apply link, also inside the description.
+  const answer = await (await request.get(`/api/jobs/${job.id}`)).json();
+  expect(answer.job).toMatchObject({ apply_url: "", apply_locked: true });
+  expect(answer.job.description_html).toContain("and do useful work");
+  expect(answer.job.source_published_at).not.toBeNull();
+  const path = `/jobs/${answer.canonical_slug}`;
+  const click = (from: APIRequestContext) =>
+    from.post(`/api/jobs/${job.id}/apply-click`, {
+      headers: { origin: testOrigin },
+      data: { source_context: "job_detail" },
+    });
+  const refused = await click(request);
+  expect(refused.status()).toBe(401);
+  for (const text of [
+    JSON.stringify(answer),
+    await refused.text(),
+    await (await request.get("/api/jobs/recent?limit=50")).text(),
+    await html(request, path),
+    await html(request, "/explore"),
+    await html(request, `/companies/${answer.job.company_slug}`),
+  ])
+    expect(text).not.toContain(job.applyUrl);
+  expect(await html(request, path)).toContain("and do useful work");
+
+  await page.goto(path);
+  await page.getByText("Read full description", { exact: true }).click();
+  await expect(page.getByText("and do useful work").first()).toBeVisible();
+  const signUp = page.locator("a:visible", { hasText: "Sign up to apply" });
+  await expect(signUp).toHaveAttribute("href", /^\/signup\?next=%2Fjobs%2F/);
+  await expect(
+    page.getByText(TRIAL_OFFER).locator("visible=true"),
+  ).toBeVisible();
+  await expect(page.getByText(/Premium/)).toHaveCount(0);
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  const shot = async (name: string) => {
+    if (process.env.SHOT_DIR)
+      await page.screenshot({
+        path: `${process.env.SHOT_DIR}/${name}-${test.info().project.name}.png`,
+      });
+  };
+  await shot("job-guest");
+  for (const [name, address] of [
+    ["home", "/"],
+    ["pricing", "/pricing"],
+  ]) {
+    await page.goto(address);
+    await expect(
+      page.getByText(TRIAL_OFFER).locator("visible=true").first(),
+    ).toBeVisible();
+    expect(await noHorizontalOverflow(page)).toBe(true);
+    await shot(name);
+  }
+
+  // From the button: the questions, sign-up, then back on this job.
+  const email = makeEmail();
+  await signUpWithCode(page, email);
+  const bar = page.getByRole("region", { name: "Get Premium" });
+  await expect(bar).toHaveCount(0);
+  await shot("welcome");
+  await page.request.post("/api/customer/onboarding/complete", {
+    headers: { origin: testOrigin },
+    data: { open_to_any_role: true, open_to_any_location: true },
+  });
+  await page.goto(path);
+  await expect(
+    page.locator("a:visible", { hasText: "Apply directly" }),
+  ).toHaveAttribute("href", job.applyUrl);
+  await expect(page.getByText(TRIAL_OFFER)).toHaveCount(0);
+  await shot("job-signed-in");
+  expect((await (await click(page.request)).json()).apply_url).toBe(
+    job.applyUrl,
+  );
+  for (const address of ["/explore", "/profile", "/companies"]) {
+    await page.goto(address);
+    await expect(page.locator("main")).not.toBeEmpty();
+    await page.waitForLoadState("networkidle");
+    await expect(bar).toHaveCount(0);
+  }
+
+  // The free days are over: still every detail, and the plans to apply.
+  await endTrial(db, email);
+  const later = await click(page.request);
+  expect(later.status()).toBe(403);
+  expect(await later.text()).not.toContain(job.applyUrl);
+  await page.goto(path);
+  await page.getByText("Read full description", { exact: true }).click();
+  await expect(page.getByText("and do useful work").first()).toBeVisible();
+  expect(await page.content()).not.toContain(job.applyUrl);
+  await shot("job-trial-over");
+  await page
+    .locator("a:visible", { hasText: "Apply with Premium" })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/pricing/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Your free trial is over. Pick a plan to apply.",
+  );
+  // The plans are what the person sees first, not the middle of the page.
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await expect(
+    page.getByRole("button", { name: "Get Premium for $14.99" }),
+  ).toBeVisible();
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  await shot("pricing-trial-over");
+
+  // Paid: the link is back.
+  await buyPremium(page.request);
+  expect((await (await click(page.request)).json()).apply_url).toBe(
+    job.applyUrl,
+  );
+});
+
 test("Company names are public; the apply link is only for Premium, however old the job is", async ({
   page,
   request,
   browser,
 }) => {
+  test.skip(FREE_TRIAL_ON, "The launch offer opens the details to everyone.");
   const fresh = await publishJob(browser);
   const older = await publishJob(browser, 40);
   for (const { id } of [fresh, older])
@@ -1460,6 +1586,7 @@ test("Job and company pages work for a reader that can't open /api/", async ({
   request,
   browser,
 }) => {
+  const applyButton = FREE_TRIAL_ON ? "Sign up to apply" : "Apply with Premium";
   const fresh = await publishJob(browser);
   const older = await publishJob(browser, 3);
   // What Google sees when it runs our scripts: robots.txt blocks /api/.
@@ -1492,11 +1619,13 @@ test("Job and company pages work for a reader that can't open /api/", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(older.title);
   await expect(page.getByRole("heading", { name: "In short" })).toBeVisible();
   await expect(
-    page.locator("a:visible", { hasText: "Apply with Premium" }).first(),
+    page.locator("a:visible", { hasText: applyButton }).first(),
   ).toBeVisible();
   expect(await page.content()).not.toContain(older.applyUrl);
-  await expect(page.getByText("Full job details")).toBeVisible();
-  expect(await page.content()).not.toContain("and do useful work");
+  if (!FREE_TRIAL_ON) {
+    await expect(page.getByText("Full job details")).toBeVisible();
+    expect(await page.content()).not.toContain("and do useful work");
+  } else expect(await page.content()).toContain("and do useful work");
   await expect(robots).toHaveAttribute("content", "index, follow");
   expect(await noHorizontalOverflow(page)).toBe(true);
 
@@ -1504,7 +1633,7 @@ test("Job and company pages work for a reader that can't open /api/", async ({
   await appIsUp();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(fresh.title);
   await expect(
-    page.locator("a:visible", { hasText: "Apply with Premium" }).first(),
+    page.locator("a:visible", { hasText: applyButton }).first(),
   ).toBeVisible();
   await expect(robots).toHaveAttribute("content", "index, follow");
   expect(await page.content()).not.toContain(fresh.applyUrl);
@@ -1635,4 +1764,106 @@ test("A closed job keeps its page for 30 days, out of search engines, then is go
   const sitemap = await (await request.get("/sitemaps/jobs-1.xml")).text();
   expect(sitemap).not.toContain(recent.id);
   expect(sitemap).not.toContain(old.id);
+});
+
+test("The administrator changes the free trial days: every page and count follows", async ({
+  page,
+  browser,
+}) => {
+  test.skip(!FREE_TRIAL_ON, "The launch offer is off (src/shared/paywall.ts)");
+  const path = "/api/admin/free-trial";
+  const origin = testOrigin;
+  const email = makeEmail();
+  await signUpWithCode(page, email);
+  /** Whole days between sign-up and the end of the trial. */
+  const daysOf = async (request: APIRequestContext, address: string) => {
+    const { trial_ends_at } = await (
+      await request.get("/api/customer/billing")
+    ).json();
+    const { rows } = await db.query<{ at: Date }>(
+      'select "createdAt" at from directapply_auth."user" where email = $1',
+      [address],
+    );
+    return (Date.parse(trial_ends_at) - rows[0].at.getTime()) / DAY;
+  };
+  expect(await daysOf(page.request, email)).toBe(TRIAL_DAYS);
+  // Only the administrator can see or change the number.
+  expect((await page.request.get(path)).status()).toBe(403);
+  const change = (request: APIRequestContext, days: unknown) =>
+    request.patch(path, { headers: { origin }, data: { days } });
+  expect((await change(page.request, 300)).status()).toBe(403);
+
+  const admin = await browser.newContext({ baseURL: origin });
+  const visitor = await browser.newContext({ baseURL: origin });
+  try {
+    const login = {
+      email: `admin-${randomUUID()}@example.test`,
+      password: `${randomUUID()}Aa1!`,
+    };
+    await admin.request.post("/api/auth/sign-up/email", {
+      headers: { origin },
+      data: { name: "Trial Admin", ...login },
+    });
+    await db.query(
+      `update directapply_auth."user" set role = 'admin', "emailVerified" = true where email = $1`,
+      [login.email],
+    );
+    await admin.request.post("/api/auth/sign-in/email", {
+      headers: { origin },
+      data: login,
+    });
+    for (const wrong of [0, 1, 366, 7.5, "20", null])
+      expect((await change(admin.request, wrong)).status()).toBe(400);
+
+    // Raised on the Settings page: for everybody, at once.
+    const settings = await admin.newPage();
+    await settings.goto("/admin/settings");
+    const field = settings.getByLabel("Free trial days");
+    await expect(field).toHaveValue(String(TRIAL_DAYS));
+    await field.fill("20");
+    await settings
+      .getByRole("button", { name: "Save free trial days" })
+      .click();
+    await expect(
+      settings.getByText("Saved. The free trial is now 20 days."),
+    ).toBeVisible();
+    await expect(field).toHaveValue("20");
+    expect(await noHorizontalOverflow(settings)).toBe(true);
+    if (process.env.SHOT_DIR)
+      await settings.screenshot({
+        path: `${process.env.SHOT_DIR}/admin-trial-days-${test.info().project.name}.png`,
+      });
+    expect(await daysOf(page.request, email)).toBe(20);
+    for (const address of ["/", "/pricing", "/terms", "/llms.txt", "/signup"]) {
+      const text = await html(visitor.request, address);
+      expect(text, address).toMatch(/20-day free trial|content="20"/);
+      expect(text, address).not.toMatch(/14-day|14 days|14 free days/);
+    }
+    // The same number once React draws the page.
+    const guest = await visitor.newPage();
+    await guest.goto("/pricing");
+    await expect(guest.getByRole("heading", { level: 1 })).toHaveText(
+      TRIAL_OFFER.replace("14", "20"),
+    );
+    await expect(guest.getByText(/first 20 days/)).toBeVisible();
+
+    // Lowered: for new accounts. Nobody gets less than they signed up for.
+    expect((await change(admin.request, 5)).status()).toBe(200);
+    expect(await daysOf(page.request, email)).toBe(TRIAL_DAYS);
+    const later = makeEmail();
+    await signUpWithCode(guest, later);
+    expect(await daysOf(guest.request, later)).toBe(5);
+    const { rows } = await db.query(
+      `select previous_values, new_values from directapply_auth.security_audit_log
+        where event = 'free_trial.updated' order by created_at desc limit 1`,
+    );
+    expect(rows[0]).toEqual({
+      previous_values: { days: 20 },
+      new_values: { days: 5 },
+    });
+  } finally {
+    await change(admin.request, TRIAL_DAYS);
+    await visitor.close();
+    await admin.close();
+  }
 });

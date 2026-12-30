@@ -111,7 +111,7 @@ export function WelcomePage() {
 
   const premium = billing?.plan === "premium";
   const intro = billing?.intro_available === true;
-  // Only accounts from before the free trial ended (29 Dec 2026).
+  // The free trial, counted from sign-up (src/shared/paywall.ts).
   const trialDays = trialDaysLeft(billing);
   const inTrial = Boolean(billing?.enabled) && !premium && trialDays > 0;
   useEffect(() => {

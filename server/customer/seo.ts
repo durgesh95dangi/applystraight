@@ -10,6 +10,7 @@ import {
 } from "../../src/shared/customer-completion.ts";
 import {
   deadlinePassed,
+  jobSummary,
   jobTeaser,
   LOCKED_DETAILS,
   LOCKED_INTRO,
@@ -57,7 +58,8 @@ import {
   planOfferText,
   PREMIUM_PLANS,
 } from "../../src/shared/premium-plans.ts";
-import { lockApplyLinks } from "./premium-access.ts";
+import { FREE_TRIAL_ON } from "../../src/shared/paywall.ts";
+import { guestView } from "./premium-access.ts";
 import { searchPublicJobs } from "./search.ts";
 import {
   getSeoCatalogue,
@@ -332,11 +334,27 @@ type AvailableJob = Extract<
   { availability: "available" }
 >;
 
+const lockedDetailsHtml = (job: AvailableJob["job"]) =>
+  `<section><h2 class="text-lg font-semibold">In short</h2><p>${escapeHtmlAttr(jobTeaser(job))}</p></section>
+<section><h2 class="text-lg font-semibold">${LOCKED_TITLE}</h2><p>${LOCKED_INTRO}</p><ul>${LOCKED_DETAILS.map((item) => `<li>${escapeHtmlAttr(item)}</li>`).join("")}</ul></section>`;
+
+/** Everything about the job, while the launch offer is on (shared/paywall.ts). */
+const openDetailsHtml = (job: AvailableJob["job"]) =>
+  `<section><h2 class="text-lg font-semibold">In short</h2><dl>${jobSummary(job)
+    .map(
+      (row) =>
+        `<dt>${escapeHtmlAttr(row.term)}</dt><dd>${escapeHtmlAttr(row.value)}</dd>`,
+    )
+    .join(
+      "",
+    )}${job.skills.length ? `<dt>Skills</dt><dd>${escapeHtmlAttr(job.skills.join(", "))}</dd>` : ""}</dl></section>
+<section><h2 class="text-lg font-semibold">Job description</h2>${job.description_html ?? `<p>${escapeHtmlAttr(job.description_text ?? "No full job description text is available for this listing.")}</p>`}</section>`;
+
 /**
  * The job page as plain HTML inside the app's root element, for readers that
  * don't run scripts. The app replaces it with the same words: our two lines,
  * then what Premium adds. Search engines get exactly what a
- * guest gets, so `detail` must be locked (lockApplyLinks).
+ * guest gets, so `detail` must be a guest's (guestView).
  */
 function jobBodyHtml(detail: AvailableJob): string {
   const { job, related_jobs, more_company_jobs, role_page } = detail;
@@ -345,8 +363,7 @@ function jobBodyHtml(detail: AvailableJob): string {
 <nav aria-label="Breadcrumb">${link("/", "Home")} / ${link("/jobs", "Jobs")}${role_page ? ` / ${link(role_page.path, role_page.label)}` : ""}</nav>
 <h1 class="text-2xl font-semibold">${escapeHtmlAttr(job.title)}</h1>
 <p>${link(`/companies/${job.company_slug}`, job.company_name)}, ${escapeHtmlAttr(formatJobLocationHeadline(job))}</p>
-<section><h2 class="text-lg font-semibold">In short</h2><p>${escapeHtmlAttr(jobTeaser(job))}</p></section>
-<section><h2 class="text-lg font-semibold">${LOCKED_TITLE}</h2><p>${LOCKED_INTRO}</p><ul>${LOCKED_DETAILS.map((item) => `<li>${escapeHtmlAttr(item)}</li>`).join("")}</ul></section>
+${FREE_TRIAL_ON ? openDetailsHtml(job) : lockedDetailsHtml(job)}
 ${others.length ? `<section><h2 class="font-semibold">Similar jobs</h2><ul>${others.map((item) => `<li>${link(`/jobs/${item.slug}`, jobPageTitle(item.title, item.company_name))}</li>`).join("")}</ul></section>` : ""}
 ${role_page ? `<p>${link(role_page.path, `${role_page.label}: ${role_page.count.toLocaleString("en-US")} listed`)}</p>` : ""}`);
 }
@@ -382,7 +399,7 @@ async function loadBrowseList(pool: Pool, path: string): Promise<BrowseList> {
     // The same list as ExplorePage.tsx asks for.
     filters.discovered = EXPLORE_DEFAULT_WINDOW;
     filters.sort = "discovered";
-    const feed = lockApplyLinks(
+    const feed = guestView(
       await searchPublicJobs(pool, filters),
     ) as CustomerFeedResponse;
     return {
@@ -392,7 +409,7 @@ async function loadBrowseList(pool: Pool, path: string): Promise<BrowseList> {
       data: { path, value: feed },
     };
   }
-  const directory = lockApplyLinks(
+  const directory = guestView(
     await listPublicCompanies(
       pool,
       validateCompanyDirectoryParams(new URLSearchParams()),
@@ -610,7 +627,7 @@ export async function renderPublicSeoHtmlResponse(
           robots: "noindex, follow",
           data: {
             path: `/jobs/${detail.canonical_slug}`,
-            value: lockApplyLinks(detail),
+            value: guestView(detail),
           },
           body: shell(
             `<h1 class="text-2xl font-semibold">${escapeHtmlAttr(job.title)}</h1><p>${link(`/companies/${job.company_slug}`, job.company_name)}</p><p>This job has closed.${job.closed_at ? ` It left the company’s careers page ${daysAgo(job.closed_at)}.` : ""}</p>${alternative_jobs.length ? `<h2 class="font-semibold">Similar open jobs</h2><ul>${alternative_jobs.map((item) => `<li>${link(`/jobs/${item.slug}`, jobPageTitle(item.title, item.company_name))}</li>`).join("")}</ul>` : ""}`,
@@ -626,7 +643,7 @@ export async function renderPublicSeoHtmlResponse(
       }
 
       const job = detail.job;
-      const locked = lockApplyLinks(detail) as AvailableJob;
+      const locked = guestView(detail) as AvailableJob;
       const canonicalPath = `/jobs/${detail.canonical_slug}`;
       const html = injectDocumentSeoHtml(baseHtml, {
         title: `${jobDocumentTitle(job)} | ApplyStraight`,
@@ -697,7 +714,7 @@ export async function renderPublicSeoHtmlResponse(
       const filters = parseCustomerSearchParams(new URLSearchParams());
       filters.companies = [company.slug];
       // The same answer as /api/companies/{slug}/jobs, as a guest gets it.
-      const page = lockApplyLinks({
+      const page = guestView({
         company,
         ...(await searchPublicJobs(pool, filters)),
       }) as { company: CustomerCompanyProfile } & CustomerFeedResponse;

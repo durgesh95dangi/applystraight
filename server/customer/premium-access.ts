@@ -9,7 +9,12 @@
 //
 // Premium, a running free trial, admins and everyone while payments are off
 // get all of it (billing/dodo.ts hasFullAccess).
+//
+// While the launch offer is on (src/shared/paywall.ts) everyone gets the full
+// details, and only the apply link is left out: for a guest until they sign up
+// (also while payments are off), then for a Free account after its trial.
 import type { AuthenticatedUser } from "../authorization.ts";
+import { FREE_TRIAL_ON } from "../../src/shared/paywall.ts";
 
 type Api = (request: Request, path: string) => Promise<Response>;
 type Json = Record<string, unknown>;
@@ -79,6 +84,47 @@ export function lockApplyLinks(value: unknown): unknown {
   return isJob(out) ? lockJob(out) : out;
 }
 
+/** Takes one address out of a text, and out of the links in its HTML. */
+function withoutAddress(text: unknown, address: string) {
+  if (typeof text !== "string") return text;
+  return [address, address.replace(/&/g, "&amp;")].reduce(
+    (rest, url) => rest.replaceAll(` href="${url}"`, "").replaceAll(url, ""),
+    text,
+  );
+}
+
+/** The whole job without its apply link, while the launch offer is on. */
+function hideApplyLink(job: Json): Json {
+  const out: Json = { ...job, apply_url: "", apply_locked: true };
+  const address = job.apply_url;
+  if (typeof address === "string" && address)
+    for (const field of [
+      "description_html",
+      "description_text",
+      "description_excerpt",
+    ])
+      if (field in job) out[field] = withoutAddress(job[field], address);
+  return out;
+}
+
+function hideApplyLinks(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(hideApplyLinks);
+  if (!value || typeof value !== "object") return value;
+  const out: Json = {};
+  for (const [key, child] of Object.entries(value as Json))
+    out[key] = hideApplyLinks(child);
+  return isJob(out) ? hideApplyLink(out) : out;
+}
+
+/** What a viewer without the apply links gets: a guest, a search engine, a Free account. */
+export const guestView = (value: unknown): unknown =>
+  FREE_TRIAL_ON ? hideApplyLinks(value) : lockApplyLinks(value);
+
+export const SIGN_UP_REQUIRED = {
+  error: "Sign up to get the apply link.",
+  code: "SIGN_UP_REQUIRED",
+};
+
 export const PREMIUM_REQUIRED = {
   error: "The apply link is part of Premium.",
   code: "PREMIUM_REQUIRED",
@@ -105,11 +151,13 @@ export function withApplyLock(
       path === "/api/customer/jobs/recommended";
     if (!touchesJobs) return api(request, path);
     const user = await options.resolveUser(request).catch(() => null);
-    if (await options.hasFullAccess(user)) return api(request, path);
+    const signUpFirst = FREE_TRIAL_ON && !user;
+    if (!signUpFirst && (await options.hasFullAccess(user)))
+      return api(request, path);
 
     if (/^\/api\/jobs\/[^/]+\/apply-click$/.test(path))
-      return Response.json(PREMIUM_REQUIRED, {
-        status: 403,
+      return Response.json(signUpFirst ? SIGN_UP_REQUIRED : PREMIUM_REQUIRED, {
+        status: signUpFirst ? 401 : 403,
         headers: { "Cache-Control": "no-store" },
       });
 
@@ -124,7 +172,7 @@ export function withApplyLock(
     const headers = new Headers(response.headers);
     headers.delete("content-length");
     headers.set("Cache-Control", "private, no-store");
-    return new Response(JSON.stringify(lockApplyLinks(await response.json())), {
+    return new Response(JSON.stringify(guestView(await response.json())), {
       status: response.status,
       headers,
     });

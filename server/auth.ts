@@ -36,6 +36,7 @@ import { createJobManagementService } from "./jobs/management-service.ts";
 import { NormalizationError } from "../src/shared/normalization.ts";
 import type { AtsFetch } from "./ats/tester.ts";
 import { createBillingService, type BillingOptions } from "./billing/dodo.ts";
+import { withTrialDays } from "./customer/trial-days.ts";
 import {
   AccessError,
   createAudit,
@@ -634,6 +635,7 @@ export function createApi(
         path.startsWith("/api/admin/monitoring") ||
         path.startsWith("/api/admin/users") ||
         path === "/api/admin/settings" ||
+        path === "/api/admin/free-trial" ||
         path === "/api/admin/audit-logs" ||
         path.startsWith("/api/admin/exports/")
       )
@@ -830,7 +832,7 @@ export function createApi(
 
   async function handle(request: Request): Promise<Response> {
     try {
-      const response = await route(request);
+      const response = await withTrialDays(pool, await route(request));
       if (
         !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
         requestPath(request).startsWith("/api/admin/")

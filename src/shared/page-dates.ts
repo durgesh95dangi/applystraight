@@ -4,10 +4,10 @@
  * a date only when the page's text changes.
  */
 export const PAGE_UPDATED = {
-  "/pricing": "2026-12-29",
+  "/pricing": "2026-12-30",
   "/privacy": "2026-12-29",
-  "/terms": "2026-12-29",
-  "/refund-policy": "2026-12-29",
+  "/terms": "2026-12-30",
+  "/refund-policy": "2026-12-30",
 } as const;
 
 /** "2026-12-23" gives "23 December 2026" */

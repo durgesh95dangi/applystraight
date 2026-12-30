@@ -23,6 +23,7 @@ import { PhoneAction } from "@/components/customer/StepShell";
 import { capture } from "@/lib/analytics";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FREE_TRIAL_ON, TRIAL_NOTE, TRIAL_TITLE } from "@/shared/paywall";
 import {
   onboardingPaths,
   sanitizeCustomerRedirect,
@@ -261,16 +262,19 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
       title={
         mode === "sign-in"
           ? "Welcome back"
-          : answered
-            ? "Sign up to see your jobs"
-            : "Create your account"
+          : FREE_TRIAL_ON
+            ? TRIAL_TITLE
+            : answered
+              ? "Sign up to see your jobs"
+              : "Create your account"
       }
       subtitle={
         mode === "sign-in"
           ? "Sign in to see your jobs."
-          : emailChosen
-            ? "Your answers are saved."
-            : "Your answers are saved. Pick how you want to sign up."
+          : (FREE_TRIAL_ON ? `${TRIAL_NOTE}. ` : "") +
+            (emailChosen
+              ? "Your answers are saved."
+              : "Your answers are saved. Pick how you want to sign up.")
       }
       showSubtitle
       back={

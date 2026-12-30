@@ -7,6 +7,11 @@ import {
   type Review,
   type Testimonial,
 } from "../../src/shared/reviews.ts";
+import {
+  FREE_TRIAL_ON,
+  TRIAL_DAYS,
+  TRIAL_OFFER,
+} from "../../src/shared/paywall.ts";
 import { newJobMsLeft } from "../../src/shared/new-job.ts";
 import { cleanJobTitle, daysAgo } from "../../src/shared/seo-text.ts";
 import {
@@ -681,12 +686,40 @@ export const renderTestimonials = (quotes: Testimonial[]): string => {
   }</div><div class="t-cols${moving ? " t-move" : ""}" role="group" aria-label="Testimonials" tabindex="0">${columns}</div></section>`;
 };
 
+/**
+ * The homepage's words about the launch offer, while it is on
+ * (src/shared/paywall.ts). marketing-site/index.html keeps the words without a
+ * trial, so nothing has to be written again. tests/seo-pages.spec.ts fails when
+ * a text here is no longer on the page.
+ */
+const FREE_ANSWER = (pricing: string) =>
+  `Looking is free. You see every job with its full details, without an account. To apply, sign up for a ${TRIAL_DAYS}-day free trial, no credit card required. After that, the apply links come with Premium. See the plans on our ${pricing}. You can pay by card or UPI, and cancel anytime.`;
+const PAID_ANSWER = (pricing: string) =>
+  `Yes, looking is free. You see every job with the company’s name. The full details and the apply link come with Premium. See the plans on our ${pricing}. You can pay by card or UPI, and cancel anytime.`;
+const HERO_BUTTON =
+  '<a class="btn btn-lime btn-lg hero-btn" href="/onboarding/role">Find jobs</a>';
+export const HOMEPAGE_TRIAL_TEXTS: ReadonlyArray<readonly [string, string]> = [
+  ...["pricing page", '<a href="/pricing">pricing page</a>'].map(
+    (pricing) => [PAID_ANSWER(pricing), FREE_ANSWER(pricing)] as const,
+  ),
+  [
+    HERO_BUTTON,
+    `${HERO_BUTTON}<p class="hero-sub"><strong>${TRIAL_OFFER}.</strong></p>`,
+  ],
+];
+const trialHomepage = (html: string) =>
+  HOMEPAGE_TRIAL_TEXTS.reduce(
+    (page, [paid, trial]) => page.replaceAll(paid, trial),
+    html,
+  );
+
 export async function renderHomepage(
   pool: Pool,
   document: Response,
 ): Promise<Response> {
   if (!document.ok) return document;
-  const html = (await document.text())
+  const text = await document.text();
+  const html = (FREE_TRIAL_ON ? trialHomepage(text) : text)
     .replace("<!--reviews-->", () => renderReviews(REVIEWS))
     .replace("<!--testimonials-->", () =>
       renderTestimonials(TESTIMONIALS.filter((item) => !item.sample)),

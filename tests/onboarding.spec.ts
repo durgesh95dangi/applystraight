@@ -1,3 +1,8 @@
+import {
+  FREE_TRIAL_ON,
+  TRIAL_DAYS_SLOT,
+  TRIAL_TITLE,
+} from "../src/shared/paywall";
 import { testMailOrigin, testOrigin } from "./qa-env";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -29,6 +34,11 @@ import {
 
 const origin = testOrigin;
 const db = testDb();
+
+/** The sign-up screen says the launch offer while the paywall is hidden. */
+const SIGN_UP_TITLE = FREE_TRIAL_ON
+  ? TRIAL_TITLE.replace(TRIAL_DAYS_SLOT, "14")
+  : "Sign up to see your jobs";
 
 test.beforeEach(async () => {
   await clearLimits(db);
@@ -192,10 +202,10 @@ test("questions first, then email code sign-up, then first results, with every f
 
   // Email last: one wrong code first, then the right one.
   await expect(page).toHaveURL(/\/signup$/);
-  await expect(
-    page.getByRole("heading", { name: "Sign up to see your jobs" }),
-  ).toBeVisible({ timeout: 20000 });
-  await expect(page.getByText("Your answers are saved.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: SIGN_UP_TITLE })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(page.getByText(/Your answers are saved\./)).toBeVisible();
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page).toHaveURL(/\/verify$/);
@@ -653,7 +663,7 @@ test("every onboarding screen works on a 360px phone, and Remote lands on result
   await expect(page).toHaveURL(/\/signup$/);
   await expect(
     page.getByRole("heading", {
-      name: "Sign up to see your jobs",
+      name: SIGN_UP_TITLE,
     }),
   ).toBeVisible({ timeout: 20000 });
   expect(await noHorizontalOverflow(page)).toBe(true);

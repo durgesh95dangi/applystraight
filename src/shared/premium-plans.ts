@@ -2,7 +2,7 @@
  * Premium is sold as two plans (Durga, 23 and 26 Dec 2026):
  *   - monthly: $14.99 a month, picked first
  *   - weekly: $5 a week
- * There is no free trial (Durga, 29 Dec 2026; see FREE_TRIAL_ENDED_AT).
+ * A new account first gets a free trial without a card (src/shared/paywall.ts).
  * Prices are USD and include tax; Dodo's Adaptive Currency shows India its
  * price in INR (with UPI) at checkout.
  *
@@ -20,6 +20,8 @@
  *
  * Shared by the server and the screens.
  */
+import { FREE_TRIAL_ON } from "./paywall.ts";
+
 /** In the order they are shown; the first one is picked at the start. */
 export const PLAN_IDS = ["monthly", "weekly"] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
@@ -27,13 +29,20 @@ export type PlanId = (typeof PLAN_IDS)[number];
 export const DEFAULT_PLAN_ID: PlanId = PLAN_IDS[0];
 
 /**
- * The free trial without a card ended (Durga, 29 Dec 2026). An account created
- * before this moment keeps its FREE_TRIAL_DAYS from sign-up; later ones start
- * on the free plan. When this goes live, set it to the time of that release:
- * until then the live site still promises the trial to everyone who signs up.
- * The trial code and screens can go once the last one is over.
+ * An account created before this moment has a free trial from sign-up; later
+ * ones start on the free plan. While the launch offer is on (FREE_TRIAL_ON in
+ * paywall.ts) no end is set, so every account has one, and its days are the
+ * ones set on /admin/settings (server/customer/trial-days.ts).
+ *
+ * To end the offer: set the second date to the time of that release and
+ * FREE_TRIAL_DAYS to the most days that were offered, so that people who
+ * signed up before it keep all of theirs. As they are now they are the trial
+ * that ended on 29 Dec 2026. FREE_TRIAL_DAYS counts only while the offer is
+ * off.
  */
-export const FREE_TRIAL_ENDED_AT = new Date("2026-12-29T16:00:00Z");
+export const FREE_TRIAL_ENDED_AT = FREE_TRIAL_ON
+  ? new Date("9999-01-01T00:00:00Z")
+  : new Date("2026-12-29T16:00:00Z");
 export const FREE_TRIAL_DAYS = 7;
 
 /**

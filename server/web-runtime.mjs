@@ -43,6 +43,7 @@ import {
   operationalLog,
 } from "./runtime-config.mjs";
 import { billingConfiguration } from "./billing/dodo.ts";
+import { withTrialDays } from "./customer/trial-days.ts";
 
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
@@ -273,7 +274,9 @@ export async function startWebRuntime({
       return secureResponse(new Response("Not found", { status: 404 }));
     if (!isPrivateAppPath(path))
       return secureResponse(notFound(config.origin, path));
-    return secureResponse(noindexResponse(await document()));
+    return secureResponse(
+      noindexResponse(await withTrialDays(pool, await document())),
+    );
   }
 
   const server = createServer(async (incoming, outgoing) => {
