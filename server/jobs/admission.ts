@@ -61,12 +61,17 @@ export function newJobWindow(
   options: AdmissionOptions = {},
 ): PublicationWindow {
   const published = publicationTimestamp(value);
-  if (!published) return "unknownDate";
-  if (options.baseline)
-    return publicationWindowDecision(published, now, BASELINE_MAX_AGE_DAYS);
   const seen = options.firstSeenAt
     ? new Date(options.firstSeenAt).getTime()
     : NaN;
+  // No date: known for longer than the grace days is not new. Without this a
+  // job deleted at 30 days would be added again.
+  if (!published)
+    return now - seen > FIRST_SEEN_GRACE_DAYS * DAY_MS
+      ? "outsideWindow"
+      : "unknownDate";
+  if (options.baseline)
+    return publicationWindowDecision(published, now, BASELINE_MAX_AGE_DAYS);
   const at =
     seen < now && now - seen <= FIRST_SEEN_GRACE_DAYS * DAY_MS ? seen : now;
   const dateOnly = Date.parse(published) % DAY_MS === 0;

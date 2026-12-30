@@ -107,6 +107,8 @@ export function createSyncWorker(
   const listings = createListingIndex(pool);
   /** Runs that ended before this have no rows left in the table. */
   const prunedUntil = new Map<string, string>();
+  /** Where the run-history cleanup carries on; null = from the oldest. */
+  let runsPrunedTo: string | null = null;
   let lastMonitoring = 0,
     lastTierRefresh = 0;
   let stopping = false;
@@ -231,8 +233,9 @@ export function createSyncWorker(
       lastMonitoring = Date.now();
     }
     const config = (await repository.settings()).configuration;
-    // Job deletion is disabled (11 Dec 2026, Durga): jobs are kept and closed by
-    // disappearance only. Do not re-enable prune_expired_jobs without approval.
+    // One rule (Durga, 30 Dec 2026): a job is deleted job_keep_days after it
+    // was posted, open or closed. One worker does it: the daily lane.
+    if (lane === "daily") await pruneOldJobs(config.job_keep_days ?? 30);
     try {
       // Taxonomy changes reclassify stored listing titles (no re-scrape needed).
       await listings.reclassify();
@@ -267,11 +270,47 @@ export function createSyncWorker(
     }
     // now(), not clock_timestamp(): only a fixed time can use the indexes.
     await pool.query(
-      "delete from public.sync_events where ctid in(select ctid from public.sync_events where created_at<now()-make_interval(days=>$1) and (run_id is null or exists(select 1 from public.sync_runs r where r.id=run_id and r.status not in ('pending','running','retry'))) limit 1000)",
+      "delete from public.sync_events where ctid in(select ctid from public.sync_events where created_at<now()-make_interval(days=>$1) and (run_id is null or exists(select 1 from public.sync_runs r where r.id=run_id and r.status not in ('pending','running','retry'))) limit 5000)",
       [config.log_retention_days],
     );
     await pruneRunRows("sync_observations", config.log_retention_days);
     await pruneRunRows("sync_job_results", config.log_retention_days);
+    // Last: a run can go only once its events and results are gone.
+    const pruned = (
+      await pool.query(
+        "select deleted,next_at from directapply_auth.prune_sync_runs($1,$2::timestamptz)",
+        [config.retention_days, runsPrunedTo],
+      )
+    ).rows[0];
+    runsPrunedTo = pruned.next_at;
+  }
+  /** A failure here must not stop the log cleanup, so it is only reported. */
+  async function pruneOldJobs(days: number) {
+    try {
+      const { deleted } = (
+        await pool.query(
+          "select directapply_auth.prune_old_jobs($1) as deleted",
+          [days],
+        )
+      ).rows[0];
+      if (deleted)
+        await event(
+          pool,
+          "jobs.old_deleted",
+          null,
+          workerId,
+          null,
+          `deleted=${deleted}`,
+        );
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: "jobs.cleanup_failed",
+          worker_id: workerId,
+          code: (error as Error).message.slice(0, 200),
+        }),
+      );
+    }
   }
   /**
    * Deletes the rows of old runs, found through sync_run_history and each
@@ -290,7 +329,7 @@ export function createSyncWorker(
     ).rows[0];
     const runs = (
       await pool.query(
-        `select r.id,r.completed_at::text as completed_at from public.sync_runs r where r.completed_at<$1::timestamptz and r.completed_at>=$2::timestamptz and r.status not in ('pending','running','retry') and exists(select 1 from public.${table} o where o.run_id=r.id) order by r.completed_at limit 20`,
+        `select r.id,r.completed_at::text as completed_at from public.sync_runs r where r.completed_at<$1::timestamptz and r.completed_at>=$2::timestamptz and r.status not in ('pending','running','retry') and exists(select 1 from public.${table} o where o.run_id=r.id) order by r.completed_at limit 200`,
         [cutoff, prunedUntil.get(table) ?? "-infinity"],
       )
     ).rows;
@@ -299,7 +338,7 @@ export function createSyncWorker(
       return;
     }
     await pool.query(
-      `delete from public.${table} where ctid=any(array(select ctid from public.${table} where run_id=any($1::uuid[]) limit 1000))`,
+      `delete from public.${table} where ctid=any(array(select ctid from public.${table} where run_id=any($1::uuid[]) limit 5000))`,
       [runs.map((run) => run.id)],
     );
     prunedUntil.set(table, runs[0].completed_at);
@@ -680,7 +719,7 @@ export function createSyncWorker(
       // What this scan needs to read (scan-plan.ts).
       const known = (
         await pool.query(
-          "select (select count(*)::int from public.job_listings where board_id=$1 and closed_at is null) open_listings,exists(select 1 from public.jobs where board_id=$1 and source_status='active' and consecutive_missing>0) missing_pending,(select version from public.classification_settings where id) roles_version,(select count(*)::int from public.title_tech_checks where is_tech) tech_titles,l.etag,l.state_key,l.full_read_at from (select 1) one left join public.board_list_state l on l.board_id=$1",
+          "select (select count(*)::int from public.job_listings where board_id=$1 and closed_at is null) open_listings,(select version from public.classification_settings where id) roles_version,(select count(*)::int from public.title_tech_checks where is_tech) tech_titles,l.etag,l.state_key,l.full_read_at from (select 1) one left join public.board_list_state l on l.board_id=$1",
           [board.id],
         )
       ).rows[0];
@@ -701,7 +740,6 @@ export function createSyncWorker(
             ? known.full_read_at
             : (bs.last_complete_snapshot_at ?? known.full_read_at),
         openListings: known.open_listings,
-        missingPending: known.missing_pending,
         resuming: resume !== null,
         storedEtag: known,
         stateKey,

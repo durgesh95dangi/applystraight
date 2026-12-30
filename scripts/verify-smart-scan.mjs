@@ -283,16 +283,37 @@ try {
       assert.ok(state.last_success_at > state.last_complete_snapshot_at);
       assert.equal(state.consecutive_empty, 0);
 
-      // Three days later the whole list is read, and it still opens no old page.
+      // Weeks later it still asks only for recent jobs.
       await owner.query(
-        "update public.sync_board_settings set last_complete_snapshot_at=clock_timestamp()-interval '73 hours' where board_id=$1",
+        "update public.sync_board_settings set last_complete_snapshot_at=clock_timestamp()-interval '20 days' where board_id=$1",
         [b.id],
       );
       await owner.query(
-        "update public.board_list_state set full_read_at=clock_timestamp()-interval '73 hours' where board_id=$1",
+        "update public.board_list_state set full_read_at=clock_timestamp()-interval '20 days' where board_id=$1",
         [b.id],
       );
-      const full = await scan(b);
+      const later = await scan(b);
+      assert.ok(later.requests[0].searchParams.get("releasedAfter"));
+      assert.equal(later.requests.length, 1);
+
+      // A job deleted at 30 days does not come back while the company lists it.
+      const client = await owner.connect();
+      await client.query("begin");
+      await client.query("set local session_replication_role=replica");
+      for (const table of ["jobs", "job_listings"])
+        await client.query(
+          `update public.${table} set source_published_at=null,first_seen_at=clock_timestamp()-interval '31 days' where board_id=$1 and external_job_id='new1'`,
+          [b.id],
+        );
+      await client.query("commit");
+      client.release();
+      smart.find((item) => item.id === "new1").releasedDate = null;
+      await worker.retain();
+      assert.deepEqual(await jobs(b), []);
+
+      // Sync Now reads the whole list, and opens no old page either.
+      const full = await scan(b, false);
+      assert.deepEqual(await jobs(b), []);
       assert.equal(full.requests[0].searchParams.get("releasedAfter"), null);
       assert.equal(full.run.snapshot_complete, true);
       assert.equal(pages(full.requests), 0);

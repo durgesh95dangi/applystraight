@@ -13,12 +13,10 @@ import { NEW_JOB_MAX_AGE_DAYS } from "../../src/shared/jobs-discovery.ts";
  *  - everything else sends its whole list in one request: read it, and open
  *    job pages only for new ids.
  *
- * A date filter or an early stop never sees that a job is gone, so each board
- * still gets a full list (ids, no job pages) every FULL_LIST_HOURS.
+ * A date filter or an early stop never sees that a job is gone. Nothing is read
+ * again for that (Durga, 30 Dec 2026): every job is deleted 30 days after it was
+ * posted. A list that is read whole anyway still closes its missing jobs.
  */
-export const FULL_LIST_HOURS = 72;
-/** A job already missing once is looked for again after this long. */
-export const CONFIRM_MISSING_HOURS = 20;
 /** The filter reaches back this far before the last scan (late postings). */
 const FILTER_OVERLAP_HOURS = 48;
 /** Up to one page, a full list costs the same single request as the filter. */
@@ -61,11 +59,9 @@ export function planScan(input: {
   /** False for Sync Now and first scans: an administrator gets a full read. */
   scheduled: boolean;
   lastFetchOkAt: Date | string | null;
-  /** The last time the whole list was read, also when it had warnings. */
+  /** The last time the whole list was read; null = never, so read it now. */
   lastFullReadAt: Date | string | null;
   openListings: number;
-  /** Active jobs missing from the last full list, not yet confirmed closed. */
-  missingPending: boolean;
   /** A paged list is being read across runs: carry on with it. */
   resuming: boolean;
   storedEtag: { etag: string | null; state_key: string } | null;
@@ -75,13 +71,13 @@ export function planScan(input: {
     fetched = time(input.lastFetchOkAt),
     hoursSince = (at: number | null) =>
       at === null ? Infinity : (input.now - at) / HOUR;
-  // Two days, or longer when the last full list is older than that, so jobs
-  // posted while a board was failing or only partly read are not lost.
+  // Two days, or longer when the last good scan is older than that, so jobs
+  // posted while a board was failing are not lost.
   const maxNewJobAgeDays = Math.min(
     30,
     Math.max(
       NEW_JOB_MAX_AGE_DAYS,
-      fullRead === null ? 0 : hoursSince(fullRead) / 24 + 1,
+      fetched === null ? 0 : hoursSince(fetched) / 24 + 1,
     ),
   );
   const plan: ScanPlan = {
@@ -90,20 +86,13 @@ export function planScan(input: {
     releasedAfter: null,
     maxNewJobAgeDays,
   };
-  if (
-    !input.scheduled ||
-    input.resuming ||
-    hoursSince(fullRead) >= FULL_LIST_HOURS
-  )
-    return plan;
+  if (!input.scheduled || input.resuming || fullRead === null) return plan;
   if (etagProviders.has(input.provider)) {
     const stored = input.storedEtag;
     return stored?.etag && stored.state_key === input.stateKey
       ? { ...plan, mode: "etag", etag: stored.etag }
       : plan;
   }
-  if (input.missingPending && hoursSince(fullRead) >= CONFIRM_MISSING_HOURS)
-    return plan;
   if (
     filterProviders.has(input.provider) &&
     input.openListings > SMALL_LIST &&

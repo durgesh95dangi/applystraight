@@ -1,5 +1,12 @@
 # Evidence-based changelog
 
+## 30 December 2026 · Jobs deleted at 30 days, and sync logs
+
+Durga: "if a job is 30 days old delete it", open or closed, no re-check. Also 14 days of sync events and 30 days of run history. No full list is read again to look for closed jobs.
+
+- Migration `20261230060000_retention_cleanup.sql` (`job_retention_v1`): the three settings, an index on job age, and the functions `prune_old_jobs` and `prune_sync_runs`.
+- Details: [Job pipeline](JOB-PIPELINE.md). Tests: `npm run test:sync`, `npm run test:smart-scan`.
+
 ## 30 December 2026 · Smart scan: read only what is new
 
 Durga: "use etag then date filter ... build complete system which scrape less and still get last 24 hour posted jobs", then "once its done test and deploy". In the 24 hours before, scans made about 85,000 requests and downloaded 6.4 GB; SmartRecruiters alone made 48,179 requests, while reading all its lists takes about 1,900.

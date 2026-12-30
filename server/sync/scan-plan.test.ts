@@ -13,7 +13,6 @@ const base = {
   lastFetchOkAt: ago(24),
   lastFullReadAt: ago(24),
   openListings: 500,
-  missingPending: false,
   resuming: false,
   storedEtag: null,
   stateKey: "k",
@@ -45,24 +44,19 @@ test("each provider gets its own way of reading less", () => {
     assert.equal(planScan({ ...base, provider }).mode, "full");
 });
 
-test("a full list is read when it is due", () => {
+test("a full list is read once, and never again to look for closed jobs", () => {
   const provider = "smartrecruiters" as const;
   const mode = (change: object) =>
     planScan({ ...base, provider, ...change }).mode;
-  assert.equal(mode({ lastFullReadAt: ago(73) }), "full");
+  assert.equal(mode({ lastFullReadAt: ago(24 * 60) }), "date_filter");
   assert.equal(mode({ lastFullReadAt: null }), "full");
   assert.equal(mode({ scheduled: false }), "full");
   assert.equal(mode({ resuming: true }), "full");
-  assert.equal(mode({ missingPending: true }), "full");
-  assert.equal(
-    mode({ missingPending: true, lastFullReadAt: ago(5) }),
-    "date_filter",
-  );
 });
 
-test("the age limit is two days, and grows after a gap in full reads", () => {
+test("the age limit is two days, and grows after a gap in scans", () => {
   const days = (at: Date | null) =>
-    planScan({ ...base, provider: "lever", lastFullReadAt: at })
+    planScan({ ...base, provider: "lever", lastFetchOkAt: at })
       .maxNewJobAgeDays;
   assert.equal(days(ago(24)), 2);
   assert.equal(days(ago(72)), 4);
@@ -86,6 +80,12 @@ test("new job window", () => {
     w("2026-12-20T12:00:00Z", { firstSeenAt: "2026-12-21T00:00:00Z" }),
     "outsideWindow",
   );
+  // Without a date: new when unseen, never again once known for a week.
+  const undated = (firstSeenAt?: string) =>
+    newJobWindow(null, now, { firstSeenAt });
+  assert.equal(undated(), "unknownDate");
+  assert.equal(undated("2026-12-28T12:00:00Z"), "unknownDate");
+  assert.equal(undated("2026-11-29T12:00:00Z"), "outsideWindow");
   assert.equal(w("2026-12-24T12:00:00Z", { baseline: true }), "inWindow");
   assert.equal(w("2026-12-26T12:00:00Z", { maxAgeDays: 4 }), "inWindow");
 });

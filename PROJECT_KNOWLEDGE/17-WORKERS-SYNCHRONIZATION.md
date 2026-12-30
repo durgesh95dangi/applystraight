@@ -38,7 +38,7 @@ Durable intents, pg-boss claims, distributed board/provider/global limits, advis
 
 Run history, observations, results, worker heartbeat and operational alerts make failures inspectable. Explicit cancel/retry/approval/priority calls are administrator-protected. Repeated failure eventually produces a failed task rather than unlimited hidden retries. Adding workers requires measured connection/provider capacity and recovery tests; increasing process count is not proof of throughput.
 
-Temporary previews, import artifacts, queue/history and log retention are bounded operational policies. `sync_observations` and `sync_job_results` are cleaned per old run (`pruneRunRows` in server/sync/worker.ts): 20 runs and at most 1,000 rows per table in each pass, about once a minute. In December 2026 scans added about 1.1 million observations a day, close to that limit; check it when the first rows reach 90 days (9 March 2027). No monthly deletion of active jobs, saved references or required audit records is authorized by this handbook.
+Temporary previews, import artifacts, queue/history and log retention are bounded operational policies. `sync_observations` and `sync_job_results` are cleaned per old run (`pruneRunRows` in server/sync/worker.ts): 20 runs and at most 1,000 rows per table in each pass, about once a minute. In December 2026 scans added about 1.1 million observations a day, close to that limit; check it when the first rows reach 90 days (9 March 2027). Since 30 December 2026 sync events and results are kept 14 days, run history 30 days, and jobs are deleted 30 days after posting (see [Job pipeline](JOB-PIPELINE.md)); no other deletion of saved references or required audit records is authorized by this handbook.
 
 
 ```mermaid

@@ -2,9 +2,15 @@
 
 Decided by Durga on 11 December 2026. Rationale and competitor research: [recommendation doc](https://claude.ai/artifact/DQNP6wHchRjVHcdTshKjWQ).
 
-## No job deletion
+## Jobs are deleted 30 days after posting (30 December 2026)
 
-`server/sync/worker.ts` no longer calls `prune_expired_jobs`, and migration `20261211010000_keep_jobs_no_pruning.sql` makes that function a no-op returning 0. Jobs stay in `public.jobs` and are closed only when they disappear from complete snapshots (existing lifecycle rules). Re-enabling any deletion needs Durga's approval. Before this, the 09:00 IST prune deleted every job first seen before the cutoff, which is why counts went from 20 to 0 each morning.
+Durga: "just follow simple rule if a job is 30 days old delete it", with no check whether it is still open. This replaces the 11 December rule that jobs are never deleted.
+
+- `directapply_auth.prune_old_jobs(days, batch)` (migration `20261230060000_retention_cleanup.sql`, setting `job_keep_days`, 30, minimum 7) deletes jobs posted more than 30 days ago, open or closed, with their history, reports and apply clicks. A job without a posting date counts from the day it was found. The daily worker deletes up to 200 a minute and writes a `jobs.old_deleted` sync event.
+- It waits while the job's board is being read, and while a younger job points to it as its original (`canonical_job_id`).
+- `public.job_listings` is kept, and an id known for more than 7 days is never new again (`newJobWindow`), so a deleted job does not come back while the company still lists it.
+- No list is read again to see whether a job is open. A list that is read whole anyway (Greenhouse, Ashby, Teamtailor, Lever, Workable and other one-request lists) still closes its missing jobs at no cost. On SmartRecruiters over 100 jobs, Workday, SuccessFactors and custom boards a filled job stays visible until day 30.
+- A deleted job's page is unknown to the site, so the closed page and the later 410 in `server/customer/seo.ts` apply only until then. Totals of "every job found" count stored jobs, so they fall too.
 
 ## Fields we keep (29 December 2026)
 
@@ -28,7 +34,7 @@ Durga: "scrape less and still get last 24 hour posted jobs". Code: `server/sync/
 | Lever, Workable, Recruitee, Gem, BambooHR, Rippling, Oracle | No usable header or filter (tested on live boards). The whole list, and only new ids are opened |
 
 - **Job pages:** only for an unseen id that matches a role and is recent enough (`needsDetail` in `import-lookup.ts`), or a stored job still without a description. Before this, matching jobs that were too old to be added were opened again on every scan, which was most of the SmartRecruiters traffic. BambooHR opened every job on every scan.
-- **Full list every 72 hours** for the date filter and early stop, because neither can tell that a job is gone. It comes after 20 hours when a job is waiting to be confirmed closed. An ETag is also dropped after 72 hours.
+- **No repeated full list.** A board is read whole once; after that the date filter and early stop never look for closed jobs. Every job goes at 30 days (above).
 - **State:** `public.board_list_state` keeps `full_read_at`, the ETag (only after a clean, fully stored read) and `state_key` (extraction revision, board, normalization, role settings and tech titles). When the key differs, the list is read again. Raise `EXTRACTION_REVISION` when a mapping changes.
 - **304 and closing:** a job missing at the last read is still missing, so a 304 counts as its next confirmation.
 - **Not noticed until something else changes:** an edited description on a SmartRecruiters or BambooHR job already stored.
@@ -39,7 +45,7 @@ Durga: "scrape less and still get last 24 hour posted jobs". Code: `server/sync/
 
 `server/jobs/admission.ts`: an ID not stored for the board is new. The posting date only filters stale listings via `newJobWindow(value, now, options)` (rolling, no 09:00 calendar day):
 
-- `NEW_JOB_MAX_AGE_DAYS = 2` normally (30 until 30 December 2026; a strict 24 hours would have missed 6% of 4,647 jobs, two days 3%). It grows to the time since the last full read plus a day, 30 at most, so jobs posted while a board was failing are not lost. A date without a time counts to the end of its day. A job is judged on the day the index first saw it, for 7 days, so one whose page failed or whose title was marked tech later still gets in.
+- `NEW_JOB_MAX_AGE_DAYS = 2` normally (30 until 30 December 2026; a strict 24 hours would have missed 6% of 4,647 jobs, two days 3%). It grows to the time since the last good scan plus a day, 30 at most, so jobs posted while a board was failing are not lost. A date without a time counts to the end of its day. A job is judged on the day the index first saw it, for 7 days, so one whose page failed or whose title was marked tech later still gets in.
 - `BASELINE_MAX_AGE_DAYS = 7` on a board's first sync and, forever, for any listing first recorded on a baseline run (`job_listings.is_baseline`), so a newly added company's back catalogue never appears as new.
 - Unknown dates are admitted (Lever without `createdAt`, HTML pages). Constants are in `src/shared/jobs-discovery.ts`.
 - `policy.decide(source, company, now, { baseline })`. Baseline is computed in `server/jobs/repository.ts` and `server/jobs/service.ts` (forecast).
