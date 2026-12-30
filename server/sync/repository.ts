@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import { shortCache } from "../short-cache.ts";
 import { CompanyError } from "../../src/shared/companies.ts";
 import type { Provider } from "../../src/shared/ats.ts";
 import {
@@ -370,7 +371,14 @@ export function createSyncRepository(pool: Pool) {
     }
   }
   /** Queue state, today's runs and, with a period start, that period's runs. */
-  async function statistics(periodStart: Date | null = null) {
+  // Kept for 30 seconds: the sync pages refresh often (30 Dec 2026).
+  function statistics(periodStart: Date | null = null) {
+    const minute = periodStart ? Math.floor(periodStart.getTime() / 60000) : 0;
+    return shortCache(`sync.stats:${minute}`, 30_000, () =>
+      countStatistics(periodStart),
+    );
+  }
+  async function countStatistics(periodStart: Date | null = null) {
     const day =
       "(date_trunc('day',clock_timestamp() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')";
     return (

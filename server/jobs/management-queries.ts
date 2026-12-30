@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { shortCache } from "../short-cache.ts";
 import { atsProviderIds } from "../../src/shared/ats.ts";
 import type {
   ManagedJob,
@@ -105,7 +106,16 @@ export function createManagementQueries(pool: Pool) {
       )
     ).rows;
   }
-  async function statistics(
+  // The dashboard counts read every job; keep them for a minute (30 Dec 2026).
+  function statistics(company?: string, scope?: PeriodScope) {
+    const minute = scope?.start ? Math.floor(scope.start.getTime() / 60000) : 0;
+    return shortCache(
+      `jobs.stats:${company ?? ""}:${scope?.period ?? "all"}:${scope?.basis ?? "found"}:${minute}`,
+      60_000,
+      () => countStatistics(company, scope),
+    );
+  }
+  async function countStatistics(
     company?: string,
     scope?: PeriodScope,
   ): Promise<JobCounts> {

@@ -1,5 +1,13 @@
 # Evidence-based changelog
 
+## 30 December 2026 · Admin faster: shared counts, quieter refreshes, Ollama last
+
+Durga: "my admin is so slow now" and "reduce the load". Both processors were 90 to 96% busy with a load of 14: 16 identical admin dashboard counts over every job ran at once, about 9 seconds each, and Ollama used most of a core.
+
+- `server/short-cache.ts`: callers asking for the same slow count share one query while it runs and reuse the answer for a short time. Used for the jobs dashboard counts (60 s), data quality summary (60 s), synchronization statistics (30 s) and the Job Intelligence overview (30 s).
+- The Synchronization page and Job Intelligence overview refresh only while their tab is on screen (overview every 30 s instead of 5 s).
+- On scraper-1, `systemctl set-property`: directapply-web CPUWeight 300, directapply-sync and directapply-sync-priority 100, ollama CPUWeight 10 with CPUQuota 60%. The website comes first when the processors are busy and Ollama last. Stored under `/etc/systemd/system.control/`.
+
 ## 30 December 2026 · Review button for AI role suggestions
 
 Durga: "After waiting for you, give a button called Review ... It's completely the same role form (add role form) ... we can autofill that." Each open suggestion under Job Intelligence, AI roles, has a Review button. It opens the Add role form filled in from the AI (name, definition), with category and family left for the administrator, On, Shown in onboarding and Import new jobs switches, and Approve or Reject. Approve creates the role and adds its name and example titles as its job titles, so stored jobs with those titles get the role in the background; Reject is the old Dismiss.

@@ -60,7 +60,11 @@ export default function SynchronizationPage() {
     [busy, setBusy] = useState(false),
     [detail, setDetail] = useState<Row | null>(null);
   useEffect(() => {
-    const timer = setInterval(() => resource.reload(), 15000);
+    // Only while this tab is on screen (30 Dec 2026: background tabs kept
+    // the server busy).
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") resource.reload();
+    }, 15000);
     return () => clearInterval(timer);
   }, [resource.reload]);
   const data = resource.data;

@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { shortCache } from "../short-cache.ts";
 import { mostFlaggedTitles } from "../roles/repository.ts";
 import { readJson } from "../input.ts";
 import {
@@ -95,46 +96,47 @@ export function createIntelligenceService(
            from public.job_roles r
           where s.status='open' and lower(r.name)=lower(s.name)`,
       );
-      const [suggestions, jobs, totals, missed, titleTotals] = await Promise.all([
-        pool.query(
-          `select s.key, s.name, s.definition, s.example_titles, s.job_count, s.status, s.role_id, s.updated_at
+      const [suggestions, jobs, totals, missed, titleTotals] =
+        await Promise.all([
+          pool.query(
+            `select s.key, s.name, s.definition, s.example_titles, s.job_count, s.status, s.role_id, s.updated_at
              from public.role_suggestions s
             order by (s.status='open') desc, s.job_count desc, s.name limit 200`,
-        ),
-        // 30 Dec 2026: with the publish state, so a job the next scan cannot
-        // publish by itself gets a Publish button.
-        pool.query(
-          `select t.job_id, j.title_original title, t.role_id, r.name role_name, t.ai_model, t.ai_classified_at,
+          ),
+          // 30 Dec 2026: with the publish state, so a job the next scan cannot
+          // publish by itself gets a Publish button.
+          pool.query(
+            `select t.job_id, j.title_original title, t.role_id, r.name role_name, t.ai_model, t.ai_classified_at,
                   j.admin_version version, j.visibility_status, j.source_status, j.effective_publication_valid publishable
              from public.job_role_tags t join public.jobs j on j.id=t.job_id
              left join public.job_roles r on r.id=t.role_id
             where t.match_source='ai'
             order by t.ai_classified_at desc nulls last limit 100`,
-        ),
-        pool.query(
-          `select count(*) filter (where match_source='ai')::int ai_roles,
+          ),
+          pool.query(
+            `select count(*) filter (where match_source='ai')::int ai_roles,
                   count(*) filter (where ai_classified_at > clock_timestamp()-interval '24 hours')::int asked_24h
              from public.job_role_tags`,
-        ),
-        // Titles with a tech-looking word that the AI called not tech: not
-        // imported, so an administrator can still say "this is tech".
-        pool
-          .query(
-            `select c.title_key, c.title, c.checked_at,
+          ),
+          // Titles with a tech-looking word that the AI called not tech: not
+          // imported, so an administrator can still say "this is tech".
+          pool
+            .query(
+              `select c.title_key, c.title, c.checked_at,
                     (select count(*) from public.job_listings l where l.title_key=c.title_key and l.closed_at is null)::int open_listings
                from public.title_tech_checks c
               where c.source='ai' and not c.is_tech and (c.signal='weak' or c.ai_says_tech)
               order by c.checked_at desc limit 200`,
-          )
-          .catch(() => ({ rows: [] })),
-        pool
-          .query(
-            `select count(*) filter (where source='ai')::int asked_24h,
+            )
+            .catch(() => ({ rows: [] })),
+          pool
+            .query(
+              `select count(*) filter (where source='ai')::int asked_24h,
                     count(*) filter (where is_tech)::int tech_24h
                from public.title_tech_checks where checked_at > clock_timestamp()-interval '24 hours'`,
-          )
-          .catch(() => ({ rows: [{ asked_24h: 0, tech_24h: 0 }] })),
-      ]);
+            )
+            .catch(() => ({ rows: [{ asked_24h: 0, tech_24h: 0 }] })),
+        ]);
       return Response.json({
         suggestions: suggestions.rows,
         jobs: jobs.rows,
@@ -143,7 +145,9 @@ export function createIntelligenceService(
         title_totals: titleTotals.rows[0],
       });
     }
-    const techTitle = /^\/ai-roles\/tech-titles\/(.+)\/(tech|not-tech)$/.exec(route);
+    const techTitle = /^\/ai-roles\/tech-titles\/(.+)\/(tech|not-tech)$/.exec(
+      route,
+    );
     if (method === "POST" && techTitle) {
       // An administrator's answer wins over the AI. "Tech" scans the
       // companies that list the title soon, so the jobs are imported.
@@ -356,7 +360,12 @@ export function createIntelligenceService(
       });
     }
     if (method === "GET" && (route === "" || route === "/overview"))
-      return Response.json(await repo.overview());
+      // Counts over every job: kept for 30 seconds (30 Dec 2026).
+      return Response.json(
+        await shortCache("intelligence.overview", 30_000, () =>
+          repo.overview(),
+        ),
+      );
     if (method === "GET" && route === "/review")
       return Response.json(await repo.review(url.searchParams));
     if (method === "GET" && route === "/batches")

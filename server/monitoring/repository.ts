@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { shortCache } from "../short-cache.ts";
 import { CompanyError } from "../../src/shared/companies.ts";
 import {
   boundedPage,
@@ -139,12 +140,18 @@ export function createMonitoringRepository(pool: Pool) {
       }
     }
     const where = conditions.length ? "where " + conditions.join(" and ") : "";
-    const summary = (
-      await pool.query(
-        `select count(*)::int total,count(*) filter(where d.apply_url is not null and not('A usable official application URL is required.'=any(e.publication_errors)))::int valid_application_urls,count(*) filter(where d.apply_url is null)::int missing_application_urls,count(*) filter(where e.normalized_role_id is not null)::int classified_roles,count(*) filter(where e.normalized_role_id is null)::int unclassified_roles,count(*) filter(where coalesce(e.workplace_type,'')<>'remote' and not exists(select 1 from public.job_effective_locations l where l.job_id=j.id and (l.location_type='remote' or coalesce(l.country_code,'')<>'')))::int ambiguous_locations,count(*) filter(where e.workplace_type='unknown')::int unknown_workplace,count(*) filter(where e.employment_type='unknown')::int unknown_employment,count(*) filter(where nullif(btrim(d.description_text),'') is null)::int missing_descriptions,count(*) filter(where e.needs_review and exists(select 1 from public.companies ac where ac.id=j.company_id and ac.status='active'))::int needs_review,count(*) filter(where cardinality(e.publication_errors)>0)::int blocking_jobs,count(*) filter(where cardinality(e.publication_errors)>0 and j.source_status='active' and not j.duplicate_suppressed and not j.admin_blocked)::int active_blocking_jobs,count(*) filter(where j.duplicate_suppressed)::int suppressed_jobs,coalesce(sum(e.override_conflicts),0)::int override_conflicts,count(*) filter(where split_part(j.normalization_version,':',2)<>(select max(version)::text from public.normalization_rule_versions))::int outdated_normalization_versions from public.jobs j join public.job_effective_values e on e.job_id=j.id cross join lateral jsonb_to_record(e.data) d(apply_url text,description_text text) ${where}`,
-        values,
-      )
-    ).rows[0];
+    // Reads every job: kept for a minute per filter (30 Dec 2026).
+    const summary = await shortCache(
+      `quality:${where}:${JSON.stringify(values)}`,
+      60_000,
+      async () =>
+        (
+          await pool.query(
+            `select count(*)::int total,count(*) filter(where d.apply_url is not null and not('A usable official application URL is required.'=any(e.publication_errors)))::int valid_application_urls,count(*) filter(where d.apply_url is null)::int missing_application_urls,count(*) filter(where e.normalized_role_id is not null)::int classified_roles,count(*) filter(where e.normalized_role_id is null)::int unclassified_roles,count(*) filter(where coalesce(e.workplace_type,'')<>'remote' and not exists(select 1 from public.job_effective_locations l where l.job_id=j.id and (l.location_type='remote' or coalesce(l.country_code,'')<>'')))::int ambiguous_locations,count(*) filter(where e.workplace_type='unknown')::int unknown_workplace,count(*) filter(where e.employment_type='unknown')::int unknown_employment,count(*) filter(where nullif(btrim(d.description_text),'') is null)::int missing_descriptions,count(*) filter(where e.needs_review and exists(select 1 from public.companies ac where ac.id=j.company_id and ac.status='active'))::int needs_review,count(*) filter(where cardinality(e.publication_errors)>0)::int blocking_jobs,count(*) filter(where cardinality(e.publication_errors)>0 and j.source_status='active' and not j.duplicate_suppressed and not j.admin_blocked)::int active_blocking_jobs,count(*) filter(where j.duplicate_suppressed)::int suppressed_jobs,coalesce(sum(e.override_conflicts),0)::int override_conflicts,count(*) filter(where split_part(j.normalization_version,':',2)<>(select max(version)::text from public.normalization_rule_versions))::int outdated_normalization_versions from public.jobs j join public.job_effective_values e on e.job_id=j.id cross join lateral jsonb_to_record(e.data) d(apply_url text,description_text text) ${where}`,
+            values,
+          )
+        ).rows[0],
+    );
     const breakdown = params.get("breakdown") ?? "source_provider",
       column = [
         "company_id",

@@ -1869,7 +1869,11 @@ function Overview({
 }) {
   const resource = useRetainedResource<Row>(base + "/overview");
   useEffect(() => {
-    const timer = setInterval(resource.reload, 5000);
+    // Only while this tab is on screen, every 30 seconds (30 Dec 2026: the
+    // server was full of repeated admin refreshes).
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") resource.reload();
+    }, 30000);
     return () => clearInterval(timer);
   }, []);
   if (resource.error)
