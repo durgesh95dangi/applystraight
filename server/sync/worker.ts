@@ -22,8 +22,7 @@ import { createClassificationWorker } from "../intelligence/worker.ts";
 import { tagStaleJobs } from "../roles/repository.ts";
 import {
   aiClassifierConfig,
-  classifyUnclearJobs,
-  refreshAiRoles,
+  startRoleAiLoop,
 } from "../roles/ai-classifier.ts";
 import { connectGuarded } from "../pg-client.ts";
 import { createListingIndex } from "../jobs/listings.ts";
@@ -113,6 +112,7 @@ export function createSyncWorker(
   let lastMonitoring = 0,
     lastTierRefresh = 0;
   let stopping = false;
+  let roleAi: ReturnType<typeof startRoleAiLoop> | null = null;
   const laneConcurrency = (config: SyncSettings) =>
     lane === "priority"
       ? Number(config.priority_concurrency ?? 2)
@@ -244,10 +244,10 @@ export function createSyncWorker(
       // Boards whose connection test failed are tested again on a backoff;
       // a pass queues their first fetch (no clicks needed).
       await retestDueBoards(pool, fetcher, repository.enqueue);
-      if (aiClassifierConfig().enabled) {
-        const ai = await classifyUnclearJobs(pool, { limit: 20 });
-        if (ai.assignedIds.length) await refreshAiRoles(pool, ai.assignedIds);
-      }
+      // The AI role step runs in its own loop beside the scans (one job at a
+      // time on the local model), so maintenance never waits for it.
+      if (lane === "daily" && !roleAi && !stopping && aiClassifierConfig().enabled)
+        roleAi = startRoleAiLoop(pool);
       // Posting score and grade: hourly, so a burst of new jobs is caught fast.
       if (Date.now() - lastTierRefresh > 3_600_000) {
         await pool.query("select directapply_auth.refresh_company_grades()");
@@ -922,6 +922,7 @@ export function createSyncWorker(
   }
   async function stop() {
     stopping = true;
+    await roleAi?.stop();
     await pool.query(
       "update public.sync_workers set stopped_at=clock_timestamp() where id=$1",
       [workerId],

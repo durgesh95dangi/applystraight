@@ -303,7 +303,7 @@ try {
   assert.equal((await tag("Designer")).role_id, "graphic-designer");
   console.log("ai cache: ok");
 
-  // 5b. Batch answers (Gemini path): "none" with a new role stores a
+  // 5b. Batch answers: "none" with a new role stores a
   // suggestion; a role answer becomes the job's effective role at once.
   const designer = jobIds.get("Designer");
   await owner.query(

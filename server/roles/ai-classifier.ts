@@ -6,7 +6,7 @@ import {
 } from "./repository.ts";
 import type { Pool } from "pg";
 import { refreshEffectiveJobs } from "../jobs/effective.ts";
-import type { CompiledRules } from "./title-tagging.ts";
+import { cleanTitle, type CompiledRules } from "./title-tagging.ts";
 
 type Queryable = {
   query: (
@@ -17,11 +17,13 @@ type Queryable = {
 
 /**
  * AI step for unclear titles (no rule match, or a tie between roles).
- * Off unless ROLE_AI_CLASSIFIER=on and the provider's key is set:
- * - ROLE_AI_PROVIDER=gemini (Durga, 29 Dec 2026: free Gemini Flash tier) with
- *   GEMINI_API_KEY; 20 titles per request, at most ROLE_AI_DAILY_REQUESTS
- *   requests in 24 hours (default 500, under the free limit).
- * - ROLE_AI_PROVIDER=claude (default before) with ANTHROPIC_API_KEY.
+ * Off unless ROLE_AI_CLASSIFIER=on:
+ * - Ollama (default; Durga, 30 Dec 2026: "can we use Ollama", replacing the
+ *   Google Gemini step). A small open model runs on our own server, so there
+ *   is no key and no daily limit. OLLAMA_URL (default 127.0.0.1:11434),
+ *   ROLE_AI_MODEL, ROLE_AI_EMBED_MODEL, ROLE_AI_THREADS (default 1, so the
+ *   scans keep the other processor).
+ * - ROLE_AI_PROVIDER=claude with ANTHROPIC_API_KEY.
  * Each job is sent once per distinct title + first 500 description
  * characters; the answer is cached in job_role_tags and reused on every
  * later re-tag. When no role fits, the AI may name and define a new role; it
@@ -31,27 +33,65 @@ type Queryable = {
 export function aiClassifierConfig(env: NodeJS.ProcessEnv = process.env) {
   const flag = (env.ROLE_AI_CLASSIFIER ?? "").trim().toLowerCase();
   const provider =
-    (env.ROLE_AI_PROVIDER ?? "").trim().toLowerCase() === "gemini"
-      ? ("gemini" as const)
-      : ("claude" as const);
-  const apiKey = (
-    provider === "gemini" ? env.GEMINI_API_KEY : env.ANTHROPIC_API_KEY
-  )?.trim();
+    (env.ROLE_AI_PROVIDER ?? "").trim().toLowerCase() === "claude"
+      ? ("claude" as const)
+      : ("ollama" as const);
+  const local = provider === "ollama";
+  const apiKey = local ? "" : (env.ANTHROPIC_API_KEY ?? "").trim();
   const daily = Number(env.ROLE_AI_DAILY_REQUESTS);
+  const threads = Number(env.ROLE_AI_THREADS);
+  const similarity = Number(env.ROLE_AI_MIN_SIMILARITY);
   return {
-    enabled: ["on", "1", "true", "yes"].includes(flag) && Boolean(apiKey),
+    enabled:
+      ["on", "1", "true", "yes"].includes(flag) && (local || Boolean(apiKey)),
     flag,
     provider,
-    keyName: provider === "gemini" ? "GEMINI_API_KEY" : "ANTHROPIC_API_KEY",
-    hasKey: Boolean(apiKey),
-    apiKey: apiKey ?? "",
+    keyName: local ? null : "ANTHROPIC_API_KEY",
+    hasKey: local || Boolean(apiKey),
+    apiKey,
     model:
-      env.ROLE_AI_MODEL?.trim() ||
-      (provider === "gemini" ? "gemini-flash-latest" : "claude-opus-5-5"),
-    batchSize: provider === "gemini" ? 20 : 1,
-    dailyRequests:
-      Number.isInteger(daily) && daily > 0 && daily <= 100000 ? daily : 500,
+      env.ROLE_AI_MODEL?.trim() || (local ? "qwen2.5:1.5b" : "claude-opus-5-5"),
+    ollamaUrl: (env.OLLAMA_URL?.trim() || "http://127.0.0.1:11434").replace(
+      /\/+$/,
+      "",
+    ),
+    embedModel: env.ROLE_AI_EMBED_MODEL?.trim() || "all-minilm",
+    threads: Number.isInteger(threads) && threads > 0 && threads <= 16 ? threads : 1,
+    /** Below this title-to-role closeness the model is not asked to pick. */
+    minSimilarity:
+      Number.isFinite(similarity) && similarity > 0 && similarity < 1
+        ? similarity
+        : 0.55,
+    batchSize: 1,
+    // A local model has no quota; the cap only guards the paid Claude API.
+    dailyRequests: local
+      ? Number.POSITIVE_INFINITY
+      : Number.isInteger(daily) && daily > 0 && daily <= 100000
+        ? daily
+        : 500,
+    /** India-time hours when old jobs (seen over 24 hours ago) are mapped. */
+    backlogHours: parseHours(env.ROLE_AI_BACKLOG_HOURS ?? "0-7"),
   };
+}
+
+/** "0-7" → [0, 7): start hour inclusive, end hour exclusive, India time. */
+function parseHours(value: string): [number, number] {
+  const match = /^\s*(\d{1,2})\s*-\s*(\d{1,2})\s*$/.exec(value);
+  const start = match ? Number(match[1]) : 0;
+  const end = match ? Number(match[2]) : 7;
+  return start <= 24 && end <= 24 ? [start, end] : [0, 7];
+}
+
+/** True when the India-time hour of `at` falls in [start, end). */
+export function inHours([start, end]: [number, number], at = new Date()) {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      hourCycle: "h23",
+      timeZone: "Asia/Kolkata",
+    }).format(at),
+  );
+  return start <= end ? hour >= start && hour < end : hour >= start || hour < end;
 }
 
 export type NewRole = { name: string; definition: string };
@@ -165,108 +205,181 @@ export class AiLimitError extends Error {
   }
 }
 
+/** Unit length, so a dot product is the cosine closeness. */
+const unit = (v: number[]) => {
+  const n = Math.hypot(...v) || 1;
+  return v.map((x) => x / n);
+};
+const dot = (a: number[], b: number[]) =>
+  a.reduce((sum, x, i) => sum + x * (b[i] ?? 0), 0);
+
+export type OllamaOptions = {
+  url: string;
+  model: string;
+  embedModel: string;
+  threads: number;
+  minSimilarity: number;
+};
+
+const ollamaSame =
+  "Answer yes only if the two job titles are the same occupation, so a person searching for the second title would want this job. A related job, a manager of that work, or a different field is no.";
+const ollamaDefine =
+  "Define this job title in one plain sentence that says what the person does. Do not name a company or a place.";
+
+/** "domino's delivery driver" → "Domino's Delivery Driver". */
+const titleCase = (text: string) =>
+  text.replace(/(^|\s)(\p{L})/gu, (_, space: string, letter: string) => space + letter.toUpperCase());
+
 /**
- * Classifier backed by the Gemini API (generateContent, JSON output). One
- * request answers a batch of jobs; each answer carries the job's number.
- */
-export function createGeminiClassifier(
+ * Classifier backed by a local Ollama server (no key, no quota). Tested on
+ * 30 Dec 2026 with real unclear live titles: a 1.5B model asked to pick from
+ * a list forced delivery drivers and store managers into tech roles, so it
+ * now only answers yes or no. A small embedding model finds the closest role
+ * (or the roles the title rules tied on); when it is not close enough the job
+ * stays unmatched without asking. Otherwise the model is asked "is this the
+ * same occupation?" and the role is set only on a yes. An unmatched job
+ * suggests a new role named after its cleaned title; the model writes the
+ * definition once per name.
+ */export function createOllamaClassifier(
   rules: CompiledRules,
-  model: string,
-  apiKey: string,
+  options: OllamaOptions,
   fetcher: typeof fetch = fetch,
-): BatchRoleClassifier {
-  const ids = rules.roles.map((r) => r.id).sort();
-  const system = [
-    instructions(rules),
-    "",
-    "You get several numbered jobs. Answer every job by its number.",
-    'When the answer is none and the job is a real, common kind of job that deserves its own role, also give new_role_name (a short, general role name such as "Motion Designer", not a seniority or company-specific title) and new_role_definition (one plain sentence on what the role does). Otherwise leave both empty.',
-  ].join("\n");
-  return async (inputs) => {
-    const response = await fetcher(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [
-            {
-              role: "user",
-              parts: [
-                {
-                  text: inputs
-                    .map((input, i) => `Job ${i + 1}\n${jobText(input)}`)
-                    .join("\n\n"),
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0,
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "ARRAY",
-              items: {
-                type: "OBJECT",
-                properties: {
-                  job: { type: "INTEGER" },
-                  role_id: { type: "STRING", enum: [...ids, "none"] },
-                  new_role_name: { type: "STRING" },
-                  new_role_definition: { type: "STRING" },
-                },
-                required: ["job", "role_id"],
-              },
-            },
-          },
-        }),
-        signal: AbortSignal.timeout(60_000),
-      },
-    );
-    // 429: free limit reached. 402: the key's project is on prepaid billing
-    // with no credits left. Either way, stop quietly and try again later.
-    if (response.status === 429) throw new AiLimitError("GEMINI_RATE_LIMITED");
-    if (response.status === 402) throw new AiLimitError("GEMINI_NO_CREDITS");
-    if (!response.ok) throw new Error(`GEMINI_HTTP_${response.status}`);
-    const body = (await response.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    const text = (body.candidates?.[0]?.content?.parts ?? [])
-      .map((part) => part.text ?? "")
-      .join("")
-      .trim();
-    let parsed: unknown = [];
+): RoleClassifier {
+  const call = async (path: string, body: unknown, seconds: number) => {
+    let response: Response;
     try {
-      parsed = JSON.parse(text);
+      response = await fetcher(`${options.url}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(seconds * 1000),
+      });
     } catch {
-      parsed = [];
+      // Not running, or too busy: stop quietly and try again later.
+      throw new AiLimitError("OLLAMA_UNAVAILABLE");
     }
-    // Tolerate an array wrapped in an object ({"jobs": [...]}).
-    if (!Array.isArray(parsed) && parsed && typeof parsed === "object")
-      parsed = Object.values(parsed).find(Array.isArray) ?? [];
-    const byJob = new Map<number, Record<string, unknown>>();
-    if (Array.isArray(parsed))
-      for (const item of parsed)
-        if (item && typeof item === "object")
-          byJob.set(Number((item as { job?: unknown }).job), item);
-    return inputs.map((_, i) => {
-      const item = byJob.get(i + 1);
-      if (!item) return { role_id: null, raw: "no answer" };
-      const roleId =
-        typeof item.role_id === "string" && rules.byId.has(item.role_id)
-          ? item.role_id
-          : null;
-      return {
-        role_id: roleId,
-        raw: JSON.stringify(item).slice(0, 500),
-        new_role: roleId
-          ? null
-          : newRole(item.new_role_name, item.new_role_definition),
-      };
-    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => "");
+      if (response.status === 404 && /model/i.test(text))
+        throw new AiLimitError("OLLAMA_MODEL_MISSING");
+      throw new Error(`OLLAMA_HTTP_${response.status}`);
+    }
+    return (await response.json()) as Record<string, any>;
+  };
+  const embed = async (input: string[]) =>
+    ((
+      await call(
+        "/api/embed",
+        {
+          model: options.embedModel,
+          input,
+          keep_alive: "30m",
+          options: { num_thread: options.threads },
+        },
+        120,
+      )
+    ).embeddings ?? []) as number[][];
+  const chat = async (system: string, user: string, format: object) => {
+    const body = await call(
+      "/api/chat",
+      {
+        model: options.model,
+        stream: false,
+        think: false,
+        keep_alive: "30m",
+        format,
+        options: {
+          temperature: 0,
+          num_thread: options.threads,
+          num_ctx: 1024,
+          num_predict: 80,
+        },
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      },
+      300,
+    );
+    const text = String(body.message?.content ?? "").trim();
+    try {
+      return { text, parsed: JSON.parse(text) as Record<string, unknown> };
+    } catch {
+      return { text, parsed: {} as Record<string, unknown> };
+    }
+  };
+  let roleVectors: Promise<number[][]> | null = null;
+  const vectors = () =>
+    (roleVectors ??= (async () => {
+      const texts = rules.roles.map((r) =>
+        [r.name, ...r.include.slice(0, 4)].join("; "),
+      );
+      const out: number[][] = [];
+      for (let i = 0; i < texts.length; i += 64)
+        out.push(...(await embed(texts.slice(i, i + 64))).map(unit));
+      return out;
+    })().catch((error) => {
+      roleVectors = null;
+      throw error;
+    }));
+  const defined = new Map<string, string>();
+  const suggest = async (input: RoleInput): Promise<NewRole | null> => {
+    // Only the part before a store number, street or place: "Delivery Driver
+    // (08942) 789 E. Main st" and "... - Jonesboro" both become one role.
+    const head =
+      input.title
+        .split(/\s[-–—|/]\s|[([{,|•·]/)
+        .map((part) => part.trim())
+        .find(Boolean) ?? input.title;
+    const name = titleCase(cleanTitle(head) || cleanTitle(input.title)).slice(0, 80);
+    if (!defined.has(name)) {
+      const { parsed } = await chat(ollamaDefine, `Job title: ${name}`, {
+        type: "object",
+        properties: { definition: { type: "string" } },
+        required: ["definition"],
+      });
+      defined.set(name, String(parsed.definition ?? ""));
+    }
+    return newRole(name, defined.get(name));
+  };
+  return async (input) => {
+    const all = await vectors();
+    const title = cleanTitle(input.title) || input.title;
+    const [vector] = (await embed([title])).map(unit);
+    const ranked = rules.roles
+      .map((role, i) => ({ role, score: dot(vector ?? [], all[i] ?? []) }))
+      .sort((a, b) => b.score - a.score);
+    // Tied rule roles are checked in closeness order; otherwise only the
+    // closest role (checking the second and third let wrong roles in).
+    const hinted = ranked.filter((x) => input.hint.includes(x.role.id)).slice(0, 2);
+    const candidates = (hinted.length ? hinted : ranked.slice(0, 1)).filter(
+      (x) => x.score >= options.minSimilarity,
+    );
+    const checked: string[] = [];
+    for (const { role, score } of candidates) {
+      const { parsed } = await chat(
+        ollamaSame,
+        `Job title: ${input.title}\nRole: ${role.name}`,
+        {
+          type: "object",
+          properties: { same: { type: "string", enum: ["yes", "no"] } },
+          required: ["same"],
+        },
+      );
+      const yes = parsed.same === "yes";
+      checked.push(`${role.id} ${score.toFixed(2)} ${yes ? "yes" : "no"}`);
+      if (yes)
+        return { role_id: role.id, raw: `same occupation: ${checked.join(", ")}` };
+    }
+    const closest = ranked
+      .slice(0, 3)
+      .map((x) => `${x.role.id} ${x.score.toFixed(2)}`)
+      .join(", ");
+    return {
+      role_id: null,
+      raw: `none. checked: ${checked.join(", ") || "no close role"}. closest: ${closest}`.slice(0, 500),
+      new_role: await suggest(input),
+    };
   };
 }
 
@@ -290,6 +403,31 @@ async function requestsLast24h(db: Queryable, model: string) {
   );
 }
 
+// One classifier per role list, so the role embeddings are made once.
+let cachedClassifier: { key: string; classify: RoleClassifier } | null = null;
+function providerClassifier(
+  rules: CompiledRules,
+  model: string,
+  config: ReturnType<typeof aiClassifierConfig>,
+): RoleClassifier {
+  const key = [config.provider, model, config.embedModel, config.ollamaUrl, config.threads, config.minSimilarity, rules.version].join("|");
+  if (cachedClassifier?.key !== key)
+    cachedClassifier = {
+      key,
+      classify:
+        config.provider === "claude"
+          ? createClaudeClassifier(rules, model)
+          : createOllamaClassifier(rules, {
+              url: config.ollamaUrl,
+              model,
+              embedModel: config.embedModel,
+              threads: config.threads,
+              minSimilarity: config.minSimilarity,
+            }),
+    };
+  return cachedClassifier.classify;
+}
+
 /**
  * Classify up to `limit` untagged jobs (newest open jobs first). Skips jobs
  * whose cached answer is for the same input. Returns counts.
@@ -303,6 +441,8 @@ export async function classifyUnclearJobs(
     batchSize?: number;
     model?: string;
     includeClosed?: boolean;
+    /** Only jobs first seen within this many hours (new jobs first). */
+    recentHours?: number | null;
   } = {},
 ) {
   const config = aiClassifierConfig();
@@ -328,16 +468,14 @@ export async function classifyUnclearJobs(
           for (const input of inputs) answers.push(await single(input));
           return answers;
         }
-      : config.provider === "gemini"
-        ? createGeminiClassifier(rules, model, config.apiKey)
-        : (() => {
-            const claude = createClaudeClassifier(rules, model);
-            return async (inputs: RoleInput[]) => {
-              const answers: AiAnswer[] = [];
-              for (const input of inputs) answers.push(await claude(input));
-              return answers;
-            };
-          })());
+      : (() => {
+          const one = providerClassifier(rules, model, config);
+          return async (inputs: RoleInput[]) => {
+            const answers: AiAnswer[] = [];
+            for (const input of inputs) answers.push(await one(input));
+            return answers;
+          };
+        })());
   const batchSize = Math.max(
     1,
     Math.min(50, options.batchSize ?? (testing ? 1 : config.batchSize)),
@@ -353,9 +491,15 @@ export async function classifyUnclearJobs(
           -- Durga, 29 Dec 2026: role mapping only, and only for jobs in review.
           and e.needs_review and e.normalized_role_id is null
           and ($3 or j.source_status = 'active')
+          and ($4::int is null or j.first_seen_at > clock_timestamp() - make_interval(hours => $4::int))
         order by (t.ai_input_hash is null) desc, j.first_seen_at desc, j.id
         limit $2`,
-      [AI_DESCRIPTION_CHARS, limit * 4, options.includeClosed ?? false],
+      [
+        AI_DESCRIPTION_CHARS,
+        limit * 4,
+        options.includeClosed ?? false,
+        options.recentHours ?? null,
+      ],
     )
   ).rows;
   const pending = rows
@@ -371,6 +515,7 @@ export async function classifyUnclearJobs(
   for (let i = 0; i < pending.length; i += batchSize) {
     if (
       !testing &&
+      Number.isFinite(config.dailyRequests) &&
       (await requestsLast24h(db, model)) >= config.dailyRequests
     ) {
       stopped = "DAILY_LIMIT";
@@ -462,4 +607,102 @@ export async function refreshAiRoles(pool: Pool, ids: string[]) {
       client.release();
     }
   }
+}
+/**
+ * Background role mapping (Durga, 30 Dec 2026: mapping runs alongside the
+ * scans and starts on new jobs as soon as they are found). One job at a time,
+ * newest first: jobs found in the last 24 hours at any hour, older jobs only
+ * in the quiet hours (ROLE_AI_BACKLOG_HOURS, India time, default 0-7). One
+ * process runs it (advisory lock); the scans never wait for it.
+ */
+export function startRoleAiLoop(pool: Pool, log: Pick<Console, "info" | "error"> = console) {
+  let stopped = false;
+  let wake: (() => void) | null = null;
+  const sleep = (ms: number) =>
+    new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, ms);
+      wake = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+  const done = (async () => {
+    while (!stopped) {
+      const lock = await pool.connect().catch(() => null);
+      if (!lock) {
+        await sleep(60_000);
+        continue;
+      }
+      let held = false;
+      try {
+        held =
+          (
+            await lock.query(
+              "select pg_try_advisory_lock(hashtext('directapply.role_ai')) as ok",
+            )
+          ).rows[0]?.ok === true;
+        if (!held) {
+          await sleep(300_000); // The other worker runs it.
+          continue;
+        }
+        while (!stopped) {
+          const config = aiClassifierConfig();
+          if (!config.enabled) {
+            await sleep(300_000);
+            continue;
+          }
+          const backlog = inHours(config.backlogHours);
+          const started = Date.now();
+          const result = await classifyUnclearJobs(pool, {
+            limit: 5,
+            recentHours: backlog ? null : 24,
+          });
+          if (result.assignedIds.length)
+            await refreshAiRoles(pool, result.assignedIds);
+          if (result.classified)
+            log.info(
+              JSON.stringify({
+                event: "roles.ai_batch",
+                provider: config.provider,
+                model: config.model,
+                backlog,
+                asked: result.classified,
+                assigned: result.assigned,
+                suggested: result.suggested,
+                seconds: Math.round((Date.now() - started) / 1000),
+              }),
+            );
+          if (result.stopped) {
+            log.error(JSON.stringify({ event: "roles.ai_paused", code: result.stopped }));
+            await sleep(300_000);
+          } else if (!result.classified) await sleep(60_000);
+        }
+      } catch (error) {
+        log.error(
+          JSON.stringify({
+            event: "roles.ai_failed",
+            code: String((error as Error).message).slice(0, 200),
+          }),
+        );
+        await sleep(120_000);
+      } finally {
+        if (held)
+          await lock
+            .query("select pg_advisory_unlock(hashtext('directapply.role_ai'))")
+            .catch(() => {});
+        lock.release();
+      }
+    }
+  })();
+  return {
+    /** Stops after the current job; waits at most 5 seconds for it. */
+    async stop() {
+      stopped = true;
+      wake?.();
+      await Promise.race([
+        done,
+        new Promise((resolve) => setTimeout(resolve, 5000).unref()),
+      ]);
+    },
+  };
 }

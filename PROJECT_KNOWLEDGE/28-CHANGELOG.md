@@ -1,5 +1,14 @@
 # Evidence-based changelog
 
+## 30 December 2026 · AI role mapping moved from Google Gemini to Ollama on our own server
+
+Durga: "can we use Ollama", "scraping and this one should go parallelly", "Remove the Google one and its logic" and "Test it and then deploy it, and also push it to GitHub".
+
+- The Gemini step, its key script `scripts/deploy/set-gemini-key.sh` and its settings are removed. Google never ran: the key's project had no prepaid credit (HTTP 402).
+- Ollama runs on the live server (CPU-only, `127.0.0.1` only, lower priority than scans) with the open `qwen2.5:1.5b` and `all-minilm` models. No key, no daily limit, no job data sent outside.
+- The model only answers yes or no on the closest role, after a test on real titles showed that picking from a list put delivery drivers and store managers into tech roles. Unmatched jobs suggest a new role named after their cleaned title, with a one-sentence definition.
+- It runs in its own loop beside the scans: new jobs within about a minute, the older backlog only from midnight to 7 AM India time. Details: [Role rules](ROLE-RULES.md).
+- Tests: `server/roles/ai-classifier.test.ts` (6), `npm run test:roles` 34 of 34, `npm run test:sync` all checks.
 ## 29 December 2026 · After payment, people land on the jobs home
 
 Live 29 December 2026, 19:30 UTC, release `20261229192429-70385c5975fa`, approved by Durga ("deploy and push the code"). Durga: "after payment user is redirecting to profile but her eshould redirect to home".

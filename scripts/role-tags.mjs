@@ -5,7 +5,7 @@
 //     jobs that matched several roles, then 20 random titles per role.
 //   npm run roles:ai [-- --local] [-- --limit 200]
 //     Send unclear titles to the AI step (needs ROLE_AI_CLASSIFIER=on and the
-//     key: GEMINI_API_KEY with ROLE_AI_PROVIDER=gemini, else ANTHROPIC_API_KEY).
+//     local Ollama server, or ROLE_AI_PROVIDER=claude with ANTHROPIC_API_KEY).
 //     Each job is asked once; answers are cached. Jobs that get a role have
 //     their review reason cleared at once; they publish at the next scan.
 //   npm run roles:suggestions [-- --local]
@@ -144,7 +144,7 @@ try {
     const config = aiClassifierConfig();
     if (!config.enabled) {
       out(
-        `AI step is off (ROLE_AI_CLASSIFIER=${config.flag || "unset"}, ${config.keyName} ${config.hasKey ? "set" : "not set"}). Set both to turn it on.`,
+        `AI step is off (ROLE_AI_CLASSIFIER=${config.flag || "unset"}${config.keyName ? `, ${config.keyName} ${config.hasKey ? "set" : "not set"}` : ""}). Turn it on to use it.`,
       );
     } else {
       const result = await classifyUnclearJobs(pool, {
