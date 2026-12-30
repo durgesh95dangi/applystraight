@@ -4,6 +4,8 @@
 
 Durga: "use etag then date filter ... build complete system which scrape less and still get last 24 hour posted jobs", then "once its done test and deploy". In the 24 hours before, scans made about 85,000 requests and downloaded 6.4 GB; SmartRecruiters alone made 48,179 requests, while reading all its lists takes about 1,900.
 
+Live since 30 December 2026, release `20261230142551-0d1d5c5d7c31`.
+
 - `server/sync/scan-plan.ts`: ETag for Greenhouse, Ashby and Teamtailor, a date filter for SmartRecruiters, an early stop for Workday, SuccessFactors and custom boards, a full list every 72 hours. Migration `20261230070000_smart_scan.sql` (`public.board_list_state`).
 - Job pages are opened only for new, recent, role-matching jobs, on BambooHR too.
 - New jobs are added when posted in the last 2 days (30 before), longer after a gap in full reads.
