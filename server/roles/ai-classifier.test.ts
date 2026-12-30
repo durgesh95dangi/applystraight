@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   AiLimitError,
   aiClassifierConfig,
+  checkTechTitles,
   createOllamaClassifier,
   inHours,
   suggestionKey,
@@ -111,4 +112,48 @@ test("suggestion key ignores case and punctuation", () => {
     suggestionKey("Motion  Designer!"),
     suggestionKey("motion designer"),
   );
+});
+
+test("title check: clear tech words import, weak titles follow the AI, no-word titles never import by themselves", async () => {
+  const calls: { sql: string; params: unknown[] }[] = [];
+  const db = {
+    async query(sql: string, params: unknown[] = []) {
+      calls.push({ sql, params });
+      if (/from public\.job_listings l, en/.test(sql))
+        return {
+          rows: [
+            { title_key: "kennel assistant", title: "Kennel Assistant", companies: ["c1"] },
+            { title_key: "senior python developer", title: "Senior Python Developer", companies: ["c2"] },
+            { title_key: "solutions engineer", title: "Solutions Engineer", companies: ["c3"] },
+            { title_key: "talent partner", title: "Talent Partner", companies: ["c4"] },
+          ],
+        };
+      return { rows: [], rowCount: 1 };
+    },
+  };
+  const asked: string[] = [];
+  const result = await checkTechTitles(db as never, {
+    limit: 5,
+    ask: async (title) => {
+      asked.push(title);
+      return title !== "Kennel Assistant";
+    },
+  });
+  // The strong title is not asked; the weak one is asked first.
+  assert.deepEqual(asked, ["Solutions Engineer", "Kennel Assistant", "Talent Partner"]);
+  const saved = Object.fromEntries(
+    calls
+      .filter((c) => /insert into public\.title_tech_checks/.test(c.sql))
+      .map((c) => [c.params[0], { isTech: c.params[3], ai: c.params[4] }]),
+  );
+  assert.deepEqual(saved, {
+    "senior python developer": { isTech: true, ai: null },
+    "solutions engineer": { isTech: true, ai: true },
+    "kennel assistant": { isTech: false, ai: false },
+    "talent partner": { isTech: false, ai: true },
+  });
+  // Companies of the two tech titles are scanned again soon.
+  const scans = calls.filter((c) => /company_sync_schedules/.test(c.sql)).map((c) => c.params[0]);
+  assert.deepEqual(scans, [["c2"], ["c3"]]);
+  assert.equal(result.tech, 2);
 });

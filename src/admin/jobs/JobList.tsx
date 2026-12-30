@@ -433,8 +433,22 @@ export default function JobList({
                 id: "actions",
                 header: "Actions",
                 kind: "actions",
-                actions: 4,
+                actions: 5,
                 cell: (job) => (
+                  <span className="flex items-center gap-1">
+                  {/* Durga, 30 Dec 2026: unpublish any job in one click. */}
+                  {job.visibility_status === "published" ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      title="Take this job off the site"
+                      onClick={() =>
+                        setOperation({ action: "unpublish", jobs: [job] })
+                      }
+                    >
+                      Unpublish
+                    </Button>
+                  ) : null}
                   <RowActions
                     view={{
                       to: "/admin/jobs/" + job.id,
@@ -546,6 +560,7 @@ export default function JobList({
                       ),
                     }}
                   />
+                  </span>
                 ),
               },
             ]}

@@ -1,5 +1,4 @@
-import { createAdmissionPolicy } from "./admission.ts";
-import { loadConfiguration } from "../intelligence/repository.ts";
+import { loadAdmissionPolicy } from "./admission.ts";
 import type { ImportDecision, ImportForecast } from "../../src/shared/jobs.ts";
 import type { Pool } from "pg";
 import { IngestionError, type IngestionRun } from "../../src/shared/jobs.ts";
@@ -120,7 +119,7 @@ export function createIngestionService(
           "INTERACTIVE_LIMIT",
           "This board exceeds the 1,000-job interactive import limit.",
         );
-      const policy = createAdmissionPolicy(await loadConfiguration(pool));
+      const policy = await loadAdmissionPolicy(pool);
       const unique = new Map(
         result.jobs.map((job) => [job.external_job_id, job]),
       );

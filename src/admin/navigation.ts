@@ -182,6 +182,8 @@ const intelligenceSectionTitles: Record<string, string> = {
   review: "Jobs to check",
   unmatched: "Titles without a role",
   "role-jobs": "Jobs by role",
+  "ai-roles": "AI roles",
+  flagged: "Marked not relevant",
   tester: "Test a title",
   transfer: "Import and export",
 };

@@ -11,6 +11,10 @@ import {
 } from "../../src/shared/jobs-discovery.ts";
 import { publicationTimestamp } from "../normalization/values.ts";
 import { rulesFromIntelligence } from "../roles/repository.ts";
+import { techSignal } from "../roles/tech-title.ts";
+import { loadConfiguration } from "../intelligence/repository.ts";
+import { titleKey } from "./listings.ts";
+import type { Pool } from "pg";
 
 const DAY_MS = 86_400_000;
 
@@ -39,7 +43,43 @@ export type AdmissionOptions = {
   baseline?: boolean;
 };
 
-export function createAdmissionPolicy(config: IntelligenceConfig) {
+/**
+ * Titles marked tech in public.title_tech_checks (by the AI or an
+ * administrator), as listing title keys.
+ */
+export async function loadTechTitles(db: Pick<Pool, "query">) {
+  try {
+    const result = await db.query<{ title_key: string }>(
+      "select title_key from public.title_tech_checks where is_tech",
+    );
+    return new Set(result.rows.map((row) => row.title_key));
+  } catch (error) {
+    // Before the migration the table does not exist: words still apply.
+    if ((error as { code?: string }).code === "42P01") return new Set<string>();
+    throw error;
+  }
+}
+
+/** The admission policy with the tech titles loaded. */
+export async function loadAdmissionPolicy(db: Pick<Pool, "query">) {
+  const [config, techTitles] = await Promise.all([
+    loadConfiguration(db),
+    loadTechTitles(db),
+  ]);
+  return createAdmissionPolicy(config, techTitles);
+}
+
+export function createAdmissionPolicy(
+  config: IntelligenceConfig,
+  techTitles: ReadonlySet<string> = new Set(),
+) {
+  /**
+   * Durga, 30 Dec 2026: never miss a tech job. A title with a clear tech word,
+   * or one the AI or an administrator marked tech, is imported even when it
+   * matches no import role (the role is then found by the AI or in review).
+   */
+  const isTechTitle = (title: string | null | undefined) =>
+    techSignal(title ?? "") === "strong" || techTitles.has(titleKey(title ?? ""));
   const enabled = new Set(
     config.roles
       .filter(
@@ -81,11 +121,20 @@ export function createAdmissionPolicy(config: IntelligenceConfig) {
   function roleDecision(source: NormalizationInput, company: string) {
     if (!enabled.size) return "roleMismatch";
     const result = classifySource(source, company);
-    if (result.status === "review") return "review";
-    return result.status === "classified" &&
+    if (
+      result.status === "classified" &&
       result.assigned.some((role) => enabled.has(role.role_id))
-      ? "admit"
-      : "roleMismatch";
+    )
+      return "admit";
+    // Unsure between roles, and one of them is an import role: keep the job
+    // (it waits in review for the AI or an administrator) instead of dropping it.
+    if (
+      result.status === "review" &&
+      result.candidates.some((c) => c.score > 0 && enabled.has(c.role_id))
+    )
+      return "admit";
+    if (isTechTitle(source.title)) return "admit";
+    return result.status === "review" ? "review" : "roleMismatch";
   }
   return {
     /** Editable title rules (server/roles/role-rules.config.ts) for role tags. */
@@ -93,6 +142,8 @@ export function createAdmissionPolicy(config: IntelligenceConfig) {
     enabledCount: enabled.size,
     /** Import-enabled role IDs; the extractor uses them to skip details for indexed titles. */
     enabledRoleIds: enabled as ReadonlySet<string>,
+    /** Clear tech word, or marked tech by the AI or an administrator. */
+    isTechTitle,
     roleDecision,
     /**
      * The job's role from Job Intelligence: the single source of a job's role.

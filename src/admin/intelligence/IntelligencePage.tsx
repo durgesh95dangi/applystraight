@@ -2275,6 +2275,16 @@ type AiJobRow = {
   role_name: string | null;
   ai_model: string | null;
   ai_classified_at: string | null;
+  version: number;
+  visibility_status: "draft" | "published" | "hidden";
+  source_status: string;
+  publishable: boolean;
+};
+type MissedTitleRow = {
+  title_key: string;
+  title: string;
+  checked_at: string;
+  open_listings: number;
 };
 const suggestionStatus: Record<SuggestionRow["status"], string> = {
   open: "Waiting for you",
@@ -2287,10 +2297,58 @@ function AiRoles() {
     suggestions: SuggestionRow[];
     jobs: AiJobRow[];
     totals: { ai_roles: number; asked_24h: number };
+    missed_titles?: MissedTitleRow[];
+    title_totals?: { asked_24h: number; tech_24h: number };
   }>(`${base}/ai-roles`);
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState("");
   const data = resource.data;
+  async function markTitle(row: MissedTitleRow, tech: boolean) {
+    setBusy(row.title_key);
+    try {
+      await send(
+        `/ai-roles/tech-titles/${encodeURIComponent(row.title_key)}/${tech ? "tech" : "not-tech"}`,
+        {},
+      );
+      setMessage(
+        tech
+          ? `"${row.title}" is now a tech title. Its jobs are imported at the company's next scan, within a few minutes.`
+          : `"${row.title}" stays out.`,
+      );
+      resource.reload();
+    } catch (error) {
+      setMessage((error as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+  async function publish(row: AiJobRow) {
+    setBusy(row.job_id);
+    try {
+      const result = await companyRequest<{
+        succeeded: number;
+        results: { success: boolean; error?: string }[];
+      }>("/api/admin/jobs/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobs: [{ id: row.job_id, expected_version: row.version }],
+          action: "publish",
+          reason: "Approved after the AI set its role",
+        }),
+      });
+      setMessage(
+        result.succeeded
+          ? `Published "${row.title}".`
+          : `"${row.title}" can't be published yet: ${result.results[0]?.error ?? "something it needs is missing"}`,
+      );
+      resource.reload();
+    } catch (error) {
+      setMessage((error as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
   async function dismiss(row: SuggestionRow) {
     setBusy(row.key);
     try {
@@ -2439,6 +2497,106 @@ function AiRoles() {
                         timeStyle: "short",
                       })
                     : "—",
+              },
+              {
+                id: "published",
+                header: "On the site",
+                width: 200,
+                cell: (row) =>
+                  row.visibility_status === "published" ? (
+                    "Published"
+                  ) : row.source_status !== "active" ? (
+                    "Closed"
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy === row.job_id}
+                      title={
+                        row.publishable
+                          ? "Everything it needs is there; the next scan publishes it, or publish it now"
+                          : "Something it needs is missing; publishing shows what"
+                      }
+                      onClick={() => publish(row)}
+                    >
+                      Approve and publish
+                    </Button>
+                  ),
+              },
+            ]}
+          />
+        )}
+      </SectionCard>
+      <SectionCard title="Possibly missed tech titles">
+        <p className="ji-help">
+          Only tech jobs are imported. A title that fits no role is still
+          imported when it has a clear tech word, or when the AI says it is a
+          tech job. These titles were not imported because the AI and the
+          words disagree: a word that is often tech but the AI said no, or no
+          tech word but the AI said yes. If one is a tech job, choose
+          "This is tech" and its jobs are imported at the company's next scan.{" "}
+          {(data.title_totals?.asked_24h ?? 0).toLocaleString()} titles were
+          checked in the last 24 hours, and{" "}
+          {(data.title_totals?.tech_24h ?? 0).toLocaleString()} were tech.
+        </p>
+        {!data.missed_titles?.length ? (
+          <EmptyState
+            title="Nothing to check"
+            description="Titles the AI was unsure about will show here."
+          />
+        ) : (
+          <DataTable
+            label="Possibly missed tech titles"
+            rows={data.missed_titles}
+            rowKey={(row) => row.title_key}
+            columns={[
+              {
+                id: "title",
+                header: "Job title",
+                width: "auto",
+                cell: (row) => <strong>{row.title}</strong>,
+              },
+              {
+                id: "open",
+                header: "Open jobs",
+                kind: "number",
+                cell: (row) => row.open_listings.toLocaleString(),
+              },
+              {
+                id: "when",
+                header: "Checked",
+                kind: "date",
+                width: 180,
+                cell: (row) =>
+                  new Date(row.checked_at).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }),
+              },
+              {
+                id: "action",
+                header: "",
+                width: 230,
+                cell: (row) => (
+                  <span className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      disabled={busy === row.title_key}
+                      onClick={() => markTitle(row, true)}
+                    >
+                      This is tech
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy === row.title_key}
+                      onClick={() => markTitle(row, false)}
+                    >
+                      Not tech
+                    </Button>
+                  </span>
+                ),
               },
             ]}
           />

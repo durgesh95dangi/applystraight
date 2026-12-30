@@ -1,6 +1,8 @@
 import type { PoolClient } from "pg";
-import { loadConfiguration } from "../../intelligence/repository.ts";
-import { createAdmissionPolicy } from "../../jobs/admission.ts";
+import {
+  loadAdmissionPolicy,
+  type AdmissionPolicy,
+} from "../../jobs/admission.ts";
 import { isBaselineBoard } from "../../jobs/listings.ts";
 import type { ListingContext } from "./engine.ts";
 import type { ExtractedJob } from "./types.ts";
@@ -10,7 +12,7 @@ export function importLookup(
   board: { id: string; company_name: string },
 ) {
   let ids: Promise<Set<string>> | undefined;
-  let policy: Promise<ReturnType<typeof createAdmissionPolicy>> | undefined;
+  let policy: Promise<AdmissionPolicy> | undefined;
   let updated: Promise<Map<string, string | null>> | undefined;
   // Active jobs only: a closed job must be re-ingested so that it can reopen.
   function knownUpdatedAt() {
@@ -35,7 +37,7 @@ export function importLookup(
   // which unseen-in-jobs IDs still deserve a detail request.
   let listing: Promise<ListingContext> | undefined;
   function listingContext() {
-    policy ??= loadConfiguration(db).then(createAdmissionPolicy);
+    policy ??= loadAdmissionPolicy(db);
     return (listing ??= Promise.all([
       isBaselineBoard(db, board.id),
       db.query<{
@@ -56,6 +58,7 @@ export function importLookup(
         ]),
       ),
       enabledRoleIds: admission.enabledRoleIds,
+      isTechTitle: admission.isTechTitle,
     })));
   }
   function existingIds() {
@@ -89,12 +92,12 @@ export function importLookup(
     async needsDetail(job: ExtractedJob) {
       if ((await withoutDescription()).has(job.external_job_id)) return true;
       if ((await existingIds()).has(job.external_job_id)) return false;
-      policy ??= loadConfiguration(db).then(createAdmissionPolicy);
+      policy ??= loadAdmissionPolicy(db);
       return (await policy).roleDecision(job, board.company_name) === "admit";
     },
     async needsPostingDate(job: ExtractedJob) {
       if ((await existingIds()).has(job.external_job_id)) return false;
-      policy ??= loadConfiguration(db).then(createAdmissionPolicy);
+      policy ??= loadAdmissionPolicy(db);
       return (await policy).roleDecision(job, board.company_name) === "admit";
     },
   };

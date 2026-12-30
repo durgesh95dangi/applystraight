@@ -27,7 +27,7 @@
     "intelligence:seed": "node --env-file-if-exists=.env scripts/seed-intelligence.mjs",
     "test:intelligence": "node --experimental-strip-types scripts/verify-intelligence.mjs",
     "test:customer": "node scripts/verify-customer.mjs",
-    "test:roles": "node --experimental-strip-types --test server/roles/title-tagging.test.ts server/roles/ai-classifier.test.ts",
+    "test:roles": "node --experimental-strip-types --test server/roles/title-tagging.test.ts server/roles/ai-classifier.test.ts server/roles/tech-title.test.ts",
     "roles:backfill": "node --env-file-if-exists=.env --experimental-strip-types scripts/role-tags.mjs backfill",
     "roles:ai": "node --env-file-if-exists=.env --experimental-strip-types scripts/role-tags.mjs ai",
     "roles:suggestions": "node --env-file-if-exists=.env --experimental-strip-types scripts/role-tags.mjs suggestions",

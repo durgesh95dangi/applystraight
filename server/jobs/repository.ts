@@ -7,10 +7,9 @@ import type {
 import { IngestionError } from "../../src/shared/jobs.ts";
 import {
   applyIntelligenceRole,
-  createAdmissionPolicy,
+  loadAdmissionPolicy,
   type AdmissionPolicy,
 } from "./admission.ts";
-import { loadConfiguration } from "../intelligence/repository.ts";
 import { saveRoleTags } from "../roles/repository.ts";
 import type { Normalizer } from "../normalization/engine.ts";
 import {
@@ -600,7 +599,7 @@ export function createJobRepository(pool: Pool) {
           "The ingestion lease expired.",
         );
     }
-    const policy = createAdmissionPolicy(await loadConfiguration(pool));
+    const policy = await loadAdmissionPolicy(pool);
     for (let offset = 0; offset < unique.length; offset += 100) {
       await reauthorize();
       await safe(

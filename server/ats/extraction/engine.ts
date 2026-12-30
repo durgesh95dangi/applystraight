@@ -25,6 +25,8 @@ export type ListingContext = {
     { is_baseline: boolean; role_ids: readonly string[] }
   >;
   enabledRoleIds: ReadonlySet<string>;
+  /** A title with a clear tech word, or marked tech: never skipped for its role. */
+  isTechTitle?: (title: string | null | undefined) => boolean;
 };
 import { greenhouse } from "./greenhouse.ts";
 import { lever } from "./lever.ts";
@@ -607,7 +609,8 @@ export async function extractJobs(
               indexed &&
               !indexed.role_ids.some((role) =>
                 listingContext!.enabledRoleIds.has(role),
-              )
+              ) &&
+              !listingContext!.isTechTitle?.(job.title)
             ) {
               // Already indexed, not stored, and its title matches no import-enabled
               // role: observe it without a detail request or an admission attempt.

@@ -7,6 +7,7 @@ import {
 import type { Pool } from "pg";
 import { refreshEffectiveJobs } from "../jobs/effective.ts";
 import { cleanTitle, type CompiledRules } from "./title-tagging.ts";
+import { techSignal } from "./tech-title.ts";
 
 type Queryable = {
   query: (
@@ -326,12 +327,17 @@ const titleCase = (text: string) =>
   const suggest = async (input: RoleInput): Promise<NewRole | null> => {
     // Only the part before a store number, street or place: "Delivery Driver
     // (08942) 789 E. Main st" and "... - Jonesboro" both become one role.
+    // A leading tag such as "[Job-33185]" is not part of the title.
+    const title = input.title.replace(/^\s*(\[[^\]]*\]|\([^)]*\))\s*/, "");
     const head =
-      input.title
+      title
         .split(/\s[-–—|/]\s|[([{,|•·]/)
         .map((part) => part.trim())
-        .find(Boolean) ?? input.title;
-    const name = titleCase(cleanTitle(head) || cleanTitle(input.title)).slice(0, 80);
+        .find(Boolean) ?? title;
+    // "Mid-Level Backend Developer" loses "Mid" as a level; drop "Level" too.
+    const tidy = (text: string) =>
+      cleanTitle(text).replace(/^level\s+/i, "").trim();
+    const name = titleCase(tidy(head) || tidy(title) || cleanTitle(input.title)).slice(0, 80);
     if (!defined.has(name)) {
       const { parsed } = await chat(ollamaDefine, `Job title: ${name}`, {
         type: "object",
@@ -608,6 +614,148 @@ export async function refreshAiRoles(pool: Pool, ids: string[]) {
     }
   }
 }
+const ollamaTech =
+  "You sort job titles into two groups. Answer yes if the job is in IT or digital technology: software, web or mobile development, data, analytics, AI or machine learning, cloud, DevOps, IT support or help desk, networks or systems administration, cybersecurity, QA or software testing, UX or UI or product design, product management, or technical project and program management. Answer no for every other job, for example sales, retail, driving, delivery, healthcare, hospitality, construction, trades, manufacturing, finance, accounting, HR, marketing, customer service, legal, teaching, research studies and data collection gigs. Titles can be in any language.";
+
+/** Ask the local model whether one job title is a tech job. */
+export async function askTechTitle(
+  title: string,
+  config = aiClassifierConfig(),
+  fetcher: typeof fetch = fetch,
+) {
+  let response: Response;
+  try {
+    response = await fetcher(`${config.ollamaUrl}/api/chat`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        model: config.model,
+        stream: false,
+        think: false,
+        keep_alive: "30m",
+        format: {
+          type: "object",
+          properties: { answer: { type: "string", enum: ["yes", "no"] } },
+          required: ["answer"],
+        },
+        options: {
+          temperature: 0,
+          num_thread: config.threads,
+          num_ctx: 512,
+          num_predict: 12,
+        },
+        messages: [
+          { role: "system", content: ollamaTech },
+          { role: "user", content: `Job title: ${title.slice(0, 300)}` },
+        ],
+      }),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch {
+    throw new AiLimitError("OLLAMA_UNAVAILABLE");
+  }
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    if (response.status === 404 && /model/i.test(text))
+      throw new AiLimitError("OLLAMA_MODEL_MISSING");
+    throw new Error(`OLLAMA_HTTP_${response.status}`);
+  }
+  const body = (await response.json()) as { message?: { content?: string } };
+  try {
+    return JSON.parse(body.message?.content ?? "{}").answer === "yes";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Tech check for new listing titles that match no import role (Durga, 30
+ * Dec 2026: only tech jobs, but never miss one). Clear tech words are saved
+ * as tech without asking; other titles are asked, maybe-tech ones first. A
+ * title found tech has its companies scanned again soon, so the job is
+ * imported; a "no" keeps the title only in the listing index.
+ */
+export async function checkTechTitles(
+  db: Queryable,
+  options: { limit?: number; ask?: (title: string) => Promise<boolean>; model?: string } = {},
+) {
+  const limit = options.limit ?? 5;
+  const rows = (
+    await db.query(
+      `with en as (
+         select coalesce(array_agg(r.id), '{}') ids from public.job_roles r
+           join public.job_categories c on c.id = r.category_id
+          where r.is_enabled and r.import_enabled and c.is_enabled)
+       select l.title_key, min(l.title) title, array_agg(distinct l.company_id) companies
+         from public.job_listings l, en
+        where l.closed_at is null
+          and l.first_seen_at > clock_timestamp() - interval '7 days'
+          and l.title_key <> ''
+          and not (coalesce(l.role_ids, '{}') && en.ids)
+          and not exists (select 1 from public.title_tech_checks c where c.title_key = l.title_key)
+        group by l.title_key
+        order by max(l.first_seen_at) desc
+        limit $1`,
+      [limit * 20],
+    )
+  ).rows as { title_key: string; title: string; companies: string[] }[];
+  const rank = { strong: 0, weak: 1, none: 2 } as const;
+  const queue = rows
+    .map((row) => ({ ...row, signal: techSignal(row.title) }))
+    .sort((a, b) => rank[a.signal] - rank[b.signal]);
+  const ask = options.ask ?? ((title: string) => askTechTitle(title));
+  const model = options.model ?? (options.ask ? "test" : aiClassifierConfig().model);
+  let asked = 0,
+    tech = 0,
+    stopped: string | null = null;
+  for (const row of queue) {
+    let aiSaysTech: boolean | null = null;
+    if (row.signal !== "strong") {
+      if (asked >= limit) break;
+      try {
+        aiSaysTech = await ask(row.title);
+      } catch (error) {
+        if (error instanceof AiLimitError) {
+          stopped = error.message;
+          break;
+        }
+        throw error;
+      }
+      asked++;
+    }
+    // Tested on 380 live titles: the small model says yes to recruiters and
+    // marketers too, so a yes imports only a title with a maybe-tech word.
+    // A yes on a title with no tech word lists it for the administrator.
+    const isTech =
+      row.signal === "strong" || (row.signal === "weak" && aiSaysTech === true);
+    await db.query(
+      `insert into public.title_tech_checks(title_key, title, signal, is_tech, ai_says_tech, source, model)
+       values ($1, $2, $3, $4, $5, $6, $7) on conflict (title_key) do nothing`,
+      [row.title_key, row.title.slice(0, 500), row.signal, isTech, aiSaysTech, row.signal === "strong" ? "rule" : "ai", row.signal === "strong" ? null : model],
+    );
+    if (isTech) {
+      tech++;
+      await db.query(
+        `update public.company_sync_schedules set next_run_at = clock_timestamp()
+          where enabled and next_run_at > clock_timestamp() and company_id = any($1::uuid[])`,
+        [row.companies],
+      );
+    }
+  }
+  return { asked, tech, stopped, waiting: rows.length };
+}
+
+/** Scan the companies of jobs that just got a role, so they publish soon. */
+async function scanSoon(db: Queryable, jobIds: string[]) {
+  if (!jobIds.length) return;
+  await db.query(
+    `update public.company_sync_schedules set next_run_at = clock_timestamp()
+      where enabled and next_run_at > clock_timestamp()
+        and company_id in (select company_id from public.jobs where id = any($1::uuid[]))`,
+    [jobIds],
+  );
+}
+
 /**
  * Background role mapping (Durga, 30 Dec 2026: mapping runs alongside the
  * scans and starts on new jobs as soon as they are found). One job at a time,
@@ -657,8 +805,25 @@ export function startRoleAiLoop(pool: Pool, log: Pick<Console, "info" | "error">
             limit: 5,
             recentHours: backlog ? null : 24,
           });
-          if (result.assignedIds.length)
+          if (result.assignedIds.length) {
             await refreshAiRoles(pool, result.assignedIds);
+            // Publishing needs the scan's lease: scan these companies soon,
+            // and a job that now has everything it needs is published then.
+            await scanSoon(pool, result.assignedIds);
+          }
+          // New titles with no import role: tech or not (local model only).
+          const titles =
+            !result.stopped && config.provider === "ollama"
+              ? await checkTechTitles(pool, { limit: 5 })
+              : { asked: 0, tech: 0, stopped: null, waiting: 0 };
+          if (titles.asked || titles.tech)
+            log.info(
+              JSON.stringify({
+                event: "roles.ai_titles",
+                asked: titles.asked,
+                tech: titles.tech,
+              }),
+            );
           if (result.classified)
             log.info(
               JSON.stringify({
@@ -672,10 +837,12 @@ export function startRoleAiLoop(pool: Pool, log: Pick<Console, "info" | "error">
                 seconds: Math.round((Date.now() - started) / 1000),
               }),
             );
-          if (result.stopped) {
-            log.error(JSON.stringify({ event: "roles.ai_paused", code: result.stopped }));
+          const paused = result.stopped ?? titles.stopped;
+          if (paused) {
+            log.error(JSON.stringify({ event: "roles.ai_paused", code: paused }));
             await sleep(300_000);
-          } else if (!result.classified) await sleep(60_000);
+          } else if (!result.classified && !titles.asked && !titles.tech)
+            await sleep(60_000);
         }
       } catch (error) {
         log.error(

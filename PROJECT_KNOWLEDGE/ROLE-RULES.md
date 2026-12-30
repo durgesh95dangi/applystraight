@@ -54,6 +54,26 @@ New roles: when no role fits, the job suggests a role named after its cleaned ti
 
 Scope (Durga, 29 Dec 2026: "it should be only use for role mapping and job which needs to review for now"): the AI is asked only for jobs that are in review (`job_effective_values.needs_review`) and have no role, and it only maps roles. It changes nothing else on a job.
 
+After the AI sets a role, the companies of those jobs are scanned again soon (`company_sync_schedules.next_run_at`), so a job that now has everything it needs is published within minutes (publishing needs the scan's lease). The "Jobs the AI gave a role" table has an "Approve and publish" button for any that are still drafts; when something is missing, the button says what (Durga, 30 Dec 2026).
+
+## Tech jobs only, never miss one
+
+Durga, 30 Dec 2026: "if we catch a job with a non-technical title ... we should not store it" and "I don't want to miss any tech job just because of some error and bugs". IT, digital design, product and tech support count; construction and other non-IT engineering do not.
+
+Before this, a new listing was imported only when its title matched an import role, and jobs the rules were unsure about were dropped. On live, 23 to 30 Dec: 1,570 new listings matched a tech role, 16,743 did not, and among those were real tech jobs (Senior Python Developer, DevSecOps Engineer, IT Support Engineer, Ingénieur Cybersécurité, Chinese LLM engineer titles).
+
+Now (`server/jobs/admission.ts`, `server/roles/tech-title.ts`, `checkTechTitles` in `server/roles/ai-classifier.ts`):
+
+1. A title that matches an import role is imported, as before. A job the rules are unsure about is imported when one of its candidate roles is an import role (it waits in review), instead of being dropped.
+2. `techSignal(title)` sorts every other title, after removing accents: **strong** (a clear tech word in English, French, German, Spanish, Portuguese, Italian, Chinese, Japanese or Korean: software, developer, DevOps, cyber, IT support, SAP, UX, product manager...), **weak** (often tech, not always: engineer, data, systems, analyst, digital...), or **none**. A strong title is always imported.
+3. The AI loop asks the local model "is this an IT or digital tech job?" for new open listing titles with no import role (last 7 days, weak titles first, about 3 seconds each). A weak title is imported on a yes. A title with no tech word is never imported by the AI alone: in a test on 380 live titles the 1.5B model said yes to recruiters and marketers, and no to some real software jobs, which is why the words come first. Answers are kept in `public.title_tech_checks` (one row per listing `title_key`). A title found tech has its companies scanned again soon.
+4. "Possibly missed tech titles" (Job Intelligence, AI roles): weak titles the AI said no to, and no-word titles it said yes to. "This is tech" imports them at the company's next scan; "Not tech" keeps them out. An administrator's answer wins over the AI. Nothing is deleted: every title stays in `public.job_listings`.
+5. `server/roles/tech-title.test.ts` holds 70 real tech titles that must stay strong, and runs in `npm run test:roles`, so a word-list change that would drop one fails the tests.
+
+Old stored jobs: `scripts/hide-non-tech-jobs.ts` (dry run by default; `--apply --actor <admin email>`) hides open jobs with no import role and no tech word at all, saving their old state in `public.jobs_visibility_backup`; `--undo <batch>` restores them. It never hides a weak title. Run on live only with Durga's yes.
+
+Import roles: `infrastructure-commissioning-manager` (Construction) stopped being imported (migration `20261230010000_tech_title_checks.sql`, old value in `job_roles_flags_backup`). Management Consultant stays an import role; it was kept on deliberately on 14 Dec 2026.
+
 ## Not relevant
 
 Job cards have a "Not relevant" button for signed-in users (`POST/DELETE /api/customer/jobs/:uuid/not-relevant`), saved as (user, job, role) in `job_relevance_flags`. Admin: Intelligence → "Marked not relevant" (`GET /api/admin/intelligence/relevance-flags`), or `npm run roles:flags`. Use the most-flagged titles to add exclude terms.
