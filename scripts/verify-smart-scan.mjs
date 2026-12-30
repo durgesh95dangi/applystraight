@@ -15,7 +15,7 @@ import { createCompanyRepository } from "../server/companies/repository.ts";
 import { createBoardRepository } from "../server/ats/repository.ts";
 import { createCompanyScheduleRepository } from "../server/sync/company-schedules.ts";
 import { officialBoardUrl } from "../src/shared/ats.ts";
-import { ashbyPosting } from "../tests/fixtures/providers.ts";
+import { usAshbyPosting as ashbyPosting } from "../tests/fixtures/providers.ts";
 
 const root = await mkdtemp(join(tmpdir(), "directapply-smart-")),
   password = randomBytes(32).toString("hex"),
