@@ -21,7 +21,7 @@ Live since 30 December 2026, release `20261230142551-0d1d5c5d7c31`.
 
 ## 30 December 2026 · Only US, India and remote jobs are stored
 
-New jobs that are not remote and whose every known place is outside the US and India are no longer stored; jobs with no readable country are kept. Details and measurements: [Job pipeline](JOB-PIPELINE.md). Not live until released.
+New jobs that are not remote and whose every known place is outside the US and India are no longer stored; jobs with no readable country are kept. Details and measurements: [Job pipeline](JOB-PIPELINE.md). Live since 30 December 2026.
 
 ## 30 December 2026 · Admin faster: shared counts, quieter refreshes, Ollama last
 
