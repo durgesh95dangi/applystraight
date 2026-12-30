@@ -8,7 +8,11 @@ import { createSyncWorker, fence } from "../server/sync/worker.ts";
 import { createSyncService } from "../server/sync/service.ts";
 import { createJobManagement } from "../server/jobs/management.ts";
 import { createRunRepository } from "../server/jobs/runs.ts";
-import { ashbyPosting, leverPosting } from "../tests/fixtures/providers.ts";
+// US postings: jobs only elsewhere and not remote are not stored (30 Dec 2026).
+import {
+  usAshbyPosting as ashbyPosting,
+  usLeverPosting as leverPosting,
+} from "../tests/fixtures/providers.ts";
 export async function verifySyncEdges({
   owner,
   web,

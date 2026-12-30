@@ -48,8 +48,9 @@ export function importLookup(
         role_ids: string[] | null;
         first_seen_at: Date;
         source_published_at: Date | null;
+        place_skipped: boolean;
       }>(
-        "select external_job_id,is_baseline,role_ids,first_seen_at,source_published_at from public.job_listings where board_id=$1",
+        "select external_job_id,is_baseline,role_ids,first_seen_at,source_published_at,place_skipped from public.job_listings where board_id=$1",
         [board.id],
       ),
       policy,
@@ -61,6 +62,7 @@ export function importLookup(
           {
             is_baseline: row.is_baseline,
             role_ids: row.role_ids ?? [],
+            place_skipped: row.place_skipped,
             first_seen_at: row.first_seen_at,
             source_published_at: row.source_published_at?.toISOString() ?? null,
           },
@@ -92,11 +94,13 @@ export function importLookup(
         (result) => new Set(result.rows.map((row) => row.external_job_id)),
       ));
   }
-  // Too old to be added, so its page is never worth a request. The list may
+  // Too old to be added, or read before and not stored because of its place
+  // (place-filter.ts), so its page is not worth a request. The list may
   // have no date (BambooHR): the index keeps the one its page gave.
-  async function tooOld(job: ExtractedJob) {
+  async function neverAdded(job: ExtractedJob) {
     const context = await listingContext(),
       listed = context.listings.get(job.external_job_id);
+    if (listed?.place_skipped) return true;
     return (
       newJobWindow(
         job.source_published_at ?? listed?.source_published_at,
@@ -118,13 +122,13 @@ export function importLookup(
     async needsDetail(job: ExtractedJob) {
       if ((await withoutDescription()).has(job.external_job_id)) return true;
       if ((await existingIds()).has(job.external_job_id)) return false;
-      if (await tooOld(job)) return false;
+      if (await neverAdded(job)) return false;
       policy ??= loadAdmissionPolicy(db);
       return (await policy).roleDecision(job, board.company_name) === "admit";
     },
     async needsPostingDate(job: ExtractedJob) {
       if ((await existingIds()).has(job.external_job_id)) return false;
-      if (await tooOld(job)) return false;
+      if (await neverAdded(job)) return false;
       policy ??= loadAdmissionPolicy(db);
       return (await policy).roleDecision(job, board.company_name) === "admit";
     },

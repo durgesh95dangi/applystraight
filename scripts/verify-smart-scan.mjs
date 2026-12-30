@@ -15,7 +15,7 @@ import { createCompanyRepository } from "../server/companies/repository.ts";
 import { createBoardRepository } from "../server/ats/repository.ts";
 import { createCompanyScheduleRepository } from "../server/sync/company-schedules.ts";
 import { officialBoardUrl } from "../src/shared/ats.ts";
-import { ashbyPosting } from "../tests/fixtures/providers.ts";
+import { usAshbyPosting as ashbyPosting } from "../tests/fixtures/providers.ts";
 
 const root = await mkdtemp(join(tmpdir(), "directapply-smart-")),
   password = randomBytes(32).toString("hex"),
@@ -275,6 +275,13 @@ try {
       assert.deepEqual(await jobs(b), [
         { id: "new1", status: "active", described: true },
       ]);
+      // Outside the US and India: its page is read once, and it is not stored.
+      smart.unshift({
+        ...job("berlin", 2),
+        location: { city: "Berlin", region: "BE", country: "de" },
+      });
+      assert.equal(pages((await scan(b)).requests), 1);
+      assert.equal((await jobs(b)).length, 1);
       const third = await scan(b);
       assert.equal(third.requests.length, 1);
       // Clean, but it closes nothing and is not a full read.

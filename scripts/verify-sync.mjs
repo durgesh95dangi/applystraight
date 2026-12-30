@@ -14,7 +14,7 @@ import { createBoardRepository } from "../server/ats/repository.ts";
 import { officialBoardUrl } from "../src/shared/ats.ts";
 import {
   leverPosting,
-  ashbyPosting,
+  usAshbyPosting as ashbyPosting,
   currentFixturePublication,
 } from "../tests/fixtures/providers.ts";
 import { createIntelligenceRepository } from "../server/intelligence/repository.ts";
@@ -91,7 +91,7 @@ const fetcher = async (url) => {
                 title: "Software Engineer",
                 absolute_url: "https://boards.greenhouse.io/sync/jobs/10",
                 content: "<p>Build software.</p>",
-                location: { name: "London, UK" },
+                location: { name: "New York, NY, United States" },
               },
             ],
             meta: { total: 1 },

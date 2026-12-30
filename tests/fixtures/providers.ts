@@ -8,6 +8,47 @@ export function currentFixturePublication(now = Date.now()) {
 }
 export const postingId = (index: number) =>
   "00000000-0000-4000-8000-" + String(index).padStart(12, "0");
+/**
+ * The same postings placed in New York. New jobs that are not remote and not
+ * in the US or India are not stored (server/jobs/place-filter.ts, 30 Dec
+ * 2026), so import and sync checks use these.
+ */
+export function usLeverPosting(
+  index = 1,
+  site = "preview-providers-lever",
+  extra: Record<string, unknown> = {},
+) {
+  const posting = leverPosting(index, site);
+  return {
+    ...posting,
+    categories: {
+      ...posting.categories,
+      location: "New York, NY",
+      allLocations: ["New York, NY"],
+    },
+    country: "US",
+    ...extra,
+  };
+}
+export function usAshbyPosting(
+  index = 1,
+  site = "preview-providers-ashby",
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    ...ashbyPosting(index, site),
+    location: "New York, NY, United States",
+    address: {
+      postalAddress: {
+        addressLocality: "New York",
+        addressRegion: "NY",
+        addressCountry: "USA",
+      },
+    },
+    secondaryLocations: [],
+    ...extra,
+  };
+}
 export function leverPosting(
   index = 1,
   site = "preview-providers-lever",

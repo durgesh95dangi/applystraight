@@ -39,7 +39,12 @@ Durga: "scrape less and still get last 24 hour posted jobs". Code: `server/sync/
 - **304 and closing:** a job missing at the last read is still missing, so a 304 counts as its next confirmation.
 - **Not noticed until something else changes:** an edited description on a SmartRecruiters or BambooHR job already stored.
 - **Watch it:** `sync_events` rows `extraction.planned` with `mode`, `unchanged`, `newest_only` and `requests`.
+- **Skipped for its place:** a job read once and not stored because it is outside the US and India is marked in `public.job_listings.place_skipped` (migration `20261230080000_place_skipped.sql`), so its page is not opened again.
 - Tests: `npm run test:smart-scan`.
+
+## Only US, India and remote jobs are stored (30 December 2026)
+
+Durga: "only store jobs which are remote us or india based ... i dont want to scrape jobs from other country which is in office or hybrid". `server/jobs/place-filter.ts` runs on each new job after its locations are normalized (`server/jobs/repository.ts`). It is kept when it is remote (workplace remote, a remote location, or remote-eligible in the US or India), or when any place is in the US or India, whatever its workplace. It is also kept when no place has a known country, so a job whose location cannot be read is not lost. Otherwise (every known country elsewhere, on-site, hybrid or not stated) it is not stored and counts as an excluded record. Jobs already stored are not touched. Measured on jobs first seen 23 to 30 Dec 2026: 7,872 new jobs, 2,702 would have been skipped (1,092 with a tech role; mostly GB, FR, CA, DE, CN), 1,205 kept with no readable country. Tests: `server/jobs/place-filter.test.ts`; the sync checks use New York postings (`usAshbyPosting`, `usLeverPosting` in `tests/fixtures/providers.ts`).
 
 ## New = unseen job ID
 

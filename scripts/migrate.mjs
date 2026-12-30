@@ -183,6 +183,7 @@ export async function migrate(pool) {
       "20261230060000_retention_cleanup.sql",
     ]);
     migrations.push(["smart_scan_v1", "20261230070000_smart_scan.sql"]);
+    migrations.push(["place_skipped_v1", "20261230080000_place_skipped.sql"]);
     for (const [version, file] of migrations) {
       if (result.rows[0].history || version !== "better_auth_v1") {
         const applied = await client.query(

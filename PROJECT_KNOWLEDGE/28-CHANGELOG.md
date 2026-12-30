@@ -13,11 +13,15 @@ Durga: "use etag then date filter ... build complete system which scrape less an
 
 Live since 30 December 2026, release `20261230142551-0d1d5c5d7c31`.
 
-- `server/sync/scan-plan.ts`: ETag for Greenhouse, Ashby and Teamtailor, a date filter for SmartRecruiters, an early stop for Workday, SuccessFactors and custom boards, a full list every 72 hours. Migration `20261230070000_smart_scan.sql` (`public.board_list_state`).
+- `server/sync/scan-plan.ts`: ETag for Greenhouse, Ashby and Teamtailor, a date filter for SmartRecruiters, an early stop for Workday, SuccessFactors and custom boards. Migration `20261230070000_smart_scan.sql` (`public.board_list_state`).
 - Job pages are opened only for new, recent, role-matching jobs, on BambooHR too.
-- New jobs are added when posted in the last 2 days (30 before), longer after a gap in full reads.
+- New jobs are added when posted in the last 2 days (30 before), longer after a gap in scans.
 - A clean early stop or filtered scan now counts as a success for "overdue" boards; "outdated observations" counts from 4 days.
 - Details: [Job pipeline](JOB-PIPELINE.md). Tests: `npm run test:smart-scan`.
+
+## 30 December 2026 · Only US, India and remote jobs are stored
+
+New jobs that are not remote and whose every known place is outside the US and India are no longer stored; jobs with no readable country are kept. Details and measurements: [Job pipeline](JOB-PIPELINE.md). Not live until released.
 
 ## 30 December 2026 · Admin faster: shared counts, quieter refreshes, Ollama last
 

@@ -26,6 +26,8 @@ export type ListingContext = {
       role_ids: readonly string[];
       first_seen_at?: Date | string | null;
       source_published_at?: string | null;
+      /** Read before and not stored because of its place. */
+      place_skipped?: boolean;
     }
   >;
   enabledRoleIds: ReadonlySet<string>;
@@ -675,10 +677,11 @@ export async function extractJobs(
             if (window === "outsideWindow") stats.outside_window++;
             else if (
               indexed &&
-              !indexed.role_ids.some((role) =>
-                listingContext!.enabledRoleIds.has(role),
-              ) &&
-              !listingContext!.isTechTitle?.(job.title)
+              (indexed.place_skipped ||
+                (!indexed.role_ids.some((role) =>
+                  listingContext!.enabledRoleIds.has(role),
+                ) &&
+                  !listingContext!.isTechTitle?.(job.title)))
             ) {
               // Already indexed, not stored, and its title matches no import-enabled
               // role: observe it without a detail request or an admission attempt.
