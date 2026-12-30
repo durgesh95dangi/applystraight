@@ -141,6 +141,16 @@ if healthy "$HEALTH_URL"; then
   # The deploy scripts update themselves from the release that just went live.
   install -d -m 755 "$BASE/bin"
   install -m 755 "$RELEASE"/scripts/deploy/*.sh "$BASE/bin/"
+  # Keep the live release and one backup (the one it replaced); remove the
+  # rest so old copies do not fill the disk (Durga, 30 Dec 2026: "keep one
+  # last one backup"). Any release can be rebuilt from its GitHub tag.
+  for old in "$BASE"/releases/*; do
+    [[ -d "$old" ]] || continue
+    resolved="$(readlink -f "$old")"
+    [[ "$resolved" == "$RELEASE" || "$resolved" == "$PREVIOUS" ]] && continue
+    rm -rf -- "$old" && echo "Removed old release $(basename "$old")"
+  done
+  rm -f /var/tmp/release-*.tar.gz
 else
   echo "Health check failed; switching back to $PREVIOUS" >&2
   switch_to "$PREVIOUS"
