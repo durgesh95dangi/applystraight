@@ -84,6 +84,7 @@ Keep stable job identity and first discovery dates; preserve active administrato
 - [29 DOCUMENTATION VALIDATION](29-DOCUMENTATION-VALIDATION.md)
 - [Premium payments (Dodo)](PAYMENTS-DODO.md)
 - [Public pages for search engines and AI assistants](SEO-PUBLIC-PAGES.md)
+- [New jobs in the administrator's Telegram](TELEGRAM-NEW-JOBS.md)
 - [Product analytics (PostHog)](ANALYTICS-POSTHOG.md)
 - [Google Analytics and Tag Manager](ANALYTICS-GOOGLE.md)
 - [Extraction methods](EXTRACTION-METHODS.md): per-ATS recipe and 24-hour strategy

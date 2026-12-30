@@ -40,6 +40,8 @@
     "sync:health": "node --env-file-if-exists=.env scripts/sync-health.mjs",
     "sync:local": "node scripts/sync-local.mjs",
     "sync:local:health": "node scripts/sync-local.mjs --health",
+    "telegram:connect": "node --experimental-strip-types scripts/telegram-connect.mjs",
+    "test:telegram": "node --experimental-strip-types scripts/verify-telegram-jobs.mjs",
     "test:listing": "node --experimental-strip-types --test server/customer/listing-rules.test.ts server/customer/job-summary.test.ts src/shared/new-job.test.ts",
     "test:fast-jobs": "node --experimental-strip-types scripts/verify-fast-jobs.mjs",
     "test:sync": "node --experimental-strip-types scripts/verify-sync.mjs",

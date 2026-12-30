@@ -1,5 +1,13 @@
 # Evidence-based changelog
 
+## 30 December 2026 · New jobs in the administrator's Telegram
+
+Not deployed yet. Durga: "whenever a new job is posted, it should come to the Telegram as well" and "this for admin only".
+
+- The web server sends each newly listed job once to one private Telegram chat. Off until the bot token and chat id are set. Migration `20261230030000_telegram_new_jobs.sql` adds two small tables.
+- `npm run telegram:connect` links the chat by a link or a typed code, and keeps waiting when a connection to Telegram drops. The bot is connected and its test message was sent.
+- Checks: `npm run test:telegram` on a throwaway database with a pretend Telegram, and the type check. Not checked: a real job message. Details: [New jobs in Telegram](TELEGRAM-NEW-JOBS.md).
+
 ## 30 December 2026 · Tech jobs only, without missing any
 
 Live 30 December 2026, about 2:45 PM India time, release `20261230090605-18f917ed3d2e`. Durga: "if we catch a job with a non-technical title ... we should not store it", "I don't want to miss any tech job just because of some error and bugs", "construction is not technical ... just consider the IT one", and for AI roles "make it auto-publish. If still not, then give a button. Also, in the job table, give a button to unpublish any job".

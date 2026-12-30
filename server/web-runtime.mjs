@@ -23,6 +23,10 @@ import {
   parseIndexingKey,
   startGoogleIndexing,
 } from "./customer/google-indexing.ts";
+import {
+  parseTelegramSettings,
+  startTelegramJobs,
+} from "./admin/telegram-jobs.ts";
 import { JOB_PAGES_HAVE_JOB_DATA } from "./customer/seo.ts";
 import { isPrivateAppPath } from "../src/shared/app-routes.ts";
 import {
@@ -422,6 +426,26 @@ export async function startWebRuntime({
       "error",
     );
   }
+  // New jobs to the administrator's private Telegram chat, only on the real
+  // site. A bad setting is logged and leaves it off.
+  let stopTelegram = async () => {};
+  try {
+    const settings = parseTelegramSettings(
+      environmentValue(env, "TELEGRAM_BOT_TOKEN"),
+      environmentValue(env, "TELEGRAM_CHAT_ID"),
+    );
+    if (settings && config.origin.startsWith("https:")) {
+      stopTelegram = startTelegramJobs({
+        pool,
+        origin: config.origin,
+        settings,
+        log,
+      });
+      log("web", "telegram_jobs.enabled");
+    }
+  } catch (error) {
+    log("web", "telegram_jobs.off", { message: error.message }, "error");
+  }
   let closing = false;
   return {
     server,
@@ -431,6 +455,7 @@ export async function startWebRuntime({
       if (closing) return;
       closing = true;
       const indexingStopped = stopIndexing();
+      const telegramStopped = stopTelegram();
       const timer = setTimeout(
         () => server.closeAllConnections(),
         config.shutdownSeconds * 1000,
@@ -438,6 +463,7 @@ export async function startWebRuntime({
       await new Promise((done) => server.close(done));
       clearTimeout(timer);
       await indexingStopped;
+      await telegramStopped;
       await pool.end();
       log("web", "stopped");
     },
