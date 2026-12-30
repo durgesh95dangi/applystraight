@@ -2,13 +2,13 @@
 
 ## 30 December 2026 · Tech jobs only, without missing any
 
-Durga: "if we catch a job with a non-technical title ... we should not store it", "I don't want to miss any tech job just because of some error and bugs", "construction is not technical ... just consider the IT one", and for AI roles "make it auto-publish. If still not, then give a button. Also, in the job table, give a button to unpublish any job".
+Live 30 December 2026, about 2:45 PM India time, release `20261230090605-18f917ed3d2e`. Durga: "if we catch a job with a non-technical title ... we should not store it", "I don't want to miss any tech job just because of some error and bugs", "construction is not technical ... just consider the IT one", and for AI roles "make it auto-publish. If still not, then give a button. Also, in the job table, give a button to unpublish any job".
 
 - New listings with no import role are no longer all dropped: a clear tech word in any of nine languages always imports (`server/roles/tech-title.ts`), and Ollama decides maybe-tech titles. Jobs the rules are unsure about are kept when one candidate is an import role. Measured on 23 to 30 Dec live titles: 1,520 tech titles a week that were dropped before are now imported.
 - New table `public.title_tech_checks` and an admin list "Possibly missed tech titles" (Job Intelligence, AI roles) with "This is tech" and "Not tech".
 - After the AI sets a role, the company is scanned again soon so complete jobs publish; "Approve and publish" for the rest. The jobs table shows an Unpublish button on published jobs.
 - Infrastructure Commissioning Manager (Construction) is no longer imported. Fixed a broken AI role name ("Level Backend Platform Developer") and the "Page not found" tab title on the AI roles page.
-- `scripts/hide-non-tech-jobs.ts` hides old open jobs with no tech role and no tech word, with undo. Not run on live yet.
+- `scripts/hide-non-tech-jobs.ts` hides old open jobs with no tech role and no tech word, with undo. Run on live 30 Dec 2026 at about 2:50 PM India time with Durga's yes: 15,327 jobs hidden (8,539 were published), batch `hide_non_tech_2026-12-30` in `public.jobs_visibility_backup`.
 - Tests: `npm run test:roles` 38 of 38 (70 real tech titles must stay imported), `npm run test:sync` all checks, type check. Details: [Role rules](ROLE-RULES.md).
 
 ## 30 December 2026 · AI role mapping moved from Google Gemini to Ollama on our own server

@@ -70,7 +70,7 @@ Now (`server/jobs/admission.ts`, `server/roles/tech-title.ts`, `checkTechTitles`
 4. "Possibly missed tech titles" (Job Intelligence, AI roles): weak titles the AI said no to, and no-word titles it said yes to. "This is tech" imports them at the company's next scan; "Not tech" keeps them out. An administrator's answer wins over the AI. Nothing is deleted: every title stays in `public.job_listings`.
 5. `server/roles/tech-title.test.ts` holds 70 real tech titles that must stay strong, and runs in `npm run test:roles`, so a word-list change that would drop one fails the tests.
 
-Old stored jobs: `scripts/hide-non-tech-jobs.ts` (dry run by default; `--apply --actor <admin email>`) hides open jobs with no import role and no tech word at all, saving their old state in `public.jobs_visibility_backup`; `--undo <batch>` restores them. It never hides a weak title. Run on live only with Durga's yes.
+Old stored jobs: `scripts/hide-non-tech-jobs.ts` (dry run by default; `--apply --actor <admin email>`) hides open jobs with no import role and no tech word at all, saving their old state in `public.jobs_visibility_backup`; `--undo <batch>` restores them. It never hides a weak title. Run on live 30 Dec 2026 with Durga's yes: 15,327 jobs hidden, batch `hide_non_tech_2026-12-30`.
 
 Import roles: `infrastructure-commissioning-manager` (Construction) stopped being imported (migration `20261230010000_tech_title_checks.sql`, old value in `job_roles_flags_backup`). Management Consultant stays an import role; it was kept on deliberately on 14 Dec 2026.
 
