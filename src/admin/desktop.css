@@ -1525,3 +1525,7 @@
   justify-content: flex-end;
   margin-bottom: var(--dimension-20);
 }
+/* White top header (30 Dec 2026, Durga: "give header white background"). */
+.adm-theme .adm-header {
+  background: var(--adm-surface);
+}

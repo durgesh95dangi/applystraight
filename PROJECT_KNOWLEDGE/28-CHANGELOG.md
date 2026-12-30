@@ -1,5 +1,8 @@
 # Evidence-based changelog
 
+## 30 December 2026 · Admin top header is white
+ admin top bar (sidebar button and breadcrumbs) uses the card colour, white in light mode, instead of the page background (`src/admin/desktop.css`).
+
 ## 30 December 2026 · Only US, India and remote jobs are stored
 
 New jobs that are not remote and whose every known place is outside the US and India are no longer stored; jobs with no readable country are kept. Details and measurements: [Job pipeline](JOB-PIPELINE.md). Not live until released.
