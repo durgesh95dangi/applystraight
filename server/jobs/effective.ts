@@ -106,11 +106,15 @@ export async function refreshEffectiveJobs(client: PoolClient, ids: string[]) {
     ).rows.map((r) => [r.job_id, r.role_id]),
   );
   // With no Job Intelligence role, the AI role check's answer counts as the
-  // job's role (29 Dec 2026), so a job it classified can auto-publish.
-  // Admin overrides still win below.
+  // job's role (29 Dec 2026), so a job it classified can auto-publish. A title
+  // rule match counts the same way (31 Dec 2026: about 900 jobs a day such as
+  // "Software Engineer" waited in review with a rule role and no mapping).
+  // Only enabled roles in enabled categories. Admin overrides still win below.
   for (const r of (
     await client.query(
-      "select job_id,role_id from public.job_role_tags where match_source='ai' and role_id is not null and job_id=any($1::uuid[])",
+      `select t.job_id,t.role_id from public.job_role_tags t
+         join public.job_roles r on r.id=t.role_id join public.job_categories c on c.id=r.category_id
+        where t.match_source in ('ai','rule') and r.is_enabled and c.is_enabled and t.job_id=any($1::uuid[])`,
       [affected],
     )
   ).rows)

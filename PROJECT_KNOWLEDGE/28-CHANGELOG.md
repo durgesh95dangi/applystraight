@@ -1,5 +1,9 @@
 # Evidence-based changelog
 
+## 31 December 2026 · New jobs clear review in minutes
+
+Title-rule roles now count for publishing, the local AI defers role definitions to the quiet hours and checks tech titles a little more widely, and 10 career sites give each job its description and apply link. Details: [Job pipeline](JOB-PIPELINE.md). Not live until released.
+
 ## 30 December 2026 · Admin top header is white
  admin top bar (sidebar button and breadcrumbs) uses the card colour, white in light mode, instead of the page background (`src/admin/desktop.css`).
 

@@ -134,6 +134,10 @@ Before this, saving a company stored only its careers link, and the board was a 
 - Backfill for companies saved before this: `node --experimental-strip-types scripts/backfill-ats-boards.ts [--local]` lists them (dry run). `--apply` adds and tests them.
 - Tests: [tests/auto-board.spec.ts](../tests/auto-board.spec.ts).
 
+## JSON API detail request and relative links (31 December 2026)
+
+A JSON API board may set `detail`: `url` (with `{id}`, on the list's host or a `detail_hosts` host), `description_path`, optional `description_is_text` and `url_path`. For a job with no description that needs details (new and role-matching, or stored without a description), one JSON request is made within the run's detail budget, and its description and link fill the job. A link field that is a path such as `/careers/job/12` is read against the list URL. The admin form keeps `detail` when the board is saved. Eightfold sites: `https://<host>/api/pcsx/position_details?position_id={id}&domain=<domain>&hl=en`, `data.jobDescription`, `data.publicUrl`; Eightfold apply sites (Netflix, HSBC): `/api/apply/v2/jobs/{id}?domain=<domain>`, `job_description`, `canonicalPositionUrl`. Tests: `server/ats/extraction/json-api-detail.test.ts`.
+
 ## JSON API (custom) (22 December 2026)
 
 One method for any careers page whose jobs come from an open JSON API (no login, key or cookie). Nothing is coded per company: each board stores its settings in `company_boards.source_config` (jsonb). Provider id `json_api`, label "JSON API (custom)". Code: settings and validation [src/shared/json-api.ts](../src/shared/json-api.ts), adapter [server/ats/extraction/json-api.ts](../server/ats/extraction/json-api.ts), safe fetch [server/ats/public-host.ts](../server/ats/public-host.ts) and `publicHost` in [server/ats/http.ts](../server/ats/http.ts), form section [src/admin/ats/JsonApiSettings.tsx](../src/admin/ats/JsonApiSettings.tsx), migration `database/migrations/20261222010000_json_api_method.sql` (`json_api_method_v1`).

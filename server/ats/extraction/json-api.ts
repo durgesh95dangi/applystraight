@@ -3,6 +3,7 @@
 // source_config, validated in src/shared/json-api.ts.
 import { boardConfig, requireJsonApiConfig } from "../../../src/shared/ats.ts";
 import {
+  jsonApiAbsoluteUrl,
   jsonApiExcluded,
   jsonApiPageIndex,
   jsonApiPageUrl,
@@ -68,13 +69,15 @@ function presence(
   record: unknown,
   path: string | undefined,
   parse: (value: unknown) => string | null,
+  link?: JsonApiConfig,
 ) {
   const marks = job.source_field_presence!;
   if (!path) {
     marks[target] = "unavailable";
     return null;
   }
-  const value = readPath(record, path);
+  const read = readPath(record, path);
+  const value = link ? jsonApiAbsoluteUrl(link, read) : read;
   if (value === undefined) {
     marks[target] = "unavailable";
     return null;
@@ -87,6 +90,49 @@ function presence(
   marks[target] = parsed === null ? "invalid" : "present";
   if (parsed === null) job.extraction_warnings.push("Invalid " + path + ".");
   return parsed;
+}
+
+/**
+ * Fill a job from its detail response (JsonApiConfig.detail): the
+ * description, and the job page link when the list had none.
+ */
+export function applyJsonApiDetail(
+  job: ExtractedJob,
+  data: unknown,
+  board: BoardSource,
+): ExtractedJob {
+  const config = settings(board),
+    detail = config.detail;
+  if (!detail) return job;
+  const next = {
+    ...job,
+    source_field_presence: { ...job.source_field_presence },
+  };
+  const value = readPath(data, detail.description_path);
+  if (typeof value === "string" && value.trim())
+    description(
+      next,
+      detail.description_is_text
+        ? value
+            .split(/\n{2,}/)
+            .map((part) => "<p>" + escape(part).replace(/\n/g, "<br>") + "</p>")
+            .join("")
+        : value,
+    );
+  if (detail.url_path && !next.source_job_url) {
+    const link = validateUrl(
+      jsonApiAbsoluteUrl(config, readPath(data, detail.url_path)),
+    );
+    if (link) {
+      next.source_job_url = link;
+      next.source_field_presence!.source_job_url = "present";
+      if (!next.apply_url) {
+        next.apply_url = link;
+        next.source_field_presence!.apply_url = "present";
+      }
+    }
+  }
+  return next;
 }
 
 export const jsonApi: ExtractionAdapter = {
@@ -158,6 +204,7 @@ export const jsonApi: ExtractionAdapter = {
       record,
       config.fields.url,
       validateUrl,
+      config,
     );
     job.apply_url = presence(
       job,
@@ -165,6 +212,7 @@ export const jsonApi: ExtractionAdapter = {
       record,
       config.fields.apply_url,
       validateUrl,
+      config,
     );
     // Each link falls back to the other, as most feeds carry only one.
     if (!job.source_job_url && job.apply_url) {
