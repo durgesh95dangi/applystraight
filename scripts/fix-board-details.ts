@@ -113,11 +113,30 @@ try {
   if (apply && pool) {
     const file = `/var/tmp/board-settings-before-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
     writeFileSync(file, JSON.stringify(before, null, 2));
-    for (const u of updates)
-      await pool.query(
-        "update public.company_boards set source_config=$2::jsonb, version=version+1, updated_at=clock_timestamp() where id=$1",
-        [u.id, JSON.stringify(u.config)],
+    // Board writes need a verified admin (board_before_write): --actor <email>.
+    const email = process.argv[process.argv.indexOf("--actor") + 1];
+    if (!process.argv.includes("--actor") || !email) throw new Error("Pass --actor <admin email>");
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      const actor = await client.query(
+        `select id from directapply_auth."user" where lower(email)=lower($1) and role='admin'`,
+        [email],
       );
+      if (!actor.rows[0]) throw new Error("No admin with that email");
+      await client.query("select set_config('directapply.actor_id',$1,true)", [actor.rows[0].id]);
+      for (const u of updates)
+        await client.query(
+          "update public.company_boards set source_config=$2::jsonb where id=$1",
+          [u.id, JSON.stringify(u.config)],
+        );
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
     console.log(`Saved ${updates.length} boards. Old settings: ${file}`);
   }
 } finally {
