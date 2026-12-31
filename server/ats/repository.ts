@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { connectGuarded } from "../pg-client.ts";
+import { shortCache } from "../short-cache.ts";
 import {
   apiEndpoint,
   AtsError,
@@ -413,21 +414,40 @@ export function createBoardRepository(
       await guard.release(transaction);
     }
   }
-  async function overview() {
-    const counts = (await pool.query(summary(""))).rows[0] as BoardSummary;
-    const result = {} as Record<Provider, BoardSummary>;
-    for (const id of Object.keys(atsProviders) as Provider[])
-      result[id] = (
-        await pool.query(summary("where provider=$1"), [id])
-      ).rows[0];
-    const ids = Object.keys(atsProviders) as Provider[],
-      activity = {} as Record<Provider, MethodActivity>;
-    for (const id of ids) activity[id] = { ...emptyActivity };
-    for (const { provider, ...row } of (
-      await pool.query(methodActivitySql, [ids])
-    ).rows)
-      activity[provider as Provider] = row as MethodActivity;
-    return { summary: counts, providers: result, activity };
+  // Dashboard method cards (31 Dec 2026: 17 queries one after another took
+  // about 1.5 seconds on every load). Now one count per method in a single
+  // grouped query, run beside the activity query, and kept like other counts.
+  function overview() {
+    return shortCache("boards.overview", 30_000, async () => {
+      const ids = Object.keys(atsProviders) as Provider[];
+      const [all, grouped, active] = await Promise.all([
+        pool.query(summary("")),
+        pool.query(
+          summary("group by b.provider").replace(
+            "select count(*)::int total",
+            "select b.provider,count(*)::int total",
+          ),
+        ),
+        pool.query(methodActivitySql, [ids]),
+      ]);
+      const empty: BoardSummary = {
+        ...(all.rows[0] as BoardSummary),
+      };
+      for (const key of Object.keys(empty)) (empty as any)[key] = 0;
+      const result = {} as Record<Provider, BoardSummary>;
+      for (const id of ids) result[id] = { ...empty };
+      for (const { provider, ...row } of grouped.rows)
+        if (provider in result) result[provider as Provider] = row as BoardSummary;
+      const activity = {} as Record<Provider, MethodActivity>;
+      for (const id of ids) activity[id] = { ...emptyActivity };
+      for (const { provider, ...row } of active.rows)
+        activity[provider as Provider] = row as MethodActivity;
+      return {
+        summary: all.rows[0] as BoardSummary,
+        providers: result,
+        activity,
+      };
+    });
   }
   return { get, list, write, withTestLimit, overview };
 }

@@ -1,5 +1,9 @@
 # Evidence-based changelog
 
+## 31 December 2026 · Admin dashboard answers at once
+
+The dashboard took about 1.5 seconds on every load: 17 method-card counts ran one after another and the sync counts (about 3 seconds) ran again every 30 seconds. The method cards are now one grouped count kept for 30 seconds, every dashboard part runs at the same time, and `server/short-cache.ts` gives a kept answer at once for up to 10 minutes past its time while one fresh query runs in the background. Tests: `server/short-cache.test.ts`.
+
 ## 31 December 2026 · New jobs clear review in minutes
 
 Title-rule roles now count for publishing, the local AI defers role definitions to the quiet hours and checks tech titles a little more widely, and 10 career sites give each job its description and apply link. Details: [Job pipeline](JOB-PIPELINE.md). Not live until released.
