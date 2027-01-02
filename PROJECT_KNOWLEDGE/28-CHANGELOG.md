@@ -2,7 +2,7 @@
 
 ## 2 January 2027 · Fixes from Durga's test as a new user
 
-Local only: not committed, not deployed, waiting for Durga's yes. Durga tested sign-up as a Frontend Developer, remote, 3 to 5 years, India, and asked for seven parts in order, plus "make onboarding a little gamify".
+Live 2 January 2027 13:29 UTC, release `20270102132130-b53f98cd4772`. Durga tested sign-up as a Frontend Developer, remote, 3 to 5 years, India, and asked for seven parts in order, plus "make onboarding a little gamify".
 
 - **Sign-in:** `/login` has "Email me a code" next to the password. Sign-up asks the full name. After the code a new account is offered a password and can skip it (`/set-password?new=1`). Profile shows "Create password" or "Change password".
 - **Questions:** role, work type (several allowed), country and city, experience; four questions, with the count of jobs left after each answer. The number on the matches, sign-up and `/welcome` screens is the `total` of the list the person opens afterwards, not every job ever found. With few or no jobs the screen says so. `GET /api/jobs/found` is no longer used by these screens.

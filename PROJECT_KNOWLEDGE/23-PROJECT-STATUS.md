@@ -2,11 +2,11 @@
 
 ## 2 January 2027 · Fixes from Durga's test as a new user
 
-Local only: not committed, not deployed, waiting for Durga's yes. A release needs the migration `saved_jobs_v1` and the role retagging. Not checked: a real LinkedIn example for the homepage (none was found, so the example is one of our own jobs). Playwright: the sign-up, customer, payment and public page tests pass, except 4 in `customer-discovery.spec.ts`. Those 4 and 42 admin and import tests on desktop fail the same way on the code from before this work. See the [changelog](28-CHANGELOG.md).
+Live 2 January 2027 13:29 UTC, release `20270102132130-b53f98cd4772`. It also holds the SAP career sites, the Rippling API, the 30-day job deletion and the new logo from other chats, joined with release `20270102084825-dd7c2c9c1dbd`. Roles were retagged the same hour (38,858 jobs). Checked on the live site as a visitor. Not checked live: signed-in accounts and a real sign-in code. Open: about 3,900 open jobs with a clear tech title have no enabled role (Business Analyst, IT project managers, SAP and ERP), so they are not shown; Durga has to decide. Not checked: a real LinkedIn example for the homepage (none was found, so the example is one of our own jobs). Playwright: the sign-up, customer, payment and public page tests pass, except 4 in `customer-discovery.spec.ts`. 39 admin and import tests on desktop and `npm run test:runtime` (401 instead of 202) fail the same way on the release that was live before. See the [changelog](28-CHANGELOG.md).
 
 ## 30 December 2026 · SAP career sites by domain
 
-Local only: not committed, not deployed, waiting for Durga's yes. See the [changelog](28-CHANGELOG.md).
+Live 2 January 2027 13:29 UTC, release `20270102132130-b53f98cd4772`. See the [changelog](28-CHANGELOG.md).
 
 ## 28 December 2026 · Admin forgot password at /forgot
 
