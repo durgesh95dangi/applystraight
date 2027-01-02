@@ -16,7 +16,10 @@ import {
 } from "../../../src/shared/html-page.ts";
 import { selectAll, selectOne } from "../css-select.ts";
 import { ProviderError, sameSite } from "../http.ts";
-import { publicationTimestamp, validateUrl } from "../../normalization/values.ts";
+import {
+  publicationTimestamp,
+  validateUrl,
+} from "../../normalization/values.ts";
 import { baseJob, description, object } from "./mapping.ts";
 import type { BoardSource, ExtractedJob, ExtractionAdapter } from "./types.ts";
 
@@ -54,7 +57,8 @@ const textOf = (node: AnyNode | null) =>
 // same string for one page).
 let lastPage: { html: string; document: Document } | null = null;
 function parse(html: string) {
-  if (lastPage?.html !== html) lastPage = { html, document: parseDocument(html) };
+  if (lastPage?.html !== html)
+    lastPage = { html, document: parseDocument(html) };
   return lastPage.document;
 }
 
@@ -76,7 +80,8 @@ function allowedLink(raw: string | null | undefined, page: URL, list: URL) {
   }
   url.hash = "";
   if (url.protocol !== "https:" || url.username || url.password) return null;
-  if (!sameSite(url.hostname, list.hostname) && !atsHost(url.hostname)) return null;
+  if (!sameSite(url.hostname, list.hostname) && !atsHost(url.hostname))
+    return null;
   return validateUrl(url.href);
 }
 
@@ -110,7 +115,11 @@ export function jsonLdPostings(document: Document | AnyNode[]) {
         postings.push(value);
         continue;
       }
-      if (types.includes("ListItem") && !object(value.item) && typeof value.url === "string")
+      if (
+        types.includes("ListItem") &&
+        !object(value.item) &&
+        typeof value.url === "string"
+      )
         links.push({
           url: value.url,
           name: typeof value.name === "string" ? value.name : null,
@@ -131,17 +140,25 @@ function postingLocation(posting: Record<string, unknown>) {
         ? address.addressCountry.name
         : address.addressCountry;
       return [address.addressLocality, address.addressRegion, country]
-        .filter((part): part is string => typeof part === "string" && !!part.trim())
+        .filter(
+          (part): part is string => typeof part === "string" && !!part.trim(),
+        )
         .join(", ");
     })
     .filter(Boolean);
-  if (!parts.length && posting.jobLocationType === "TELECOMMUTE") return "Remote";
+  if (!parts.length && posting.jobLocationType === "TELECOMMUTE")
+    return "Remote";
   return clean(parts.join(" | "));
 }
 
-function idFrom(config: HtmlPageConfig, link: string | null, element?: Element) {
+function idFrom(
+  config: HtmlPageConfig,
+  link: string | null,
+  element?: Element,
+) {
   let id: string | null = null;
-  if (config.id_from === "attribute") id = element?.attribs[config.id_attribute!] ?? null;
+  if (config.id_from === "attribute")
+    id = element?.attribs[config.id_attribute!] ?? null;
   else if (link) {
     const url = new URL(link);
     if (config.id_from === "url_regex") {
@@ -195,8 +212,12 @@ export function parseHtmlDate(
   const text = clean(raw)?.toLowerCase();
   if (!text) return null;
   if (!format || format === "iso") {
-    const iso = /\d{4}-\d{2}-\d{2}(?:t[\d:.]+(?:z|[+-]\d{2}:\d{2})?)?/i.exec(text)?.[0];
-    return iso ? publicationTimestamp(iso.length === 10 ? iso : iso.toUpperCase()) : null;
+    const iso = /\d{4}-\d{2}-\d{2}(?:t[\d:.]+(?:z|[+-]\d{2}:\d{2})?)?/i.exec(
+      text,
+    )?.[0];
+    return iso
+      ? publicationTimestamp(iso.length === 10 ? iso : iso.toUpperCase())
+      : null;
   }
   if (format === "relative") {
     const start = new Date(now);
@@ -205,11 +226,15 @@ export function parseHtmlDate(
       new Date(start.getTime() - days * 86400000).toISOString();
     if (/\b(today|just posted|just now)\b/.test(text)) return minus(0);
     if (/\byesterday\b/.test(text)) return minus(1);
-    const match = /(\d+)\s*\+?\s*(minute|hour|day|week|month)s?\s+ago/.exec(text);
+    const match = /(\d+)\s*\+?\s*(minute|hour|day|week|month)s?\s+ago/.exec(
+      text,
+    );
     if (!match) return null;
     const n = Number(match[1]),
       plus = /\d+\s*\+/.test(text) ? 1 : 0;
-    const unit = { minute: 0, hour: 0, day: 1, week: 7, month: 30 }[match[2] as "day"];
+    const unit = { minute: 0, hour: 0, day: 1, week: 7, month: 30 }[
+      match[2] as "day"
+    ];
     return minus(unit * n + plus);
   }
   if (format === "dd/mm/yyyy" || format === "mm/dd/yyyy") {
@@ -220,7 +245,8 @@ export function parseHtmlDate(
       ? day(Number(match[3]), b, a)
       : day(Number(match[3]), a, b);
   }
-  const match = /(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3})[a-z]*\.?,?\s+(\d{4})/.exec(text);
+  const match =
+    /(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3})[a-z]*\.?,?\s+(\d{4})/.exec(text);
   const month = match ? months.indexOf(match[2]) + 1 : 0;
   return match && month ? day(Number(match[3]), month, Number(match[1])) : null;
 }
@@ -236,7 +262,8 @@ export function readHtmlList(html: string, board: BoardSource, pageUrl?: URL) {
   if (config.mode !== "selectors") {
     const { postings, links } = jsonLdPostings(document);
     for (const posting of postings) {
-      const title = typeof posting.title === "string" ? clean(posting.title) : null;
+      const title =
+        typeof posting.title === "string" ? clean(posting.title) : null;
       if (!title) continue;
       const url = allowedLink(
         typeof posting.url === "string"
@@ -261,7 +288,8 @@ export function readHtmlList(html: string, board: BoardSource, pageUrl?: URL) {
         url,
         location: postingLocation(posting),
         department: null,
-        posted: typeof posting.datePosted === "string" ? posting.datePosted : null,
+        posted:
+          typeof posting.datePosted === "string" ? posting.datePosted : null,
         source: "jsonld",
         posting,
       });
@@ -282,13 +310,16 @@ export function readHtmlList(html: string, board: BoardSource, pageUrl?: URL) {
             source: "jsonld",
           });
       }
-    if (records.length || config.mode === "jsonld") return { records, warnings };
+    if (records.length || config.mode === "jsonld")
+      return { records, warnings };
   }
   const s = config.selectors;
   if (!s) return { records, warnings };
   for (const item of selectAll(s.item, document, 2000)) {
-    const titleNode = selectOne(s.title, item) ?? (item.name === "a" ? item : null);
-    const linkNode = selectOne(s.link, item) ?? (item.name === "a" ? item : null);
+    const titleNode =
+      selectOne(s.title, item) ?? (item.name === "a" ? item : null);
+    const linkNode =
+      selectOne(s.link, item) ?? (item.name === "a" ? item : null);
     const title = textOf(titleNode);
     if (!title) continue;
     const url = allowedLink(linkNode?.attribs.href, page, list);
@@ -301,7 +332,8 @@ export function readHtmlList(html: string, board: BoardSource, pageUrl?: URL) {
       location: s.location ? textOf(selectOne(s.location, item)) : null,
       department: s.department ? textOf(selectOne(s.department, item)) : null,
       posted: s.date
-        ? (selectOne(s.date, item)?.attribs.datetime ?? textOf(selectOne(s.date, item)))
+        ? (selectOne(s.date, item)?.attribs.datetime ??
+          textOf(selectOne(s.date, item)))
         : null,
       source: "selectors",
     });
@@ -318,12 +350,20 @@ function salary(posting: Record<string, unknown>) {
     max = value?.maxValue ?? value?.value,
     unit = typeof value?.unitText === "string" ? value.unitText : "";
   if (typeof min !== "number" && typeof max !== "number") return null;
-  return [currency, [min, max].filter((v) => typeof v === "number").join("-"), unit]
+  return [
+    currency,
+    [min, max].filter((v) => typeof v === "number").join("-"),
+    unit,
+  ]
     .filter(Boolean)
     .join(" ");
 }
 
-function applyPosting(job: ExtractedJob, posting: Record<string, unknown>, now: number) {
+function applyPosting(
+  job: ExtractedJob,
+  posting: Record<string, unknown>,
+  now: number,
+) {
   if (typeof posting.description === "string" && posting.description.trim())
     description(job, posting.description);
   if (!job.source_published_at) {
@@ -333,10 +373,14 @@ function applyPosting(job: ExtractedJob, posting: Record<string, unknown>, now: 
       job.source_field_presence!.source_published_at = "present";
     }
   }
-  const type = [posting.employmentType].flat().filter((v) => typeof v === "string");
-  if (type.length && !job.employment_type_raw) job.employment_type_raw = type.join(", ");
+  const type = [posting.employmentType]
+    .flat()
+    .filter((v) => typeof v === "string");
+  if (type.length && !job.employment_type_raw)
+    job.employment_type_raw = type.join(", ");
   if (!job.location_raw) job.location_raw = postingLocation(posting);
-  if (posting.jobLocationType === "TELECOMMUTE") job.workplace_type_raw = "remote";
+  if (posting.jobLocationType === "TELECOMMUTE")
+    job.workplace_type_raw = "remote";
   const pay = salary(posting);
   if (pay) job.salary_raw = pay;
 }
@@ -346,7 +390,8 @@ export const htmlPage: ExtractionAdapter = {
   identity: (record) => (record as HtmlRecord).id,
   newestFirst: (board) => settings(board).sort === "newest_first",
   readEnvelope(value, http, board, pageUrl) {
-    if (typeof value !== "string") throw new ProviderError("INVALID_HTML", http);
+    if (typeof value !== "string")
+      throw new ProviderError("INVALID_HTML", http);
     return readHtmlList(value, board, pageUrl);
   },
   nextPage(value, current, board) {
@@ -357,7 +402,11 @@ export const htmlPage: ExtractionAdapter = {
     if (!records.length) return null;
     if (p.type === "next_link") {
       const node = selectOne(p.next_link_selector!, parse(value));
-      const next = allowedLink(node?.attribs.href, current, new URL(config.list_url));
+      const next = allowedLink(
+        node?.attribs.href,
+        current,
+        new URL(config.list_url),
+      );
       return next && next !== current.href ? next : null;
     }
     const index = htmlPageIndex(config, current);
@@ -368,7 +417,9 @@ export const htmlPage: ExtractionAdapter = {
       const config = settings(board);
       if (!config.detail?.enabled || !job.source_job_url) return null;
       const url = new URL(job.source_job_url);
-      return sameSite(url.hostname, new URL(config.list_url).hostname) ? url.href : null;
+      return sameSite(url.hostname, new URL(config.list_url).hostname)
+        ? url.href
+        : null;
     },
     apply(job, html, board) {
       const config = settings(board),
@@ -378,7 +429,9 @@ export const htmlPage: ExtractionAdapter = {
         const { postings } = jsonLdPostings(document);
         const posting =
           postings.find(
-            (p) => typeof p.title === "string" && clean(p.title) === clean(job.title),
+            (p) =>
+              typeof p.title === "string" &&
+              clean(p.title) === clean(job.title),
           ) ?? (postings.length === 1 ? postings[0] : undefined);
         if (posting) applyPosting(job, posting, now);
       }
@@ -393,18 +446,17 @@ export const htmlPage: ExtractionAdapter = {
     const config = settings(board),
       r = record as HtmlRecord;
     if (!r.id || !r.title) return null;
-    const job = baseJob(
-      board,
-      r.id,
-      r.title,
-      extractedAt,
-      { ...r, posting: undefined } as unknown as Record<string, unknown>,
-    );
+    const job = baseJob(board, r.id, r.title, extractedAt, {
+      ...r,
+      posting: undefined,
+    } as unknown as Record<string, unknown>);
     job.location_raw = r.location;
     if (r.department) job.source_departments = [{ name: r.department }];
     job.source_job_url = r.url;
     job.apply_url = r.url;
-    job.source_field_presence!.source_job_url = r.url ? "present" : "unavailable";
+    job.source_field_presence!.source_job_url = r.url
+      ? "present"
+      : "unavailable";
     job.source_field_presence!.apply_url = r.url ? "present" : "unavailable";
     const now = Date.parse(extractedAt);
     const posted =

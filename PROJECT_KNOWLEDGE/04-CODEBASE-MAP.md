@@ -151,6 +151,7 @@ package.json
 playwright.config.ts
 playwright.final-admin.config.ts
 public/_headers
+public/apple-touch-icon.png
 public/favicon.svg
 public/logo.png
 public/og.png

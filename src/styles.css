@@ -95,8 +95,6 @@
   place-items: center;
   width: var(--dimension-83);
   height: var(--dimension-83);
-  border-radius: var(--radius);
-  background: var(--brand-icon-bg);
   color: var(--brand-icon-text);
 }
 .header nav {

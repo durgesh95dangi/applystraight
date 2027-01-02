@@ -33,13 +33,32 @@ const undo = option("--undo");
 
 async function connection() {
   if (args.includes("--local")) {
-    const workspace = createHash("sha256").update(process.cwd()).digest("hex").slice(0, 12);
-    const root = join(process.env.LOCALAPPDATA || join(homedir(), ".local", "share"), "DirectApply", workspace);
-    const keys = JSON.parse(await readFile(join(root, "local-keys.json"), "utf8"));
-    return { host: "127.0.0.1", port: 55433, database: "postgres", user: "postgres", password: keys.password };
+    const workspace = createHash("sha256")
+      .update(process.cwd())
+      .digest("hex")
+      .slice(0, 12);
+    const root = join(
+      process.env.LOCALAPPDATA || join(homedir(), ".local", "share"),
+      "DirectApply",
+      workspace,
+    );
+    const keys = JSON.parse(
+      await readFile(join(root, "local-keys.json"), "utf8"),
+    );
+    return {
+      host: "127.0.0.1",
+      port: 55433,
+      database: "postgres",
+      user: "postgres",
+      password: keys.password,
+    };
   }
   return {
-    connectionString: postgresUrlConfiguration(process.env, "DATABASE_URL", "a private .env file, or pass --local"),
+    connectionString: postgresUrlConfiguration(
+      process.env,
+      "DATABASE_URL",
+      "a private .env file, or pass --local",
+    ),
   };
 }
 
@@ -57,12 +76,13 @@ try {
     ).rows[0]?.id;
     if (!actor) throw new Error("No verified administrator with that email.");
   }
-  if (apply || undo) await pool.query(
-    `create table if not exists public.jobs_visibility_backup(
+  if (apply || undo)
+    await pool.query(
+      `create table if not exists public.jobs_visibility_backup(
        batch text not null, job_id uuid not null, visibility_status text not null,
        published_at timestamptz, hidden_at timestamptz,
        backed_up_at timestamptz not null default now(), primary key (batch, job_id))`,
-  );
+    );
   const client = await pool.connect();
   try {
     if (undo) {
@@ -96,11 +116,16 @@ try {
         )
       ).rows as { id: string; title: string; visibility_status: string }[];
       const hide = rows.filter((row) => techSignal(row.title) === "none");
-      const published = hide.filter((row) => row.visibility_status === "published").length;
+      const published = hide.filter(
+        (row) => row.visibility_status === "published",
+      ).length;
       console.log(
         `${rows.length} open jobs have no import role; ${hide.length} have no tech word and would be hidden (${published} of them are published now).`,
       );
-      console.log("Examples:", hide.slice(0, 20).map((row) => row.title));
+      console.log(
+        "Examples:",
+        hide.slice(0, 20).map((row) => row.title),
+      );
       if (apply) {
         const batch = `hide_non_tech_${new Date().toISOString().slice(0, 10)}`;
         let done = 0;
@@ -125,7 +150,9 @@ try {
           await client.query("commit");
           done += result.rowCount ?? 0;
         }
-        console.log(`Hid ${done} jobs. Batch ${batch}. Undo: --undo ${batch} --actor <email>`);
+        console.log(
+          `Hid ${done} jobs. Batch ${batch}. Undo: --undo ${batch} --actor <email>`,
+        );
       }
     }
   } catch (error) {

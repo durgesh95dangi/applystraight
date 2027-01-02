@@ -2,7 +2,12 @@
 // Run: npm run test:listing
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { findDuplicateIds, type DuplicateCandidate } from "./duplicates.ts";
+import {
+  findDuplicateIds,
+  findSameJobs,
+  type DuplicateCandidate,
+  type SameJobCandidate,
+} from "./duplicates.ts";
 import { buildPlaceBook, readPlaceSearch } from "./place-search.ts";
 
 const text = Array.from({ length: 120 }, (_, i) => `word${i}`).join(" ");
@@ -63,6 +68,46 @@ describe("findDuplicateIds", () => {
   it("keeps both when an admin said they are different jobs", () => {
     assert.deepEqual(
       findDuplicateIds([job("a"), job("b")], new Set(["a:b"])),
+      [],
+    );
+  });
+});
+
+describe("findSameJobs", () => {
+  const posting = (
+    id: string,
+    place: string,
+    changes: Partial<SameJobCandidate> = {},
+  ): SameJobCandidate => ({
+    id,
+    key: "target|assistant manager|mid|onsite",
+    title: "Assistant Manager",
+    company_name: "Target",
+    places: [place],
+    first_seen_at: new Date("2027-01-01"),
+    description: text,
+    ...changes,
+  });
+  const ids = (jobs: SameJobCandidate[], apart?: Set<string>) =>
+    findSameJobs(jobs, apart).map((group) => group.map((item) => item.id));
+
+  it("puts one opening in four cities on one card, newest first", () => {
+    const four = ["Austin", "Boston", "Dallas", "Denver"].map((city, i) =>
+      posting(city, city, { first_seen_at: new Date(2027, 0, i + 1) }),
+    );
+    assert.deepEqual(ids(four), [["Denver", "Dallas", "Boston", "Austin"]]);
+  });
+
+  it("keeps another opening, another text and dismissed pairs apart", () => {
+    const first = posting("a", "Austin");
+    assert.deepEqual(ids([first, posting("b", "Boston", { key: "x" })]), []);
+    const other = text.replaceAll("word", "other");
+    assert.deepEqual(
+      ids([first, posting("b", "Boston", { description: other })]),
+      [],
+    );
+    assert.deepEqual(
+      ids([first, posting("b", "Boston")], new Set(["a:b"])),
       [],
     );
   });

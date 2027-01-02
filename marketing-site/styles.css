@@ -94,6 +94,21 @@ ul, ol{list-style: none}
 .led time{grid-column: 2; grid-row: 1; font: 400 14px/21px var(--mono); letter-spacing: -0.02em; color: var(--soft); white-space: nowrap}
 .led span{grid-column: 1/-1; font-size: 15px; line-height: 22px; color: var(--soft); overflow-wrap: anywhere}
 
+.latest .led{max-width: 832px; margin: 48px auto 28px; border: 1px solid var(--ink); border-radius: var(--r); background: var(--white); text-align: left}
+/* what the site covers, with real counts */
+.head .wrap > h3{margin-top: 40px}
+.covers{display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 832px; margin: 16px auto 0}
+.covers li{padding: 6px 12px; border: 1px solid var(--ink); border-radius: var(--r-tag); background: var(--white); font-size: 16px; line-height: 24px}
+.covers b{font: 700 14px/24px var(--mono); color: var(--leaf)}
+.plans{max-width: 960px; margin: 40px auto 28px}
+@media (max-width: 760px) {
+  .table.plans table{font-size: 15px; line-height: 21px}
+  .table.plans th, .table.plans td{padding: 10px 8px}
+  .table.plans thead th, .table.plans thead td{padding: 12px 8px; font-size: 14px; line-height: 19px}
+  .table.plans tbody th{width: 34%}
+  .table.plans tbody td:last-child{width: auto}
+}
+
 /* hero */
 .hero{text-align: center}
 .hero-top{position: relative; isolation: isolate; padding: 88px 0 96px; background: var(--ink); color: var(--white)}
@@ -261,6 +276,8 @@ body{min-height: 100vh}
 .footer :focus-visible{outline-color: var(--lime)}
 .foot-grid{display: grid; grid-template-columns: 4fr 2fr 2.4fr 4fr 3fr; gap: 40px 32px; margin-top: 56px}
 .foot-brand p{margin-top: 12px; max-width: 32ch}
+.foot-badge{display: inline-block; margin-top: 20px}
+.foot-badge img{display: block; width: 230px; height: auto}
 .foot-word{display: block; margin: 64px auto 0; padding: 0 16px; max-width: 1312px; font: 700 min(11.5vw, 155px)/0.9 var(--display); letter-spacing: -0.04em; text-align: center; text-transform: uppercase; white-space: nowrap; color: var(--mint)}
 .foot-bottom{margin-top: 40px; color: #b9cbc0}
 

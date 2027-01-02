@@ -1,7 +1,14 @@
+import {
+  FREE_TRIAL_ON,
+  TRIAL_DAYS_SLOT,
+  TRIAL_TITLE,
+} from "../src/shared/paywall";
 import { testMailOrigin, testOrigin } from "./qa-env";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import {
+  askForCode,
+  choosePlace,
   chooseWorkStyle,
   clearLimits,
   codeBox,
@@ -10,11 +17,14 @@ import {
   inboxCodes,
   leaveWelcome,
   makeEmail,
+  makeTag,
   noHorizontalOverflow,
   signUpWithCode,
   setOnboardingPassword,
   sendSignUpCode,
+  MATCHES_BUTTON,
   signInWithPassword,
+  skipPasswordOffer,
   skipResendWait,
   testDb,
   waitForCode,
@@ -29,6 +39,11 @@ import {
 
 const origin = testOrigin;
 const db = testDb();
+
+/** The sign-up screen says the launch offer while the paywall is hidden. */
+const SIGN_UP_TITLE = FREE_TRIAL_ON
+  ? TRIAL_TITLE.replace(TRIAL_DAYS_SLOT, "14")
+  : "Sign up to see your jobs";
 
 test.beforeEach(async () => {
   await clearLimits(db);
@@ -99,7 +114,7 @@ async function publishJob(
   const context = await browser.newContext({ baseURL: origin });
   try {
     await adminContext(context);
-    const unique = randomUUID().slice(0, 8);
+    const unique = makeTag();
     const company = await context.request.post("/api/admin/companies", {
       headers: { origin },
       data: {
@@ -192,12 +207,11 @@ test("questions first, then email code sign-up, then first results, with every f
 
   // Email last: one wrong code first, then the right one.
   await expect(page).toHaveURL(/\/signup$/);
-  await expect(
-    page.getByRole("heading", { name: "Sign up to see your jobs" }),
-  ).toBeVisible({ timeout: 20000 });
-  await expect(page.getByText("Your answers are saved.")).toBeVisible();
-  await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page.getByRole("heading", { name: SIGN_UP_TITLE })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(page.getByText(/Your answers are saved\./)).toBeVisible();
+  await askForCode(page, email, "Asha Rao");
   await expect(page).toHaveURL(/\/verify$/);
   await expect(page.getByText(/Resend code in \d+s/)).toBeVisible();
   const code = await waitForCode(page.request, email);
@@ -216,11 +230,11 @@ test("questions first, then email code sign-up, then first results, with every f
   await expect(page).toHaveURL(/\/welcome$/, { timeout: 20000 });
   await expect(
     page.getByRole("heading", {
-      name: /^We found [\d,]+ Product Designer and similar jobs?$/,
+      name: /^[\d,]+ open Product Designer jobs? fits? you$/,
     }),
   ).toBeVisible({ timeout: 20000 });
   await expect(
-    page.getByRole("region", { name: "Newest for you" }).getByText(jobTitle),
+    page.getByRole("region", { name: "Best fit for you" }).getByText(jobTitle),
   ).toBeVisible();
   // New accounts see the Premium plans; this one has bought one, so the
   // jobs below are open (as after checkout and Dodo's webhook).
@@ -232,9 +246,10 @@ test("questions first, then email code sign-up, then first results, with every f
     [email],
   );
   await page.reload();
-  // "Not now" opens the free job list; ?welcome=1 is dropped once read.
+  // "Not now" opens the job list with the answers as its filters; ?welcome=1
+  // is dropped once read.
   await leaveWelcome(page);
-  await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });
+  await expect(page).toHaveURL(/\/explore(\?(role|q)=|$)/, { timeout: 20000 });
   // One list on home: the jobs for the saved role, no separate "for you".
   await expect(page.getByRole("region", { name: "Jobs for you" })).toHaveCount(
     0,
@@ -244,7 +259,7 @@ test("questions first, then email code sign-up, then first results, with every f
 
   // A finished user can't reopen onboarding.
   await page.goto("/onboarding/role");
-  await expect(page).toHaveURL(/\/explore$/);
+  await expect(page).toHaveURL(/\/explore(\?(role|q)=|$)/);
   // With Premium the job is open (checkout is on in tests).
   await forYou
     .getByRole("link", { name: new RegExp(`View job: ${jobTitle}`) })
@@ -309,9 +324,9 @@ test("questions first, then email code sign-up, then first results, with every f
     role: "Product Designer",
   });
   expect(props("preferences_completed")).toEqual({
-    locations_count: 0,
+    locations_count: 1,
     work_modes: ["remote"],
-    experience: "3-5",
+    experience: "5+",
   });
   expect(props("first_results_viewed")).toMatchObject({
     used_fallback: false,
@@ -330,6 +345,8 @@ test("questions first, then email code sign-up, then first results, with every f
   const saved = await (await page.request.get("/api/customer/profile")).json();
   expect(saved.preferences.roles[0].role_name).toBe("Product Designer");
   expect(saved.preferences.workplace_types).toEqual(["remote"]);
+  expect(saved.profile.display_name).toBe("Asha Rao");
+  expect(saved.preferences.locations[0].country_code).toBe("IN");
   expect(saved.profile.onboarding_next).toBe("done");
   for (const event of events) {
     const signedIn =
@@ -362,6 +379,65 @@ test("questions first, then email code sign-up, then first results, with every f
   expect(forThisEmail).toHaveLength(1);
   expect(forThisEmail[0]).toContain("Your ApplyStraight code");
   expect(errors).toEqual([]);
+});
+
+test("a customer stays signed in for a year on this browser; an administrator away for a week does not", async ({
+  page,
+  browser,
+}) => {
+  const email = makeEmail();
+  await signUpWithCode(page, email);
+  const user = async () =>
+    (await (await page.request.get("/api/auth/get-session")).json())?.user
+      ?.email;
+  const sessionDays = async () => {
+    const cookie = (await page.context().cookies()).find((c) =>
+      c.name.includes("session_token"),
+    )!;
+    return (cookie.expires - Date.now() / 1000) / 86_400;
+  };
+  expect(await sessionDays()).toBeGreaterThan(364);
+  const lastHere = (address: string, days: number) =>
+    db.query(
+      `update directapply_auth.session s
+          set "updatedAt" = now() - make_interval(days => $2),
+              "expiresAt" = now() + make_interval(days => 365 - $2)
+         from directapply_auth."user" u
+        where u.id = s."userId" and u.email = $1`,
+      [address, days],
+    );
+  // Back after eleven months: still signed in, and the year starts again.
+  await lastHere(email, 330);
+  expect(await user()).toBe(email);
+  const { rows } = await db.query<{ days: number }>(
+    `select extract(epoch from s."expiresAt" - now())::float8 / 86400 as days
+       from directapply_auth.session s
+       join directapply_auth."user" u on u.id = s."userId" where u.email = $1`,
+    [email],
+  );
+  expect(rows[0].days).toBeGreaterThan(364);
+  // After more than a year: signed out.
+  await lastHere(email, 366);
+  expect(await user()).toBeUndefined();
+
+  const admin = await browser.newContext({ baseURL: origin });
+  try {
+    await adminContext(admin);
+    const address = (
+      await (await admin.request.get("/api/auth/get-session")).json()
+    ).user.email;
+    const jobs = async () =>
+      (await admin.request.get("/api/admin/jobs")).status();
+    await lastHere(address, 6);
+    expect(await jobs()).toBe(200);
+    await lastHere(address, 8);
+    expect(await jobs()).toBe(401);
+    // Opening the site does not bring the old session back.
+    await admin.request.get("/api/auth/get-session");
+    expect(await jobs()).toBe(401);
+  } finally {
+    await admin.close();
+  }
 });
 
 test("the events endpoint stores only known events and properties", async ({
@@ -605,44 +681,42 @@ test("every onboarding screen works on a 360px phone, and Remote lands on result
   await expect(page).toHaveURL(/\/onboarding\/preferences$/);
   expect(await noHorizontalOverflow(page)).toBe(true);
   for (const name of [/^Remote/, /^Hybrid/, /^Office/]) {
-    const box = await page.getByRole("radio", { name }).boundingBox();
+    const box = await page.getByRole("checkbox", { name }).boundingBox();
     expect(box!.x + box!.width, String(name)).toBeLessThanOrEqual(360);
     expect(box!.height, String(name)).toBeGreaterThanOrEqual(44);
   }
-  // Any work type leads to the experience question; Back, at the top, returns.
+  // Several work types can be picked; Continue leads to the place, then to the
+  // experience question. Back, at the top, returns with the answers kept.
   const workType = page.getByRole("heading", {
     name: "How do you want to work?",
   });
+  const place = page.getByRole("heading", { name: "Where do you live?" });
   const experience = page.getByRole("heading", {
     name: "How much experience do you have?",
   });
-  const office = page.getByRole("radio", { name: /^Office/ });
-  await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
-  // Arrow keys never pick an answer.
-  await office.focus();
-  await page.keyboard.press("ArrowUp");
-  await page.waitForTimeout(300);
-  await expect(workType).toBeVisible();
-  // A double click answers this question only.
-  await office.dblclick();
-  await expect(experience).toBeVisible();
-  await page.waitForTimeout(600);
-  await expect(experience).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
+  const office = page.getByRole("checkbox", { name: /^Office/ });
+  const hybrid = page.getByRole("checkbox", { name: /^Hybrid/ });
+  const next = page.getByRole("button", { name: "Continue" });
+  await expect(next).toBeDisabled();
+  await office.click();
+  await hybrid.click();
+  await next.click();
+  await expect(place).toBeVisible();
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  await choosePlace(page);
   expect(await noHorizontalOverflow(page)).toBe(true);
   const back = page.getByRole("button", { name: "Back" });
   expect((await back.boundingBox())!.y).toBeLessThan(
     (await experience.boundingBox())!.y,
   );
   await back.click();
-  await expect(workType).toBeVisible();
-  // Office is still picked, and picking it again moves on, also by keyboard.
-  await expect(office).toBeChecked();
-  await office.focus();
-  await page.keyboard.press("Enter");
-  await expect(experience).toBeVisible();
+  await expect(place).toBeVisible();
   await back.click();
   await expect(workType).toBeVisible();
+  await expect(office).toBeChecked();
+  await expect(hybrid).toBeChecked();
+  await office.click();
+  await hybrid.click();
   // A reload keeps the answers given so far.
   await page.reload();
   await expect(page).toHaveURL(/\/onboarding\/preferences$/);
@@ -653,14 +727,13 @@ test("every onboarding screen works on a 360px phone, and Remote lands on result
   await expect(page).toHaveURL(/\/signup$/);
   await expect(
     page.getByRole("heading", {
-      name: "Sign up to see your jobs",
+      name: SIGN_UP_TITLE,
     }),
   ).toBeVisible({ timeout: 20000 });
   expect(await noHorizontalOverflow(page)).toBe(true);
   const sendButton = page.getByRole("button", { name: "Send code" });
   expect((await sendButton.boundingBox())!.height).toBeGreaterThanOrEqual(40);
-  await page.getByLabel("Email address").fill(email);
-  await sendButton.click();
+  await askForCode(page, email);
   await expect(page).toHaveURL(/\/verify$/);
   expect(await noHorizontalOverflow(page)).toBe(true);
   // All six code boxes sit side by side inside the screen.
@@ -683,10 +756,10 @@ test("every onboarding screen works on a 360px phone, and Remote lands on result
   });
   expect(await noHorizontalOverflow(page)).toBe(true);
   await leaveWelcome(page);
-  await expect(page).toHaveURL(/\/explore$/, { timeout: 20000 });
+  await expect(page).toHaveURL(/\/explore(\?(role|q)=|$)/, { timeout: 20000 });
   expect(await noHorizontalOverflow(page)).toBe(true);
   await expect(
-    page.getByText(/^No Underwater basket weaver jobs right now\./),
+    page.getByText(/^No jobs match “Underwater basket weaver”/),
   ).toBeVisible();
 
   const events = await eventsFor((await anonymousIdOf(page))!);
@@ -757,74 +830,37 @@ test("returning user signs in with their password and goes straight to jobs", as
   }
 });
 
-test("home lists every job for the saved role, wherever it is, and never unrelated jobs", async ({
+test("home lists jobs for the saved role that are open to the person's country, never others", async ({
   page,
   browser,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Matching, not layout.");
-  const berlinJob = await publishJob(browser, {
-    role: "Management Consultant",
-    title: "Management Consultant",
-    location_raw: "Berlin, Germany",
-    workplace_type: "onsite",
-  });
-  const email = makeEmail();
+  const consultant = (location_raw: string) =>
+    publishJob(browser, {
+      role: "Management Consultant",
+      title: "Management Consultant",
+      location_raw,
+      workplace_type: "onsite",
+    });
+  const berlinJob = await consultant("Berlin, Germany");
+  const puneJob = await consultant("Pune, India");
   await page.goto("/signup");
   await completeOnboarding(page, {
-    name: "Meera Tester",
     roleSearch: "Management Consultant",
-    skipPreferences: true,
+    workMode: "Office",
     signedOut: true,
   });
-  await signUpWithCode(page, email, "/signup");
-  await setOnboardingPassword(page);
+  await signUpWithCode(page, makeEmail(), "/signup");
   await expect(page).toHaveURL(/\/welcome/, { timeout: 20000 });
   await leaveWelcome(page);
-
-  // The person wants Bengaluru only, where there is no such job, and has no
-  // work style saved (onboarding always saves one now).
-  const { rows } = await db.query<{ id: string }>(
-    'select id from directapply_auth."user" where email = $1',
-    [email],
-  );
-  await db.query(
-    "delete from public.customer_preferred_workplace_types where user_id = $1",
-    [rows[0].id],
-  );
-  // Remote saved "any location"; this person has a place instead.
-  await db.query(
-    "update public.customer_job_preferences set open_to_any_location = false where user_id = $1",
-    [rows[0].id],
-  );
-  await db.query(
-    `insert into public.customer_preferred_locations
-       (user_id, country_code, country_name, city, location_type, preference_priority)
-     values ($1, 'IN', 'India', 'Bengaluru', 'city', 1)`,
-    [rows[0].id],
-  );
-  await page.reload();
-
-  // One list, no "for you" or "other places" sections: the Berlin job shows
-  // even though the saved place is Bengaluru.
-  await expect(page.getByRole("region", { name: "Jobs for you" })).toHaveCount(
-    0,
-  );
   const results = page.getByRole("region", { name: "Job search results" });
-  await expect(results.getByText(berlinJob)).toBeVisible({ timeout: 20000 });
-  // Nothing in the list is another role.
+  await expect(results.getByText(puneJob)).toBeVisible({ timeout: 20000 });
+  await expect(results.getByText(berlinJob)).toHaveCount(0);
   const titles = await results.getByRole("heading").allTextContents();
   for (const title of titles) expect(title).toContain("Management Consultant");
-
-  const api = await (
-    await page.request.get("/api/customer/jobs/recommended?limit=30")
-  ).json();
-  expect(api.exact_matches).toHaveLength(0);
-  expect(api.recent_fallback).toHaveLength(0);
-  expect(
-    api.elsewhere_matches.map((j: { title: string }) => j.title),
-  ).toContain(berlinJob);
-  for (const job of [...api.elsewhere_matches, ...api.broader_matches])
-    expect(job.title).toMatch(/Consultant|Strategy|Analyst/);
+  // Everywhere: the Berlin job is one click away.
+  await page.getByRole("button", { name: /^Remove .*India/ }).click();
+  await expect(results.getByText(berlinJob)).toBeVisible({ timeout: 20000 });
 });
 
 test("several roles can be picked, and the feed covers each of them", async ({
@@ -861,8 +897,7 @@ test("several roles can be picked, and the feed covers each of them", async ({
   await page.getByRole("button", { name: "Continue" }).click();
   await chooseWorkStyle(page, "Remote");
   await expect(page).toHaveURL(/\/signup$/);
-  await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send code" }).click();
+  await askForCode(page, email);
   await enterCode(page, await waitForCode(page.request, email));
   await setOnboardingPassword(page);
   await expect(page).toHaveURL(/\/welcome/, { timeout: 20000 });
@@ -897,10 +932,11 @@ test("email sign-up asks no password: the answers are saved and results open", a
     skipPreferences: true,
     signedOut: true,
   });
-  await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send code" }).click();
+  await askForCode(page, email);
   await enterCode(page, await waitForCode(page.request, email));
-  // Straight to the results, never to a password screen.
+  // A password is offered, not asked for: one press skips it.
+  await expect(page).toHaveURL(/\/set-password/, { timeout: 20000 });
+  await skipPasswordOffer(page);
   await expect(page).toHaveURL(/\/welcome/, { timeout: 20000 });
   const saved = await (await page.request.get("/api/customer/profile")).json();
   expect(saved.profile.onboarding_next).toBe("done");
@@ -933,19 +969,22 @@ test("quiz answers survive clicks outside, browser Back and a refresh", async ({
   await expect(role).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Continue" }).click();
 
-  const hybrid = page.getByRole("radio", { name: /^Hybrid/ });
+  const hybrid = page.getByRole("checkbox", { name: /^Hybrid/ });
   await hybrid.click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await choosePlace(page);
   const experience = page.getByRole("heading", {
     name: "How much experience do you have?",
   });
-  await expect(experience).toBeVisible();
+  const place = page.getByRole("heading", { name: "Where do you live?" });
   await page.reload();
   await expect(experience).toBeVisible();
   // The browser's Back goes one question back, not two.
   await page.goBack();
-  await expect(hybrid).toBeChecked();
+  await expect(place).toBeVisible();
   await page.goForward();
   await expect(experience).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
   await page.getByRole("button", { name: "Back" }).click();
   await expect(hybrid).toBeChecked();
 });
@@ -988,7 +1027,7 @@ test("the role step is short: no job numbers, notes or step name", async ({
   await expect(page.getByRole("progressbar")).toHaveText("0%");
   await role.click();
   await expect(role).toHaveText("Product Designer");
-  await expect(page.getByRole("progressbar")).toHaveText("33%");
+  await expect(page.getByRole("progressbar")).toHaveText("25%");
   await role.click();
   await expect(page.getByRole("progressbar")).toHaveText("0%");
   await role.click();
@@ -1002,7 +1041,7 @@ test("the role step is short: no job numbers, notes or step name", async ({
   }
 });
 
-test("a new start has nothing picked on steps 2 and 3; Back and Edit keep the answers", async ({
+test("a new start has nothing picked after the role; Back and Edit keep the answers", async ({
   page,
 }) => {
   const pickRole = async () => {
@@ -1017,24 +1056,28 @@ test("a new start has nothing picked on steps 2 and 3; Back and Edit keep the an
     await page.getByRole("button", { name: "Continue" }).click();
   };
   const progress = page.getByRole("progressbar");
-  const picked = page.getByRole("radio", { checked: true });
+  const picked = page.getByRole("checkbox", { checked: true });
   await page.goto("/onboarding/role");
   await pickRole();
-  await expect(progress).toHaveText("33%");
+  await expect(progress).toHaveText("25%");
   await expect(progress).toHaveAttribute(
     "aria-valuetext",
-    "1 of 3 questions answered",
+    "1 of 4 questions answered",
   );
   await expect(picked).toHaveCount(0);
-  await page.getByRole("radio", { name: /^Hybrid/ }).click();
-  await expect(progress).toHaveText("67%");
-  await expect(picked).toHaveCount(0);
-  await page.waitForTimeout(500);
+  await page.getByRole("checkbox", { name: /^Hybrid/ }).click();
+  await expect(progress).toHaveText("50%");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await choosePlace(page);
+  await expect(progress).toHaveText("75%");
+  await expect(
+    page.getByRole("radio", { name: /years/, checked: true }),
+  ).toHaveCount(0);
   await page.getByRole("radio", { name: /^5\+ years/ }).click();
   const edit = page.getByRole("link", { name: "Edit my answers" });
   await expect(edit).toBeVisible({ timeout: 20000 });
   await expect(
-    page.getByRole("link", { name: "Unlock all the jobs" }),
+    page.getByRole("link", { name: MATCHES_BUTTON }),
   ).toHaveAttribute("href", "/signup");
 
   // Back opens the last question with its answer.
@@ -1046,12 +1089,12 @@ test("a new start has nothing picked on steps 2 and 3; Back and Edit keep the an
   await edit.click({ timeout: 20000 });
   await expect(progress).toHaveText("100%");
   await pickRole();
-  await expect(page.getByRole("radio", { name: /^Hybrid/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /^Hybrid/ })).toBeChecked();
 
   // Opened again from the homepage: a new start.
   await page.goto("/onboarding/role");
   await pickRole();
-  await expect(progress).toHaveText("33%");
+  await expect(progress).toHaveText("25%");
   await expect(picked).toHaveCount(0);
 });
 
@@ -1080,10 +1123,11 @@ test("on a phone the main button stays at the bottom of the screen", async ({
     .click();
   await atBottom("Continue", "button");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("radio", { name: /^Remote/ }).click();
-  await page.waitForTimeout(500);
+  await page.getByRole("checkbox", { name: /^Remote/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await choosePlace(page);
   await page.getByRole("radio", { name: /^Fresher/ }).click();
-  await atBottom("Unlock all the jobs", "link");
+  await atBottom(MATCHES_BUTTON, "link");
 });
 
 test("the matches screen: 3 job cards in a stack, changed by dot, arrow key, swipe and click", async ({
@@ -1112,10 +1156,11 @@ test("the matches screen: 3 job cards in a stack, changed by dot, arrow key, swi
     .first()
     .click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("radio", { name: /^Remote/ }).click();
-  await page.waitForTimeout(500);
-  await page.getByRole("radio", { name: /^3 to 5/ }).click();
-  const stack = page.getByRole("region", { name: "Newest for you" });
+  await page.getByRole("checkbox", { name: /^Remote/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await choosePlace(page);
+  await page.getByRole("radio", { name: /^5\+ years/ }).click();
+  const stack = page.getByRole("region", { name: "Best fit for you" });
   // Only the card in front is read out; the title is not cut off.
   const title = stack.getByRole("heading", { level: 3 });
   await expect(title).toHaveText("First job", { timeout: 20000 });

@@ -11,13 +11,28 @@ import {
   type CustomerSuggestion,
 } from "../../src/shared/jobs-discovery.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
-import { customerListedSql } from "./duplicates.ts";
+import {
+  customerCardsSql,
+  customerListedSql,
+  placesOf,
+  sameJobs,
+} from "./duplicates.ts";
 import { countryNameFromCode, mapRowToCustomerJobCard } from "./eligibility.ts";
+import { matchReasons } from "./match-reasons.ts";
 import {
   getPlaceBook,
+  pickedCities,
+  pickedStateCountries,
   readPlaceSearch,
   typedPlaceCondition,
 } from "./place-search.ts";
+import {
+  KNOWN_REGIONS,
+  REGION_COUNTRY_SETS,
+  regionsOfCountries,
+} from "./regions.ts";
+import type { JobSignals } from "./signals.ts";
+import { cleanLocations, shownCity } from "../../src/shared/job-text.ts";
 
 const ABBREVIATION_MAP: Record<string, string> = {
   sr: "senior",
@@ -226,8 +241,53 @@ function titleWeighted(tsQuery: string): string {
   return tsQuery.replace(/([a-z0-9]+)/gi, "$1:A");
 }
 
-async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
+const jsonList = (name: string) =>
+  `(case when jsonb_typeof(e.data->'${name}') = 'array'
+         then e.data->'${name}'
+         else to_jsonb(j.${name}) end)`;
+const OPEN_COUNTRIES = jsonList("remote_eligible_countries");
+const OPEN_REGIONS = jsonList("remote_eligible_regions");
+const REMOTE_RULE =
+  "coalesce(e.remote_eligibility, j.remote_eligibility, 'unknown')";
+const regionIn = (param: string) =>
+  `exists (select 1 from jsonb_array_elements_text(${OPEN_REGIONS}) rr(name)
+             where lower(btrim(rr.name)) = any(${param}::text[]))`;
+const HAS_COUNTRY = `exists (
+  select 1 from public.job_effective_locations l
+  where l.job_id = j.id and l.country_code is not null)`;
+const locatedIn = (param: string) => `exists (
+  select 1 from public.job_effective_locations l
+  where l.job_id = j.id and l.country_code = any(${param}::text[]))`;
+
+/** Titles that say more than five years of experience. */
+const SENIOR_WORDS = [
+  "senior",
+  "sr",
+  "snr",
+  "lead",
+  "principal",
+  "staff",
+  "head",
+  "director",
+  "vp",
+  "chief",
+];
+
+async function buildSearchWhere(
+  pool: Pool,
+  filters: CustomerSearchFilters,
+  options: {
+    signals?: JobSignals | null;
+    /** Only these jobs: a person's saved list. */
+    only?: string[];
+    /** false: every posting, not one card per opening (place counts). */
+    oneCard?: boolean;
+  } = {},
+) {
   const listedSql = await customerListedSql(pool);
+  // Parts of the "match" order, written only when that order is used: an
+  // unused $n makes Postgres reject the query.
+  const score: (() => string)[] = [];
   // "designer bengaluru": "designer" is searched, Bengaluru is a place.
   const typed = filters.q.trim()
     ? readPlaceSearch(filters.q, await getPlaceBook(pool))
@@ -427,6 +487,7 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
   // Role filter: the stored role tag only (job_role_tags), never title text.
   // Same-role group by default; adjacent roles only with adjacent=1.
   let roleScope: CustomerFeedResponse["role_scope"] = undefined;
+  let roleWords: string[] = [];
   if (filters.roles.length) {
     const scope = await resolveRoleScope(pool, filters.roles);
     const ids = [
@@ -440,6 +501,11 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
         [filters.roles],
       )
     ).rows.map((row) => ({ id: String(row.id), name: String(row.name) }));
+    roleWords = chosen.flatMap((role) => role.name.toLowerCase().split(/\W+/));
+    score.push(
+      () =>
+        `(case when ${storedRoleCondition("j", push(filters.roles))} then 40 else 20 end)`,
+    );
     roleScope = {
       roles: scope.same,
       chosen,
@@ -453,59 +519,77 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
     whereClauses.push(`e.job_category_id = any(${pCats}::text[])`);
   }
 
-  if (
-    filters.countries.length ||
-    filters.regions.length ||
-    filters.cities.length
-  ) {
-    const locOrParts: string[] = [];
-    const physParts: string[] = [];
-    if (filters.countries.length) {
-      const pCountries = push(filters.countries);
-      physParts.push(`l.country_code = any(${pCountries}::text[])`);
-      locOrParts.push(
-        `(e.workplace_type = 'remote'
-          and coalesce(e.remote_eligibility, j.remote_eligibility) = 'country_restricted'
-          and (
-            case when jsonb_typeof(e.data->'remote_eligible_countries') = 'array'
-                 then e.data->'remote_eligible_countries'
-                 else to_jsonb(j.remote_eligible_countries)
-            end
-          ) ?| ${pCountries}::text[])`,
-      );
+  if (filters.countries.length) {
+    // The person's own countries. A remote job counts when it is open to one
+    // of them; an office or hybrid job when it is there, and in the picked
+    // cities or states of a country when there are any.
+    const pHome = push(filters.countries);
+    const pRegions = push(regionsOfCountries(filters.countries));
+    const pKnown = push(KNOWN_REGIONS);
+    const openTo = `case
+      when ${REMOTE_RULE} = 'worldwide' then true
+      when jsonb_array_length(${OPEN_COUNTRIES}) > 0 then ${OPEN_COUNTRIES} ?| ${pHome}::text[]
+      when ${regionIn(pRegions)} then true
+      when ${regionIn(pKnown)} then false
+      else ${locatedIn(pHome)}
+        or (not ${HAS_COUNTRY} and coalesce(jsonb_array_length(${OPEN_REGIONS}), 0) = 0)
+    end`;
+    const places: string[] = [];
+    const named = new Set<string>();
+    if (filters.cities.length || filters.regions.length) {
+      const book = await getPlaceBook(pool);
+      if (filters.cities.length) {
+        const picked = pickedCities(filters.cities, book);
+        for (const code of picked.countries) named.add(code);
+        places.push(`lower(l.city) = any(${push(picked.stored)}::text[])`);
+      }
+      if (filters.regions.length) {
+        for (const code of pickedStateCountries(filters.regions, book))
+          named.add(code);
+        places.push(
+          `lower(l.state_or_region) = any(${push(filters.regions.map((r) => r.toLowerCase()))}::text[])`,
+        );
+      }
     }
+    const whole = filters.countries.filter((code) => !named.has(code));
+    if (whole.length)
+      places.push(`l.country_code = any(${push(whole)}::text[])`);
+    whereClauses.push(`(case when e.workplace_type = 'remote'
+      then ${openTo}
+      else exists (
+        select 1 from public.job_effective_locations l
+        where l.job_id = j.id and (${places.join(" or ")}))
+      end)`);
+    // A remote job that says it is open to the person goes above one that
+    // only lists their country, and that above one that says nothing.
+    score.push(
+      () => `(case
+        when e.workplace_type is distinct from 'remote' then 12
+        when ${REMOTE_RULE} = 'worldwide'
+          or ${OPEN_COUNTRIES} ?| ${pHome}::text[]
+          or ${regionIn(pRegions)} then 12
+        when ${locatedIn(pHome)} then 8
+        else 0 end)`,
+    );
+  } else if (filters.regions.length || filters.cities.length) {
+    const places: string[] = [];
+    const parts = [
+      `(e.workplace_type = 'remote' and ${REMOTE_RULE} = 'worldwide')`,
+    ];
     if (filters.regions.length) {
       const pRegions = push(filters.regions.map((r) => r.toLowerCase()));
-      physParts.push(`lower(l.state_or_region) = any(${pRegions}::text[])`);
-      locOrParts.push(
-        `(e.workplace_type = 'remote'
-          and coalesce(e.remote_eligibility, j.remote_eligibility) = 'region_restricted'
-          and exists (
-            select 1
-            from jsonb_array_elements_text(
-              case when jsonb_typeof(e.data->'remote_eligible_regions') = 'array'
-                   then e.data->'remote_eligible_regions'
-                   else to_jsonb(j.remote_eligible_regions)
-              end
-            ) rr(name)
-            where lower(rr.name) = any(${pRegions}::text[])
-          ))`,
-      );
+      places.push(`lower(l.state_or_region) = any(${pRegions}::text[])`);
+      parts.push(`(e.workplace_type = 'remote'
+        and ${REMOTE_RULE} = 'region_restricted' and ${regionIn(pRegions)})`);
     }
     if (filters.cities.length) {
-      const pCities = push(filters.cities.map((c) => c.toLowerCase()));
-      physParts.push(`lower(l.city) = any(${pCities}::text[])`);
+      const picked = pickedCities(filters.cities, await getPlaceBook(pool));
+      places.push(`lower(l.city) = any(${push(picked.stored)}::text[])`);
     }
-    if (physParts.length) {
-      locOrParts.push(`exists (
-        select 1 from public.job_effective_locations l
-        where l.job_id = j.id and (${physParts.join(" or ")})
-      )`);
-    }
-    locOrParts.push(
-      `(e.workplace_type = 'remote' and coalesce(e.remote_eligibility, j.remote_eligibility) = 'worldwide')`,
-    );
-    whereClauses.push(`(${locOrParts.join(" or ")})`);
+    parts.push(`exists (
+      select 1 from public.job_effective_locations l
+      where l.job_id = j.id and (${places.join(" or ")}))`);
+    whereClauses.push(`(${parts.join(" or ")})`);
   }
 
   if (filters.workplaces.length) {
@@ -518,11 +602,29 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
     whereClauses.push(`e.employment_type = any(${pEmp}::text[])`);
   }
 
-  // Onboarding experience answer: keep jobs whose level fits or is unknown.
+  // Experience answer: keep jobs whose level fits. Without a level, or with
+  // the level that is part of the picked role itself ("Engineering Manager"),
+  // the title must not ask for more ("Sr Data Scientist").
   if (filters.seniorities.length) {
-    const pSen = push(filters.seniorities);
+    const levels = filters.seniorities.filter((level) => level !== "unknown");
+    const open = ["unknown"];
+    if (filters.experience && filters.experience !== "5+")
+      for (const level of ["manager", "lead", "director", "staff", "principal"])
+        if (roleWords.includes(level)) open.push(level);
+    const asksMore =
+      filters.experience && filters.experience !== "5+"
+        ? ` and e.title_normalized !~* ${push(
+            `\\m(${SENIOR_WORDS.filter((word) => !roleWords.includes(word)).join("|")})\\M`,
+          )}`
+        : "";
+    const level = "coalesce(e.seniority_level, 'unknown')";
+    const pLevels = push(levels);
     whereClauses.push(
-      `coalesce(e.seniority_level, 'unknown') = any(${pSen}::text[])`,
+      `(${level} = any(${pLevels}::text[])
+        or (${level} = any(${push(open)}::text[])${asksMore}))`,
+    );
+    score.push(
+      () => `(case when ${level} = any(${pLevels}::text[]) then 15 else 5 end)`,
     );
   }
 
@@ -562,6 +664,30 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
     )`);
   }
 
+  if (options.only)
+    whereClauses.push(`j.id = any(${push(options.only)}::uuid[])`);
+  const signals = options.signals;
+  if (signals) {
+    const same = await sameJobs(pool);
+    const gone = signals.hidden.flatMap((id) => [
+      id,
+      ...(same.get(id) ?? []).map((job) => job.id),
+    ]);
+    if (gone.length)
+      whereClauses.push(`j.id <> all(${push([...new Set(gone)])}::uuid[])`);
+    for (const [list, points] of [
+      [signals.down, -10],
+      [signals.up, 5],
+    ] as const)
+      if (list.length)
+        score.push(
+          () => `(${points} * least(2, (
+            select count(*) from unnest(${push(list)}::text[]) word
+            where ' ' || regexp_replace(lower(e.title_normalized), '[^[:alnum:]+#]+', ' ', 'g') || ' '
+              like '% ' || word || ' %')))`,
+        );
+  }
+
   const baseFrom = prepared
     ? `
     from public.jobs j
@@ -575,9 +701,36 @@ async function buildSearchWhere(pool: Pool, filters: CustomerSearchFilters) {
     join public.companies c on c.id = j.company_id
     join public.job_effective_values e on e.job_id = j.id
   `;
+  // One opening posted for several places is one card: of the postings that
+  // pass the filters, the newest one stays.
+  if (options.oneCard !== false) {
+    if (whereClauses.length === 1)
+      whereClauses[0] = await customerCardsSql(pool);
+    else {
+      const same = await sameJobs(pool);
+      if (same.size) {
+        const passed = await pool.query(
+          `select j.id ${baseFrom}
+           where ${whereClauses.join(" and ")} and j.id = any($${values.length + 1}::uuid[])
+           order by j.first_seen_at desc, j.id desc`,
+          [...values, [...same.keys()]],
+        );
+        const shown = new Set<unknown>();
+        const others: string[] = [];
+        for (const { id } of passed.rows) {
+          const group = same.get(String(id));
+          if (shown.has(group)) others.push(String(id));
+          else shown.add(group);
+        }
+        if (others.length)
+          whereClauses.push(`j.id <> all(${push(others)}::uuid[])`);
+      }
+    }
+  }
   const whereSql = `where ${whereClauses.join(" and ")}`;
 
   return {
+    score,
     prepared,
     values,
     push,
@@ -642,7 +795,13 @@ export async function countJobsEverFound(
 export async function searchPublicJobs(
   pool: Pool,
   filters: CustomerSearchFilters,
-  options?: { userId?: string | null; logAnalytics?: boolean },
+  options?: {
+    userId?: string | null;
+    logAnalytics?: boolean;
+    /** The signed-in viewer's saved, hidden and "not relevant" jobs. */
+    signals?: JobSignals | null;
+    only?: string[];
+  },
 ): Promise<CustomerFeedResponse> {
   const cursor = decodeCursor(filters.cursor, filters.sort);
   const {
@@ -658,7 +817,11 @@ export async function searchPublicJobs(
     aliasLikeRoleIds,
     exactCompIds,
     roleScope,
-  } = await buildSearchWhere(pool, filters);
+    score,
+  } = await buildSearchWhere(pool, filters, {
+    signals: options?.signals,
+    only: options?.only,
+  });
 
   let total = 0;
   if (whereClauses.length === 1) {
@@ -778,13 +941,15 @@ export async function searchPublicJobs(
   }
 
   const sortNumExpr =
-    filters.sort === "relevance"
-      ? relevanceExpr
-      : filters.sort === "salary_desc"
-        ? `coalesce(${salarySortExpr}, -1)`
-        : filters.sort === "salary_asc"
-          ? `coalesce(${salarySortExpr}, 999999999999)`
-          : "0::numeric";
+    filters.sort === "match" && score.length
+      ? `(${score.map((part) => part()).join(" + ")})::numeric`
+      : filters.sort === "relevance"
+        ? relevanceExpr
+        : filters.sort === "salary_desc"
+          ? `coalesce(${salarySortExpr}, -1)`
+          : filters.sort === "salary_asc"
+            ? `coalesce(${salarySortExpr}, 999999999999)`
+            : "0::numeric";
 
   const cursorConditions: string[] = [];
   if (cursor) {
@@ -881,6 +1046,9 @@ export async function searchPublicJobs(
       s.discovered_at,
       to_char(s.discovered_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_discovered_at,
       e.data->>'apply_url' as apply_url,
+      (select tr.name from public.job_role_tags rt
+         join public.job_roles tr on tr.id = rt.role_id
+        where rt.job_id = j.id) as tag_role_name,
       s.sort_num,
       s.sort_published,
       to_char(s.sort_published at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_sort_published,
@@ -901,9 +1069,25 @@ export async function searchPublicJobs(
     ? rowsResult.rows.slice(0, filters.limit)
     : rowsResult.rows;
 
-  const items: CustomerJobCardItem[] = pageRows.map((row) =>
-    mapRowToCustomerJobCard(row),
-  );
+  const same = await sameJobs(pool);
+  const items: CustomerJobCardItem[] = pageRows.map((row) => {
+    const card = mapRowToCustomerJobCard(row);
+    const group = same.get(card.id);
+    const { reasons, gaps } = matchReasons(
+      card,
+      row.tag_role_name ?? null,
+      filters,
+    );
+    return {
+      ...card,
+      match_reasons: reasons,
+      match_gaps: gaps,
+      location_count: group ? Math.max(1, placesOf(group).length) : 1,
+      ...(options?.signals
+        ? { saved: options.signals.saved.has(card.id) }
+        : {}),
+    };
+  });
 
   let nextCursor: string | null = null;
   if (hasMore && pageRows.length > 0) {
@@ -984,58 +1168,104 @@ export async function getPublicFilterFacets(
   const key = `facets:${context}`;
   const cached = getPublicDiscoveryCache<CustomerFilterFacets>(key);
   if (cached) return cached;
-  const [forTypes, forPlaces] = await Promise.all([
+  const [forTypes, forWork, forPlaces, same] = await Promise.all([
     buildSearchWhere(pool, { ...filters, employments: [] }),
-    buildSearchWhere(pool, {
-      ...filters,
-      countries: [],
-      regions: [],
-      cities: [],
-    }),
+    buildSearchWhere(pool, { ...filters, workplaces: [] }),
+    buildSearchWhere(
+      pool,
+      { ...filters, countries: [], regions: [], cities: [] },
+      { oneCard: false },
+    ),
+    sameJobs(pool),
   ]);
-  const [typesRes, countriesRes] = await Promise.all([
+  const cards = cardIds(same);
+  const pJobs = `$${forPlaces.values.length + 1}::uuid[]`;
+  const pCards = `$${forPlaces.values.length + 2}::uuid[]`;
+  const pRegions = `$${forPlaces.values.length + 3}::jsonb`;
+  const [workRes, typesRes, countriesRes] = await Promise.all([
+    pool.query(
+      `select e.workplace_type as value, count(*)::int as count
+       ${forWork.baseFrom} ${forWork.whereSql}
+       group by e.workplace_type`,
+      forWork.values,
+    ),
     pool.query(
       `select e.employment_type as value, count(*)::int as count
        ${forTypes.baseFrom} ${forTypes.whereSql}
        group by e.employment_type`,
       forTypes.values,
     ),
-    // Like the location filter: jobs in the country, remote jobs open to it,
-    // and remote jobs open to the whole world (in every country's number).
+    // Like the location filter: office jobs in the country, remote jobs open
+    // to it, and remote jobs open to the whole world or without any country
+    // (in every country's number). An opening in several places counts once.
     pool.query(
-      `with found as materialized (
+      `with all_found as materialized (
          select j.id,
-           e.workplace_type = 'remote'
-             and coalesce(e.remote_eligibility, j.remote_eligibility) = 'worldwide' as anywhere,
-           case when e.workplace_type = 'remote'
-                 and coalesce(e.remote_eligibility, j.remote_eligibility) = 'country_restricted'
-                then case when jsonb_typeof(e.data->'remote_eligible_countries') = 'array'
-                          then e.data->'remote_eligible_countries'
-                          else to_jsonb(j.remote_eligible_countries) end
-           end as open_to
+           case when e.workplace_type = 'remote' then ${REMOTE_RULE} end as rule,
+           case when e.workplace_type = 'remote' then ${OPEN_COUNTRIES} end as open_to,
+           case when e.workplace_type = 'remote' then ${OPEN_REGIONS} end as open_regions
          ${forPlaces.baseFrom} ${forPlaces.whereSql}
        ),
+       regions as (select key as name, value as codes from jsonb_each(${pRegions})),
+       ruled as materialized (
+         select f.id as posting, coalesce(g.card, f.id) as id, f.open_to,
+           case when f.rule = 'worldwide' then 'anywhere'
+                when jsonb_array_length(f.open_to) > 0 then 'countries'
+                when exists (select 1 from jsonb_array_elements_text(f.open_regions) n
+                               join regions on regions.name = lower(btrim(n))) then 'regions'
+                when f.rule is not null and coalesce(jsonb_array_length(f.open_regions), 0) = 0
+                 and not exists (select 1 from public.job_effective_locations l
+                                  where l.job_id = f.id and l.country_code is not null) then 'anywhere'
+                else 'located' end as how,
+           f.open_regions
+         from all_found f
+         left join unnest(${pJobs}, ${pCards}) g(job, card) on g.job = f.id
+       ),
+       found as (select id, how = 'anywhere' as anywhere from ruled),
        places as (
-         select f.id, f.anywhere, l.country_code as code
-         from found f
-         join public.job_effective_locations l on l.job_id = f.id
-         where l.country_code is not null
+         select f.id, false as anywhere, l.country_code as code
+         from ruled f
+         join public.job_effective_locations l on l.job_id = f.posting
+         where f.how = 'located' and l.country_code is not null
          union
-         select f.id, f.anywhere, code
-         from found f
-         cross join lateral jsonb_array_elements_text(coalesce(f.open_to, '[]'::jsonb)) code
+         select f.id, false, code
+         from ruled f
+         cross join lateral jsonb_array_elements_text(f.open_to) code
+         where f.how = 'countries'
+         union
+         select f.id, false, code
+         from ruled f
+         cross join lateral jsonb_array_elements_text(f.open_regions) n
+         join regions on regions.name = lower(btrim(n))
+         cross join lateral jsonb_array_elements_text(regions.codes) code
+         where f.how = 'regions'
        )
        select code as value,
          (count(distinct id) filter (where not coalesce(anywhere, false))
-           + (select count(*) from found where anywhere))::int as count
+           + (select count(distinct id) from found where anywhere))::int as count
        from places
        group by code
        order by count desc, code asc`,
-      forPlaces.values,
+      [
+        ...forPlaces.values,
+        cards.jobs,
+        cards.cards,
+        JSON.stringify(
+          Object.fromEntries(
+            Object.entries(REGION_COUNTRY_SETS).map(([name, codes]) => [
+              name,
+              [...codes],
+            ]),
+          ),
+        ),
+      ],
     ),
   ]);
   const typeCounts = new Map(
     typesRes.rows.map((row) => [String(row.value), Number(row.count)]),
+  );
+  const workCounts = new Map(
+    workRes.rows.map((row) => [String(row.value), Number(row.count)]),
   );
   const countryCounts = countriesRes.rows.map((row) => ({
     value: String(row.value),
@@ -1048,6 +1278,10 @@ export async function getPublicFilterFacets(
   );
   const facets: CustomerFilterFacets = {
     ...base,
+    workplaces: base.workplaces.map((option) => ({
+      ...option,
+      count: workCounts.get(option.value) ?? 0,
+    })),
     employments: base.employments.map((option) => ({
       ...option,
       count: typeCounts.get(option.value) ?? 0,
@@ -1068,6 +1302,15 @@ export async function getPublicFilterFacets(
   return facets;
 }
 
+/** Each posting of an opening in several places with its card's id. */
+function cardIds(same: Awaited<ReturnType<typeof sameJobs>>) {
+  const entries = [...same].map(([id, group]) => [id, group[0].id] as const);
+  return {
+    jobs: entries.map(([id]) => id),
+    cards: entries.map(([, card]) => card),
+  };
+}
+
 /** How many filters are set, without the search words. */
 const countFilters = (filters: CustomerSearchFilters) =>
   filters.roles.length +
@@ -1082,10 +1325,43 @@ const countFilters = (filters: CustomerSearchFilters) =>
   (filters.discovered !== "any" ? 1 : 0) +
   (filters.salaryMin !== null ? 1 : 0);
 
+/** "Bangalore" and "Bengaluru" are one option. */
+function mergeCities(
+  rows: { value: string; country_code: string; count: number }[],
+): CustomerFilterFacets["cities"] {
+  const merged = new Map<string, CustomerFilterFacets["cities"][number]>();
+  for (const row of rows) {
+    const [place] = cleanLocations([
+      {
+        city: row.value,
+        original_location: "",
+        country_code: row.country_code,
+      },
+    ]);
+    if (!place?.city) continue;
+    const key = `${place.city.toLowerCase()}|${row.country_code}`;
+    const option = merged.get(key);
+    if (option) option.count += Number(row.count);
+    else
+      merged.set(key, {
+        value: place.city,
+        label: `${place.city}, ${countryNameFromCode(String(row.country_code))}`,
+        country_code: String(row.country_code),
+        count: Number(row.count),
+      });
+  }
+  return [...merged.values()].sort((a, b) => b.count - a.count);
+}
+
 async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
   const cached = getPublicDiscoveryCache<CustomerFilterFacets>("facets");
   if (cached) return cached;
   const listedSql = await customerListedSql(pool);
+  const cardsSql = await customerCardsSql(pool);
+  const cards = cardIds(await sameJobs(pool));
+  const cardValues = [cards.jobs, cards.cards];
+  const cardJoin =
+    "left join unnest($1::uuid[], $2::uuid[]) g(job, card) on g.job = j.id";
 
   const [
     groupingRes,
@@ -1117,7 +1393,7 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
         join public.companies c on c.id = j.company_id
         join public.job_effective_values e on e.job_id = j.id
         left join public.job_role_tags rt on rt.job_id = j.id
-        where ${listedSql}
+        where ${cardsSql}
         group by grouping sets (
           (),
           (e.job_category_id),
@@ -1140,9 +1416,11 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
     pool.query(
       `select id, name, slug from public.companies where status = 'active'`,
     ),
-    pool.query(`
-        select l.country_code as value, count(distinct j.id)::int as count
+    pool.query(
+      `
+        select l.country_code as value, count(distinct coalesce(g.card, j.id))::int as count
         from public.jobs j
+        ${cardJoin}
         join public.companies c on c.id = j.company_id
         join public.job_effective_values e on e.job_id = j.id
         join public.job_effective_locations l on l.job_id = j.id and l.country_code is not null
@@ -1150,10 +1428,14 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
         group by l.country_code
         order by count desc, l.country_code asc
         limit 50
-      `),
-    pool.query(`
-        select l.city as value, l.country_code, count(distinct j.id)::int as count
+      `,
+      cardValues,
+    ),
+    pool.query(
+      `
+        select l.city as value, l.country_code, count(distinct coalesce(g.card, j.id))::int as count
         from public.jobs j
+        ${cardJoin}
         join public.companies c on c.id = j.company_id
         join public.job_effective_values e on e.job_id = j.id
         join public.job_effective_locations l on l.job_id = j.id
@@ -1162,8 +1444,10 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
         where ${listedSql}
         group by l.city, l.country_code
         order by count desc, l.city asc
-        limit 40
-      `),
+        limit 80
+      `,
+      cardValues,
+    ),
     pool.query(`
         select sr.currency, sr.period, count(distinct j.id)::int as count
         from public.jobs j
@@ -1291,12 +1575,7 @@ async function getAllJobFacets(pool: Pool): Promise<CustomerFilterFacets> {
       label: countryNameFromCode(String(row.value)),
       count: Number(row.count),
     })),
-    cities: citiesRes.rows.map((row) => ({
-      value: String(row.value),
-      label: `${row.value}, ${countryNameFromCode(String(row.country_code))}`,
-      country_code: String(row.country_code),
-      count: Number(row.count),
-    })),
+    cities: mergeCities(citiesRes.rows).slice(0, 40),
     workplaces: workplacesList,
     employments: employmentsList,
     seniorities: senioritiesList,
@@ -1445,13 +1724,14 @@ export async function getPublicSuggestions(
 
   for (const row of locsRes.rows) {
     const countryName = countryNameFromCode(String(row.country_code));
-    const label = row.city ? `${row.city}, ${countryName}` : countryName;
-    const key = `loc:${row.city ?? ""}:${row.country_code}`;
+    const city = row.city ? shownCity(String(row.city)) : null;
+    const label = city ? `${city}, ${countryName}` : countryName;
+    const key = `loc:${city ?? ""}:${row.country_code}`;
     if (seen.has(key)) continue;
     seen.add(key);
     suggestions.push({
       type: "location",
-      value: row.city ? String(row.city) : String(row.country_code),
+      value: city ?? String(row.country_code),
       label,
       meta: `Location · ${row.job_count} open`,
       job_count: Number(row.job_count),
@@ -1497,6 +1777,7 @@ function buildContextKey(filters: CustomerSearchFilters): string {
     filters.workplaces,
     filters.employments,
     filters.seniorities,
+    filters.experience ?? null,
     filters.companies,
     filters.discovered,
     filters.adjacent ?? false,

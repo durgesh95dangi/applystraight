@@ -72,6 +72,7 @@ export function extractionPreview(
     identity_complete: _identity,
     cursor: _cursor,
     resumed_from: _resumed,
+    site: _site,
     ...summary
   } = result;
   const preview: PreviewJob[] = [],

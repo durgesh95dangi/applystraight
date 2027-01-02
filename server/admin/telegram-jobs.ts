@@ -67,6 +67,9 @@ export function telegramJobText(
     | "locations"
     | "workplace_type"
     | "remote_label"
+    | "remote_eligibility"
+    | "remote_eligible_countries"
+    | "remote_eligible_regions"
   >,
   origin: string,
 ): string {

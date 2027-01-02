@@ -248,4 +248,3 @@ export const LOCKED_DETAILS = [
 ];
 export const originalLinkText = (company: string) =>
   `See the original on ${company}’s site`;
-export const FULL_DESCRIPTION_LABEL = "Read full description";

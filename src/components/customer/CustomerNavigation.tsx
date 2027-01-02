@@ -1,5 +1,10 @@
 import { BrandMark } from "@/components/ui/brand-mark";
-import { ExpandIcon, SignOutIcon, UserIcon } from "@/components/ui/icons";
+import {
+  ExpandIcon,
+  SaveIcon,
+  SignOutIcon,
+  UserIcon,
+} from "@/components/ui/icons";
 import {
   Fragment,
   useEffect,
@@ -47,6 +52,22 @@ const suggestionTypeLabels: Record<CustomerSuggestion["type"], string> = {
   location: "Location",
 };
 
+/**
+ * The address a new search starts from: the filters in use, without the role.
+ * A search for "designer" must not look only among frontend jobs.
+ */
+function searchBase(location: { pathname: string; search: string }) {
+  const params = new URLSearchParams(
+    location.pathname === "/explore" ? location.search : "",
+  );
+  for (const key of ["role", "adjacent", "all", "cursor"]) params.delete(key);
+  return params;
+}
+
+/** With the search cleared, the list goes back to the person's own filters. */
+const exploreSearch = (params: URLSearchParams) =>
+  params.has("q") && params.size > 0 ? `?${params.toString()}` : "";
+
 function CustomerHeaderSearch({ className }: { className?: string }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -84,18 +105,14 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
     if (!isSearchReady(normalized)) return;
 
     const timer = window.setTimeout(() => {
-      const params =
-        location.pathname === "/explore"
-          ? new URLSearchParams(location.search)
-          : new URLSearchParams();
+      const params = searchBase(location);
       if (normalized) params.set("q", normalized);
       else params.delete("q");
-      params.delete("cursor");
       pendingInputRef.current = false;
       navigate(
         {
           pathname: "/explore",
-          search: params.size > 0 ? `?${params.toString()}` : "",
+          search: exploreSearch(params),
         },
         { replace: location.pathname === "/explore" },
       );
@@ -114,13 +131,7 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setSuggestionsLoading(true);
-      fetchJobSuggestions(
-        trimmed,
-        controller.signal,
-        location.pathname === "/explore"
-          ? new URLSearchParams(location.search)
-          : undefined,
-      )
+      fetchJobSuggestions(trimmed, controller.signal, searchBase(location))
         .then((result) => setSuggestions(result.suggestions))
         .catch((error) => {
           if (error instanceof DOMException && error.name === "AbortError")
@@ -167,27 +178,20 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
     pendingInputRef.current = false;
     closeSuggestions();
     if (location.pathname === "/explore" && normalized === currentQuery) return;
-    const params =
-      location.pathname === "/explore"
-        ? new URLSearchParams(location.search)
-        : new URLSearchParams();
+    const params = searchBase(location);
     if (normalized) params.set("q", normalized);
     else params.delete("q");
-    params.delete("cursor");
     navigate(
       {
         pathname: "/explore",
-        search: params.size > 0 ? `?${params.toString()}` : "",
+        search: exploreSearch(params),
       },
       { replace: location.pathname === "/explore" },
     );
   }
 
   function applySuggestion(suggestion: CustomerSuggestion) {
-    const params =
-      location.pathname === "/explore"
-        ? new URLSearchParams(location.search)
-        : new URLSearchParams();
+    const params = searchBase(location);
     const filterKey = suggestion.filter_key;
     if (filterKey === "q") {
       params.set("q", suggestion.value);
@@ -198,7 +202,6 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
       params.set(filterKey, current.join(","));
       if (params.get("sort") === "relevance") params.delete("sort");
     }
-    params.delete("cursor");
     pendingInputRef.current = false;
     setFocused(false);
     setQuery(filterKey === "q" ? suggestion.value : "");
@@ -320,8 +323,8 @@ export function CustomerHeader({
           aria-label="ApplyStraight home"
           className="inline-flex min-h-12 shrink-0 items-center gap-2 text-lg font-bold tracking-tight whitespace-nowrap text-foreground"
         >
-          <span className="inline-flex size-8 items-center justify-center rounded-md bg-brand-icon-bg text-brand-icon-text">
-            <BrandMark className="size-4" />
+          <span className="inline-flex text-brand-icon-text">
+            <BrandMark className="size-8" />
           </span>
           <span>ApplyStraight</span>
         </Link>
@@ -366,6 +369,12 @@ export function CustomerHeader({
                   </p>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/saved">
+                    <SaveIcon />
+                    Saved jobs
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/profile">
                     <UserIcon />
@@ -565,7 +574,7 @@ export function CustomerFooter({ signedIn = false }: { signedIn?: boolean }) {
         <div className="foot-brand">
           <Link to="/" className="foot-home" aria-label="ApplyStraight home">
             <span className="foot-logo" aria-hidden="true">
-              <BrandMark className="size-5" strokeWidth={3} />
+              <BrandMark className="size-8" />
             </span>
             ApplyStraight
           </Link>
@@ -573,6 +582,20 @@ export function CustomerFooter({ signedIn = false }: { signedIn?: boolean }) {
             Tech and design jobs, read straight from company careers pages. You
             apply on the company’s own site.
           </p>
+          <a
+            className="foot-badge"
+            href="https://peerpush.com/p/applystraight"
+            target="_blank"
+            rel="noopener"
+          >
+            <img
+              src="https://peerpush.com/p/applystraight/badge.png"
+              alt="ApplyStraight on PeerPush"
+              width="230"
+              height="65"
+              loading="lazy"
+            />
+          </a>
         </div>
         {columns.map(([heading, links]) => (
           <nav key={heading} aria-label={heading}>

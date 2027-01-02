@@ -13,8 +13,7 @@ import {
   type AtsFetch,
 } from "../http.ts";
 import { fetchRobots, robotsAllows, type RobotsRules } from "../robots.ts";
-import { publicationWindowDecision } from "../../jobs/admission.ts";
-import { BASELINE_MAX_AGE_DAYS } from "../../../src/shared/jobs-discovery.ts";
+import { newJobWindow } from "../../jobs/admission.ts";
 
 export type ListingContext = {
   /** True on a board's first sync: unseen jobs use BASELINE_MAX_AGE_DAYS. */
@@ -22,7 +21,14 @@ export type ListingContext = {
   /** public.job_listings rows for the board, keyed by external job ID. */
   listings: ReadonlyMap<
     string,
-    { is_baseline: boolean; role_ids: readonly string[] }
+    {
+      is_baseline: boolean;
+      role_ids: readonly string[];
+      first_seen_at?: Date | string | null;
+      source_published_at?: string | null;
+      /** Read before and not stored because of its place. */
+      place_skipped?: boolean;
+    }
   >;
   enabledRoleIds: ReadonlySet<string>;
   /** A title with a clear tech word, or marked tech: never skipped for its role. */
@@ -45,12 +51,17 @@ import type {
 } from "./types.ts";
 import { oracle } from "./oracle.ts";
 import { successfactors } from "./successfactors.ts";
+import { extractCareerSite, type KnownSiteJob } from "./successfactors-site.ts";
 import { workday } from "./workday.ts";
 import { rippling } from "./rippling.ts";
 import { gem } from "./gem.ts";
 import { jsonApi } from "./json-api.ts";
 import { htmlPage } from "./html-page.ts";
-export const adapters: Record<Provider, ExtractionAdapter> = {
+// SAP Career Site boards have their own run (successfactors-site.ts).
+export const adapters: Record<
+  Exclude<Provider, "successfactors_site">,
+  ExtractionAdapter
+> = {
   oracle,
   successfactors,
   greenhouse,
@@ -82,6 +93,8 @@ export const runBudget: Partial<
   smartrecruiters: { maxDurationMs: 120000, maxDetailRequests: 1500 },
   // Job pages for the description and apply link (see successfactors.ts).
   successfactors: { maxDurationMs: 120000, maxDetailRequests: 600 },
+  // One request a second, so the time ends the run long before the count does.
+  successfactors_site: { maxDurationMs: 120000, maxDetailRequests: 600 },
 };
 export type ListingCursor = {
   next_offset: number;
@@ -91,6 +104,11 @@ export type ListingCursor = {
 // Time kept back for storing what was read: a resumable run stops paging when
 // less than this is left.
 const RESUME_RESERVE_MS = 15000;
+// Stopping early on a list whose order we checked ourselves: at least this many
+// jobs read, and at most this share of them newer than the job before (some
+// companies pin a few old jobs on top).
+const ORDER_MIN_JOBS = 40;
+const ORDER_MAX_BREAKS = 0.1;
 export async function extractJobs(
   board: BoardSource,
   fetcher: AtsFetch = fetch,
@@ -117,10 +135,29 @@ export async function extractJobs(
     // request when it is baseline back catalogue or its title matches no import-enabled
     // role. Adding a role reclassifies the index, so matching IDs are fetched next run.
     greenhouseListingContext?: () => Promise<ListingContext>;
+    /** SAP Career Site: what earlier runs know about the board's jobs. */
+    siteKnown?: () => Promise<ReadonlyMap<string, KnownSiteJob>>;
+    /** SAP Career Site: time between requests (tests use 0). */
+    paceMs?: number;
+    /** Scheduled scans (server/sync/scan-plan.ts): age limit for new jobs. */
+    maxNewJobAgeDays?: number;
+    /** ETag of the last clean read of a one-request list. */
+    etag?: string | null;
+    /** SmartRecruiters: only jobs released after this time. */
+    releasedAfter?: string | null;
+    /** Stop at a page of known or old jobs if the list proves newest first. */
+    stopWhenKnown?: boolean;
+    /** Read the whole list, also on boards set to newest first. */
+    fullList?: boolean;
   } = {},
 ): Promise<ExtractionResult> {
-  const config = boardConfig(board),
-    adapter = adapters[config.provider],
+  const config = boardConfig(board);
+  if (config.provider === "successfactors_site")
+    return extractCareerSite({ ...board, ...config }, fetcher, {
+      ...runBudget.successfactors_site,
+      ...options,
+    });
+  const adapter = adapters[config.provider],
     selectiveGreenhouse =
       config.provider === "greenhouse" && options.greenhouseExistingIds,
     endpoint = selectiveGreenhouse
@@ -202,12 +239,40 @@ export async function extractJobs(
   }
   // Early stop (newest-first lists only): the listing index tells which IDs
   // were already seen. A stop leaves the snapshot incomplete, so it never closes jobs.
-  const earlyStop = adapter.newestFirst?.(board) === true;
+  const setNewestFirst = adapter.newestFirst?.(board) === true;
+  const earlyStop =
+    !options.fullList && (setNewestFirst || options.stopWhenKnown === true);
+  // The order as read: how often a job is newer than the one before it.
+  let dated = 0,
+    orderBreaks = 0,
+    previousDate = Infinity;
+  const provenNewestFirst = () =>
+    setNewestFirst ||
+    ((result.received ?? 0) >= ORDER_MIN_JOBS &&
+      dated >= (result.eligible_records ?? 0) * 0.8 &&
+      orderBreaks <= dated * ORDER_MAX_BREAKS);
+  /** Age limit of a job not stored yet. */
+  const windowOf = (
+    id: string,
+    published: string | null,
+    context: ListingContext | null,
+  ) => {
+    const listed = context?.listings.get(id);
+    return newJobWindow(published, started.getTime(), {
+      baseline: context?.baseline || listed?.is_baseline,
+      firstSeenAt: listed?.first_seen_at,
+      maxAgeDays: options.maxNewJobAgeDays,
+    });
+  };
   let listingIndex: ListingContext | null = null,
     earlyStopped = false,
     pagesSkipped = 0;
 
-  async function requestWithRetry(targetUrl: string, maxBytes: number) {
+  async function requestWithRetry(
+    targetUrl: string,
+    maxBytes: number,
+    ifNoneMatch: string | null = null,
+  ) {
     const attempt = async () => {
       if (performance.now() >= deadline)
         throw new ProviderError("TIMEOUT", result.http_status);
@@ -241,6 +306,7 @@ export async function extractJobs(
             Math.max(1, 32 * 1024 * 1024 - result.response_bytes!),
           ),
           publicHost,
+          ifNoneMatch,
         });
       } finally {
         result.retrieval_ms! += performance.now() - tick;
@@ -294,8 +360,14 @@ export async function extractJobs(
   }
 
   // Resumable listing: offset-paged adapters only (no next-page links).
-  const resumable =
-      options.resumable === true && !!adapter.pagination && !adapter.nextPage,
+  // A date-filtered list is short and its offsets mean nothing next time.
+  const releasedAfter =
+      config.provider === "smartrecruiters" ? options.releasedAfter : null,
+    resumable =
+      options.resumable === true &&
+      !releasedAfter &&
+      !!adapter.pagination &&
+      !adapter.nextPage,
     resume =
       resumable &&
       options.resume &&
@@ -344,12 +416,22 @@ export async function extractJobs(
           String(adapter.pagination.pageSize),
         );
       }
+      if (releasedAfter) url.searchParams.set("releasedAfter", releasedAfter);
       const response = await requestWithRetry(
         url.href,
         options.maxBytes ?? 16 * 1024 * 1024,
+        page === 0 ? options.etag : null,
       );
       result.http_status = response.http;
       result.response_bytes! += response.bytes;
+      if ("notModified" in response && response.notModified) {
+        result.unchanged = true;
+        result.received = 0;
+        terminal = true;
+        break;
+      }
+      const etag = "etag" in response ? response.etag : null;
+      result.list_etag = page === 0 && etag && etag.length <= 300 ? etag : null;
       const validation = performance.now(),
         envelope = adapter.readEnvelope(
           response.data,
@@ -435,14 +517,20 @@ export async function extractJobs(
           continue;
         }
         identifiers.add(job.external_job_id);
+        const publishedAt = Date.parse(job.source_published_at ?? "");
+        if (Number.isFinite(publishedAt)) {
+          dated++;
+          if (publishedAt > previousDate) orderBreaks++;
+          previousDate = publishedAt;
+        }
         if (listingIndex) {
           pageListed++;
           if (
             listingIndex.listings.has(job.external_job_id) ||
-            publicationWindowDecision(
+            windowOf(
+              job.external_job_id,
               job.source_published_at,
-              started.getTime(),
-              ...(listingIndex.baseline ? [BASELINE_MAX_AGE_DAYS] : []),
+              listingIndex,
             ) === "outsideWindow"
           )
             pageKnown++;
@@ -453,10 +541,10 @@ export async function extractJobs(
           adapter.detail &&
           options.needsPostingDate &&
           adapter.detail.url(job, board) &&
-          publicationWindowDecision(
+          windowOf(
+            job.external_job_id,
             job.source_published_at,
-            started.getTime(),
-            ...(listingIndex?.baseline ? [BASELINE_MAX_AGE_DAYS] : []),
+            listingIndex,
           ) !== "outsideWindow" &&
           (await options.needsPostingDate(job))
         ) {
@@ -597,20 +685,19 @@ export async function extractJobs(
             stats.tracked_refreshed++;
           } else {
             const indexed = listingContext?.listings.get(job.external_job_id);
-            const window = publicationWindowDecision(
+            const window = windowOf(
+              job.external_job_id,
               job.source_published_at ?? recoveredDate,
-              started.getTime(),
-              ...(listingContext?.baseline || indexed?.is_baseline
-                ? [BASELINE_MAX_AGE_DAYS]
-                : []),
+              listingContext,
             );
             if (window === "outsideWindow") stats.outside_window++;
             else if (
               indexed &&
-              !indexed.role_ids.some((role) =>
-                listingContext!.enabledRoleIds.has(role),
-              ) &&
-              !listingContext!.isTechTitle?.(job.title)
+              (indexed.place_skipped ||
+                (!indexed.role_ids.some((role) =>
+                  listingContext!.enabledRoleIds.has(role),
+                ) &&
+                  !listingContext!.isTechTitle?.(job.title)))
             ) {
               // Already indexed, not stored, and its title matches no import-enabled
               // role: observe it without a detail request or an admission attempt.
@@ -628,9 +715,10 @@ export async function extractJobs(
           (existing.has(job.external_job_id) ||
             // Unseen IDs are new; only listings older than the staleness limit skip details.
             (unseenWindow ??
-              publicationWindowDecision(
+              windowOf(
+                job.external_job_id,
                 job.source_published_at ?? recoveredDate,
-                started.getTime(),
+                listingContext,
               )) !== "outsideWindow")
         ) {
           const detailUrl = new URL(endpoint);
@@ -680,15 +768,20 @@ export async function extractJobs(
           warn("Record " + job.external_job_id + ": " + message);
       }
       result.mapping_ms! += performance.now() - mapping;
+      // Newest first and this whole page was already seen (or stale): the
+      // remaining pages hold older jobs, so stop reading them.
+      const seenEnough =
+        listingIndex !== null &&
+        pageListed > 0 &&
+        pageKnown === pageListed &&
+        provenNewestFirst();
       if (adapter.nextPage) {
         const candidate = adapter.nextPage(response.data, url, board);
         if (!candidate) {
           terminal = true;
           break;
         }
-        // Newest first and this whole page was already seen (or stale): the
-        // remaining pages hold older jobs, so stop reading them.
-        if (listingIndex && pageListed > 0 && pageKnown === pageListed) {
+        if (seenEnough) {
           earlyStopped = true;
           const total = adapter.totalPages?.(response.data, board) ?? maxPages;
           pagesSkipped = Math.max(0, total - (page + 1));
@@ -700,6 +793,9 @@ export async function extractJobs(
         envelope.records.length < adapter.pagination.pageSize
       ) {
         terminal = true;
+        break;
+      } else if (seenEnough) {
+        earlyStopped = true;
         break;
       }
       if (!progress && envelope.records.length) {
@@ -732,11 +828,24 @@ export async function extractJobs(
         early_stopped: earlyStopped,
         pages_skipped: pagesSkipped,
       };
+    if (releasedAfter)
+      result.incremental = {
+        strategy: "date_filter",
+        indexed_no_role_skipped: 0,
+        tracked_unchanged_skipped: 0,
+        tracked_refreshed: 0,
+        new_in_window: 0,
+        outside_window: 0,
+        unknown_date: 0,
+        detail_requests: 0,
+      };
+    result.newest_only = earlyStopped || Boolean(releasedAfter);
     if (result.skipped > 0 && result.jobs.length >= 10000)
       warn("The board exceeds the 10,000-record processing limit.");
     // A resumed run is complete only when no earlier chunk had warnings either.
     result.snapshot_complete =
       terminal &&
+      !releasedAfter &&
       result.warning_count === 0 &&
       (resume?.warning_count ?? 0) === 0;
     // An early stop, or a budget stop that left a cursor, with no warnings is a

@@ -34,7 +34,9 @@ export function parseRobots(text: string): RobotsRules {
   const own = groups.filter((group) =>
     group.agents.some((agent) => agent === robotsAgent.toLowerCase()),
   );
-  const chosen = own.length ? own : groups.filter((group) => group.agents.includes("*"));
+  const chosen = own.length
+    ? own
+    : groups.filter((group) => group.agents.includes("*"));
   return chosen.flatMap((group) => group.rules);
 }
 
@@ -78,7 +80,8 @@ export async function fetchRobots(
       ].includes(error.code)
     )
       return [];
-    if (error.code === "PROVIDER_ERROR") return [{ allow: false, pattern: "/" }];
+    if (error.code === "PROVIDER_ERROR")
+      return [{ allow: false, pattern: "/" }];
     throw error;
   }
 }

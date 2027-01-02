@@ -7,7 +7,7 @@ import type {
   CustomerCompanyProfile,
 } from "../../src/shared/customer-completion.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
-import { customerListedSql } from "./duplicates.ts";
+import { customerCardsSql } from "./duplicates.ts";
 import { validateSafeApplyUrl } from "./eligibility.ts";
 import {
   companyDisplayDescription,
@@ -182,7 +182,7 @@ export async function listPublicCompanies(
     where.push(`c.company_size = ${bind(filters.size)}`);
   }
 
-  const listedSql = await customerListedSql(pool);
+  const listedSql = await customerCardsSql(pool);
   const eligibleSub = `
     eligible_counts as (
       select j.company_id, count(*)::int as active_job_count
@@ -326,7 +326,7 @@ export async function getPublicCompanyProfile(
       clean,
     );
 
-  const listedSql = await customerListedSql(pool);
+  const listedSql = await customerCardsSql(pool);
   // Never project internal_notes, created_by, or ATS configuration
   const { rows } = await pool.query(
     `

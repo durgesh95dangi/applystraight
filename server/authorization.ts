@@ -19,6 +19,14 @@ export type AuthenticatedUser = {
   role: "admin" | "user";
 };
 
+/**
+ * Customers stay signed in for a year; an administrator who has not been here
+ * for this many days signs in again. A session's updatedAt moves at most once
+ * a day, when a visit renews it.
+ */
+const ADMIN_IDLE_DAYS = 7;
+const IDLE_ADMIN = `u.role = 'admin' and s."updatedAt" < now() - interval '${ADMIN_IDLE_DAYS} days'`;
+
 export function createAuthorization(auth: SessionReader, pool: Pool) {
   async function requireAuth(headers: Headers): Promise<AuthenticatedUser> {
     const session = await auth.api.getSession({
@@ -32,7 +40,8 @@ export function createAuthorization(auth: SessionReader, pool: Pool) {
     const { rows } = await pool.query(
       `select u.id, u.name, u.email, u.role, u."emailVerified", u.banned, u."banExpires"
        from directapply_auth."user" u join directapply_auth.session s on s."userId" = u.id
-       where s.id = $1 and u.id = $2 and s."expiresAt" > now() and s."impersonatedBy" is null`,
+       where s.id = $1 and u.id = $2 and s."expiresAt" > now() and s."impersonatedBy" is null
+         and not (${IDLE_ADMIN})`,
       [session.session.id, session.user.id],
     );
     const user = rows[0];
@@ -53,5 +62,12 @@ export function createAuthorization(auth: SessionReader, pool: Pool) {
       throw new AccessError(403, "Administrator access required", user.id);
     return user;
   }
-  return { requireAuth, requireAdmin };
+
+  async function endIdleAdminSessions(): Promise<void> {
+    await pool.query(
+      `delete from directapply_auth.session s using directapply_auth."user" u
+        where u.id = s."userId" and ${IDLE_ADMIN}`,
+    );
+  }
+  return { requireAuth, requireAdmin, endIdleAdminSessions };
 }

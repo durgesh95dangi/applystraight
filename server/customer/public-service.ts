@@ -21,6 +21,7 @@ import {
   recordJobApplyClick,
   submitCustomerJobReport,
 } from "./job-detail.ts";
+import { loadJobSignals } from "./signals.ts";
 import {
   countJobsEverFound,
   getPublicFilterFacets,
@@ -170,8 +171,14 @@ export function createPublicJobsService(
 
       if (path === "/api/jobs") {
         const filters = parseCustomerSearchParams(params);
+        const viewer = request.headers.has("cookie")
+          ? await options?.resolveOptionalUser?.(request).catch(() => null)
+          : null;
         return Response.json(
-          await searchPublicJobs(pool, filters, { logAnalytics: true }),
+          await searchPublicJobs(pool, filters, {
+            logAnalytics: true,
+            signals: viewer ? await loadJobSignals(pool, viewer.id) : null,
+          }),
         );
       }
 

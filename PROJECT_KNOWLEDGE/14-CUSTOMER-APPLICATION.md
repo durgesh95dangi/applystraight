@@ -5,8 +5,8 @@ CustomerApp.tsx composes CustomerSessionProvider, SavedJobsProvider, public/adap
 | Screen                            | Route                                        | Source                                    | API / state                                                                  |
 | --------------------------------- | -------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------- |
 | Landing/auth                      | /, /login, /signup, /verify, recovery routes | src/App.tsx; components/auth/EmailCodeAuth.tsx | Email code or Google (Better Auth) and safe redirect helpers           |
-| Onboarding                        | /onboarding, /role, /preferences (work style + location), /password; /onboarding/name kept for old links | OnboardingFlow.tsx | Own PATCH /api/customer/onboarding/step                                      |
-| Welcome + Premium paywall         | /welcome                                     | WelcomePage.tsx; lib/customer/weekly-jobs.ts | /api/jobs/found (count), /api/jobs (3 newest), /api/customer/billing, Dodo checkout |
+| Onboarding                        | /onboarding, /role, /preferences (work type, country and city, experience), /matches, /password; /onboarding/name kept for old links | OnboardingFlow.tsx | Own PATCH /api/customer/onboarding/step                                      |
+| Welcome + Premium paywall         | /welcome                                     | WelcomePage.tsx; lib/customer/weekly-jobs.ts | /api/jobs (count and best 3), /api/customer/billing, Dodo checkout |
 | Home                              | /home                                        | CustomerHomePage.tsx                      | Recent/public feed and authenticated recommendations                         |
 | Explore                           | /explore                                     | ExplorePage.tsx                           | /api/jobs, filters, suggestions; URL state                                   |
 | Job details                       | /jobs/:slug                                  | JobDetailPage.tsx                         | /api/jobs/:slug; apply-click/report                                          |
@@ -17,6 +17,18 @@ CustomerApp.tsx composes CustomerSessionProvider, SavedJobsProvider, public/adap
 | Pricing and legal                 | /pricing, /terms, /privacy, /refund-policy   | LegalPages.tsx                            | Free + Premium, monthly or weekly (`PlanPicker`); checkout through Dodo Payments when configured ([Payments](PAYMENTS-DODO.md)), Plan card on /profile. Business details are placeholders in `BUSINESS`; not legally reviewed |
 
 All paths above use the actual source tree under src/customer except the shared App/auth and lib components. FoundationPages is a facade exporting current concrete screens; its filename does not mean those screens are empty placeholders.
+
+## Sign-up, jobs page and saved jobs since 2 January 2027
+
+This replaces what the older sections below say about the same screens.
+
+- **Questions** (`OnboardingFlow.tsx`, `StepShell.tsx`): role, work type (one or more, then Continue), country and city ("Where do you live?"), experience (picking an answer moves on). The circle counts four questions: 25%, 50%, 75%, 100%. Small wins: after each answer the screen shows how many jobs still fit, always a real count.
+- **Matches, `/signup` and `/welcome`:** the number comes from the same request as the jobs page (`filtersFromAnswers` in `lib/customer/weekly-jobs.ts`), so it is the number the person sees after sign-up. With no job that fits, the title says so.
+- **Account:** a customer stays signed in on a browser for a year after the last visit. `/signup` asks the full name and the email. After the code, `/set-password?new=1` offers a password; "Skip for now" goes on. `/login` takes a password or "Email me a code".
+- **Jobs page** (`ExplorePage.tsx`, `list-filters.ts`): opens with the saved answers as filters; changes stay in the address and in this browser. "Loading jobs…" replaces the old jobs while a new list loads. With no result there are one-click ways out (another work type, the whole country).
+- **Cards** (`JobCard.tsx`): where a remote job is open ("Remote, India allowed"), "4 locations" for one opening in several places, and a "Matches:" line from `match_reasons`. Signed-in people can save, hide (with Undo) or press "Not relevant". Saved jobs are on `/saved`.
+- **Job page** (`JobDetailPage.tsx`): the description is open, "Posted … · Found …" shows both dates, and related jobs are the same role at other companies, at most two per company.
+- **Profile:** name, roles, experience, work type, country and city, and password can all be changed; the jobs page follows.
 
 ## Onboarding with "jobs this week" and a Premium paywall (19 December 2026)
 

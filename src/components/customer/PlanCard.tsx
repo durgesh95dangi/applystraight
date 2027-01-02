@@ -16,6 +16,7 @@ import {
   premiumOfferText,
   type PlanId,
 } from "@/shared/premium-plans";
+import { FREE_TRIAL_ON } from "@/shared/paywall";
 
 export type BillingSummary = {
   enabled: boolean;
@@ -201,16 +202,17 @@ export function PlanCard() {
             ) : problem ? (
               <p className="text-caption">
                 <StatusIndicator tone="warning" label="Payment failed" /> Until
-                it&apos;s paid, you can see every job but not the full details
-                and apply links.
+                it&apos;s paid, you can see every job but not{" "}
+                {FREE_TRIAL_ON ? "the" : "the full details and"} apply links.
               </p>
             ) : (
               <p className="text-caption">
                 {sub && sub.status !== "expired" && !problem
                   ? `${statusText[sub.status] ?? sub.status}. `
                   : ""}
-                You can see every job. Premium gives you the full details and
-                apply links too. It’s {premiumOfferText(intro)}.
+                You can see every job. Premium gives you{" "}
+                {FREE_TRIAL_ON ? "the" : "the full details and"} apply links
+                too. It’s {premiumOfferText(intro)}.
               </p>
             )}
           </div>
@@ -284,7 +286,7 @@ export function PlanCard() {
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
         title="Cancel Premium?"
-        description={`You won't be charged again. Premium stays on until ${sub?.current_period_end ? formatDate(sub.current_period_end) : "the end of the time you paid for"}, then you can still see every job, but not the full details and apply links. You can keep Premium any time before then.`}
+        description={`You won't be charged again. Premium stays on until ${sub?.current_period_end ? formatDate(sub.current_period_end) : "the end of the time you paid for"}, then you can still see every job, but not ${FREE_TRIAL_ON ? "the" : "the full details and"} apply links. You can keep Premium any time before then.`}
         confirmLabel="Cancel Premium"
         cancelLabel="Keep Premium"
         destructive

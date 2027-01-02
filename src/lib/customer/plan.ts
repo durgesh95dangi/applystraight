@@ -8,8 +8,7 @@ import { useOptionalCustomerSession } from "./session";
  * (`enabled`), a signed-in Free customer sees job cards without the company
  * (blurred) and an "Unlock" button where the apply link would be. Premium
  * customers, accounts still in their free trial (`trial_ends_at` from the
- * server: 7 days from sign-up without a card, 14 for accounts from before 21
- * Dec 2026), and everyone while payments are off, see everything.
+ * server: src/shared/paywall.ts), and everyone while payments are off, see everything.
  *
  * The server also leaves the apply link out of every job API
  * response for these accounts and for guests (server/customer/premium-access.ts).

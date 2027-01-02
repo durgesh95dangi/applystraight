@@ -23,6 +23,7 @@ import {
 } from "@/shared/premium-plans";
 import { useCustomerSession } from "@/lib/customer/session";
 import { longDate, PAGE_UPDATED } from "@/shared/page-dates";
+import { FREE_TRIAL_ON, TRIAL_DAYS, TRIAL_OFFER } from "@/shared/paywall";
 import { PRICING_DESCRIPTION } from "@/shared/seo-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,9 +53,14 @@ export const BUSINESS = {
   jurisdiction: "India",
 } as const;
 
+/** First in the policies' plan sections while the offer is on (shared/paywall.ts). */
+const TRIAL_TERMS = `New accounts get a ${TRIAL_DAYS}-day free trial with the apply link of every job, counted from the day you sign up. We don’t ask for a card, so nothing is charged when it ends. After it you can still see every job with its full details, but the apply links need Premium.`;
+
 export const PREMIUM_FEATURES = [
   "Every open job, your matches and all filters",
-  "The full details and apply link of every job, as soon as we find it",
+  FREE_TRIAL_ON
+    ? "The apply link of every job, as soon as we find it"
+    : "The full details and apply link of every job, as soon as we find it",
   "Cancel anytime from your account",
 ];
 
@@ -174,9 +180,17 @@ function PremiumAction({
   const [error, setError] = useState("");
 
   let action;
-  if (!billing || status === "loading") {
+  if (FREE_TRIAL_ON && status !== "authenticated") {
+    // A visitor's button never waits for anything: it is in the page's own
+    // HTML and always works (Durga, 2 Jan 2027).
     action = (
-      <Button className="min-h-12 w-full" disabled>
+      <Button asChild className="min-h-12 w-full gap-2 text-base">
+        <Link to="/signup?next=%2Fexplore">Start free trial</Link>
+      </Button>
+    );
+  } else if (!billing || status === "loading") {
+    action = (
+      <Button className="min-h-12 w-full" loading>
         Get Premium
       </Button>
     );
@@ -268,6 +282,11 @@ function trialDate(iso: string) {
 }
 
 export function PricingPage() {
+  // "Apply with Premium" sits far down a job page: show the plans, not the
+  // same place on this page.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   useCustomerDocumentMeta({
     title: "Pricing",
     description: PRICING_DESCRIPTION,
@@ -320,7 +339,7 @@ export function PricingPage() {
   const intro =
     WEEKLY_INTRO_ON &&
     (account ? account.introAvailable : status !== "authenticated");
-  // Accounts from before the free trial ended, while theirs is running.
+  // The free trial, while it is running.
   const trialNote =
     billing?.enabled && account?.plan === "free" && account.trialEndsAt
       ? `Your free trial is on until ${trialDate(account.trialEndsAt)}. If you pay now, your paid plan starts today.`
@@ -330,8 +349,20 @@ export function PricingPage() {
     <CustomerPageContainer className="public-page max-w-4xl space-y-6">
       <PageHeader
         eyebrow="Pricing"
-        title="Looking is free. Premium lets you apply."
-        description="Everyone can see all jobs. The full details and apply links come with Premium."
+        title={
+          !FREE_TRIAL_ON
+            ? "Looking is free. Premium lets you apply."
+            : status !== "authenticated"
+              ? TRIAL_OFFER
+              : account?.plan === "free" && !account.trialEndsAt
+                ? "Your free trial is over. Pick a plan to apply."
+                : "Premium lets you apply."
+        }
+        description={
+          FREE_TRIAL_ON
+            ? `Everyone can see all jobs and their full details. Apply links are free for your first ${TRIAL_DAYS} days, then they come with Premium.`
+            : "Everyone can see all jobs. The full details and apply links come with Premium."
+        }
       />
 
       <div className="pricing-frame mx-auto w-full max-w-2xl">
@@ -373,8 +404,10 @@ export function PricingPage() {
           {WEEKLY_INTRO_ON &&
             `The ${money(firstPayment("weekly", true))} first week is for your first plan, once per account. Cancel during that week and you won’t be charged again. `}
           You pay by card, or UPI in India (the price is shown in rupees at
-          checkout). Without Premium you still see every job and its company,
-          but not its full details or the apply link.
+          checkout).{" "}
+          {FREE_TRIAL_ON
+            ? `New accounts first get ${TRIAL_DAYS} days free, without a card. After that you still see every job with its full details, but the apply link needs Premium.`
+            : "Without Premium you still see every job and its company, but not its full details or the apply link."}
         </p>
         <p>
           Payment is taken through our payment partner’s secure hosted checkout.
@@ -417,11 +450,15 @@ export function RefundPolicyPage() {
       />
 
       <Section title="What you pay for">
+        {FREE_TRIAL_ON && <p>{TRIAL_TERMS}</p>}
         <p>
-          Browsing jobs and your personalized feed are free. The full details
-          and apply links of jobs come with Premium. The only paid product is
-          ApplyStraight Premium, a subscription that renews automatically until
-          you cancel. The prices are in US dollars with tax included.
+          Browsing jobs and your personalized feed are free.{" "}
+          {FREE_TRIAL_ON
+            ? "After the free trial, the apply links of jobs come with Premium."
+            : "The full details and apply links of jobs come with Premium."}{" "}
+          The only paid product is ApplyStraight Premium, a subscription that
+          renews automatically until you cancel. The prices are in US dollars
+          with tax included.
         </p>
 
         <ul className="list-disc space-y-1 pl-5">
@@ -675,11 +712,13 @@ export function TermsPage() {
       </Section>
 
       <Section title="Free and Premium plans">
+        {FREE_TRIAL_ON && <p>{TRIAL_TERMS}</p>}
         <p>
           Browsing jobs is free. ApplyStraight Premium is an optional
-          subscription, in US dollars with tax included. Every job and its
-          company is free to see. The full details and the apply link of a job
-          are part of Premium, whatever the job’s age.
+          subscription, in US dollars with tax included.{" "}
+          {FREE_TRIAL_ON
+            ? "Every job, its company and its full details are free to see. After the free trial, the apply link of a job is part of Premium, whatever the job’s age."
+            : "Every job and its company is free to see. The full details and the apply link of a job are part of Premium, whatever the job’s age."}
         </p>
 
         <p>

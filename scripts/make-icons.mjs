@@ -32,6 +32,7 @@ const ICONS = {
   remove: "trash",
   view: "eye",
   hide: "eye-slash",
+  save: "bookmark-simple",
   search: "magnifying-glass",
   filter: "sliders-horizontal",
   more: "dots-three",

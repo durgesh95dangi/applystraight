@@ -2,6 +2,7 @@ import {
   PREMIUM_OFFER_TEXT,
   PREMIUM_PRICE_TEXT,
 } from "../../src/shared/premium-plans.ts";
+import { FREE_TRIAL_ON, TRIAL_DAYS } from "../../src/shared/paywall.ts";
 import type { Faq } from "./seo-html.ts";
 
 /**
@@ -37,13 +38,20 @@ export type Article = {
   links?: Array<{ href: string; label: string }>;
 };
 
-export const CONTENT_UPDATED = "2026-12-29";
+export const CONTENT_UPDATED = "2026-12-30";
 export const CHECKED_ON = "22 December 2026";
 
 export const USP =
   "ApplyStraight shows tech and design jobs taken straight from company careers pages, newest first. It doesn’t copy jobs from agencies or other job sites. You apply on the company’s own site.";
 
-export const FREE_VS_PREMIUM = `Every job and every company name is free to see. The full details and the apply link come with Premium. It’s ${PREMIUM_OFFER_TEXT}.`;
+export const FREE_VS_PREMIUM = FREE_TRIAL_ON
+  ? `Every job and its full details are free to see. To apply, sign up for a ${TRIAL_DAYS}-day free trial, no credit card required. After that, the apply links come with Premium. It’s ${PREMIUM_OFFER_TEXT}.`
+  : `Every job and every company name is free to see. The full details and the apply link come with Premium. It’s ${PREMIUM_OFFER_TEXT}.`;
+
+/** The cost row of the comparison tables. */
+const COST_TO_YOU = FREE_TRIAL_ON
+  ? `Free to look. To apply, ${TRIAL_DAYS} days free, then Premium (${PREMIUM_PRICE_TEXT})`
+  : `Free to look. To apply you need Premium (${PREMIUM_PRICE_TEXT})`;
 
 export const SCAN_TEXT =
   "Every company we follow is checked at least once a day. The ones that post most are checked every 4 hours.";
@@ -183,7 +191,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
         {
           h: "5. Send you to the company",
           p: [
-            "The apply button opens the company’s own page. It comes with Premium.",
+            `The apply button opens the company’s own page. ${FREE_TRIAL_ON ? `It’s free for your first ${TRIAL_DAYS} days, then it comes with Premium.` : "It comes with Premium."}`,
           ],
         },
       ],
@@ -194,7 +202,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
         },
         {
           q: "Do companies pay to be listed?",
-          a: "No. Nobody can pay to be listed or to be higher in a list. The money comes from Premium, which job seekers pay for.",
+          a: `No. Nobody can pay to be listed or to be higher in a list. The money comes from Premium, which job seekers pay for.`,
         },
         applyFaq,
       ],
@@ -316,7 +324,9 @@ export function siteArticles(facts: SiteFacts): Article[] {
               [
                 "ApplyStraight",
                 "Product, UX and UI jobs from careers pages, newest first",
-                "Tech and design only. The full details and apply links need Premium",
+                FREE_TRIAL_ON
+                  ? `Tech and design only. The apply links need Premium after ${TRIAL_DAYS} free days`
+                  : "Tech and design only. The full details and apply links need Premium",
               ],
             ],
           },
@@ -466,11 +476,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
                 "None",
                 "Saved searches, job boards to track roles, and an AI agent that picks jobs for you",
               ],
-              [
-                "Cost to you",
-                `Free to look. To apply you need Premium (${PREMIUM_PRICE_TEXT})`,
-                "Free",
-              ],
+              ["Cost to you", COST_TO_YOU, "Free"],
             ],
           },
         },
@@ -544,11 +550,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
                 "No, there are no profiles",
                 "Yes, this is its strength",
               ],
-              [
-                "Cost to you",
-                `Free to look. To apply you need Premium (${PREMIUM_PRICE_TEXT})`,
-                "Free",
-              ],
+              ["Cost to you", COST_TO_YOU, "Free"],
             ],
           },
         },

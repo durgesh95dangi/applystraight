@@ -5,6 +5,7 @@ import {
   oraclePage,
 } from "./oracle-careers.ts";
 import { sapBoards, sapPath } from "./sap-boards.ts";
+import { careerSiteHost, careerSitePattern } from "./career-site.ts";
 import {
   JsonApiConfigError,
   jsonApiIdentifierPattern,
@@ -31,6 +32,7 @@ export const atsProviderIds = [
   "recruitee",
   "bamboohr",
   "successfactors",
+  "successfactors_site",
   "oracle",
   "workday",
   "rippling",
@@ -349,6 +351,31 @@ export const providers: Record<Provider, ProviderAdapter> = {
         : null;
     },
   },
+  // Any employer on SAP Career Site Builder: the identifier is the careers
+  // domain. Listing and India filter: server/ats/extraction/successfactors-site.ts.
+  successfactors_site: {
+    id: "successfactors_site",
+    label: "SAP Career Site (by domain)",
+    domains: [],
+    regions: ["global"],
+    capabilities: {
+      pagination: true,
+      multiple_locations: true,
+      workplace: false,
+      employment: false,
+      compensation: false,
+      publication_timestamp: true,
+      modification_timestamp: false,
+      regional: false,
+    },
+    apiHost: (_, id = "") => id,
+    apiPath: () => "/sitemap.xml",
+    boardHost: (_, id = "") => id,
+    boardUrl: (config) => "https://" + config.board_identifier + "/",
+    extractionEndpoint: (config) => apiEndpoint(config),
+    // The connection test finds the list itself (server/ats/tester.ts).
+    validateResponse: () => null,
+  },
   greenhouse: {
     capabilities: {
       pagination: false,
@@ -646,13 +673,14 @@ export const providers: Record<Provider, ProviderAdapter> = {
     label: "Rippling",
     domains: ["ats.rippling.com"],
     regions: ["global"],
-    apiHost: () => "ats.rippling.com",
-    apiPath: (id) => `/api/v2/board/${encodeURIComponent(id)}/jobs`,
+    apiHost: () => "api.rippling.com",
+    apiPath: (id) =>
+      `/platform/api/ats/v2/board/${encodeURIComponent(id)}/jobs`,
     boardHost: () => "ats.rippling.com",
     boardUrl: (config) =>
       `https://ats.rippling.com/${encodeURIComponent(config.board_identifier)}/jobs`,
     extractionEndpoint: (config) =>
-      apiEndpoint(config) + "?page=0&pageSize=100",
+      apiEndpoint(config) + "?groupJobsByLocation=true&page=0&pageSize=100",
     validateResponse: (value) => {
       const result = objectValue(value);
       const count = validJobs(
@@ -781,6 +809,7 @@ function isValidBoardIdentifier(
 ): boolean {
   if (provider === "oracle") return id === "hexaware";
   if (provider === "successfactors") return Object.hasOwn(sapBoards, id);
+  if (provider === "successfactors_site") return careerSitePattern.test(id);
   if (provider === "workday") return workdayParts(id) !== null;
   if (isCustomProvider(provider)) return jsonApiIdentifierPattern.test(id);
   if (adapter.subdomainHosted) {
@@ -813,23 +842,30 @@ export function boardConfig(raw: unknown): BoardConfig {
   const provider = value.provider as Provider,
     adapter = providers[provider],
     region = value.api_region ?? "global";
-  const id =
+  const typed =
     typeof value.board_identifier === "string"
       ? value.board_identifier.trim()
       : "";
+  // The careers domain, also when a page address was pasted.
+  const id =
+    provider === "successfactors_site"
+      ? (careerSiteHost(typed) ?? typed)
+      : typed;
   if (!isValidBoardIdentifier(provider, adapter, id))
     throw new AtsError(
       400,
       "INVALID_IDENTIFIER",
       adapter.subdomainHosted
         ? "Use a valid company subdomain identifier (1–63 letters, numbers or hyphens)."
-        : provider === "workday"
-          ? "Use a Workday board as {host}.{wdN}/{tenant}/{site}, for example redhat.wd5/redhat/jobs."
-          : isCustomProvider(provider)
-            ? "Use a board name of 1–64 lowercase letters, numbers or hyphens, for example capgemini-in-en."
-            : provider === "ashby"
-              ? "Use an Ashby board identifier with 1–128 letters, numbers, hyphens, underscores, single dots or spaces. Paths and URLs are not identifiers."
-              : "Use a board identifier with 1–128 letters, numbers, hyphens or underscores. Paths and URLs are not identifiers.",
+        : provider === "successfactors_site"
+          ? "Enter the careers domain, for example careers.ey.com."
+          : provider === "workday"
+            ? "Use a Workday board as {host}.{wdN}/{tenant}/{site}, for example redhat.wd5/redhat/jobs."
+            : isCustomProvider(provider)
+              ? "Use a board name of 1–64 lowercase letters, numbers or hyphens, for example capgemini-in-en."
+              : provider === "ashby"
+                ? "Use an Ashby board identifier with 1–128 letters, numbers, hyphens, underscores, single dots or spaces. Paths and URLs are not identifiers."
+                : "Use a board identifier with 1–128 letters, numbers, hyphens or underscores. Paths and URLs are not identifiers.",
     );
   if (!adapter.regions.includes(region as ApiRegion))
     throw new AtsError(
@@ -1200,6 +1236,35 @@ export function detectBoard(raw: string): Detection {
     return { status: "invalid", message: (error as Error).message };
   }
 }
+/**
+ * What an admin typed for an SAP career site: the domain alone is enough. Sites
+ * already read by the older SAP SuccessFactors type are refused, because the
+ * two number jobs differently and every job would be stored twice.
+ */
+export function detectCareerSite(raw: string): Detection {
+  const host = careerSiteHost(raw);
+  if (!host)
+    return {
+      status: "invalid",
+      message: "Enter the careers domain, for example careers.ey.com.",
+    };
+  if (Object.values(sapBoards).some((board) => board.host === host))
+    return {
+      status: "invalid",
+      message:
+        "This site is already covered by the SAP SuccessFactors type. Use that type, so its jobs are not stored twice.",
+    };
+  const config = boardConfig({
+    provider: "successfactors_site",
+    board_identifier: host,
+  });
+  return {
+    status: "supported",
+    config,
+    api_url: apiEndpoint(config),
+    board_url: officialBoardUrl(config),
+  };
+}
 export function validateBoard(
   raw: unknown,
   partial = false,
@@ -1294,7 +1359,18 @@ export function validateBoard(
         "INVALID_BOARD_URL",
         "Enter an official board URL.",
       );
-    if (source && isCustomProvider(config.provider)) {
+    if (config.provider === "successfactors_site") {
+      const site = detectCareerSite(config.board_identifier);
+      if (site.status !== "supported")
+        throw new AtsError(400, "INVALID_IDENTIFIER", site.message);
+      if (source && careerSiteHost(source) !== config.board_identifier)
+        throw new AtsError(
+          400,
+          "CONFIG_MISMATCH",
+          "The careers page must be on the board's careers domain.",
+        );
+      data.board_url = site.board_url;
+    } else if (source && isCustomProvider(config.provider)) {
       // Any public careers page may front a custom board; a preset page must match.
       const detected = detectBoard(source);
       if (

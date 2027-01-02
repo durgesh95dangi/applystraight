@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
 import { OnboardingProgress } from "./OnboardingControls";
 import { CustomerPageContainer } from "./PageHeader";
 
-/** The sign-up questions: role, work type, experience. */
-const TOTAL_QUESTIONS = 3;
+/** The sign-up questions: role, work type, place, experience. */
+const TOTAL_QUESTIONS = 4;
 
 /**
  * The main button of a sign-up screen. On a phone it stays at the bottom of
@@ -51,7 +51,7 @@ export function PhoneAction({ className, ...props }: ComponentProps<"div">) {
 const SLIDE_IN =
   "animate-in duration-500 ease-out fill-mode-both fade-in slide-in-from-right-6";
 
-/** The one card of the sign-up journey: the three questions and the matches. */
+/** The one card of the sign-up journey: the questions and the matches. */
 export function StepShell({
   answered,
   title,
@@ -63,7 +63,7 @@ export function StepShell({
   footer,
   error,
 }: {
-  /** Questions answered so far, 0 to 3, for the circle. None without it. */
+  /** Questions answered so far, 0 to 4, for the circle. None without it. */
   answered?: number;
   title: ReactNode;
   titleId?: string;

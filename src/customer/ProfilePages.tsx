@@ -55,6 +55,11 @@ import {
 } from "@/lib/live-search";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
+import {
+  experienceBandFromLevel,
+  EXPERIENCE_OPTIONS,
+  experienceLevelFromBand,
+} from "@/lib/customer/experience";
 import { BUSINESS } from "./LegalPages";
 import {
   customerEmploymentLabels,
@@ -62,6 +67,7 @@ import {
   customerWorkplaceDetails,
   customerWorkplaceTypes,
   type CustomerEmploymentType,
+  type CustomerExperienceLevel,
   type CustomerLocationOption,
   type CustomerPreferences,
   type CustomerProfile,
@@ -117,7 +123,8 @@ function SectionCardHeader({
   );
 }
 
-type PrefPanel = "roles" | "locations" | "workplace" | "employment";
+type PrefPanel =
+  "roles" | "locations" | "workplace" | "experience" | "employment";
 
 /** Durga (16 Dec): a preference can be switched but never emptied. */
 const KEEP_ONE: Record<PrefPanel, string> = {
@@ -125,6 +132,7 @@ const KEEP_ONE: Record<PrefPanel, string> = {
   locations:
     "Keep at least one location, or tick No location preference. Add another to switch.",
   workplace: "Keep at least one workplace. Pick another to switch.",
+  experience: "",
   employment: "Keep at least one job type. Pick another to switch.",
 };
 
@@ -135,11 +143,16 @@ const PANEL_TEXT: Record<PrefPanel, { title: string; description: string }> = {
   },
   locations: {
     title: "Preferred locations",
-    description: "Countries, regions or cities where you want to work.",
+    description:
+      "Your country and city first. Remote jobs are shown when they are open to your country; hybrid and office jobs when they are in your city.",
   },
   workplace: {
     title: "Workplace",
     description: "Where you want to work from. Pick one or more.",
+  },
+  experience: {
+    title: "Experience",
+    description: "We leave out jobs that clearly aren’t your level.",
   },
   employment: {
     title: "Job type",
@@ -255,6 +268,9 @@ export function ProfilePage() {
   );
   const [employments, setEmployments] = useState<CustomerEmploymentType[]>(
     data?.preferences.employment_types ?? [],
+  );
+  const [experience, setExperience] = useState<CustomerExperienceLevel>(
+    data?.preferences.experience_level ?? "open",
   );
   // Job preferences show only the chosen options; each Edit opens that one
   // preference in a side panel.
@@ -408,6 +424,7 @@ export function ProfilePage() {
     locations: locations.map((l) => l.key),
     workplaces: [...workplaces].sort(),
     employments: [...employments].sort(),
+    experience,
   });
   const [savedSnapshot, setSavedSnapshot] = useState(currentSnapshot);
   const prefsDirty = currentSnapshot !== savedSnapshot;
@@ -435,6 +452,7 @@ export function ProfilePage() {
     setLocations(toLocationItems(prefs));
     setWorkplaces(prefs?.workplace_types ?? []);
     setEmployments(prefs?.employment_types ?? []);
+    setExperience(prefs?.experience_level ?? "open");
   }
 
   function discardChanges() {
@@ -493,6 +511,7 @@ export function ProfilePage() {
             })),
             workplace_types: workplaces,
             employment_types: employments,
+            experience_level: experience,
           }),
         });
         preferences = res.preferences;
@@ -517,12 +536,17 @@ export function ProfilePage() {
   const [signingOut, setSigningOut] = useState(false);
   // null until known; false for code/Google accounts with no password yet.
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
+  const [google, setGoogle] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void customerRequest<{ has_password: boolean }>("/api/customer/password")
+    void customerRequest<{ has_password: boolean; google: boolean }>(
+      "/api/customer/password",
+    )
       .then((res) => {
-        if (active) setHasPassword(res.has_password);
+        if (!active) return;
+        setHasPassword(res.has_password);
+        setGoogle(res.google);
       })
       .catch(() => {});
     return () => {
@@ -646,28 +670,33 @@ export function ProfilePage() {
                   <p className="text-sm font-medium text-foreground">
                     {hasPassword === null
                       ? "Checking…"
-                      : hasPassword
-                        ? "Email and password"
-                        : "Email code"}
+                      : [
+                          ...(google ? ["Google"] : []),
+                          ...(hasPassword ? ["Password"] : []),
+                          "Email code",
+                        ].join(", ")}
                   </p>
                   {hasPassword === false && (
                     <p className="text-caption">
-                      Set a password to sign in without waiting for a code.
+                      You have no password yet. Create one to sign in without
+                      waiting for a code.
                     </p>
                   )}
                 </div>
               </div>
-              <Button asChild variant="outline" className="min-h-11 gap-2">
-                {hasPassword === false ? (
-                  <Link to="/set-password?next=%2Fprofile%2Fsettings">
-                    Set password
-                  </Link>
-                ) : (
-                  <Link to="/account/change-password?next=%2Fprofile%2Fsettings">
-                    Change password
-                  </Link>
-                )}
-              </Button>
+              {hasPassword !== null && (
+                <Button asChild variant="outline" className="min-h-11 gap-2">
+                  {hasPassword ? (
+                    <Link to="/account/change-password?next=%2Fprofile%2Fsettings">
+                      Change password
+                    </Link>
+                  ) : (
+                    <Link to="/set-password?next=%2Fprofile%2Fsettings">
+                      Create password
+                    </Link>
+                  )}
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -712,6 +741,16 @@ export function ProfilePage() {
                   (w) => customerWorkplaceDetails[w]?.label ?? w,
                 )}
                 onEdit={() => setPanel("workplace")}
+              />
+              <SummaryRow
+                title="Experience"
+                labels={[
+                  EXPERIENCE_OPTIONS.find(
+                    (option) =>
+                      option.value === experienceBandFromLevel(experience),
+                  )?.label ?? "Any level",
+                ]}
+                onEdit={() => setPanel("experience")}
               />
               <SummaryRow
                 title="Job type"
@@ -929,6 +968,26 @@ export function ProfilePage() {
                   }))}
                 />
               </>
+            )}
+            {panel === "experience" && (
+              <PreferenceSelector
+                legend="Experience"
+                multiple={false}
+                selected={[experienceBandFromLevel(experience) ?? "open"]}
+                onToggle={(value) =>
+                  setExperience(
+                    value === "open" ? "open" : experienceLevelFromBand(value),
+                  )
+                }
+                options={[
+                  ...EXPERIENCE_OPTIONS,
+                  {
+                    value: "open" as const,
+                    label: "Any level",
+                    description: "Show jobs of every level.",
+                  },
+                ]}
+              />
             )}
             {panel === "employment" && (
               <>

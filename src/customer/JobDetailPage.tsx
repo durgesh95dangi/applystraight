@@ -1,7 +1,6 @@
 import { NewBadge } from "@/components/customer/NewBadge";
 import {
   BackIcon,
-  ExpandIcon,
   ExternalIcon,
   JobIcon,
   LocationIcon,
@@ -47,6 +46,11 @@ import {
 } from "@/components/customer/Formatting";
 import { JobCard } from "@/components/customer/JobCard";
 import { UnlockApplyButton } from "@/components/customer/PremiumUnlock";
+import {
+  SignUpToApplyButton,
+  TrialOfferLine,
+} from "@/components/customer/SignUpToApply";
+import { FREE_TRIAL_ON } from "@/shared/paywall";
 import { useOptionalCustomerSession } from "@/lib/customer/session";
 import {
   CustomerPageContainer,
@@ -68,7 +72,6 @@ import {
   type JobReportReason,
 } from "../shared/customer-completion";
 import {
-  FULL_DESCRIPTION_LABEL,
   jobSummary,
   jobTeaser,
   LOCKED_DETAILS,
@@ -168,10 +171,13 @@ export function JobDetailContent({
   // The viewer has no Premium: the server leaves the apply
   // link and the full details out (server/customer/premium-access.ts).
   const applyLocked = activeJob?.apply_locked === true;
+  // With the launch offer on, only the apply link is left out.
+  const detailsLocked = !FREE_TRIAL_ON && applyLocked;
+  // It needs an account first, then (after the free trial) a plan.
+  const askSignUp = FREE_TRIAL_ON && applyLocked && guest;
   // Guests sign up first; /welcome then offers Premium.
-  const unlockHref = guest
-    ? `/signup?next=${encodeURIComponent(`/jobs/${slug}`)}`
-    : undefined;
+  const signupHref = `/signup?next=${encodeURIComponent(`/jobs/${slug}`)}`;
+  const unlockHref = guest ? signupHref : undefined;
 
   useCustomerDocumentMeta({
     enabled: !embedded,
@@ -230,7 +236,7 @@ export function JobDetailContent({
       }
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(publicUrl);
-        setShareMessage("Canonical job link copied to clipboard.");
+        setShareMessage("Link copied.");
         return;
       }
       setShareFailedUrl(publicUrl);
@@ -239,7 +245,7 @@ export function JobDetailContent({
       try {
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(publicUrl);
-          setShareMessage("Canonical job link copied to clipboard.");
+          setShareMessage("Link copied.");
           return;
         }
       } catch {
@@ -298,8 +304,8 @@ export function JobDetailContent({
         </div>
         <EmptyState
           icon={JobIcon}
-          title="Job listing not found"
-          description="This opportunity is unavailable or may have been removed by the employer."
+          title="We can’t find this job"
+          description="The company may have taken it down, or the link is wrong."
           action={
             <div className="flex flex-wrap gap-2">
               <Button asChild className="min-h-11">
@@ -440,9 +446,12 @@ export function JobDetailContent({
     .map((s) => formatSalaryRange(s, true))
     .filter((s): s is string => Boolean(s));
 
-  // The date we found the job. The company's own posted date is in the summary
-  // (Durga, 26 Dec 2026); job lists still show only the found date.
+  // Both dates, side by side: an old job must not look new (Durga, 2 Jan
+  // 2027). The exact posted date is also in the summary.
   const discoveredText = `Found ${formatRelativeTime(job.discovered_at)}`;
+  const postedText = job.source_published_at
+    ? `Posted ${formatRelativeTime(job.source_published_at)}`
+    : "The company does not say when it posted this";
 
   // Secondary action beside Apply, always in the same line (Durga).
   const shareButton = (
@@ -483,7 +492,7 @@ export function JobDetailContent({
       {shareFailedUrl && (
         <Alert role="status" className="space-y-1.5 py-2.5">
           <AlertTitle className="text-sm font-medium">
-            Copy this public job URL
+            Copy this link
           </AlertTitle>
           <AlertDescription className="text-xs break-all select-all">
             {shareFailedUrl}
@@ -493,11 +502,10 @@ export function JobDetailContent({
       {reportSubmitted && (
         <Alert role="status" className="py-2.5">
           <AlertTitle className="text-sm font-medium">
-            Report submitted
+            Thank you for telling us
           </AlertTitle>
           <AlertDescription>
-            Thank you. Our team will review this listing while keeping active
-            discovery rules accurate.
+            We will look at this job and fix what is wrong.
           </AlertDescription>
         </Alert>
       )}
@@ -558,6 +566,20 @@ export function JobDetailContent({
                   </div>
                 )}
 
+                {(detail.other_postings?.length ?? 0) > 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    Also open in:{" "}
+                    {detail.other_postings?.map((posting, index) => (
+                      <span key={posting.slug}>
+                        {index > 0 && "; "}
+                        <Link to={`/jobs/${posting.slug}`} className="link">
+                          {posting.places.join(", ")}
+                        </Link>
+                      </span>
+                    ))}
+                  </p>
+                )}
+
                 <div className="flex flex-wrap gap-1.5">
                   <NewBadge foundAt={job.discovered_at} />
                   {workplaceLabel && (
@@ -578,7 +600,11 @@ export function JobDetailContent({
                     </Badge>
                   ))}
                   {salaryTexts.map((sal) => (
-                    <Badge key={sal} variant="info">
+                    <Badge
+                      key={sal}
+                      variant="info"
+                      className="max-w-full shrink justify-start whitespace-normal"
+                    >
                       {sal}
                     </Badge>
                   ))}
@@ -587,7 +613,7 @@ export function JobDetailContent({
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1">
                     <TimeIcon size="sm" />
-                    {discoveredText}
+                    {postedText} · {discoveredText}
                   </span>
                 </div>
               </div>
@@ -602,7 +628,7 @@ export function JobDetailContent({
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 p-5 sm:p-6">
-              {applyLocked ? (
+              {detailsLocked ? (
                 <p className="text-foreground">{jobTeaser(job)}</p>
               ) : (
                 <dl className="space-y-3 text-sm">
@@ -659,13 +685,13 @@ export function JobDetailContent({
           <Card className="job-section">
             <CardHeader divided>
               <CardTitle className="text-lg">
-                <h2>{applyLocked ? LOCKED_TITLE : "Job description"}</h2>
+                <h2>{detailsLocked ? LOCKED_TITLE : "Job description"}</h2>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6 p-5 sm:p-6">
-              {checkingAccess ? (
+              {!FREE_TRIAL_ON && checkingAccess ? (
                 <Skeleton className="h-40" />
-              ) : applyLocked ? (
+              ) : detailsLocked ? (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">
                     {LOCKED_INTRO}
@@ -680,15 +706,11 @@ export function JobDetailContent({
                   </ul>
                 </div>
               ) : (
-                <details className="group">
-                  <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 link [&::-webkit-details-marker]:hidden">
-                    {FULL_DESCRIPTION_LABEL}
-                    <ExpandIcon className="transition-transform group-open:rotate-180" />
-                  </summary>
+                <>
                   {job.description_html ? (
                     <article
                       className={cn(
-                        "mt-4 max-w-prose space-y-3 text-sm leading-relaxed text-foreground sm:text-base",
+                        "max-w-prose space-y-3 text-sm leading-relaxed text-foreground sm:text-base",
                         "[overflow-wrap:anywhere]",
                         "[&_h1]:pt-3 [&_h1]:text-xl [&_h1]:font-semibold",
                         "[&_h2]:pt-3 [&_h2]:text-lg [&_h2]:font-semibold",
@@ -707,16 +729,16 @@ export function JobDetailContent({
                       dangerouslySetInnerHTML={{ __html: job.description_html }}
                     />
                   ) : job.description_text ? (
-                    <div className="mt-4 max-w-prose space-y-3 text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-foreground sm:text-base">
+                    <div className="max-w-prose space-y-3 text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-foreground sm:text-base">
                       {job.description_text}
                     </div>
                   ) : (
-                    <p className="mt-4 text-sm text-muted-foreground">
-                      No full job description text is available for this
-                      listing.
+                    <p className="text-sm text-muted-foreground">
+                      The company gives no description for this job. Open its
+                      own page to read more.
                     </p>
                   )}
-                </details>
+                </>
               )}
 
               <div className="border-t border-border pt-4">
@@ -748,6 +770,14 @@ export function JobDetailContent({
             <CardContent className="space-y-4 p-5">
               {checkingAccess ? (
                 <Skeleton className="h-12" />
+              ) : askSignUp ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    {shareButton}
+                    <SignUpToApplyButton href={signupHref} />
+                  </div>
+                  <TrialOfferLine />
+                </div>
               ) : applyLocked ? (
                 <div className="flex items-center gap-2">
                   {shareButton}
@@ -786,7 +816,8 @@ export function JobDetailContent({
               ) : (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">
-                    Official application URL is currently unavailable.
+                    We don’t have the company’s apply link for this job right
+                    now.
                   </p>
                   {shareButton}
                 </div>
@@ -825,7 +856,7 @@ export function JobDetailContent({
         </section>
       )}
 
-      {/* Related jobs (deterministic rule matching) */}
+      {/* Related jobs: the same role tag (server/customer/job-detail.ts) */}
       {detail.related_jobs.length > 0 && (
         <section
           aria-label="Related jobs"
@@ -833,7 +864,7 @@ export function JobDetailContent({
         >
           <SectionHeader
             title="Related jobs"
-            description="Similar roles at other companies."
+            description="The same role at other companies."
           />
           <div className="space-y-4">
             {detail.related_jobs.map((rel) => (
@@ -864,6 +895,14 @@ export function JobDetailContent({
         {/* One line: the Share icon, then Apply in the rest of the width. */}
         {checkingAccess ? (
           <Skeleton className="h-12" />
+        ) : askSignUp ? (
+          <div className="space-y-2">
+            <TrialOfferLine />
+            <div className="flex items-center gap-2">
+              {shareButton}
+              <SignUpToApplyButton href={signupHref} />
+            </div>
+          </div>
         ) : applyLocked ? (
           <div className="flex items-center gap-2">
             {shareButton}
@@ -905,9 +944,7 @@ export function JobDetailContent({
           <DialogHeader>
             <DialogTitle>Report incorrect or expired listing</DialogTitle>
             <DialogDescription>
-              Help keep ApplyStraight accurate. Submitting a report flags this
-              listing for administrator review and never automatically modifies
-              or deletes employer listings.
+              Tell us what is wrong and we will check it.
             </DialogDescription>
           </DialogHeader>
           <form

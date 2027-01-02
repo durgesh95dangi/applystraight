@@ -23,6 +23,7 @@ import { PhoneAction } from "@/components/customer/StepShell";
 import { capture } from "@/lib/analytics";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FREE_TRIAL_ON, TRIAL_NOTE, TRIAL_TITLE } from "@/shared/paywall";
 import {
   onboardingPaths,
   sanitizeCustomerRedirect,
@@ -40,6 +41,7 @@ import {
   KEEP_ANSWERS,
   pathAfterDraft,
   readOnboardingDraft,
+  saveOnboardingDraft,
 } from "@/lib/customer/onboarding-draft";
 import { AuthCard } from "./AuthCard";
 
@@ -48,8 +50,10 @@ import { AuthCard } from "./AuthCard";
  * Sign-up (21 Dec 2026): two buttons only, "Sign up with Google" and "Sign
  * up with email"; email opens the address field, without Google
  * (Durga, 26 Dec 2026; Back shows both again), then a 6-digit code.
- * Sign-in (/login): a standard email + password form (or Google). An older
- * account without a password sets one through "Forgot password?".
+ * The email form also asks for the full name (Durga, 2 Jan 2027).
+ * Sign-in (/login): email + password, Google, or "Email me a code". Most
+ * accounts are made with a code and have no password, so the code must always
+ * be a way back in (2 Jan 2027: people were locked out without it).
  * Sign-up comes last: /signup first sends a visitor through the onboarding
  * questions, and their answers are saved to the account once signed in.
  */
@@ -58,7 +62,13 @@ const PENDING_KEY = "applystraight.pending-code";
 const CODE_LENGTH = 6;
 const MAX_TRIES = 5;
 
-type PendingCode = { email: string; sentAt: number; next: string | null };
+type PendingCode = {
+  email: string;
+  sentAt: number;
+  next: string | null;
+  /** The code was asked for on /login, so Back and expiry return there. */
+  from?: "login";
+};
 
 function readPending(): PendingCode | null {
   try {
@@ -84,7 +94,13 @@ async function destinationAfterSignIn(next: string | null): Promise<string> {
   // Answers given before sign-up are saved to the new account first.
   try {
     const saved = await applyOnboardingDraft();
-    if (saved) return pathAfterDraft(saved, next);
+    if (saved) {
+      const path = pathAfterDraft(saved, next);
+      // A new account is offered a password once; "Skip for now" goes on.
+      return saved.profile.onboarding_next === "done"
+        ? `/set-password?new=1&next=${encodeURIComponent(path)}`
+        : path;
+    }
   } catch {
     // Kept in the browser; the onboarding screens ask for what is missing.
   }
@@ -128,7 +144,10 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
   const [options, setOptions] = useState<AuthOptions | null>(null);
   const [email, setEmail] = useState(() => readPending()?.email ?? "");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState<"email" | "google" | null>(null);
+  const [name, setName] = useState(() => readOnboardingDraft()?.name ?? "");
+  const [busy, setBusy] = useState<"email" | "code" | "google" | null>(null);
+  // Wrong password: the account may never have had one.
+  const [suggestCode, setSuggestCode] = useState(false);
   const [error, setError] = useState("");
   const notice =
     params.get("updated") === "1" || params.get("reset") === "1"
@@ -197,24 +216,39 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
       window.location.replace(await destinationAfterSignIn(next));
     } catch (err) {
       setError(friendlyError(err));
+      setSuggestCode(true);
       setBusy(null);
     }
   }
 
-  async function sendCode(event: FormEvent<HTMLFormElement>) {
+  async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    await submitEmail(mode === "sign-in" ? "password" : "code");
+  }
+
+  async function submitEmail(way: "password" | "code") {
     const clean = email.trim().toLowerCase();
+    const fullName = name.replace(/\s+/g, " ").trim();
     setError("");
+    setSuggestCode(false);
+    if (mode === "sign-up" && !fullName) {
+      setError("Enter your full name.");
+      return;
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
       setError("Enter a valid email address, like name@example.com.");
       return;
     }
-    if (mode === "sign-in") {
+    if (way === "password") {
       await signInWithPassword(clean);
       return;
     }
-    setBusy("email");
-    track("signup_method_chosen", { method: "email" });
+    setBusy(mode === "sign-in" ? "code" : "email");
+    if (mode === "sign-up") {
+      // Saved to the account with the other answers once they are signed in.
+      saveOnboardingDraft({ name: fullName });
+      track("signup_method_chosen", { method: "email" });
+    }
     try {
       const { error } = await authClient.emailOtp.sendVerificationOtp({
         email: clean,
@@ -222,7 +256,12 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
         fetchOptions: { headers: anonymousIdHeader() },
       });
       if (error) throw error;
-      writePending({ email: clean, sentAt: Date.now(), next });
+      writePending({
+        email: clean,
+        sentAt: Date.now(),
+        next,
+        ...(mode === "sign-in" ? { from: "login" as const } : {}),
+      });
       navigate(next ? `/verify?next=${encodeURIComponent(next)}` : "/verify");
     } catch (err) {
       setError(friendlyError(err));
@@ -242,7 +281,8 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
           ? `/onboarding?next=${encodeURIComponent(next)}`
           : "/onboarding",
         errorCallbackURL:
-          "/signup?google=failed" +
+          (mode === "sign-in" ? "/login" : "/signup") +
+          "?google=failed" +
           (next ? `&next=${encodeURIComponent(next)}` : ""),
       });
       if (error) throw error;
@@ -261,16 +301,19 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
       title={
         mode === "sign-in"
           ? "Welcome back"
-          : answered
-            ? "Sign up to see your jobs"
-            : "Create your account"
+          : FREE_TRIAL_ON
+            ? TRIAL_TITLE
+            : answered
+              ? "Sign up to see your jobs"
+              : "Create your account"
       }
       subtitle={
         mode === "sign-in"
           ? "Sign in to see your jobs."
-          : emailChosen
-            ? "Your answers are saved."
-            : "Your answers are saved. Pick how you want to sign up."
+          : (FREE_TRIAL_ON ? `${TRIAL_NOTE}. ` : "") +
+            (emailChosen
+              ? "Your answers are saved."
+              : "Your answers are saved. Pick how you want to sign up.")
       }
       showSubtitle
       back={
@@ -320,7 +363,13 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
         <Notice error>Google sign-in didn’t finish. Please try again.</Notice>
       )}
       {notice && !error && <Notice>{notice}</Notice>}
-      {error && <Notice error>{error}</Notice>}
+      {error && (
+        <Notice error>
+          {suggestCode
+            ? `${error} Signed up with an email code? Use “Email me a code” below.`
+            : error}
+        </Notice>
+      )}
       {options?.google && !emailChosen && (
         <>
           <GoogleButton
@@ -361,7 +410,7 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
       )}
       {showEmailForm && (
         <form
-          onSubmit={sendCode}
+          onSubmit={submitForm}
           noValidate
           className={
             mode === "sign-up"
@@ -369,6 +418,22 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
               : undefined
           }
         >
+          {mode === "sign-up" && (
+            <Label>
+              Full name
+              <Input
+                name="name"
+                autoComplete="name"
+                autoFocus
+                required
+                maxLength={60}
+                placeholder="e.g. Priya Sharma"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                aria-invalid={(Boolean(error) && !name.trim()) || undefined}
+              />
+            </Label>
+          )}
           <Label>
             Email address
             <Input
@@ -376,7 +441,7 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
               type="email"
               inputMode="email"
               autoComplete="email"
-              autoFocus
+              autoFocus={mode === "sign-in"}
               required
               maxLength={254}
               placeholder="you@example.com"
@@ -419,6 +484,23 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
                   : "Send code"}
             </Button>
           </PhoneAction>
+          {mode === "sign-in" && (
+            <div className="space-y-2 pt-1 text-center">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full gap-2"
+                disabled={busy !== null}
+                onClick={() => void submitEmail("code")}
+              >
+                <MailIcon />
+                {busy === "code" ? "Sending code…" : "Email me a code"}
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                No password? Type your email and we’ll send you a 6-digit code.
+              </p>
+            </div>
+          )}
         </form>
       )}
       {mode === "sign-up" && (
@@ -484,15 +566,16 @@ export function VerifyCode() {
   const resendSeconds = options?.code_resend_seconds ?? 60;
   const codeMinutes = options?.code_minutes ?? 10;
   const next = params.get("next") ?? pending?.next ?? null;
+  const from = pending?.from;
+  // Back to the page the code was asked for on. Without one (an old link, a
+  // new tab) that is /login: sign-up would start the questions again.
+  const askAgain =
+    (pending && from !== "login" ? "/signup" : "/login") +
+    (next ? `?next=${encodeURIComponent(next)}` : "");
 
   // A code is only valid for a few minutes; an old or missing one goes back.
   if (!pending || Date.now() - pending.sentAt > codeMinutes * 60_000 + 60_000)
-    return (
-      <Navigate
-        to={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}
-        replace
-      />
-    );
+    return <Navigate to={askAgain} replace />;
   const email = pending.email;
   const waitLeft = Math.max(
     0,
@@ -507,6 +590,7 @@ export function VerifyCode() {
       const { error } = await authClient.signIn.emailOtp({ email, otp: code });
       if (error) throw error;
       writePending(null);
+      if (from === "login") capture("signed_in", { method: "code" });
       track("code_verified", {
         attempts: wrongTries + 1,
         seconds_since_sent: Math.max(
@@ -514,8 +598,6 @@ export function VerifyCode() {
           Math.round((Date.now() - sentAt) / 1000),
         ),
       });
-      // A new email-code account is sent to the password step of
-      // onboarding (onboarding_next "password") before its results.
       window.location.replace(await destinationAfterSignIn(next));
     } catch (err) {
       const code = (err as { code?: string }).code;
@@ -597,7 +679,7 @@ export function VerifyCode() {
       });
       if (error) throw error;
       const at = Date.now();
-      writePending({ email, sentAt: at, next });
+      writePending({ email, sentAt: at, next, ...(from ? { from } : {}) });
       setSentAt(at);
       setWrongTries(0);
       setState({ kind: "idle" });
@@ -612,9 +694,6 @@ export function VerifyCode() {
   }
 
   const blocked = state.kind === "expired" || state.kind === "locked";
-  const changeEmail = next
-    ? `/signup?next=${encodeURIComponent(next)}`
-    : "/signup";
 
   return (
     <AuthCard
@@ -623,7 +702,7 @@ export function VerifyCode() {
       footer={
         <div className="auth-links">
           <p>
-            Wrong address? <Link to={changeEmail}>Change email</Link>
+            Wrong address? <Link to={askAgain}>Change email</Link>
           </p>
         </div>
       }

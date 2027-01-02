@@ -6,6 +6,7 @@ import { createImportRepository } from "../imports/repository.ts";
 import { companyTemplate } from "../imports/csv.ts";
 import { createMonitoringRepository } from "../monitoring/repository.ts";
 import { createAdministration } from "./repository.ts";
+import { saveTrialDays, trialDaysSetting } from "../customer/trial-days.ts";
 function csv(body: string, name: string) {
   return new Response(body, {
     headers: {
@@ -216,6 +217,13 @@ export function createAdministrationService(
       if (method === "PATCH")
         return Response.json(
           await administration.saveSettings(actor.id, await readJson(request)),
+        );
+    }
+    if (path === "/api/admin/free-trial") {
+      if (method === "GET") return Response.json(await trialDaysSetting(pool));
+      if (method === "PATCH")
+        return Response.json(
+          await saveTrialDays(pool, actor.id, await readJson(request)),
         );
     }
     const exported =

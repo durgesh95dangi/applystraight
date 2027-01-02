@@ -78,6 +78,7 @@ One open source set everywhere (Durga, 26 Dec 2026): [Phosphor](https://phosphor
 - Three sizes, set once in `theme.css`: 16px in badges, chips, small buttons and small text, 20px in buttons, fields and menus, 24px in empty states. The control picks the size; pass `size="sm"` only inside plain text. Don't use `size-*` classes on an icon.
 - Buttons with words have no forward arrow. An icon with a word is fine where it helps to find the action (Edit, Share, Filters, Sign out). Don't add an icon that only repeats the heading beside it.
 - Back is an arrow. The caret (`NextIcon`) is for rows that open, breadcrumbs and paging. `ExternalIcon` marks links and buttons that open another site.
+- Logo: `BrandMark`, "The Skip" (dot, arc with an arrowhead, rounded company square). No box behind it in headers and footers: dark green `#05291C` on light backgrounds, lime `#A3F53D` on dark ones. Only the favicon and app icons put it on a dark green square. The public pages carry the same shapes in `marketing-site/index.html` and `LOGO` in `seo-html.ts`; the icon source is `public/favicon.svg`.
 - Not part of the set: the logo (`BrandMark`), company logos, the Google logo, charts, the progress circle, the headline marks.
 - Phosphor has no "no card" icon. The homepage uses its card with a slash in the same line weight.
 
@@ -91,7 +92,7 @@ The admin account menu is shown in the page header; the sidebar and mobile navig
 
 ## Pages before sign-in
 
-The homepage uses `marketing-site/styles.css`; the server's pages add `marketing-site/pages.css`. App screens that visitors see get `.public-site` or `.public-flow`, which only set larger text and page layout (`src/public-pages.css`); colors and components are the app's. A color changed in `styles.css` must be changed in `src/theme.css` too. Raise the `?v=` number on the css links (`marketing-site/index.html`, `seo-html.ts`) with every css change. `node scripts/make-share-images.mjs` redraws the share image, logo and `favicon.ico`.
+The homepage uses `marketing-site/styles.css`; the server's pages add `marketing-site/pages.css`. App screens that visitors see get `.public-site` or `.public-flow`, which only set larger text and page layout (`src/public-pages.css`); colors and components are the app's. A color changed in `styles.css` must be changed in `src/theme.css` too. Raise the `?v=` number on the css links (`marketing-site/index.html`, `seo-html.ts`) with every css change. `node scripts/make-share-images.mjs` redraws the share image, logo, `apple-touch-icon.png` and `favicon.ico`.
 
 ## Enforcement
 

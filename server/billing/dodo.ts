@@ -19,6 +19,8 @@ import {
   WEEKLY_INTRO_ON,
   type PlanId,
 } from "../../src/shared/premium-plans.ts";
+import { FREE_TRIAL_ON } from "../../src/shared/paywall.ts";
+import { trialDaysFor } from "../customer/trial-days.ts";
 
 export type BillingMode = "test" | "live";
 
@@ -42,9 +44,9 @@ export const DODO_BASE_URL: Record<BillingMode, string> = {
 };
 
 /**
- * Accounts from before FREE_TRIAL_ENDED_AT have Premium for FREE_TRIAL_DAYS
- * from sign-up, without a card (Durga, 26 and 29 Dec 2026). Accounts created before this moment were promised 14
- * days (19 Dec 2026) and keep them.
+ * Accounts from before FREE_TRIAL_ENDED_AT have a free trial from sign-up,
+ * without a card (Durga, 26, 29 and 30 Dec 2026). Accounts created before this
+ * moment were promised 14 days (19 Dec 2026) and get no fewer.
  */
 export const OLD_TRIAL_DAYS = 14;
 export const OLD_TRIAL_CUTOFF = new Date("2026-12-21T13:00:00Z");
@@ -321,8 +323,9 @@ export function createBillingService(
 
   /**
    * The free trial of an account from before FREE_TRIAL_ENDED_AT:
-   * FREE_TRIAL_DAYS from sign-up, or 14 for accounts from before
-   * OLD_TRIAL_CUTOFF. Newer accounts have none. Returns when it ends, or null
+   * the days set on /admin/settings (customer/trial-days.ts), counted from
+   * sign-up, and at least 14 for accounts from before OLD_TRIAL_CUTOFF. Newer
+   * accounts have none once an end is set. Returns when it ends, or null
    * once it has. It isn't a Dodo trial and nothing is charged at the end. Only
    * while payments are on.
    */
@@ -335,8 +338,12 @@ export function createBillingService(
     if (!rows[0]) return null;
     const created = rows[0].created_at.getTime();
     if (created >= FREE_TRIAL_ENDED_AT.getTime()) return null;
-    const days =
-      created < OLD_TRIAL_CUTOFF.getTime() ? OLD_TRIAL_DAYS : FREE_TRIAL_DAYS;
+    const days = Math.max(
+      created < OLD_TRIAL_CUTOFF.getTime() ? OLD_TRIAL_DAYS : 0,
+      FREE_TRIAL_ON
+        ? await trialDaysFor(pool, rows[0].created_at)
+        : FREE_TRIAL_DAYS,
+    );
     const ends = new Date(created + days * 86_400_000);
     return ends.getTime() > Date.now() ? ends : null;
   }

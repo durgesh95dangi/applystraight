@@ -48,6 +48,8 @@ export const EditIcon = icon(paths.edit);
 export const DeleteIcon = icon(paths.remove);
 export const ViewIcon = icon(paths.view);
 export const HideIcon = icon(paths.hide);
+/** Keep a job for later. */
+export const SaveIcon = icon(paths.save);
 export const SearchIcon = icon(paths.search);
 export const FilterIcon = icon(paths.filter);
 export const MoreIcon = icon(paths.more);

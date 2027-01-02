@@ -15,16 +15,6 @@
   font-weight: bold;
   color: inherit;
 }
-.customer-shell > header [aria-label="ApplyStraight home"] > span:first-child {
-  border-radius: var(--radius);
-  background-color: var(--foreground);
-  color: var(--action);
-}
-.customer-shell > header [aria-label="ApplyStraight home"] svg {
-  width: var(--dimension-21);
-  height: var(--dimension-21);
-  stroke-width: 3;
-}
 .customer-shell > header [data-slot="button"][data-variant="default"] {
   background-color: var(--foreground);
   color: var(--background);
@@ -114,12 +104,14 @@
   place-items: center;
   width: var(--dimension-83);
   height: var(--dimension-83);
-  border-radius: var(--radius);
-  background-color: var(--action);
-  color: var(--action-foreground);
+  color: var(--action);
 }
 .foot-brand p {
   max-width: var(--footer-measure);
+  margin-top: var(--dimension-24);
+}
+.foot-badge {
+  display: inline-block;
   margin-top: var(--dimension-24);
 }
 .foot-word {

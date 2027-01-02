@@ -51,6 +51,7 @@ A customer profile has a unique user relationship; it is not the illustrative on
 | public.company_import_rows | table | true | 19 | [Details](DATABASE-REFERENCE/public.company_import_rows.md) |
 | public.company_sync_schedules | table | true | 9 | [Details](DATABASE-REFERENCE/public.company_sync_schedules.md) |
 | public.customer_job_preferences | table | true | 7 | [Details](DATABASE-REFERENCE/public.customer_job_preferences.md) |
+| public.customer_saved_jobs, customer_hidden_jobs | table | true | 3 | Jobs a person saved or hid (`saved_jobs_v1`) |
 | public.customer_matching_settings | table | true | 5 | [Details](DATABASE-REFERENCE/public.customer_matching_settings.md) |
 | public.customer_preferred_employment_types | table | true | 3 | [Details](DATABASE-REFERENCE/public.customer_preferred_employment_types.md) |
 | public.customer_preferred_locations | table | true | 10 | [Details](DATABASE-REFERENCE/public.customer_preferred_locations.md) |
@@ -208,3 +209,11 @@ A customer profile has a unique user relationship; it is not the illustrative on
 ```
 
 Owner credentials are for trusted migration operations. Production web and worker connections need dedicated logins granted their corresponding group; no role in the role list above is a public default credential.
+
+## career_site_job_checks (30 December 2026)
+
+`public.career_site_job_checks` (board_id, external_job_id, verdict india | elsewhere | unknown | gone, lastmod, checked_at) remembers what a job page said on SAP Career Site boards. Written by the worker after the jobs are stored; rows of jobs that left the site are deleted after a complete run. The server may only read it. Migration `20261230040000_sap_career_site.sql`. See [Extraction methods](EXTRACTION-METHODS.md).
+
+`directapply_auth.prune_old_jobs` and `directapply_auth.prune_sync_runs` (worker only) delete jobs 30 days after posting and unused run history after 30 days; index `jobs_age`. Migration `20261230060000_retention_cleanup.sql`. See [Job pipeline](JOB-PIPELINE.md).
+
+`public.board_list_state` (board_id, etag, state_key, full_read_at) remembers when a board's whole list was last read and its ETag. Worker only. Migration `20261230070000_smart_scan.sql`. See [Job pipeline](JOB-PIPELINE.md).

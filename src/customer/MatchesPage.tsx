@@ -30,6 +30,7 @@ import {
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
 import {
+  answersFromPreferences,
   fetchMatchCounts,
   rolesPhrase,
   roleJobsPhrase,
@@ -40,7 +41,9 @@ import { experienceBandFromLevel } from "@/lib/customer/experience";
 import { cn } from "@/lib/utils";
 import { onboardingPaths, sanitizeCustomerRedirect } from "../shared/customer";
 
-/** The newest matches shown under the numbers. */
+/** Fewer than this is called what it is. */
+const FEW_JOBS = 5;
+/** The first matches shown under the number. */
 const PREVIEW_COUNT = 3;
 /** The search animation runs at least this long, so it reads as work done. */
 const SCAN_MS = 2100;
@@ -55,11 +58,11 @@ const WORK_LABEL: Record<string, string> = {
 
 /**
  * The aha screen (21 Dec 2026), after the last quiz question: a short
- * "searching" animation while the real numbers load, then how many jobs we
- * ever found for the roles, counting up, with the newest open ones that fit
- * all the answers below, in the same card as the questions (Durga, 26 and 27
- * Dec 2026; fetchMatchCounts). Visitors sign up next;
- * signed-in people go on to /welcome.
+ * "searching" animation while the real number loads, then how many open jobs
+ * fit all the answers, counting up, with the first few below, in the same
+ * card as the questions. The jobs page shows the same number after sign-up
+ * (Durga, 2 Jan 2027; fetchMatchCounts). None or only a few is said plainly.
+ * Visitors sign up next; signed-in people go on to /welcome.
  */
 export function MatchesPage() {
   useCustomerDocumentMeta({
@@ -86,18 +89,7 @@ export function MatchesPage() {
         experience_level: prefs?.experience_level ?? null,
       };
     }
-    const prefs = data?.preferences;
-    if (!prefs) return null;
-    return {
-      roles: prefs.roles.map((r) => ({
-        normalized_role_id: r.normalized_role_id,
-        custom_role_text: r.custom_role_text,
-        label: r.role_name ?? r.custom_role_text ?? "",
-      })),
-      workplace_types: prefs.workplace_types,
-      locations: prefs.locations,
-      experience_level: prefs.experience_level,
-    };
+    return data ? answersFromPreferences(data.preferences) : null;
   }, [guest, data]);
 
   const [counts, setCounts] = useState<MatchCounts | null>(null);
@@ -136,7 +128,6 @@ export function MatchesPage() {
     if (!revealed || !counts) return;
     capture("matches_viewed", {
       total: counts.total,
-      open: counts.open,
       signed_in: !guest,
     });
   }, [revealed, counts, guest]);
@@ -190,8 +181,9 @@ export function MatchesPage() {
     );
 
   const headline =
-    answers && counts ? roleJobsPhrase(answers, counts, true) : "jobs found";
+    answers && counts ? roleJobsPhrase(answers, counts.total) : "";
   const found = Boolean(counts && counts.total > 0);
+  const few = counts !== null && counts.total < FEW_JOBS;
 
   return (
     <StepShell
@@ -214,17 +206,17 @@ export function MatchesPage() {
         ) : failed ? (
           "Your jobs are ready"
         ) : (
-          `No ${headline} yet`
+          `No ${headline} today`
         )
       }
       hint={
-        found
-          ? counts?.open === 0
-            ? "None of them is open and fits your answers today. New jobs come in every day."
-            : undefined
-          : failed
-            ? "We couldn’t count them just now. Sign up and we’ll show you everything we have."
-            : "New jobs come in every day. Sign up and we’ll show them to you as soon as we find them."
+        failed
+          ? "We couldn’t count them just now. Sign up and we’ll show you everything we have."
+          : !found
+            ? "We would rather tell you now than show a big number. Change an answer, or come back soon: new jobs come in every day."
+            : few
+              ? "That is all of them today, and every one is real. New jobs come in every day."
+              : "This is the list you get after you sign up."
       }
       action={
         <Button asChild variant="outline" size="sm" className="shrink-0">
@@ -237,7 +229,13 @@ export function MatchesPage() {
       footer={
         <Button asChild className="min-h-11 w-full gap-2">
           <Link to={continueTo}>
-            {guest ? "Unlock all the jobs" : "Continue"}
+            {!guest
+              ? "Continue"
+              : found
+                ? counts?.total === 1
+                  ? "See this job"
+                  : `See all ${counts?.total.toLocaleString()} jobs`
+                : "Create my free account"}
           </Link>
         </Button>
       }
@@ -248,7 +246,8 @@ export function MatchesPage() {
           <JobStack
             jobs={counts.latest}
             labelledBy="matches-latest"
-            label="Newest for you"
+            label="Best fit for you"
+            home={answers?.locations.map((place) => place.country_code)}
           />
         </section>
       )}
@@ -268,13 +267,18 @@ function Scanning({
   tick: number;
 }) {
   const roles = answers ? rolesPhrase(answers) : "";
-  const work = answers?.workplace_types.find((w) => WORK_LABEL[w]);
+  const work = (answers?.workplace_types ?? [])
+    .map((w) => WORK_LABEL[w])
+    .filter(Boolean);
+  const country = answers?.locations[0]?.country_name;
   const level = EXPERIENCE_OPTIONS.find(
     (o) => o.value === experienceBandFromLevel(answers?.experience_level),
   );
   const lines = [
     roles ? `Looking for ${roles} jobs` : "Looking at new jobs",
-    work ? `Keeping ${WORK_LABEL[work]} jobs` : "Checking how you want to work",
+    work.length
+      ? `Keeping ${work.join(" and ")} jobs${country ? ` open to ${country}` : ""}`
+      : "Checking how you want to work",
     level
       ? `Matching ${level.label.toLowerCase()} roles`
       : "Matching your level",

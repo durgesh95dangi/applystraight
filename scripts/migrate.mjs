@@ -175,9 +175,28 @@ export async function migrate(pool) {
       "20261230010000_tech_title_checks.sql",
     ]);
     migrations.push([
+      "rippling_public_api_v1",
+      "20261230020000_rippling_public_api.sql",
+    ]);
+    migrations.push([
       "telegram_new_jobs_v1",
       "20261230030000_telegram_new_jobs.sql",
     ]);
+    migrations.push([
+      "sap_career_site_v1",
+      "20261230040000_sap_career_site.sql",
+    ]);
+    migrations.push([
+      "free_trial_days_v1",
+      "20261230050000_free_trial_days.sql",
+    ]);
+    migrations.push([
+      "job_retention_v1",
+      "20261230060000_retention_cleanup.sql",
+    ]);
+    migrations.push(["smart_scan_v1", "20261230070000_smart_scan.sql"]);
+    migrations.push(["place_skipped_v1", "20261230080000_place_skipped.sql"]);
+    migrations.push(["saved_jobs_v1", "20270102010000_saved_jobs.sql"]);
     for (const [version, file] of migrations) {
       if (result.rows[0].history || version !== "better_auth_v1") {
         const applied = await client.query(

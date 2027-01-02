@@ -43,8 +43,9 @@ export type OnboardingDraft = {
   roles?: DraftRole[];
   /** Older drafts kept a single role here; read as a list of one. */
   role?: DraftRole;
-  /** Work type tapped but not finished yet, so a refresh keeps it. */
-  workMode?: CustomerWorkplaceType;
+  /** Work types and place picked but not finished, so a refresh keeps them. */
+  workModes?: CustomerWorkplaceType[];
+  place?: { country: string; city: string };
   preferences?: DraftPreferences;
   savedAt: number;
 };
@@ -94,13 +95,17 @@ let started = false;
 /**
  * Called when the first question opens, with its link state. The first time
  * in a page load it is a new start, e.g. from the homepage: nothing is picked
- * on steps 2 and 3 (Durga, 26 Dec 2026), even if this browser kept older
+ * on the later steps (Durga, 26 Dec 2026), even if this browser kept older
  * answers. Back and Edit keep them, and so does a refresh further on.
  */
 export function startQuestions(linkState: unknown): void {
   const keep = (linkState as Partial<typeof KEEP_ANSWERS> | null)?.keepAnswers;
   if (!started && !keep)
-    saveOnboardingDraft({ workMode: undefined, preferences: undefined });
+    saveOnboardingDraft({
+      workModes: undefined,
+      place: undefined,
+      preferences: undefined,
+    });
   started = true;
 }
 
@@ -205,8 +210,8 @@ export async function applyOnboardingDraft(): Promise<CustomerOnboardingData | n
 export const WELCOME_PATH = "/welcome";
 
 /**
- * The aha screen, right after the last question (MatchesPage): how many real
- * jobs match the answers and how many were posted this week. Visitors sign up
+ * The aha screen, right after the last question (MatchesPage): how many open
+ * jobs match the answers. Visitors sign up
  * from there; signed-in people go on to /welcome.
  */
 export const MATCHES_PATH = "/onboarding/matches";

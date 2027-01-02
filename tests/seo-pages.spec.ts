@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { buildJobPostingJsonLd } from "../server/customer/seo";
+import { PRICE_LINE } from "../server/customer/homepage-jobs";
 import {
+  HOMEPAGE_TRIAL_TEXTS,
   renderReviews,
   renderTestimonials,
   roundedCount,
@@ -9,6 +11,11 @@ import {
 import { ACCOUNT_ROUTES, CUSTOMER_ROUTES } from "../src/shared/app-routes";
 import { onboardingPaths } from "../src/shared/customer";
 import { longDate, PAGE_UPDATED } from "../src/shared/page-dates";
+import {
+  FREE_TRIAL_ON,
+  TRIAL_DAYS_SLOT,
+  TRIAL_OFFER as OFFER,
+} from "../src/shared/paywall";
 import { REVIEWS, TESTIMONIALS } from "../src/shared/reviews";
 import {
   GUIDE_LINKS,
@@ -162,8 +169,18 @@ test("llms.txt, and the job list and companies are open to search engines", asyn
   );
   const pricing = await (await get(request, "/pricing")).text();
   expect(pricing).toContain('content="index, follow"');
-  expect(pricing).toContain(PREMIUM_OFFER_TEXT);
-  expect(text).toContain(PREMIUM_OFFER_TEXT);
+  for (const offer of [
+    PREMIUM_OFFER_TEXT,
+    ...(FREE_TRIAL_ON ? ["14-day free trial"] : []),
+  ]) {
+    expect(pricing).toContain(offer);
+    expect(text).toContain(offer);
+  }
+  // Every page has the number, not the slot it is written into.
+  for (const path of ["/", "/explore", "/llms.txt", ...ALL_PAGES()])
+    expect(await (await get(request, path)).text(), path).not.toContain(
+      TRIAL_DAYS_SLOT,
+    );
 });
 
 test("homepage: FAQ data equals the visible answers, role links and live count are in the HTML", async ({
@@ -179,16 +196,32 @@ test("homepage: FAQ data equals the visible answers, role links and live count a
   ]);
   expect(html).toContain('href="/jobs"');
   expect(html).not.toMatch(/\$15|\$20|\$25|coming soon/i);
-  // No prices on the homepage; /pricing has them (Durga, 26 Dec 2026).
-  expect(html).not.toMatch(/\$\d/);
-  expect(html).not.toContain('id="pricing"');
+  // The price in one line (Durga, 2 Jan 2027), with the numbers of the plans.
+  expect(html).toContain(PRICE_LINE.replaceAll(TRIAL_DAYS_SLOT, "14"));
+  const { monthly, weekly } = PREMIUM_PLANS;
+  const prices = new Set(["0", String(monthly.usd), String(weekly.usd)]);
+  for (const [, price] of html.matchAll(/\$(\d+(?:\.\d\d)?)/g))
+    expect(prices).toContain(price);
+  // No slot is left empty or unfilled.
+  expect(html).not.toMatch(/<!--home:|\{\{/);
+  for (const id of ["why-not-linkedin", "plans"])
+    expect(html).toContain(`id="${id}"`);
   expect(html).toContain('<a href="/pricing">Pricing</a>');
-  // No free trial any more (Durga, 29 Dec 2026), here or on any public page.
-  for (const path of ["/", ...CONTENT_PAGES, ...Object.keys(POLICY_PAGES)])
+  // No free trial any more (Durga, 29 Dec 2026), here or on any public page,
+  // but for the launch offer while it is on.
+  if (FREE_TRIAL_ON) {
+    const source = await readFile("marketing-site/index.html", "utf8");
+    for (const [paid, trial] of HOMEPAGE_TRIAL_TEXTS) {
+      expect(source).toContain(paid);
+      expect(html).toContain(trial.replaceAll(TRIAL_DAYS_SLOT, "14"));
+    }
+  }
+  for (const path of FREE_TRIAL_ON ? [] : ["/", ...ALL_PAGES()])
     expect(await (await get(request, path)).text(), path).not.toMatch(
       /free trial|days free|free for \d+ days|no card needed|no credit card/i,
     );
-  expect(await (await request.get("/llms.txt")).text()).not.toMatch(/trial/i);
+  if (!FREE_TRIAL_ON)
+    expect(await (await request.get("/llms.txt")).text()).not.toMatch(/trial/i);
 
   await page.goto("/");
   const visible = await page
@@ -279,12 +312,17 @@ test("homepage: every button for finding jobs opens the quiz", async ({
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
+const TRIAL_OFFER = OFFER.replace(TRIAL_DAYS_SLOT, "14");
 const POLICY_PAGES = {
-  "/pricing": "Looking is free. Premium lets you apply.",
+  "/pricing": FREE_TRIAL_ON
+    ? TRIAL_OFFER
+    : "Looking is free. Premium lets you apply.",
   "/terms": "Terms of Service",
   "/privacy": "Privacy Policy",
   "/refund-policy": "Refund and Cancellation Policy",
 } as const;
+
+const ALL_PAGES = () => [...CONTENT_PAGES, ...Object.keys(POLICY_PAGES)];
 
 /** Visible words of some HTML, for comparing two copies of a page. */
 const words = (html: string) =>

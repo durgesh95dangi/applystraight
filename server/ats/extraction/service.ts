@@ -42,6 +42,7 @@ export async function fetchBoardJobs(
           : undefined,
         needsPostingDate: lookup.needsPostingDate,
         needsDetail: lookup.needsDetail,
+        siteKnown: lookup.siteKnown,
         // An admin waits on this request: keep it to 60 s for every provider.
         maxDurationMs: 60000,
       });

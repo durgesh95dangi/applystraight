@@ -21,11 +21,14 @@ export function JobStack({
   jobs,
   labelledBy,
   label,
+  home,
 }: {
   jobs: CustomerPublicJob[];
   /** Id for the heading, so a section can point at it. */
   labelledBy: string;
   label: string;
+  /** The reader's countries, for "Remote, India allowed". */
+  home?: string[];
 }) {
   const [front, setFront] = useState(0);
   const start = useRef<number | null>(null);
@@ -108,7 +111,7 @@ export function JobStack({
           const place = (index - front + count) % count;
           return (
             <li key={job.id} data-place={place} aria-hidden={place > 0}>
-              <JobSummary job={job} />
+              <JobSummary job={job} home={home} />
             </li>
           );
         })}

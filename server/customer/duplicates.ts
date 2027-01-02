@@ -1,4 +1,9 @@
 import type { Pool } from "pg";
+import {
+  cleanJobTitle,
+  cleanLocations,
+  placeName,
+} from "../../src/shared/job-text.ts";
 import { dedupeDescription, dedupeTitle } from "../jobs/dedupe.ts";
 import { publicDiscoveryEpoch } from "./cache.ts";
 import { CUSTOMER_ELIGIBLE_SQL } from "./eligibility.ts";
@@ -17,6 +22,14 @@ import { CUSTOMER_ELIGIBLE_SQL } from "./eligibility.ts";
  * and up, and different openings with one title 0.62 and down.
  */
 export const DUPLICATE_MIN_SIMILARITY = 0.85;
+/**
+ * One opening posted once per city ("Team Leader - Kingston, MA" and "Team
+ * Leader - Salem, NH") is one card with "4 locations" (Durga, 2 Jan 2027).
+ * Same company, same title without its place, same level and work type, and
+ * texts at least this much alike; the text may name the city and its pay.
+ * Every posting keeps its own page.
+ */
+export const SAME_JOB_MIN_SIMILARITY = 0.8;
 
 const TTL_MS = 5 * 60_000;
 /** After a failed load, wait this long before asking the database again. */
@@ -61,9 +74,13 @@ function shingles(text: string): Set<string> {
 }
 
 /** Shared three-word runs, 0 to 1. */
-function similarity(a: Set<string>, b: Set<string>): number {
+function similarity(
+  a: Set<string>,
+  b: Set<string>,
+  atLeast = DUPLICATE_MIN_SIMILARITY,
+): number {
   const [small, large] = a.size < b.size ? [a, b] : [b, a];
-  if (small.size / large.size < DUPLICATE_MIN_SIMILARITY) return 0;
+  if (small.size / large.size < atLeast) return 0;
   let both = 0;
   for (const run of small) if (large.has(run)) both += 1;
   return both / (small.size + large.size - both);
@@ -128,55 +145,136 @@ export function findDuplicateIds(
   return hidden;
 }
 
-async function loadDuplicateIds(pool: Pool): Promise<string[]> {
-  // Only titles a company uses more than once: their descriptions are large.
-  const { rows } = await pool.query(`
-    with visible as materialized (
-      select j.id, j.company_id, j.first_seen_at,
-             lower(e.title_normalized) as title_key
+export type SameJob = {
+  id: string;
+  title: string;
+  company_name: string;
+  /** "Bengaluru, India"; every place of this posting. */
+  places: string[];
+  first_seen_at: Date;
+};
+
+export type SameJobCandidate = SameJob & {
+  /** Company, title without place, level and work type. */
+  key: string;
+  description: string;
+};
+
+/** Postings of one opening in several places; groups of two and more. */
+export function findSameJobs(
+  jobs: SameJobCandidate[],
+  dismissed: ReadonlySet<string> = new Set(),
+): SameJob[][] {
+  const byKey = new Map<string, SameJobCandidate[]>();
+  for (const job of jobs) {
+    if (!job.description.trim()) continue;
+    const list = byKey.get(job.key);
+    if (list) list.push(job);
+    else byKey.set(job.key, [job]);
+  }
+  const found: SameJob[][] = [];
+  for (const list of byKey.values()) {
+    if (list.length < 2) continue;
+    // Newest first: that posting is the card.
+    list.sort(
+      (a, b) =>
+        b.first_seen_at.getTime() - a.first_seen_at.getTime() ||
+        (a.id < b.id ? 1 : -1),
+    );
+    const groups: { runs: Set<string>; jobs: SameJobCandidate[] }[] = [];
+    for (const job of list) {
+      const runs = shingles(dedupeDescription(job.description));
+      const group = groups.find(
+        (item) =>
+          !dismissed.has(pairKey(item.jobs[0].id, job.id)) &&
+          // The same places too: two cards nobody can tell apart, such as one
+          // job written in German and again in English.
+          (item.jobs[0].places.join("|") === job.places.join("|") ||
+            similarity(item.runs, runs, SAME_JOB_MIN_SIMILARITY) >=
+              SAME_JOB_MIN_SIMILARITY),
+      );
+      if (group) group.jobs.push(job);
+      else groups.push({ runs, jobs: [job] });
+    }
+    for (const group of groups)
+      if (group.jobs.length > 1)
+        found.push(
+          group.jobs.map(({ key: _, description: __, ...job }) => job),
+        );
+  }
+  return found;
+}
+
+type Copies = {
+  /** Near copies, left out of every list. */
+  ids: string[];
+  /** Job id to all postings of the same opening, newest first. */
+  same: Map<string, SameJob[]>;
+};
+
+async function loadCopies(pool: Pool): Promise<Copies> {
+  const { rows: all } = await pool.query(`
+    select j.id, j.company_id, j.first_seen_at, c.name as company_name,
+           e.title_normalized as title,
+           coalesce(e.workplace_type, 'unknown') as workplace_type,
+           coalesce(e.employment_type, 'unknown') as employment_type,
+           coalesce(e.seniority_level, 'unknown') as seniority_level,
+           coalesce(e.remote_eligibility, j.remote_eligibility, 'unknown') as remote_eligibility,
+           (select json_agg(json_build_object(
+              'original_location', l.original_location, 'city', l.city,
+              'state_or_region', l.state_or_region, 'country', l.country,
+              'country_code', l.country_code))
+              from public.job_effective_locations l where l.job_id = j.id) as locations
       from public.jobs j
       join public.companies c on c.id = j.company_id
       join public.job_effective_values e on e.job_id = j.id
       where ${CUSTOMER_ELIGIBLE_SQL}
-    ),
-    repeated as (
-      select company_id, title_key
-      from visible
-      group by company_id, title_key
-      having count(*) > 1
-    )
-    select
-      v.id,
-      v.company_id,
-      v.first_seen_at,
-      e.title_normalized as title,
-      coalesce(e.workplace_type, 'unknown') as workplace_type,
-      coalesce(e.employment_type, 'unknown') as employment_type,
-      coalesce(e.remote_eligibility, j.remote_eligibility, 'unknown') as remote_eligibility,
-      exists (
-        select 1 from public.job_salary_ranges sr where sr.job_id = v.id
-      ) as has_salary,
-      coalesce(e.data->>'description_text', '') as description,
-      coalesce(e.data->'locations', '[]'::jsonb) as locations
-    from repeated r
-    join visible v on v.company_id = r.company_id and v.title_key = r.title_key
-    join public.jobs j on j.id = v.id
-    join public.job_effective_values e on e.job_id = v.id
   `);
-  if (!rows.length) return [];
-  const dismissed = await pool.query(
-    `select job_id, candidate_job_id
-       from public.job_duplicate_candidates
-      where review_status = 'dismissed' and job_id = any($1::uuid[])`,
-    [rows.map((row) => row.id)],
+  // Only titles a company uses more than once: their descriptions are large.
+  const repeated = new Map<string, any[]>();
+  for (const row of all) {
+    row.shown = cleanLocations(row.locations);
+    const title = dedupeTitle(cleanJobTitle(String(row.title), row.shown));
+    row.key = `${row.company_id}|${title}`;
+    const list = repeated.get(row.key);
+    if (list) list.push(row);
+    else repeated.set(row.key, [row]);
+  }
+  const rows = [...repeated.values()].filter((list) => list.length > 1).flat();
+  if (!rows.length) return { ids: [], same: new Map() };
+  const ids = rows.map((row) => row.id);
+  const [texts, dismissed] = await Promise.all([
+    pool.query(
+      `select e.job_id, coalesce(e.data->>'description_text', '') as description,
+              exists (
+                select 1 from public.job_salary_ranges sr where sr.job_id = e.job_id
+              ) as has_salary
+         from public.job_effective_values e
+        where e.job_id = any($1::uuid[])`,
+      [ids],
+    ),
+    pool.query(
+      `select job_id, candidate_job_id
+         from public.job_duplicate_candidates
+        where review_status = 'dismissed' and job_id = any($1::uuid[])`,
+      [ids],
+    ),
+  ]);
+  const textOf = new Map(texts.rows.map((row) => [String(row.job_id), row]));
+  const notSame = new Set(
+    dismissed.rows.map((row) =>
+      pairKey(String(row.job_id), String(row.candidate_job_id)),
+    ),
   );
   const clean = (value: unknown) =>
     typeof value === "string"
       ? value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()
       : "";
-  return findDuplicateIds(
+  const hidden = findDuplicateIds(
     rows.map((row) => ({
       ...row,
+      description: textOf.get(row.id)?.description ?? "",
+      has_salary: Boolean(textOf.get(row.id)?.has_salary),
       places: [
         ...new Set(
           (Array.isArray(row.locations) ? row.locations : []).map(
@@ -192,31 +290,50 @@ async function loadDuplicateIds(pool: Pool): Promise<string[]> {
         ),
       ],
     })) as DuplicateCandidate[],
-    new Set(
-      dismissed.rows.map((row) =>
-        pairKey(String(row.job_id), String(row.candidate_job_id)),
-      ),
-    ),
+    notSame,
   );
+  const gone = new Set(hidden);
+  const same = new Map<string, SameJob[]>();
+  for (const group of findSameJobs(
+    rows
+      .filter((row) => !gone.has(row.id))
+      .map((row) => ({
+        id: String(row.id),
+        title: cleanJobTitle(String(row.title), row.shown),
+        company_name: String(row.company_name),
+        places: [...new Set<string>(row.shown.map(placeName).filter(Boolean))],
+        first_seen_at: row.first_seen_at,
+        key: [
+          row.key,
+          row.workplace_type,
+          row.employment_type,
+          row.seniority_level,
+        ].join("|"),
+        description: textOf.get(row.id)?.description ?? "",
+      })),
+    notSame,
+  ))
+    for (const job of group) same.set(job.id, group);
+  return { ids: hidden, same };
 }
 
-type Entry = { epoch: number; expiresAt: number; ids: string[] };
+type Entry = { epoch: number; expiresAt: number; copies: Copies };
 const ready = new WeakMap<Pool, Entry>();
-const loading = new WeakMap<Pool, Promise<string[]>>();
+const loading = new WeakMap<Pool, Promise<Copies>>();
 
 /** One load at a time. A failed one is logged and keeps the last ids. */
-function reload(pool: Pool): Promise<string[]> {
+function reload(pool: Pool): Promise<Copies> {
   const running = loading.get(pool);
   if (running) return running;
   const epoch = publicDiscoveryEpoch();
-  const load = loadDuplicateIds(pool)
-    .then((ids) => {
-      ready.set(pool, { epoch, expiresAt: Date.now() + TTL_MS, ids });
-      return ids;
+  const load = loadCopies(pool)
+    .then((copies) => {
+      ready.set(pool, { epoch, expiresAt: Date.now() + TTL_MS, copies });
+      return copies;
     })
     .catch((error: unknown) => {
-      const ids = ready.get(pool)?.ids ?? [];
-      ready.set(pool, { epoch, expiresAt: Date.now() + RETRY_MS, ids });
+      const copies = ready.get(pool)?.copies ?? { ids: [], same: new Map() };
+      ready.set(pool, { epoch, expiresAt: Date.now() + RETRY_MS, copies });
       console.error(
         JSON.stringify({
           timestamp: new Date().toISOString(),
@@ -226,7 +343,7 @@ function reload(pool: Pool): Promise<string[]> {
           code: (error as { code?: string } | null)?.code ?? "UNKNOWN",
         }),
       );
-      return ids;
+      return copies;
     })
     .finally(() => loading.delete(pool));
   loading.set(pool, load);
@@ -236,23 +353,52 @@ function reload(pool: Pool): Promise<string[]> {
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /**
- * CUSTOMER_ELIGIBLE_SQL without the near copies: for every list and count. A
- * single job's own page uses CUSTOMER_ELIGIBLE_SQL. Waits only for the first
- * load; after five minutes, or an admin change, the next call starts a new
- * load and still uses the last ids.
+ * Waits only for the first load; after five minutes, or an admin change, the
+ * next call starts a new load and still uses the last result.
  */
-export async function customerListedSql(pool: Pool): Promise<string> {
+async function getCopies(pool: Pool): Promise<Copies> {
   const entry = ready.get(pool);
   const fresh =
     entry &&
     entry.epoch === publicDiscoveryEpoch() &&
     Date.now() < entry.expiresAt;
   const loaded = fresh ? null : reload(pool);
-  // Ids come from our own uuid column; the check keeps the SQL safe anyway.
-  const ids = (entry?.ids ?? (await loaded) ?? []).filter((id) =>
-    UUID.test(id),
-  );
-  return ids.length
-    ? `${CUSTOMER_ELIGIBLE_SQL}\n  and j.id <> all('{${ids.join(",")}}'::uuid[])`
-    : CUSTOMER_ELIGIBLE_SQL;
+  return entry?.copies ?? (await loaded) ?? { ids: [], same: new Map() };
 }
+
+// Ids come from our own uuid column; the check keeps the SQL safe anyway.
+const withoutIds = (sql: string, ids: string[]) => {
+  const safe = ids.filter((id) => UUID.test(id));
+  return safe.length
+    ? `${sql}\n  and j.id <> all('{${safe.join(",")}}'::uuid[])`
+    : sql;
+};
+
+/**
+ * CUSTOMER_ELIGIBLE_SQL without the near copies: for every list and count. A
+ * single job's own page uses CUSTOMER_ELIGIBLE_SQL.
+ */
+export async function customerListedSql(pool: Pool): Promise<string> {
+  return withoutIds(CUSTOMER_ELIGIBLE_SQL, (await getCopies(pool)).ids);
+}
+
+/** Every posting of each opening that is posted for several places. */
+export async function sameJobs(pool: Pool): Promise<Map<string, SameJob[]>> {
+  return (await getCopies(pool)).same;
+}
+
+/** customerListedSql with one posting per opening: the number of cards. */
+export async function customerCardsSql(pool: Pool): Promise<string> {
+  const { ids, same } = await getCopies(pool);
+  return withoutIds(CUSTOMER_ELIGIBLE_SQL, [
+    ...ids,
+    ...[...new Set(same.values())].flatMap((group) =>
+      group.slice(1).map((job) => job.id),
+    ),
+  ]);
+}
+
+/** Different places of one opening, for "4 locations". */
+export const placesOf = (group: SameJob[]) => [
+  ...new Set(group.flatMap((job) => job.places)),
+];

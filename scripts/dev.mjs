@@ -27,6 +27,8 @@ import { envFileReader, googleConfig, resendMail } from "./dev-real-mail.mjs";
 import { fakeDodo } from "./fake-dodo.mjs";
 import { planPreview } from "./plan-preview.mjs";
 import { billingConfiguration } from "../server/billing/dodo.ts";
+import { currentTrialDays } from "../server/customer/trial-days.ts";
+import { TRIAL_DAYS_SLOT } from "../src/shared/paywall.ts";
 import { liveQaFetch } from "./qa-live-fetch.mjs";
 
 const fixturePublishedAt = currentFixturePublication();
@@ -63,7 +65,8 @@ const mailPort = qa
 const origin = `http://127.0.0.1:${port}`;
 // Tests and QA read links from a captured local inbox; normal development
 // sends real email through Resend only. Checked before the database starts.
-const usesLocalInbox = test || qa;
+// `--local-inbox` does the same for normal development (npm run dev:local).
+const usesLocalInbox = test || qa || process.argv.includes("--local-inbox");
 const resend = usesLocalInbox ? null : resendMail();
 const workspace = createHash("sha256")
   .update(process.cwd())
@@ -370,6 +373,9 @@ const vite = await createServer({
       name: "directapply-api",
       // Before the homepage gate in vite.config.ts.
       enforce: "pre",
+      // As server/web-runtime.mjs does for the app's own screens.
+      transformIndexHtml: async (html) =>
+        html.replaceAll(TRIAL_DAYS_SLOT, String(await currentTrialDays(pool))),
       configureServer(server) {
         server.middlewares.use(async (req, res, next) => {
           let path;

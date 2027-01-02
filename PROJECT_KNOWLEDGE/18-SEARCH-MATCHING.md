@@ -6,6 +6,16 @@ Administrator role aliases and classification rules assign stable role IDs to jo
 
 Filters cover query, roles/company, geography, workplace, employment, seniority, discovery window and salary where supported. Multiple locations must not duplicate jobs. Suggestions/facets/recent feeds are separate bounded reads. Sorting options and bounds come from the shared parser; malformed/repeated/oversized parameters are validated rather than interpolated into SQL. Existing migrations define search, trigram, eligibility and discovery indexes; inspect actual EXPLAIN plans before adding speculative indexes.
 
+## Jobs page order and matching (2 January 2027)
+
+- **Filters:** `country` and `experience` are filters of `/api/jobs`. A remote job limited to other countries is left out. It is shown as open to a country only when the company says so, or names a region with that country or the whole world (`regions.ts`). A remote job that names no country stays in the list, and its card says that the company does not say which countries.
+- **Experience:** each answer maps to levels in `EXPERIENCE_BAND_LEVELS`; senior and lead jobs are not in the "3 to 5 years" list. When the company gives no level, the job stays and its card says so.
+- **Order:** best fit first, then newest. `match-reasons.ts` writes the "Matches:" line from the filters a job passed, and only from what the company says.
+- **Places:** Bangalore and Bengaluru are one city, and street addresses are cut to the city (`src/shared/job-text.ts`).
+- **One card per opening:** postings of one opening in several cities are one card with "N locations" (`sameJobs` and `customerCardsSql` in `duplicates.ts`). Every posting keeps its own page.
+- **Hide and "Not relevant":** hidden jobs leave the person's list; words found only in refused titles move similar jobs down, words of saved jobs move them up (`signals.ts`).
+- **Related jobs:** the same stored role tag, one card per opening, other companies, at most two per company.
+
 ## Personalized ranking
 
 server/customer/matching.ts getPersonalizedRecommendations loads own profile/preferences and current customer_matching_settings. It resolves role mappings, related roles/families/custom titles/categories and effective remote geography. Explicit location conflicts are excluded; unknown values may move to broader results rather than count as exact compatibility.

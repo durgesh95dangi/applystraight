@@ -2,6 +2,7 @@
  * Titles and descriptions for public pages, shared by the server HTML
  * (server/customer/seo.ts) and the app screens, so both always say the same.
  */
+import { FREE_TRIAL_ON, TRIAL_OFFER } from "./paywall.ts";
 import { PREMIUM_OFFER_TEXT } from "./premium-plans.ts";
 
 type JobText = {
@@ -18,7 +19,9 @@ type JobText = {
   discovered_at: string;
 };
 
-export const PRICING_DESCRIPTION = `Looking through jobs is free. Premium gives you the full details and apply link of every job, for ${PREMIUM_OFFER_TEXT}.`;
+export const PRICING_DESCRIPTION = FREE_TRIAL_ON
+  ? `See every job with its full details. ${TRIAL_OFFER}. After that, Premium gives you the apply links, for ${PREMIUM_OFFER_TEXT}.`
+  : `Looking through jobs is free. Premium gives you the full details and apply link of every job, for ${PREMIUM_OFFER_TEXT}.`;
 
 /**
  * The guides, comparisons and blog posts, by their own headings. Linked from

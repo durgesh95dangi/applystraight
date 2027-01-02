@@ -5,6 +5,15 @@ import { testDatabasePort, testMailOrigin } from "./qa-env";
 
 /** Shared helpers for the email-code sign-up flow (no passwords). */
 
+/**
+ * A short word of letters, for job titles: a mix of letters and digits reads as
+ * a company's own job number, which is taken off a title.
+ */
+export const makeTag = (length = 8) =>
+  randomUUID()
+    .slice(0, length)
+    .replace(/\d/g, (digit) => "ghijklmnop"[Number(digit)]);
+
 export const makeEmail = () => `${randomUUID()}@example.test`;
 
 export function testDb() {
@@ -51,8 +60,8 @@ export const setClosedDaysAgo = (db: Pool, jobId: string, days: number) =>
 
 /** Clears every send and request limit so tests don't trip each other. */
 /**
- * Ends the account's free trial (7 days from sign-up) by moving the sign-up
- * back 20 days, which is past the 14 days older accounts get as well.
+ * Ends the account's free trial (14 days from sign-up, the number a test
+ * database starts with) by moving the sign-up back 20 days.
  */
 export const endTrial = (db: Pool, email: string) =>
   setSignedUpAt(db, email, new Date(Date.now() - 20 * 86_400_000));
@@ -123,8 +132,32 @@ export async function enterCode(page: Page, code: string) {
 }
 
 /**
- * Since 21 Dec 2026 onboarding asks no password (email-code accounts sign in
- * with a code). Checks the screen is not shown, then sets a password through
+ * After the code a new account is offered a password; it can skip that
+ * (Durga, 2 Jan 2027).
+ */
+export async function skipPasswordOffer(page: Page) {
+  await expect(page).not.toHaveURL(/\/verify/, { timeout: 20000 });
+  if (!page.url().includes("/set-password")) return;
+  await page
+    .getByRole("link", { name: /^Skip for now/ })
+    .or(page.getByRole("button", { name: /^Skip for now/ }))
+    .click();
+  await expect(page).not.toHaveURL(/\/set-password/);
+}
+
+/** The name and email on /signup, then the code. */
+export async function askForCode(
+  page: Page,
+  email: string,
+  name = "Test Person",
+) {
+  await page.getByLabel("Full name").fill(name);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send code" }).click();
+}
+
+/**
+ * Email-code accounts need no password. Skips the offer, then sets a password through
  * the API, the way the later optional prompt does, and returns it so tests
  * can still sign in with one.
  */
@@ -132,8 +165,7 @@ export async function setOnboardingPassword(
   page: Page,
   password = `pw-${Date.now()}-${Math.random().toString(36).slice(2)}`,
 ) {
-  await expect(page).not.toHaveURL(/\/verify/, { timeout: 20000 });
-  await expect(page).not.toHaveURL(/\/onboarding\/password/);
+  await skipPasswordOffer(page);
   const response = await page.request.post("/api/customer/password", {
     data: { password },
     headers: { origin: new URL(page.url()).origin },
@@ -183,8 +215,7 @@ export async function signUpWithCode(
 ): Promise<string> {
   if (path) {
     await page.goto(path);
-    await page.getByLabel("Email address").fill(email);
-    await page.getByRole("button", { name: "Send code" }).click();
+    await askForCode(page, email);
   } else {
     await page.goto("/pricing");
     await sendSignUpCode(page, email);
@@ -196,7 +227,7 @@ export async function signUpWithCode(
   ).toBeVisible();
   const code = await waitForCode(page.request, email);
   await enterCode(page, code);
-  await expect(page).not.toHaveURL(/\/verify/, { timeout: 20000 });
+  await skipPasswordOffer(page);
   return code;
 }
 
@@ -247,24 +278,42 @@ export async function completeOnboarding(
   return password;
 }
 
-/** Remote, Hybrid or Office, then "3 to 5 years", then on from the matches screen. */
+/**
+ * Remote, Hybrid or Office, the country the browser is in, then "5+ years"
+ * (the jobs the tests publish are senior ones), then on from the matches.
+ */
 export async function chooseWorkStyle(
   page: Page,
   mode: "Remote" | "Hybrid" | "Office",
 ) {
-  // The quiz (21 Dec 2026): work type, then experience, then the matches
-  // screen, whose main button leads on (sign-up for visitors, /welcome for
-  // signed-in people). There is no location question any more.
-  // Picking an answer moves on (26 Dec 2026).
-  await page.getByRole("radio", { name: new RegExp(`^${mode}`) }).click();
+  await page.getByRole("checkbox", { name: new RegExp(`^${mode}`) }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await choosePlace(page);
+  await page.getByRole("radio", { name: /^5\+ years/ }).click();
+  await expect(page).toHaveURL(/\/onboarding\/matches/, { timeout: 20000 });
+  await page
+    .getByRole("link", { name: MATCHES_BUTTON })
+    .click({ timeout: 20000 });
+}
+
+/** The matches screen's main button: visitors, then signed-in people. */
+export const MATCHES_BUTTON =
+  /^(See (this job|all [\d,]+ jobs)|Create my free account|Continue)$/;
+
+/** India, without a city, then on to the experience question. */
+export async function choosePlace(page: Page) {
+  await expect(
+    page.getByRole("heading", { name: "Where do you live?" }),
+  ).toBeVisible();
+  const country = page.getByLabel("Country");
+  if (!/India/.test(await country.innerText())) {
+    await country.click();
+    await page.getByRole("option", { name: "India", exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(
     page.getByRole("heading", { name: "How much experience do you have?" }),
   ).toBeVisible();
-  await page.getByRole("radio", { name: /^3 to 5 years/ }).click();
-  await expect(page).toHaveURL(/\/onboarding\/matches/, { timeout: 20000 });
-  await page
-    .getByRole("link", { name: /^(Unlock all the jobs|Continue)$/ })
-    .click({ timeout: 20000 });
 }
 
 /** From /welcome (jobs this week and Premium) to the job list. */

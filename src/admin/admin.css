@@ -62,11 +62,9 @@
 .adm-brand-icon {
   width: var(--dimension-10);
   height: var(--dimension-11);
-  border-radius: var(--shape-12);
   @apply grid;
   place-items: center;
-  background: var(--action);
-  color: var(--action-foreground);
+  color: var(--action);
   flex-shrink: 0;
 }
 .adm-brand-copy {

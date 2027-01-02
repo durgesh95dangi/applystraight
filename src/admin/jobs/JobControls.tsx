@@ -149,10 +149,7 @@ export function ConfirmOperation({
         </Label>
         {error && <p role="alert">{error}</p>}
         <div className="cmp-actions">
-          <Button
-            disabled={busy}
-            onClick={() => void submit()}
-          >
+          <Button disabled={busy} onClick={() => void submit()}>
             {busy ? "Working…" : "Confirm"}
           </Button>
           <DialogClose asChild>

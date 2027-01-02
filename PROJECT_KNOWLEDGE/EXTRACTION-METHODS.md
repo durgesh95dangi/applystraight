@@ -36,7 +36,7 @@ The token must be 1–128 letters, numbers, hyphens or underscores. The board is
 ### Every 24 hours
 
 1. Read the light list for the whole board. Every listed id is recorded as observed, so open jobs are never closed by mistake.
-2. A job is new when its id is unseen. Unseen ids posted more than 30 days ago (7 days on a board's first sync, see `src/shared/jobs-discovery.ts`) are stale and excluded without a detail request.
+2. A job is new when its id is unseen. Unseen ids posted more than 2 days ago (7 days on a board's first sync, see `src/shared/jobs-discovery.ts`) are stale and excluded without a detail request.
 3. Every other unseen id, including undated ones, gets one detail request; the enabled-role admission policy then decides.
 4. Tracked active ids whose `updated_at` equals the stored `source_updated_at` are skipped: no detail request and no re-ingestion (`greenhouseKnownUpdatedAt`, scheduled sync only).
 4a. Ids already in the listing index (`public.job_listings`) but not stored as jobs get no detail request when their title-only `role_ids` match no import-enabled role, or when they are baseline back catalogue older than 7 days (`greenhouseListingContext`). Adding a role or alias reclassifies the index, and the next run fetches the newly matching ids.
@@ -77,10 +77,10 @@ Added for the "100 remote companies" plan (Notion page "Extraction plan: 100 rem
 | --- | --- | --- | --- | --- |
 | Paste | `https://{host}.wd{N}.myworkdayjobs.com/{site}` | `https://ats.rippling.com/{board}/jobs` | `https://jobs.gem.com/{board}` | `https://job-boards.eu.greenhouse.io/{token}` |
 | Identifier | `{host}.wd{N}/{tenant}/{site}` (e.g. `osv-chegg.wd5/osv_chegg/Chegg`) | board slug | board slug | token, region `eu` |
-| List | `POST /wday/cxs/{tenant}/{site}/jobs`, body offset/limit, 20 per page, max 100 pages | `GET api/v2/board/{board}/jobs?page=&pageSize=100` | `GET api.gem.com/job_board/v0/{board}/job_posts/` | `GET boards-api.eu.greenhouse.io/v1/boards/{token}/jobs` |
-| Detail | `GET /wday/cxs/{tenant}/{site}{externalPath}`, only for jobs posted in the last 30 days, 4 at a time | none | none (inline) | same as Greenhouse |
+| List | `POST /wday/cxs/{tenant}/{site}/jobs`, body offset/limit, 20 per page, max 100 pages | `GET api.rippling.com/platform/api/ats/v2/board/{board}/jobs?groupJobsByLocation=true&page=&pageSize=100` | `GET api.gem.com/job_board/v0/{board}/job_posts/` | `GET boards-api.eu.greenhouse.io/v1/boards/{token}/jobs` |
+| Detail | `GET /wday/cxs/{tenant}/{site}{externalPath}`, only for new jobs posted in the last 2 days that match a role, 4 at a time | `GET api.rippling.com/platform/api/ats/v1/board/{board}/jobs/{id}`, boards of 150 jobs or fewer | none (inline) | same as Greenhouse |
 | Job id | requisition id (after the last `_` in externalPath) | UUID | Gem id | Greenhouse id |
-| Posting date | detail `startDate`; else day-precision from "Posted N Days Ago" ("30+" = 31 days) | none (first_seen) | `first_published_at` | `first_published` |
+| Posting date | detail `startDate`; else day-precision from "Posted N Days Ago" ("30+" = 31 days) | detail `createdOn` (150 jobs or fewer), else none (first_seen) | `first_published_at` | `first_published` |
 | Workplace | `remoteType` | `locations[].workplaceType` | `location_type` | not provided |
 
 Workday tenant: the API path uses the tenant name, which is usually the host with `-` as `_`. URL detection assumes that; if a connection test fails, copy the tenant from the site's own `/wday/cxs/...` request in browser dev tools and enter the identifier by hand.
@@ -88,6 +88,8 @@ Workday tenant: the API path uses the tenant name, which is usually the host wit
 Verification on 14 December 2026: tsc (with unused checks) passed; `.local-checks/remote100/verify-new-methods.ts` (mocked responses shaped like the live ones) checks detection, endpoints, the Workday POST paging and detail budget, and a run per method; the migration was applied on PostgreSQL 16 over the earlier provider-constraint migrations and accepted/rejected sample rows as expected. Live list calls were made from a browser for all 7 Workday sites, Rippling joinroot and Gem promptql; boards-api.eu.greenhouse.io could not be opened from that browser, so the EU boards were checked on job-boards.eu.greenhouse.io (Binance 237, Invisible 18). The first real runs happen after deploy.
 
 Live check from the server's fetcher, 22 December 2026: Gem works (gem, clarity, silkline, snout); Workday works where the tenant is not behind Cloudflare (Salesforce wd12, Zillow); Cloudflare-fronted Workday tenants (NVIDIA, Adobe, Intel, Red Hat, CrowdStrike and others) answer Node `fetch` with 429, and every Rippling board shows a Cloudflare challenge (403). The earlier browser checks did not catch this. Details in the 28-CHANGELOG entry of that day.
+
+Rippling since 30 December 2026: read from `api.rippling.com`, Rippling's public no-key API, which answers the same plain request with 200. Never call `ats.rippling.com` from the server; it is behind a Cloudflare challenge. Rippling's own Job Board API page needs a sign-in, so there is no public documentation or stated rate limit. `groupJobsByLocation=true` gives one row per job; without it a job repeats once per location, which made big boards partial.
 
 Workday fixes, 29 December 2026 (local, not live yet):
 
@@ -187,7 +189,7 @@ Adding another company: open its careers page with the browser's network tab, fi
 
 Every method now declares its run recipe in `src/shared/extraction-methods.ts` (`runRecipes`): how the list is read, where the job ID comes from, what makes a job new, which field is the posting date, when job details are requested, when a run stops, and one line on how it limits itself to new jobs. /admin/methods shows it under "How a run works". The rules shared by every method:
 
-- **New job** = an ID not yet in `public.job_listings` for that board. Its `first_seen_at` is the discovery date. The posting date only filters stale listings (older than 30 days are not admitted; 7 days on a board's first sync).
+- **New job** = an ID not yet in `public.job_listings` for that board. Its `first_seen_at` is the discovery date. The posting date only filters stale listings (older than 2 days are not admitted; 7 days on a board's first sync). Scheduled scans read less per provider: see [Smart scan](JOB-PIPELINE.md).
 - **Stops**: end of the list, the page cap, or the run budget (60 seconds, 32 MB, 10,000 jobs). A run cut short is partial and never closes missing jobs.
 - **Details** (per-job requests) only where the list lacks the description or date; the method table says when.
 
@@ -202,8 +204,9 @@ Every method now declares its run recipe in `src/shared/extraction-methods.ts` (
 | Recruitee | one response | id | published_at | none |
 | BambooHR | one response | id | detail datePosted | every job |
 | SAP SuccessFactors | search pages | id in link | listed date | none |
+| SAP Career Site (by domain) | one sitemap (else RSS, search, JSON) | number in link | page datePosted or Posting Start Date | unseen, role-matching jobs that are or may be in India |
 | Oracle | offset pages | Id | PostedDate | none |
-| Workday | POST pages of 20 | id after the last _ | detail startDate, else "Posted N days ago" | only jobs posted in the last 30 days |
+| Workday | POST pages of 20 | id after the last _ | detail startDate, else "Posted N days ago" | only new jobs posted in the last 2 days |
 | Rippling | pages of 100 | UUID | detail createdOn (≤150 jobs) else none | every job on boards ≤150 |
 | Gem | one response | id | first_published_at / created_at | none |
 | JSON API (custom) | page/offset, ≤50 pages | mapped id | mapped posted_at, else none | optional job page on detail_hosts for a date |
@@ -231,6 +234,20 @@ Safety: the same public-host check as JSON API (DNS, public unicast addresses on
 Admin: Add ATS Board → provider "HTML page (custom)" shows "HTML page settings" with a **Detect** button (`POST /api/admin/ats/html-detect`): JobPosting data fills in a jsonld config; a link to a supported ATS board shows "This page uses <Provider>; add it with that method instead" with a button to switch. Test Connection shows the count and the first 3 jobs (id, title, location, url, date), or the same ATS hint when the page has no jobs but links an ATS board. Status model and method-row rules are the same as other methods.
 
 Migration `20261222040000_html_page_method.sql` (`html_page_method_v1`) adds `html_page` to the provider, identifier, URL and api_url checks of company_boards, jobs and sync_runs, and lets `source_config` be set for json_api and html_page only.
+
+## SAP Career Site (by domain) (30 December 2026)
+
+Provider `successfactors_site`. For any employer on SAP SuccessFactors Career Site Builder. The admin picks "SAP Career Site (by domain)" and types the careers domain (a page address works too). Files: `src/shared/career-site.ts`, `server/ats/career-site.ts` (parsing), `server/ats/place-country.ts` (India or not), `server/ats/extraction/successfactors-site.ts` (the run), `server/ats/site-checks.ts`.
+
+Finding the list, first one with jobs wins: `/sitemap.xml`, `/services/rss/job/`, `/search/?locationsearch=India` (25 per page), `/services/recruiting/v1/jobs`. robots.txt is obeyed, and on HCLTech, Standard Chartered and EY it closes `/services/`, so the RSS feed and the JSON search are skipped there. A 401, 403, 429, 5xx or timeout on the list ends the run with that error; no other way in is tried.
+
+Keeping India: a known city at the start of the link decides (`-IND-411005` and `-INDI` endings too). With no known city, the job page decides. A page whose country can't be read stores nothing.
+
+Reading pages: one request a second, newest first, only for new jobs whose title matches a role. What each page said is kept in `public.career_site_job_checks`, so it is not read again. The sitemap's `lastmod` is used only when it differs between jobs: on every site checked, all jobs carry the same date. Pages have no JobPosting JSON-LD; the reader uses the schema.org tags in the HTML or the "Job Location" and "Posting Start Date" lines. Stored jobs are read again after 14 days, because some sites keep filled jobs in the sitemap. Jobs not reached wait for the next run and close nothing.
+
+IDs: the number in the link. Newer sites' requisition numbers are stored as `req-{number}`, and a board never mixes the two. HCLTech, Wipro, Atos, LTIMindtree and NTT DATA stay on the older SAP SuccessFactors type; the form refuses their domains, because the two types number jobs differently and jobs would be stored twice.
+
+Migration `20261230040000_sap_career_site.sql` (`sap_career_site_v1`). Checks: `npm run test:career-site`.
 
 ## Board and method status (22 December 2026)
 

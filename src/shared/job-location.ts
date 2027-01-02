@@ -4,6 +4,7 @@
  */
 import type { CustomerPublicJob } from "./customer.ts";
 import type { CustomerJobCardItem } from "./jobs-discovery.ts";
+import { remoteText } from "./job-text.ts";
 
 export function formatSingleLocation(
   loc: CustomerPublicJob["locations"][number],
@@ -18,17 +19,17 @@ export function formatSingleLocation(
 export function formatJobLocationHeadline(
   job: Pick<
     CustomerJobCardItem,
-    "locations" | "workplace_type" | "remote_label"
+    | "locations"
+    | "workplace_type"
+    | "remote_eligibility"
+    | "remote_eligible_countries"
+    | "remote_eligible_regions"
   >,
 ): string {
   const locs = job.locations ?? [];
   if (job.workplace_type === "remote") {
-    if (job.remote_label) return job.remote_label;
-    if (locs.length === 1) return `Remote, ${formatSingleLocation(locs[0])}`;
-    if (locs.length > 1) {
-      return `Remote, ${formatSingleLocation(locs[0])} (+${locs.length - 1} more)`;
-    }
-    return "Remote, location limits not given";
+    // The same words as on the job's card.
+    return remoteText(job) ?? "Remote";
   }
 
   const prefix =

@@ -64,15 +64,21 @@ import {
   type CustomerRoleOption,
   type CustomerWorkplaceType,
   type OnboardingStepInput,
+  type PreferredLocationInput,
   type PreferredRoleInput,
 } from "../shared/customer";
 import type { CustomerExperienceBand } from "../shared/jobs-discovery";
+import { shownCity } from "../shared/job-text";
+import { JobsSoFar } from "@/components/customer/JobsSoFar";
+import { SelectField, SelectOption } from "@/components/ui/select-field";
+import { COUNTRIES, guessCountry, placeAnswer } from "@/lib/customer/countries";
 
 /**
- * New-user onboarding as a quiz (21 Dec 2026): Role, then Remote, Hybrid or
- * Office, then Experience, then the aha screen (MatchesPage: how many real
- * jobs match and how many were posted this week), then sign-up (Google or
- * email), then /welcome: this week's jobs and Premium. Signed-out visitors
+ * New-user onboarding as a quiz (21 Dec 2026, place added 2 Jan 2027): Role,
+ * then Remote, Hybrid or Office (one or more), then country and city, then
+ * Experience, each with the number of open jobs that fit so far, then the aha
+ * screen (MatchesPage: how many open jobs fit all the answers), then sign-up
+ * (Google or email), then /welcome: the newest jobs and Premium. Signed-out visitors
  * answer first: their answers are kept in
  * this browser (lib/customer/onboarding-draft) and saved to the account right
  * after sign-in. Signed-in people who have not finished (older accounts, or
@@ -415,25 +421,37 @@ export function PasswordStep() {
   );
 }
 
-/** The work type and experience picked so far, from saved answers. */
+type PlaceChoice = { country: string; city: string };
+
+/** What was picked so far on the later questions, from saved answers. */
 function savedAnswers(
   prefs: {
     workplace_types: CustomerWorkplaceType[];
     experience_level: CustomerExperienceLevel | null;
+    locations: PreferredLocationInput[];
   } | null,
-  workMode?: CustomerWorkplaceType,
-) {
-  const modes = (prefs?.workplace_types ?? []).filter((w) => w !== "flexible");
+  draft?: OnboardingDraft | null,
+): {
+  modes: CustomerWorkplaceType[];
+  place: PlaceChoice | null;
+  experience: CustomerExperienceBand | null;
+} {
+  const home = prefs?.locations[0];
   return {
-    mode: workMode ?? (modes.length === 1 ? modes[0] : null),
+    modes:
+      draft?.workModes ??
+      (prefs?.workplace_types ?? []).filter((w) => w !== "flexible"),
+    place:
+      draft?.place ??
+      (home ? { country: home.country_code, city: home.city ?? "" } : null),
     experience: experienceBandFromLevel(prefs?.experience_level),
   };
 }
 
-/** A visitor's saved work type and experience. */
+/** A visitor's saved answers to the later questions. */
 function draftAnswers(draft: OnboardingDraft | null) {
   const prefs = draft?.preferences;
-  return savedAnswers(prefs && !prefs.skip ? prefs : null, draft?.workMode);
+  return savedAnswers(prefs && !prefs.skip ? prefs : null, draft);
 }
 
 type RoleChoice = PreferredRoleInput & {
@@ -511,10 +529,14 @@ export function RoleStep() {
   const [later, setLater] = useState(0);
   useEffect(() => {
     if (guest) startQuestions(state);
-    const { mode, experience } = guest
+    const { modes, place, experience } = guest
       ? draftAnswers(readOnboardingDraft())
       : savedAnswers(data?.preferences ?? null);
-    setLater(Number(mode !== null) + Number(experience !== null));
+    setLater(
+      Number(modes.length > 0) +
+        Number(place !== null) +
+        Number(experience !== null),
+    );
   }, []);
 
   // Popular roles = the roles with the most open jobs right now. Engineering
@@ -767,6 +789,16 @@ export function RoleStep() {
             </div>
           )}
         </div>
+        {selected.length > 0 && (
+          <JobsSoFar
+            answers={{
+              roles: selected,
+              workplace_types: [],
+              locations: [],
+            }}
+            done={selected.map((role) => role.label)}
+          />
+        )}
       </div>
     </StepShell>
   );
@@ -775,7 +807,7 @@ export function RoleStep() {
 /** The job category of the design roles (public.job_categories.name). */
 const DESIGN_CATEGORY = "Design and Creative";
 
-/** Work type choices, one at a time. "onsite" is shown as Office. */
+/** Work type choices, one or more. "onsite" is shown as Office. */
 const WORK_MODES: {
   value: Exclude<CustomerWorkplaceType, "flexible">;
   label: string;
@@ -785,7 +817,7 @@ const WORK_MODES: {
   {
     value: "remote",
     label: "Remote",
-    description: "Work from home or anywhere the company allows.",
+    description: "Work from home, from a country the company allows.",
     icon: RemoteIcon,
   },
   {
@@ -802,12 +834,33 @@ const WORK_MODES: {
   },
 ];
 
+type PreferencesView = "mode" | "place" | "experience";
+
+/** "Remote from India, or hybrid in Bengaluru". */
+function placeSummary(
+  modes: CustomerWorkplaceType[],
+  country: string,
+  city: string,
+): string {
+  const offices = WORK_MODES.filter(
+    (mode) => mode.value !== "remote" && modes.includes(mode.value),
+  )
+    .map((mode) => mode.label.toLowerCase())
+    .join(" or ");
+  const parts = [
+    modes.includes("remote") && `remote from ${country}`,
+    offices && `${offices} in ${city || `any city in ${country}`}`,
+  ].filter(Boolean);
+  const text = parts.join(", or ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /**
- * Steps 2 and 3 (21 Dec 2026): work type, then experience. Picking an answer
- * moves on, also when it was picked before; there is no Continue button and
- * Back is at the top (Durga, 26 Dec 2026). The options are buttons, so arrow
- * keys never pick one. Saving finishes the questions and opens the aha screen
- * (/onboarding/matches) with the real number of jobs that match.
+ * Steps 2 to 4: work type (one or more), then country and city (Durga, 2 Jan
+ * 2027: a remote job is not open to every country), then experience. Picking
+ * an experience moves on by itself; Back is at the top. The options are
+ * buttons, so arrow keys never pick one. Saving finishes the questions and
+ * opens the aha screen (/onboarding/matches) with the real number of jobs.
  */
 export function PreferencesStep() {
   useCustomerDocumentMeta({
@@ -821,39 +874,50 @@ export function PreferencesStep() {
   const [params, setParams] = useSearchParams();
   const { data, setData } = useCustomerSession();
   const { guest, draft } = useGuestDraft();
-  const saved = guest
-    ? draftAnswers(draft)
-    : savedAnswers(data?.preferences ?? null);
-  const [mode, setMode] = useState<CustomerWorkplaceType | null>(saved.mode);
-  // The second click of a double click must not open the next one twice, or
-  // Back needs two clicks.
-  const leaving = useRef(false);
-  function pickMode(value: CustomerWorkplaceType) {
-    if (leaving.current) return;
-    leaving.current = true;
-    setMode(value);
-    if (guest) saveOnboardingDraft({ workMode: value });
-    openExperience();
-  }
+  const [saved] = useState(() =>
+    guest ? draftAnswers(draft) : savedAnswers(data?.preferences ?? null),
+  );
+  const roles = guest
+    ? (draft?.roles ?? [])
+    : (data?.preferences.roles ?? []).map((role) => ({
+        ...role,
+        label: role.role_name ?? role.custom_role_text ?? "",
+      }));
+  const [modes, setModes] = useState<CustomerWorkplaceType[]>(saved.modes);
+  const [place, setPlace] = useState<PlaceChoice>(
+    () => saved.place ?? { country: guessCountry() ?? "", city: "" },
+  );
+  const [placeDone, setPlaceDone] = useState(saved.place !== null);
   const [experience, setExperience] = useState<CustomerExperienceBand | null>(
     saved.experience,
   );
+  const home = placeAnswer(place.country, shownCity(place.city));
   // This page opens only with a role picked.
-  const answered = 1 + Number(mode !== null) + Number(experience !== null);
+  const answered =
+    1 +
+    Number(modes.length > 0) +
+    Number(placeDone && home !== null) +
+    Number(experience !== null);
   // The question is in the address, so the browser's Back and a refresh stay
-  // on the right one. Experience needs a work type first.
-  const view =
-    params.get("step") === "experience" && mode ? "experience" : "mode";
-  function openExperience() {
+  // on the right one. Each needs the ones before it.
+  const asked = params.get("step");
+  const view: PreferencesView =
+    !modes.length || (asked !== "place" && asked !== "experience")
+      ? "mode"
+      : asked === "experience" && home
+        ? "experience"
+        : "place";
+  function open(step: PreferencesView) {
     const to = new URLSearchParams(params);
-    to.set("step", "experience");
+    to.set("step", step);
     setParams(to);
   }
-  function backToMode() {
+  function backTo(step: PreferencesView) {
     // "default" means the page was opened here, with nothing to go back to.
     if (location.key !== "default") return navigate(-1);
     const to = new URLSearchParams(params);
-    to.delete("step");
+    if (step === "mode") to.delete("step");
+    else to.set("step", step);
     setParams(to, { replace: true });
   }
   const [busy, setBusy] = useState(false);
@@ -863,54 +927,57 @@ export function PreferencesStep() {
   useEffect(questionsStarted, []);
   useEffect(() => {
     // PostHog only: the funnel table accepts a fixed list of event names.
-    if (view === "experience") capture("experience_viewed");
+    if (view !== "mode") capture(`${view}_viewed`);
   }, [view]);
 
-  // A double click on a work type must not also answer the next question,
-  // which opens in the same place.
+  // A double click on Continue must not also answer the next question, which
+  // opens in the same place.
   const openedAt = useRef(0);
   useEffect(() => {
     openedAt.current = Date.now();
-    leaving.current = false;
   }, [view]);
+
+  function toggleMode(value: CustomerWorkplaceType) {
+    const next = modes.includes(value)
+      ? modes.filter((mode) => mode !== value)
+      : [...modes, value];
+    setModes(next);
+    if (guest) saveOnboardingDraft({ workModes: next });
+  }
+  function choosePlace(next: PlaceChoice) {
+    setPlace(next);
+    if (guest && placeDone) saveOnboardingDraft({ place: next });
+  }
+  function finishPlace() {
+    if (!home) return;
+    setPlaceDone(true);
+    if (guest) saveOnboardingDraft({ place });
+    open("experience");
+  }
   function pickExperience(band: CustomerExperienceBand) {
-    if (!mode || Date.now() - openedAt.current < 400) return;
+    if (!home || Date.now() - openedAt.current < 400) return;
     setExperience(band);
-    void finish(mode, band);
+    void finish(home, band);
   }
 
   async function finish(
-    workMode: CustomerWorkplaceType,
+    where: PreferredLocationInput,
     band: CustomerExperienceBand,
   ) {
     setError("");
     setBusy(true);
-    const workplace_types = [workMode];
-    const experience_level = experienceLevelFromBand(band);
+    const answers = {
+      skip: false as const,
+      locations: [where],
+      workplace_types: modes,
+      experience_level: experienceLevelFromBand(band),
+    };
     try {
-      if (guest)
-        saveOnboardingDraft({
-          preferences: {
-            skip: false,
-            // The location question was dropped (21 Dec 2026).
-            locations: [],
-            workplace_types,
-            experience_level,
-          },
-        });
-      else
-        setData(
-          await saveStep({
-            step: "preferences",
-            skip: false,
-            locations: [],
-            workplace_types,
-            experience_level,
-          }),
-        );
+      if (guest) saveOnboardingDraft({ preferences: answers });
+      else setData(await saveStep({ step: "preferences", ...answers }));
       track("preferences_completed", {
-        locations_count: 0,
-        work_modes: workplace_types,
+        locations_count: 1,
+        work_modes: modes,
         experience: band,
       });
       navigate(withNext(MATCHES_PATH));
@@ -920,13 +987,56 @@ export function PreferencesStep() {
     }
   }
 
+  // Cities with jobs in the picked country, as quick picks.
+  const [cities, setCities] = useState<{ value: string; country: string }[]>(
+    [],
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchJobFilterFacets(controller.signal)
+      .then((facets) =>
+        setCities(
+          facets.cities.map((city) => ({
+            value: city.value,
+            country: city.country_code,
+          })),
+        ),
+      )
+      .catch(() => {
+        // The city can still be typed.
+      });
+    return () => controller.abort();
+  }, []);
+  const quickCities = cities
+    .filter((city) => city.country === place.country)
+    .slice(0, 6);
+
+  const roleWords = roles.map((role) => role.label).filter(Boolean);
+  const modeWords = WORK_MODES.filter((mode) => modes.includes(mode.value)).map(
+    (mode) => mode.label,
+  );
+  const countryName = home?.country_name ?? "";
+  const backButton = (step: PreferencesView) => (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      disabled={busy}
+      onClick={() => backTo(step)}
+      className="-ml-2.5"
+    >
+      <BackIcon />
+      Back
+    </Button>
+  );
+
   if (view === "mode")
     return (
       <StepShell
         key="mode"
         answered={answered}
         title="How do you want to work?"
-        hint="Pick one. You can change it later."
+        hint="Pick every one that is okay for you."
         error={error}
         back={
           <Button asChild variant="ghost" size="sm" className="-ml-2.5">
@@ -936,15 +1046,26 @@ export function PreferencesStep() {
             </Link>
           </Button>
         }
+        footer={
+          <Button
+            type="button"
+            disabled={!modes.length}
+            onClick={() => open("place")}
+            className="min-h-11 w-full sm:ml-auto sm:w-auto sm:px-8"
+          >
+            Continue
+          </Button>
+        }
       >
         <fieldset className="space-y-3 border-0 p-0">
           <legend className="sr-only">Work type</legend>
           {WORK_MODES.map((option, index) => (
             <Rise key={option.value} delay={80 + index * 70}>
               <QuizOption
-                checked={mode === option.value}
+                type="checkbox"
+                checked={modes.includes(option.value)}
                 disabled={busy}
-                onPick={() => pickMode(option.value)}
+                onPick={() => toggleMode(option.value)}
                 title={option.label}
                 description={option.description}
                 icon={option.icon}
@@ -952,6 +1073,106 @@ export function PreferencesStep() {
             </Rise>
           ))}
         </fieldset>
+        <JobsSoFar
+          answers={{ roles, workplace_types: modes, locations: [] }}
+          done={[...roleWords, ...modeWords]}
+        />
+      </StepShell>
+    );
+
+  if (view === "place")
+    return (
+      <StepShell
+        key="place"
+        answered={answered}
+        title="Where do you live?"
+        hint="Many remote jobs are open to some countries only. We leave out the ones that are not open to you."
+        error={error}
+        back={backButton("mode")}
+        footer={
+          <Button
+            type="submit"
+            form="onboarding-place"
+            disabled={!home}
+            className="min-h-11 w-full sm:ml-auto sm:w-auto sm:px-8"
+          >
+            Continue
+          </Button>
+        }
+      >
+        <form
+          id="onboarding-place"
+          className="space-y-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            finishPlace();
+          }}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="onboarding-country">Country</Label>
+            <SelectField
+              id="onboarding-country"
+              value={place.country}
+              onValueChange={(country) => choosePlace({ country, city: "" })}
+            >
+              <SelectOption value="" disabled>
+                Pick your country
+              </SelectOption>
+              {COUNTRIES.map((country) => (
+                <SelectOption key={country.code} value={country.code}>
+                  {country.name}
+                </SelectOption>
+              ))}
+            </SelectField>
+          </div>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="onboarding-city">City (optional)</Label>
+              <Input
+                id="onboarding-city"
+                autoComplete="address-level2"
+                maxLength={60}
+                value={place.city}
+                onChange={(event) =>
+                  choosePlace({ ...place, city: event.target.value })
+                }
+                placeholder={
+                  place.country === "IN" ? "e.g. Bengaluru" : "Your city"
+                }
+              />
+            </div>
+            {quickCities.length > 0 && (
+              <ChipGroup label="Cities with open jobs">
+                {quickCities.map((city) => (
+                  <Chip
+                    key={city.value}
+                    pressed={shownCity(place.city) === city.value}
+                    onClick={() =>
+                      choosePlace({
+                        ...place,
+                        city:
+                          shownCity(place.city) === city.value
+                            ? ""
+                            : city.value,
+                      })
+                    }
+                  >
+                    {city.value}
+                  </Chip>
+                ))}
+              </ChipGroup>
+            )}
+          </div>
+        </form>
+        {home && (
+          <JobsSoFar
+            answers={{ roles, workplace_types: modes, locations: [home] }}
+            done={[
+              ...roleWords,
+              placeSummary(modes, countryName, home.city ?? ""),
+            ]}
+          />
+        )}
       </StepShell>
     );
 
@@ -960,27 +1181,16 @@ export function PreferencesStep() {
       key="experience"
       answered={answered}
       title="How much experience do you have?"
-      hint="We’ll leave out jobs that clearly aren’t your level."
+      hint="Last one. We leave out jobs that clearly aren’t your level."
       error={error}
-      back={
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          onClick={backToMode}
-          className="-ml-2.5"
-        >
-          <BackIcon />
-          Back
-        </Button>
-      }
+      back={backButton("place")}
     >
       <fieldset className="space-y-3 border-0 p-0">
         <legend className="sr-only">Experience</legend>
         {EXPERIENCE_OPTIONS.map((option, index) => (
           <Rise key={option.value} delay={80 + index * 70}>
             <QuizOption
+              type="radio"
               checked={experience === option.value}
               disabled={busy}
               onPick={() => pickExperience(option.value)}
@@ -990,15 +1200,25 @@ export function PreferencesStep() {
           </Rise>
         ))}
       </fieldset>
+      {home && (
+        <JobsSoFar
+          answers={{ roles, workplace_types: modes, locations: [home] }}
+          done={[
+            ...roleWords,
+            placeSummary(modes, countryName, home.city ?? ""),
+          ]}
+        />
+      )}
     </StepShell>
   );
 }
 
 /**
- * One answer card: a radio inside a large tap target. Picking it pops the
+ * One answer card: a radio or checkbox inside a large tap target. Picking it pops the
  * card (theme.css quiz-pop).
  */
 function QuizOption({
+  type,
   checked,
   disabled,
   onPick,
@@ -1006,6 +1226,7 @@ function QuizOption({
   description,
   icon: Icon,
 }: {
+  type: "radio" | "checkbox";
   checked: boolean;
   disabled?: boolean;
   onPick: () => void;
@@ -1015,7 +1236,7 @@ function QuizOption({
 }) {
   return (
     <ChoiceCard
-      type="radio"
+      type={type}
       checked={checked}
       disabled={disabled}
       onCheckedChange={onPick}

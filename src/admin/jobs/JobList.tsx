@@ -436,130 +436,130 @@ export default function JobList({
                 actions: 5,
                 cell: (job) => (
                   <span className="flex items-center gap-1">
-                  {/* Durga, 30 Dec 2026: unpublish any job in one click. */}
-                  {job.visibility_status === "published" ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      title="Take this job off the site"
-                      onClick={() =>
-                        setOperation({ action: "unpublish", jobs: [job] })
-                      }
-                    >
-                      Unpublish
-                    </Button>
-                  ) : null}
-                  <RowActions
-                    view={{
-                      to: "/admin/jobs/" + job.id,
-                      label: "Details",
-                      title: "View job details",
-                    }}
-                    edit={{
-                      to: "/admin/jobs/" + job.id + "/edit",
-                      label: "Edit " + job.title_normalized,
-                      title: "Edit job",
-                    }}
-                    remove={{
-                      onClick: () =>
-                        setOperation({
-                          action:
-                            job.visibility_status === "hidden"
-                              ? "restore"
-                              : "hide",
-                          jobs: [job],
-                        }),
-                      isInactive: job.visibility_status === "hidden",
-                      label:
-                        (job.visibility_status === "hidden"
-                          ? "Restore "
-                          : "Hide ") + job.title_normalized,
-                      title:
-                        job.visibility_status === "hidden"
-                          ? "Restore to draft"
-                          : "Hide job",
-                    }}
-                    more={{
-                      label: "Actions for " + job.title_normalized,
-                      children: (
-                        <>
-                          {job.visibility_status !== "published" &&
-                            job.source_status !== "closed" && (
+                    {/* Durga, 30 Dec 2026: unpublish any job in one click. */}
+                    {job.visibility_status === "published" ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        title="Take this job off the site"
+                        onClick={() =>
+                          setOperation({ action: "unpublish", jobs: [job] })
+                        }
+                      >
+                        Unpublish
+                      </Button>
+                    ) : null}
+                    <RowActions
+                      view={{
+                        to: "/admin/jobs/" + job.id,
+                        label: "Details",
+                        title: "View job details",
+                      }}
+                      edit={{
+                        to: "/admin/jobs/" + job.id + "/edit",
+                        label: "Edit " + job.title_normalized,
+                        title: "Edit job",
+                      }}
+                      remove={{
+                        onClick: () =>
+                          setOperation({
+                            action:
+                              job.visibility_status === "hidden"
+                                ? "restore"
+                                : "hide",
+                            jobs: [job],
+                          }),
+                        isInactive: job.visibility_status === "hidden",
+                        label:
+                          (job.visibility_status === "hidden"
+                            ? "Restore "
+                            : "Hide ") + job.title_normalized,
+                        title:
+                          job.visibility_status === "hidden"
+                            ? "Restore to draft"
+                            : "Hide job",
+                      }}
+                      more={{
+                        label: "Actions for " + job.title_normalized,
+                        children: (
+                          <>
+                            {job.visibility_status !== "published" &&
+                              job.source_status !== "closed" && (
+                                <DropdownMenuItem
+                                  className="adm-menu-item"
+                                  onSelect={() =>
+                                    setOperation({
+                                      action: "publish",
+                                      jobs: [job],
+                                    })
+                                  }
+                                >
+                                  Publish job
+                                </DropdownMenuItem>
+                              )}
+                            {job.visibility_status === "published" && (
                               <DropdownMenuItem
                                 className="adm-menu-item"
                                 onSelect={() =>
                                   setOperation({
-                                    action: "publish",
+                                    action: "unpublish",
                                     jobs: [job],
                                   })
                                 }
                               >
-                                Publish job
+                                Unpublish job
                               </DropdownMenuItem>
                             )}
-                          {job.visibility_status === "published" && (
+                            {job.source_provider === "manual" &&
+                              job.source_status !== "closed" && (
+                                <DropdownMenuItem
+                                  className="adm-menu-item"
+                                  onSelect={() =>
+                                    setOperation({
+                                      action: "close",
+                                      jobs: [job],
+                                    })
+                                  }
+                                >
+                                  Close manual job
+                                </DropdownMenuItem>
+                              )}
                             <DropdownMenuItem
                               className="adm-menu-item"
                               onSelect={() =>
                                 setOperation({
-                                  action: "unpublish",
+                                  action: "renormalize",
                                   jobs: [job],
                                 })
                               }
                             >
-                              Unpublish job
+                              Re-normalize job
                             </DropdownMenuItem>
-                          )}
-                          {job.source_provider === "manual" &&
-                            job.source_status !== "closed" && (
-                              <DropdownMenuItem
+                            <DropdownMenuSeparator className="adm-menu-separator" />
+                            <DropdownMenuItem asChild>
+                              <Link
                                 className="adm-menu-item"
-                                onSelect={() =>
-                                  setOperation({
-                                    action: "close",
-                                    jobs: [job],
-                                  })
+                                to={
+                                  "/admin/jobs/duplicates?job_id=" +
+                                  job.id +
+                                  "&status="
                                 }
                               >
-                                Close manual job
-                              </DropdownMenuItem>
-                            )}
-                          <DropdownMenuItem
-                            className="adm-menu-item"
-                            onSelect={() =>
-                              setOperation({
-                                action: "renormalize",
-                                jobs: [job],
-                              })
-                            }
-                          >
-                            Re-normalize job
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator className="adm-menu-separator" />
-                          <DropdownMenuItem asChild>
-                            <Link
-                              className="adm-menu-item"
-                              to={
-                                "/admin/jobs/duplicates?job_id=" +
-                                job.id +
-                                "&status="
-                              }
-                            >
-                              Review duplicates
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <Link
-                              className="adm-menu-item"
-                              to={"/admin/companies/" + job.company_id}
-                            >
-                              View company
-                            </Link>
-                          </DropdownMenuItem>
-                        </>
-                      ),
-                    }}
-                  />
+                                Review duplicates
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <Link
+                                className="adm-menu-item"
+                                to={"/admin/companies/" + job.company_id}
+                              >
+                                View company
+                              </Link>
+                            </DropdownMenuItem>
+                          </>
+                        ),
+                      }}
+                    />
                   </span>
                 ),
               },

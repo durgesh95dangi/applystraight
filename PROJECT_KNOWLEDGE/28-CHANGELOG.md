@@ -1,8 +1,44 @@
 # Evidence-based changelog
 
+## 2 January 2027 · Fixes from Durga's test as a new user
+
+Local only: not committed, not deployed, waiting for Durga's yes. Durga tested sign-up as a Frontend Developer, remote, 3 to 5 years, India, and asked for seven parts in order, plus "make onboarding a little gamify".
+
+- **Sign-in:** `/login` has "Email me a code" next to the password. Sign-up asks the full name. After the code a new account is offered a password and can skip it (`/set-password?new=1`). Profile shows "Create password" or "Change password".
+- **Questions:** role, work type (several allowed), country and city, experience; four questions, with the count of jobs left after each answer. The number on the matches, sign-up and `/welcome` screens is the `total` of the list the person opens afterwards, not every job ever found. With few or no jobs the screen says so. `GET /api/jobs/found` is no longer used by these screens.
+- **Jobs page:** saved answers are the first filters and the filters stay after a reload. The Remote only switch shows its real state. Old jobs leave the screen while new ones load. Best fit first, then newest. Each card says where a remote job is open, how many places it has and why it is shown. Details: [Search and matching](18-SEARCH-MATCHING.md).
+- **Save, hide, "Not relevant":** new buttons for signed-in people and `/saved`. Words of refused titles move similar jobs down (`server/customer/signals.ts`).
+- **Job page:** description open, both dates, other open places, and related jobs of the same role from other companies only (`relatedJobs` in `job-detail.ts`).
+- **Homepage:** the price in one line, newest real jobs, "Why not LinkedIn?", who it is for, and a table of what is free, in the trial and paid (`server/customer/homepage-jobs.ts`). `/pricing` has a working "Start free trial" for visitors. This replaces the 26 December rule of no prices and no jobs on the homepage.
+- **Stay signed in:** a year on the same browser after the last visit, for customers only; administrators keep 7 days.
+- **Daily job email:** built, then taken out again before any release (Durga, 2 Jan 2027: "for now"). No code or table of it is left.
+- Migration `20270102010000_saved_jobs.sql` (`saved_jobs_v1`). Role rules changed, so stored jobs need the normal retagging after a release (21,378 jobs locally).
+- `npm run dev:local` keeps every email in the local inbox.
+
 ## 30 December 2026 · Only US, India and remote jobs are stored
 
 New jobs that are not remote and whose every known place is outside the US and India are no longer stored; jobs with no readable country are kept. Details and measurements: [Job pipeline](JOB-PIPELINE.md). Not live until released.
+
+## 30 December 2026 · Jobs deleted at 30 days, and sync logs
+
+Local only: not committed, not deployed. Durga: "if a job is 30 days old delete it", open or closed, no re-check. Also 14 days of sync events and 30 days of run history. No full list is read again to look for closed jobs. On live, sync events grew by about 217,000 rows a day with 6.1 GB of disk free.
+
+- Migration `20261230060000_retention_cleanup.sql` (`job_retention_v1`): the three settings, an index on job age, and the functions `prune_old_jobs` and `prune_sync_runs`.
+- `server/sync/worker.ts` calls both in its maintenance step and clears old events and results in larger batches. Details: [Job pipeline](JOB-PIPELINE.md), [Workers](17-WORKERS-SYNCHRONIZATION.md).
+- Deleted rows free space inside the database for reuse; the files on disk do not shrink by themselves.
+- Tests: `npm run test:sync` (cases in `scripts/verify-sync-edges.mjs`).
+
+## 30 December 2026 · Smart scan: read only what is new
+
+Durga: "use etag then date filter ... build complete system which scrape less and still get last 24 hour posted jobs", then "once its done test and deploy". In the 24 hours before, scans made about 85,000 requests and downloaded 6.4 GB; SmartRecruiters alone made 48,179 requests, while reading all its lists takes about 1,900.
+
+Live since 30 December 2026, release `20261230142551-0d1d5c5d7c31`.
+
+- `server/sync/scan-plan.ts`: ETag for Greenhouse, Ashby and Teamtailor, a date filter for SmartRecruiters, an early stop for Workday, SuccessFactors and custom boards, a full list every 72 hours. Migration `20261230070000_smart_scan.sql` (`public.board_list_state`).
+- Job pages are opened only for new, recent, role-matching jobs, on BambooHR too.
+- New jobs are added when posted in the last 2 days (30 before), longer after a gap in full reads.
+- A clean early stop or filtered scan now counts as a success for "overdue" boards; "outdated observations" counts from 4 days.
+- Details: [Job pipeline](JOB-PIPELINE.md). Tests: `npm run test:smart-scan`.
 
 ## 30 December 2026 · Admin faster: shared counts, quieter refreshes, Ollama last
 
@@ -35,6 +71,22 @@ Live 30 December 2026, 12:05 UTC (5:35 PM India time), release `20261230115931-b
 - The server had 1.3 GB free, too little for a release. With Durga's approval ("YES DELETE") the releases `20261228035257-ff7acaeb98b8` and `20261228044520-466394997cbc` and their database backups were deleted. 3.0 GB was free after this release; each release takes about 1.5 GB.
 - Checks: `npm run test:telegram` on a throwaway database with a pretend Telegram, and the type check. On the live site the first real job message was accepted by Telegram at 12:09 UTC. Details: [New jobs in Telegram](TELEGRAM-NEW-JOBS.md).
 
+## 30 December 2026 · SAP career sites by domain
+
+Local only: not committed, not deployed. New board type "SAP Career Site (by domain)": the admin types the careers domain, for example careers.ey.com, and jobs in India are kept. How it works: [Extraction methods](EXTRACTION-METHODS.md).
+
+- Migration `20261230040000_sap_career_site.sql` allows the type and adds `career_site_job_checks`. Run it before the release goes live.
+- Live runs from this PC, nothing stored: Standard Chartered lists 1,037 jobs, 204 in India by link, and 37 matched a role and were read in one run. EY lists 9,911, 3,731 in India by link (its own search says 3,733), and 129 matched and were read in the first two runs of about 711 pages to read. HCLTech lists 13,467, its links name no city, and 64 of the 71 pages read in the first two runs were in India, of about 3,458 to read; its pages show no posting date. No site blocked these requests.
+- Checks: `npm run test:career-site` 11 of 11; the admin form test on desktop and mobile; type check; the migration twice in a rolled-back transaction. In `tests/ats.spec.ts` and `tests/providers.spec.ts` 3 tests fail (each on desktop and mobile), and they fail without this change too: Greenhouse embed detection, the shared connection tester's Workday case, and the 9 AM IST posting date window. Not checked: a full worker run that stores jobs, and requests from the live server.
+
+## 30 December 2026 · Rippling boards sync again
+
+Local only: not committed, not deployed. Every Rippling board failed with HTTP 403.
+
+- Cause: the fetcher called `ats.rippling.com/api/v2/...`, which sits behind a Cloudflare challenge (`cf-mitigated: challenge`) for anything that is not a browser. The fetcher now calls Rippling's public no-key API on `api.rippling.com`, with the same plain request and no attempt to pass the challenge.
+- The list asks for `groupJobsByLocation=true`: one row per job with all its locations. Rippling's own board gives 425 jobs instead of 739 repeated rows, so its runs are complete and locations are no longer lost.
+- Migration `20261230020000_rippling_public_api.sql` allows the new API address, keeps the old one valid, and moves saved Rippling boards to it. Run it before the new release goes live.
+- Checks: `npm run test:rippling` 4 of 4; type check; the migration on a throwaway PostgreSQL; live runs of the app's own fetcher from this PC: Root (`joinroot`) 13 of 13 jobs with descriptions and dates, Rippling 425 of 425 (list only). Not checked: the live server's own IP and the other six boards.
 ## 30 December 2026 · Tech jobs only, without missing any
 
 Live 30 December 2026, about 2:45 PM India time, release `20261230090605-18f917ed3d2e`. Durga: "if we catch a job with a non-technical title ... we should not store it", "I don't want to miss any tech job just because of some error and bugs", "construction is not technical ... just consider the IT one", and for AI roles "make it auto-publish. If still not, then give a button. Also, in the job table, give a button to unpublish any job".
@@ -55,6 +107,15 @@ Live 30 December 2026, about 08:14 UTC (1:44 PM India time), release `2026123008
 - The model only answers yes or no on the closest role, after a test on real titles showed that picking from a list put delivery drivers and store managers into tech roles. Unmatched jobs suggest a new role named after their cleaned title, with a one-sentence definition.
 - It runs in its own loop beside the scans: new jobs within about a minute, the older backlog only from midnight to 7 AM India time. Details: [Role rules](ROLE-RULES.md).
 - Tests: `server/roles/ai-classifier.test.ts` (6), `npm run test:roles` 34 of 34, `npm run test:sync` all checks.
+## 30 December 2026 · New logo: "The Skip"
+
+Local only: not committed, not deployed. Durga: "add new logo to website too".
+
+- The new mark replaces the arrow in every header and footer (public pages, app, sign-in, admin): dark green on light backgrounds, lime on dark ones, with no box behind it.
+- `favicon.svg`, `favicon.ico`, `logo.png` and the share image `og.png` are redrawn. New: `apple-touch-icon.png` for phone home screens. No words changed.
+- PeerPush badge in the footer of every public page and app screen with the footer (Durga: "Add to footer"). The image loads from peerpush.com, so `public/_headers` allows that host for images.
+- Details: [Design system](19-DESIGN-SYSTEM.md).
+
 ## 29 December 2026 · After payment, people land on the jobs home
 
 Live 29 December 2026, 19:30 UTC, release `20261229192429-70385c5975fa`, approved by Durga ("deploy and push the code"). Durga: "after payment user is redirecting to profile but her eshould redirect to home".

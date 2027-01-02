@@ -59,7 +59,7 @@ export type RunRecipe = {
   last24h: string;
 };
 const sharedNewness =
-  "An ID not yet in public.job_listings for this board is new; its first_seen_at is the discovery date. The posting date only filters stale listings: older than 30 days are not admitted (7 days on a board's first sync).";
+  "An ID not yet in public.job_listings for this board is new; its first_seen_at is the discovery date. The posting date only filters stale listings: posted more than 2 days before we first saw them are not admitted (7 days on a board's first sync; longer after a gap in full reads).";
 const sharedStop =
   "End of the list, the page cap, or the run budget (60 seconds, 32 MB, 10,000 jobs). A run that stops early is partial and never closes missing jobs.";
 const fullList =
@@ -152,6 +152,18 @@ export const runRecipes: Record<Provider, RunRecipe> = {
     stop: sharedStop + " Also when there is no next page.",
     last24h: fullList,
   },
+  successfactors_site: {
+    list: "GET https://{domain}/sitemap.xml: every job page, all countries, in one request. With no jobs there: the RSS feed, then /search/?locationsearch=India (25 per page), then the JSON search of newer sites. The first that returns jobs is used. robots.txt is obeyed, and SAP's usual robots.txt closes the RSS feed and the JSON search.",
+    identity:
+      "The number in the job link; newer sites' requisition numbers are stored as req-{number}.",
+    newness: sharedNewness,
+    date: "datePosted on the job page, or its Posting Start Date line; some sites show no date.",
+    details:
+      "The job page, only for a new job whose title matches an import-enabled role and whose link says India or no known place. One request a second, newest first. A page is not read twice unless its sitemap date changes; stored jobs are looked at again after 14 days.",
+    stop: "The run budget (120 seconds). Jobs not reached wait for the next run and close nothing. A 401, 403 or 429 ends the run with that error.",
+    last24h:
+      "One sitemap request per run, then pages only for new, role-matching jobs that are or may be in India.",
+  },
   oracle: {
     list: "Oracle Recruiting Cloud requisitions search, following the next offset, up to 41 pages (Hexaware only).",
     identity: "Id",
@@ -167,7 +179,7 @@ export const runRecipes: Record<Provider, RunRecipe> = {
     newness: sharedNewness,
     date: "The detail's startDate, else an approximate day from 'Posted N Days Ago' (30+ = 31 days).",
     details:
-      "GET {externalPath} only for jobs the list shows as posted in the last 30 days, 4 at a time.",
+      "GET {externalPath} only for new jobs posted in the last 2 days that match a role, 4 at a time.",
     stop: sharedStop + " Also a page shorter than 20.",
     last24h:
       "The whole list is paged every run, but details are read only for recently posted jobs.",
@@ -282,7 +294,7 @@ const greenhouse: Omit<ExtractionMethod, "recipe"> = {
     steps: [
       "Read the light list (ids, titles, dates, locations) for the whole board.",
       "Every listed id is recorded as seen, so open jobs are never closed by mistake.",
-      "Unseen ids posted more than 30 days ago (7 days on a board's first sync) are excluded without a detail request.",
+      "Unseen ids posted more than 2 days ago (7 days on a board's first sync) are excluded without a detail request.",
       "Every other unseen id, including undated ones, gets one detail request; the role filter then decides admission.",
       "Tracked ids with an unchanged updated_at are skipped: no detail request and no re-ingestion.",
       "Ids already in the listing index but not stored as jobs are skipped when their title matches no import-enabled role or they are baseline back catalogue. Adding a role reclassifies the index, so newly matching ids are fetched on the next run.",
@@ -330,7 +342,7 @@ function fullFeedSteps(read: string, extra: string[] = []): string[] {
     read,
     "Every listed id is recorded as seen, so open jobs are never closed by mistake. A stored job is closed only after it is missing from 2 complete runs and for at least 6 hours (sync settings).",
     ...extra,
-    "Unseen ids posted more than 30 days ago (7 days on a board's first sync) are not admitted. Undated ids are admitted.",
+    "Unseen ids posted more than 2 days ago (7 days on a board's first sync) are not admitted. Undated ids are admitted.",
     "Every other unseen id is classified; it is stored only when it matches an import-enabled role.",
     "Tracked ids are re-mapped every run, but a job is only rewritten when its content hash changed.",
   ];
@@ -659,7 +671,7 @@ const workday: Omit<ExtractionMethod, "recipe"> = {
       name: "Job detail",
       method: "GET",
       url: "https://{host}.wd{N}.myworkdayjobs.com/wday/cxs/{tenant}/{site}{externalPath}",
-      note: "jobPostingInfo: jobDescription, startDate, timeType, location, additionalLocations, remoteType, jobReqId, externalUrl, country. Requested only for jobs the list shows as posted in the last 30 days, 4 at a time.",
+      note: "jobPostingInfo: jobDescription, startDate, timeType, location, additionalLocations, remoteType, jobReqId, externalUrl, country. Requested only for new jobs posted in the last 2 days that match a role, 4 at a time.",
     },
   ],
   pagination:
@@ -667,7 +679,7 @@ const workday: Omit<ExtractionMethod, "recipe"> = {
   postingDate: {
     field: "startDate (detail)",
     trusted: true,
-    note: 'startDate is the posting date. Jobs without a detail request get a day-precision date from the list text ("Posted 3 Days Ago"); "Posted 30+ Days Ago" is stored as 31 days, so it stays outside the 30-day window.',
+    note: 'startDate is the posting date. Jobs without a detail request get a day-precision date from the list text ("Posted 3 Days Ago"); "Posted 30+ Days Ago" is stored as 31 days, so it is never added as new.',
   },
   updatedField: null,
   incremental: {
@@ -676,7 +688,7 @@ const workday: Omit<ExtractionMethod, "recipe"> = {
     steps: [
       "POST the list page by page until a page has fewer than 20 jobs.",
       "Every listed job is observed by its requisition id (the text after the last '_' in externalPath), so open jobs are never closed by mistake.",
-      "Jobs posted in the last 30 days get one detail request for description, date and locations; older jobs keep list fields only and are not admitted.",
+      "New jobs posted in the last 2 days get one detail request for description, date and locations; older jobs keep list fields only and are not admitted.",
       "Tracked jobs are rewritten only when their content hash changes; a job closes after it is missing from 2 complete runs and for at least 6 hours.",
     ],
   },
@@ -733,13 +745,13 @@ const rippling: Omit<ExtractionMethod, "recipe"> = {
     {
       name: "Job list",
       method: "GET",
-      url: "https://ats.rippling.com/api/v2/board/{board}/jobs?page=0&pageSize=100",
-      note: "items[], page, totalPages, totalItems. The next page is requested while page + 1 < totalPages.",
+      url: "https://api.rippling.com/platform/api/ats/v2/board/{board}/jobs?groupJobsByLocation=true&page=0&pageSize=100",
+      note: "items[], page, totalPages, totalItems. groupJobsByLocation gives one row per job with all its locations; without it a job repeats once per location. The next page is requested while page + 1 < totalPages.",
     },
     {
       name: "Job detail",
       method: "GET",
-      url: "https://ats.rippling.com/api/v1/board/{board}/jobs/{id}",
+      url: "https://api.rippling.com/platform/api/ats/v1/board/{board}/jobs/{id}",
       note: "Only on boards with 150 jobs or fewer, 4 at a time with a 200 ms pause. The v2 detail path returns 404.",
     },
   ],
@@ -776,7 +788,8 @@ const rippling: Omit<ExtractionMethod, "recipe"> = {
     { source: "url", target: "source_job_url and apply_url" },
   ],
   limits: [
-    "No description, salary, employment type or dates. The job page carries a description in __NEXT_DATA__, not read yet.",
+    "Boards with more than 150 jobs have no description, salary, employment type or dates (list only).",
+    "The board pages and API on ats.rippling.com answer servers with a Cloudflare challenge (403); only api.rippling.com is used.",
   ],
   officialDocs: null,
 };
@@ -818,7 +831,7 @@ const gem: Omit<ExtractionMethod, "recipe"> = {
     strategy: "Full feed every run",
     steps: [
       "Read the whole board; every id is observed.",
-      "Unseen ids older than 30 days are not admitted; others are stored when their title matches an import-enabled role.",
+      "Unseen ids older than 2 days are not admitted; others are stored when their title matches an import-enabled role.",
       "Tracked jobs are rewritten only when their content hash changes.",
     ],
   },
@@ -928,6 +941,91 @@ const jsonApi: Omit<ExtractionMethod, "recipe"> = {
   officialDocs: null,
 };
 
+const successfactorsSite: Omit<ExtractionMethod, "recipe"> = {
+  provider: "successfactors_site",
+  label: "SAP Career Site (by domain)",
+  status: "documented",
+  kind: "employer_api",
+  summary:
+    "Any employer whose careers site runs on SAP SuccessFactors Career Site Builder. Needs only the careers domain. Keeps jobs in India only.",
+  setup: {
+    accepts: ["The careers domain, or any page address on it"],
+    identifier: "The careers domain",
+    examples: [
+      { input: "careers.ey.com", identifier: "careers.ey.com" },
+      {
+        input: "https://jobs.standardchartered.com/search/",
+        identifier: "jobs.standardchartered.com",
+      },
+    ],
+  },
+  endpoints: [
+    {
+      name: "Sitemap",
+      method: "GET",
+      url: "https://{domain}/sitemap.xml",
+      note: "Tried first. An index file is followed, English first.",
+    },
+    {
+      name: "RSS feed",
+      method: "GET",
+      url: "https://{domain}/services/rss/job/?locale=en_US&keywords=",
+      note: "Second. Skipped when robots.txt closes /services/.",
+    },
+    {
+      name: "Search page",
+      method: "GET",
+      url: "https://{domain}/search/?q=&locationsearch=India&startrow={n}",
+      note: "Third. 25 jobs per page.",
+    },
+    {
+      name: "JSON search",
+      method: "POST",
+      url: "https://{domain}/services/recruiting/v1/jobs",
+      note: "Fourth, newer sites. Skipped when robots.txt closes /services/.",
+    },
+    {
+      name: "Job page",
+      method: "GET",
+      url: "The job's own link, on the careers domain only",
+      note: "Title, place, posting date and description.",
+    },
+  ],
+  pagination: "None for the sitemap and the feed; the searches are paged.",
+  postingDate: {
+    field: "datePosted or the Posting Start Date line",
+    trusted: true,
+    note: "HCLTech-style pages show no date; then first_seen_at is the discovery date.",
+  },
+  updatedField: null,
+  incremental: {
+    serverSideDateFilter: false,
+    strategy: "Read each new job's page once",
+    steps: [
+      "Read the sitemap and note every job that is still listed.",
+      "Skip jobs whose link starts with a known city outside India.",
+      "Read the page of new jobs that match a role, newest first, one request a second.",
+      "Remember what each page said, so other countries' jobs are not read again.",
+    ],
+  },
+  fields: [
+    { source: "Number in the job link", target: "external_job_id" },
+    { source: "Job page title, else the link's words", target: "title" },
+    { source: "Address tags or the location line", target: "location_raw" },
+    {
+      source: "Job page description",
+      target: "description_html / description_text",
+    },
+    { source: "Job link", target: "source_job_url / apply_url" },
+  ],
+  limits: [
+    "About 100 requests per run. Newer sites redirect every job link, so each job costs two.",
+    "The sitemap's lastmod is used only when it differs between jobs; many sites stamp every job with one date.",
+    "The five employers on the older SAP SuccessFactors type stay there.",
+  ],
+  officialDocs: null,
+};
+
 const documented: Partial<
   Record<Provider, Omit<ExtractionMethod, "recipe"> & { recipe?: RunRecipe }>
 > = {
@@ -939,6 +1037,7 @@ const documented: Partial<
   rippling,
   gem,
   json_api: jsonApi,
+  successfactors_site: successfactorsSite,
 };
 
 function adapterOnly(provider: Provider): ExtractionMethod {

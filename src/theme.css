@@ -152,7 +152,6 @@
   --color-info-icon-fill: var(--info-icon-fill);
   --color-info-tooltip-background: var(--info-tooltip-background);
   --color-info-tooltip-foreground: var(--info-tooltip-foreground);
-  --color-brand-icon-bg: var(--brand-icon-bg);
   --color-brand-icon-text: var(--brand-icon-text);
   --color-adm-bg: var(--adm-bg);
   --color-adm-surface: var(--adm-surface);
@@ -269,8 +268,7 @@
   --info-icon-fill: #5c7569;
   --info-tooltip-background: #05291c;
   --info-tooltip-foreground: #e8e8e2;
-  --brand-icon-bg: #05291c;
-  --brand-icon-text: #a3f53d;
+  --brand-icon-text: #05291c;
   /* Dark green bands: the footer and the admin menu. */
   --band: #05291c;
   --band-foreground: #e8e8e2;

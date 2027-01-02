@@ -74,7 +74,7 @@ Setup, by the owner of the Google account:
 - Every number on a page comes from the database. Facts about other sites come from those sites, linked on the page; check them again before changing `CHECKED_ON` in `seo-content.ts`.
 - Every page in the static sitemap, except `/explore` and `/companies`, is linked from the homepage and from the footer of the other public pages; those two only from the homepage. A new guide or post goes in `GUIDE_LINKS` (`src/shared/seo-text.ts`) and in the homepage's own footer; `tests/seo-pages.spec.ts` fails when one is missing.
 - "Popular searches" (`POPULAR_SEARCHES` in `src/shared/seo-text.ts`, and the homepage's own footer) is a fixed list. Add only pages that have plenty of jobs; `tests/public-search.spec.ts` fails when the two lists differ.
-- The homepage is `marketing-site/index.html`. Its live count (careers pages checked in the last 24 hours) is filled in by the server. It shows no jobs (Durga, 26 Dec 2026); if the database doesn't answer in 3 seconds the file's own text is shown. The review strip and the testimonials come from `src/shared/reviews.ts` (real ones only); each is left out while its list is empty.
+- The homepage is `marketing-site/index.html`. Its live count (careers pages checked in the last 24 hours) is filled in by the server. Since 2 January 2027 the server also fills in the price line, the newest jobs, "Why not LinkedIn?", the roles and places with at least 10 open jobs, and the plans table (`homepage-jobs.ts`); a section without real data is left out. If the database doesn't answer in 3 seconds the file's own text is shown. The review strip and the testimonials come from `src/shared/reviews.ts` (real ones only); each is left out while its list is empty.
 
 ## Checks
 

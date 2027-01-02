@@ -18,10 +18,11 @@
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="/home/styles.css?v=55" />
+<link rel="stylesheet" href="/home/styles.css?v=57" />
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://applystraight.com/#website","name":"ApplyStraight","url":"https://applystraight.com/","description":"Tech and design jobs read straight from company careers pages.","publisher":{"@id":"https://applystraight.com/#organization"}},{"@type":"Organization","@id":"https://applystraight.com/#organization","name":"ApplyStraight","url":"https://applystraight.com/","logo":"https://applystraight.com/logo.png","email":"hello@applystraight.com"},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"Yes, looking is free. You see every job with the company’s name. The full details and the apply link come with Premium. See the plans on our pricing page. You can pay by card or UPI, and cancel anytime."}},{"@type":"Question","name":"Do you apply to jobs for me?","acceptedAnswer":{"@type":"Answer","text":"No. You apply on the company’s own site. We never send anything for you."}},{"@type":"Question","name":"Where do the jobs come from?","acceptedAnswer":{"@type":"Answer","text":"From the careers pages companies run themselves. We don’t take job ads from agencies or copy jobs from other job sites."}},{"@type":"Question","name":"How fresh are the jobs?","acceptedAnswer":{"@type":"Answer","text":"We check every company at least once a day, and the busiest ones every 4 hours. Every job shows when we found it, so you can see how new it is before you apply."}},{"@type":"Question","name":"Why do I need Premium to apply?","acceptedAnswer":{"@type":"Answer","text":"Because that is what pays for the site. We don’t take money from companies to show their jobs. Looking stays free."}},{"@type":"Question","name":"Which jobs do you cover?","acceptedAnswer":{"@type":"Answer","text":"Tech and design roles: product design, UX, engineering, data, AI, product and security. If you want sales, finance or healthcare jobs, another site will serve you better."}},{"@type":"Question","name":"Which countries do you cover?","acceptedAnswer":{"@type":"Answer","text":"Jobs from around the world, wherever the companies we follow are hiring. Use the country filter, or the remote switch, to see what fits you."}}]}]}
+{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://applystraight.com/#website","name":"ApplyStraight","url":"https://applystraight.com/","description":"Tech and design jobs read straight from company careers pages.","publisher":{"@id":"https://applystraight.com/#organization"}},{"@type":"Organization","@id":"https://applystraight.com/#organization","name":"ApplyStraight","url":"https://applystraight.com/","logo":"https://applystraight.com/logo.png","email":"hello@applystraight.com"},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"Yes, looking is free. You see every job with the company’s name. The full details and the apply link come with Premium. See the plans on our pricing page. You can pay by card or UPI, and cancel anytime."}},{"@type":"Question","name":"Do you apply to jobs for me?","acceptedAnswer":{"@type":"Answer","text":"No. You apply on the company’s own site. We never send anything for you."}},{"@type":"Question","name":"Where do the jobs come from?","acceptedAnswer":{"@type":"Answer","text":"From the careers pages companies run themselves. We don’t take job ads from agencies or copy jobs from other job sites."}},{"@type":"Question","name":"How fresh are the jobs?","acceptedAnswer":{"@type":"Answer","text":"We check every company at least once a day, and the busiest ones every 4 hours. Every job shows when the company posted it, if the company says so, and when we found it. So you can see how new it is before you apply."}},{"@type":"Question","name":"Why do I need Premium to apply?","acceptedAnswer":{"@type":"Answer","text":"Because that is what pays for the site. We don’t take money from companies to show their jobs. Looking stays free."}},{"@type":"Question","name":"Which jobs do you cover?","acceptedAnswer":{"@type":"Answer","text":"Tech and design roles: product design, UX, engineering, data, AI, product and security. If you want sales, finance or healthcare jobs, another site will serve you better."}},{"@type":"Question","name":"Which countries do you cover?","acceptedAnswer":{"@type":"Answer","text":"We look for jobs in India and the United States, and for remote jobs. Each remote job says which countries it is open to, when the company tells us. Pick your country and we leave out the ones that are not open to you."}}]}]}
 </script>
 </head>
 <body>
@@ -31,7 +32,7 @@
 <header class="nav" id="nav">
   <div class="wrap nav-in">
     <a class="brand" href="#top" aria-label="ApplyStraight home">
-      <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30"><rect width="32" height="32" rx="4" fill="#05291C"/><path d="M11 21L21 11M13 11h8v8" stroke="#A3F53D" stroke-width="2.8" fill="none" stroke-linecap="square"/></svg></span>
+      <span class="logo" aria-hidden="true"><svg viewBox="6 6 88 88" width="30" height="30"><circle cx="18" cy="74" r="10" fill="#05291C"/><rect x="72" y="64" width="20" height="20" rx="3" fill="#05291C"/><path d="M18 58V52A32 32 0 0 1 82 52V48" stroke="#05291C" stroke-width="9" fill="none"/><path d="M73 48L91 48L82 58Z" fill="#05291C"/></svg></span>
       <span>ApplyStraight</span>
     </a>
     <nav class="nav-links" id="navLinks" aria-label="Primary">
@@ -67,6 +68,9 @@
   </div>
 </section>
 
+<!-- The home: lines are filled by server/customer/homepage-jobs.ts with real jobs, counts and prices -->
+<!--home:latest-->
+
 <!-- PROBLEM AND FIX: two cards side by side, the same three points in the same order -->
 <section class="compare">
   <div class="wrap">
@@ -85,7 +89,7 @@
       <div class="side side-yes">
         <h3><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="4"/><path d="M11 21L21 11M13 11h8v8"/></svg>ApplyStraight</h3>
         <ul>
-          <li><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg><div><h4>See it while it’s new</h4><p>We check every company at least once a day, and the newest job is on top.</p></div></li>
+          <li><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg><div><h4>See it while it’s new</h4><p>We check every company at least once a day, and every job says when we found it.</p></div></li>
           <li><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg><div><h4>One job, shown once</h4><p>It comes from the company’s own careers page, and we hide the repeats.</p></div></li>
           <li><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg><div><h4>Straight to the company</h4><p>The apply button opens the company’s own site.</p></div></li>
         </ul>
@@ -94,6 +98,8 @@
     <a class="btn btn-lime btn-lg" href="/onboarding/role">Find jobs</a>
   </div>
 </section>
+
+<!--home:linkedin-->
 
 <!-- HOW IT WORKS -->
 <section class="how" id="how">
@@ -104,12 +110,15 @@
       <p>It’s like a friend who checks every company’s notice board for you.</p>
     </div>
     <ol class="steps">
-      <li class="step"><div class="step-t"><span class="tag" aria-hidden="true">1</span><h3>Pick your role, work type and experience</h3><p>You only do it once.</p></div></li>
-      <li class="step"><div class="step-t"><span class="tag" aria-hidden="true">2</span><h3>See open jobs that fit</h3><p>The newest job is at the top.</p></div></li>
+      <li class="step"><div class="step-t"><span class="tag" aria-hidden="true">1</span><h3>Pick your role, work type, country and experience</h3><p>You only do it once.</p></div></li>
+      <li class="step"><div class="step-t"><span class="tag" aria-hidden="true">2</span><h3>See open jobs that fit</h3><p>The best fit is at the top, then the newest.</p></div></li>
       <li class="step"><div class="step-t"><span class="tag" aria-hidden="true">3</span><h3>Apply on the company’s site</h3><p>The button opens their own page.</p></div></li>
     </ol>
   </div></div>
 </section>
+
+<!--home:covers-->
+<!--home:plans-->
 
 <!-- The next line becomes the testimonial section once src/shared/reviews.ts has real ones -->
 <!--testimonials-->
@@ -124,10 +133,10 @@
       <details name="faq" open><summary>Is it free?<span class="pm" aria-hidden="true"></span></summary><p>Yes, looking is free. You see every job with the company’s name. The full details and the apply link come with Premium. See the plans on our <a href="/pricing">pricing page</a>. You can pay by card or UPI, and cancel anytime.</p></details>
       <details name="faq"><summary>Do you apply to jobs for me?<span class="pm" aria-hidden="true"></span></summary><p>No. You apply on the company’s own site. We never send anything for you.</p></details>
       <details name="faq"><summary>Where do the jobs come from?<span class="pm" aria-hidden="true"></span></summary><p>From the careers pages companies run themselves. We don’t take job ads from agencies or copy jobs from other job sites.</p></details>
-      <details name="faq"><summary>How fresh are the jobs?<span class="pm" aria-hidden="true"></span></summary><p>We check every company at least once a day, and the busiest ones every 4 hours. Every job shows when we found it, so you can see how new it is before you apply.</p></details>
+      <details name="faq"><summary>How fresh are the jobs?<span class="pm" aria-hidden="true"></span></summary><p>We check every company at least once a day, and the busiest ones every 4 hours. Every job shows when the company posted it, if the company says so, and when we found it. So you can see how new it is before you apply.</p></details>
       <details name="faq"><summary>Why do I need Premium to apply?<span class="pm" aria-hidden="true"></span></summary><p>Because that is what pays for the site. We don’t take money from companies to show their jobs. Looking stays free.</p></details>
       <details name="faq"><summary>Which jobs do you cover?<span class="pm" aria-hidden="true"></span></summary><p>Tech and design roles: product design, UX, engineering, data, AI, product and security. If you want sales, finance or healthcare jobs, another site will serve you better.</p></details>
-      <details name="faq"><summary>Which countries do you cover?<span class="pm" aria-hidden="true"></span></summary><p>Jobs from around the world, wherever the companies we follow are hiring. Use the country filter, or the remote switch, to see what fits you.</p></details>
+      <details name="faq"><summary>Which countries do you cover?<span class="pm" aria-hidden="true"></span></summary><p>We look for jobs in India and the United States, and for remote jobs. Each remote job says which countries it is open to, when the company tells us. Pick your country and we leave out the ones that are not open to you.</p></details>
     </div>
     <div class="sure"><h3>Still not sure?</h3><p>Look through the jobs first. You don’t need an account to start.</p><a class="more" href="/explore">Browse open jobs</a></div>
   </div>
@@ -138,7 +147,7 @@
   <div class="final-in">
     <p class="label">Find jobs</p>
     <h2>See the newest jobs for your role.</h2>
-    <p>Pick your role and see open jobs from company careers pages, newest first.</p>
+    <p>Pick your role and see open jobs from company careers pages, best fit first.</p>
     <p class="final-cta"><a class="btn btn-lime btn-lg" href="/onboarding/role">Find jobs</a></p>
     
   </div>
@@ -153,10 +162,11 @@
   <div class="wrap foot-grid">
     <div class="foot-brand">
       <a class="brand" href="#top" aria-label="ApplyStraight home">
-        <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="4" fill="#A3F53D"/><path d="M11 21L21 11M13 11h8v8" stroke="#05291C" stroke-width="2.8" fill="none" stroke-linecap="square"/></svg></span>
+        <span class="logo" aria-hidden="true"><svg viewBox="6 6 88 88" width="28" height="28"><circle cx="18" cy="74" r="10" fill="#A3F53D"/><rect x="72" y="64" width="20" height="20" rx="3" fill="#A3F53D"/><path d="M18 58V52A32 32 0 0 1 82 52V48" stroke="#A3F53D" stroke-width="9" fill="none"/><path d="M73 48L91 48L82 58Z" fill="#A3F53D"/></svg></span>
         <span>ApplyStraight</span>
       </a>
       <p>Tech and design jobs, read straight from company careers pages. You apply on the company’s own site.</p>
+      <a class="foot-badge" href="https://peerpush.com/p/applystraight" target="_blank" rel="noopener"><img src="https://peerpush.com/p/applystraight/badge.png" alt="ApplyStraight on PeerPush" width="230" height="65" loading="lazy" /></a>
     </div>
     <nav class="foot-col" aria-label="Jobs"><h2>Jobs</h2><a href="/jobs">All roles</a><a href="/explore">Newest jobs</a><a href="/companies">Companies</a><a href="/onboarding/role">Find jobs</a><a href="/pricing">Pricing</a><a href="/login?next=%2Fexplore">Sign in</a><a href="/signup?next=%2Fexplore">Create account</a></nav>
     <nav class="foot-col" aria-label="Company"><h2>Company</h2><a href="/about">About</a><a href="/how-it-works">How it works</a><a href="/blog">Blog</a><a href="mailto:hello@applystraight.com">hello@<wbr>applystraight.com</a></nav>

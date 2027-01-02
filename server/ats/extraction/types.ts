@@ -33,8 +33,21 @@ export type ExtractedJob = {
   extraction_warnings: string[];
 };
 export type ExtractionResult = ExtractionSummary & {
+  /** SAP Career Site: job pages read this run, stored so they aren't read again. */
+  site?: {
+    stats: import("../../../src/shared/career-site.ts").CareerSiteStats;
+    checks: import("./successfactors-site.ts").SiteCheck[];
+    listed_ids: string[];
+  };
   jobs: ExtractedJob[];
   observed_ids: string[];
+  /** The provider answered "304 Not Modified": the list is as we last read it. */
+  unchanged?: boolean;
+  /** A clean read of only the newest jobs (early stop or date filter): it
+   * can't tell which jobs are gone. */
+  newest_only?: boolean;
+  /** ETag of a list read whole in one request. */
+  list_etag?: string | null;
   /** Resumable listing: where the next run carries on (budget ran out). */
   cursor?: {
     next_offset: number;

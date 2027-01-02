@@ -23,6 +23,7 @@ import { Input } from "../../components/ui/input";
 import {
   apiEndpoint,
   detectBoard,
+  detectCareerSite,
   isCustomProvider,
   providers,
   validateBoard,
@@ -212,7 +213,9 @@ export function BoardForm({
     [choices, setChoices] = useState<
       Extract<Detection, { status: "supported" }>[]
     >([]),
-    [explicitProvider, setExplicitProvider] = useState(false),
+    [explicitProvider, setExplicitProvider] = useState(
+      board?.provider === "successfactors_site",
+    ),
     [detection, setDetection] = useState<Detection | null>(null),
     [result, setResult] = useState<ConnectionResult | null>(null),
     [receipt, setReceipt] = useState<string | undefined>(),
@@ -274,10 +277,32 @@ export function BoardForm({
     setChoices([]);
     setDetection(hit);
   }
+  // SAP Career Site: the domain is the whole setup.
+  function changeCareerSite(raw: string) {
+    const site = detectCareerSite(raw);
+    if (site.status === "supported") accept(site);
+    else {
+      update(
+        {
+          provider: "successfactors_site",
+          api_region: "global",
+          board_url: raw,
+          board_identifier: "",
+          source_config: undefined,
+        },
+        true,
+      );
+      setDetection(raw.trim() ? site : null);
+    }
+  }
   function changePage(raw: string) {
     setInspecting(false);
     setPageUrl(raw);
     setChoices([]);
+    if (explicitProvider && values.provider === "successfactors_site") {
+      changeCareerSite(raw);
+      return;
+    }
     const hit = detectBoard(raw);
     if (
       hit.status === "supported" &&
@@ -311,6 +336,7 @@ export function BoardForm({
     if (
       !companyId ||
       identifier ||
+      provider === "successfactors_site" ||
       detectBoard(pageUrl).status !== "unsupported"
     )
       return;
@@ -477,14 +503,22 @@ export function BoardForm({
         )}
         <div className="cmp-form-grid">
           <div className="cmp-field cmp-field-wide">
-            <Label htmlFor="board-url">Career page URL</Label>
+            <Label htmlFor="board-url">
+              {values.provider === "successfactors_site"
+                ? "Careers domain"
+                : "Career page URL"}
+            </Label>
             <Input
               id="board-url"
               type="url"
               value={pageUrl}
               maxLength={2048}
               onChange={(event) => changePage(event.target.value)}
-              placeholder="https://job-boards.greenhouse.io/company"
+              placeholder={
+                values.provider === "successfactors_site"
+                  ? "careers.company.com"
+                  : "https://job-boards.greenhouse.io/company"
+              }
             />
             <div className="cmp-actions">
               {inspecting && !endpoint && (
@@ -518,6 +552,10 @@ export function BoardForm({
                 const provider = value as Provider;
                 setExplicitProvider(true);
                 setChoices([]);
+                if (provider === "successfactors_site") {
+                  changeCareerSite(pageUrl);
+                  return;
+                }
                 const hit = detectBoard(pageUrl);
                 if (
                   hit.status === "supported" &&

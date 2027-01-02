@@ -6,6 +6,8 @@ import {
 
 export function formatEnumLabel(value: string): string | null {
   if (!value || value === "unknown") return null;
+  if (value === "full_time") return "Full-time";
+  if (value === "part_time") return "Part-time";
   return value
     .replaceAll("_", " ")
     .replace(/\b\w/g, (char) => char.toUpperCase());

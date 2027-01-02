@@ -1,8 +1,9 @@
 import { testOrigin, testDatabasePort } from "./qa-env";
+import { FREE_TRIAL_ON } from "../src/shared/paywall";
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { chooseWorkStyle, setFoundDaysAgo } from "./code-auth";
+import { chooseWorkStyle, makeTag, setFoundDaysAgo } from "./code-auth";
 
 const origin = testOrigin;
 const dbConfig = {
@@ -13,6 +14,8 @@ const dbConfig = {
   password: process.env.DIRECTAPPLY_TEST_DB_PASSWORD,
 };
 const db = new Pool(dbConfig);
+const applyButton = FREE_TRIAL_ON ? "Sign up to apply" : "Apply with Premium";
+
 test.use({ actionTimeout: 15000 });
 
 test.beforeEach(async () => {
@@ -78,7 +81,7 @@ async function adminCreateCompany(
     size?: string;
   },
 ) {
-  const unique = randomUUID().slice(0, 8);
+  const unique = makeTag();
   const res = await context.request.post("/api/admin/companies", {
     headers: { origin },
     data: {
@@ -182,7 +185,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
     const pdRole = roleRows[0];
     expect(pdRole).toBeTruthy();
 
-    const tag = randomUUID().slice(0, 6);
+    const tag = makeTag(6);
     const coActive = await adminCreateCompany(adminCtx, `Notion E2E ${tag}`, {
       industry: "Productivity",
     });
@@ -240,10 +243,15 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       const feedUrl = page.url();
       await jobLink.click();
       const jobPanel = page.getByRole("dialog", { name: jobTitle });
-      const readMore = "Read full description";
+      const readMore = "Job description";
       // A guest gets two lines; the rest is for Premium.
-      await expect(jobPanel.getByText("Full job details")).toBeVisible();
-      await expect(jobPanel.getByText(readMore)).toHaveCount(0);
+      // With the launch offer, all but the apply link.
+      await expect(
+        jobPanel.getByText(FREE_TRIAL_ON ? readMore : "Full job details"),
+      ).toBeVisible();
+      await expect(
+        jobPanel.getByText(FREE_TRIAL_ON ? "Full job details" : readMore),
+      ).toHaveCount(0);
       await expect(page).toHaveURL(feedUrl);
       await page.keyboard.press("Escape");
       await expect(jobPanel).toBeHidden();
@@ -258,9 +266,11 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       await expect(
         page.getByRole("heading", { name: jobTitle, exact: true }),
       ).toBeVisible();
-      await expect(page.getByText("Full job details")).toBeVisible();
-      for (const locked of ["end-to-end delivery", "150,000", "150000"])
-        expect(await page.content()).not.toContain(locked);
+      await expect(
+        page.getByText(FREE_TRIAL_ON ? readMore : "Full job details"),
+      ).toBeVisible();
+      for (const locked of ["end-to-end delivery", "150,000"])
+        expect((await page.content()).includes(locked)).toBe(FREE_TRIAL_ON);
       await expect(
         page.getByRole("link", { name: peerTitle }).first(),
       ).toBeVisible();
@@ -300,7 +310,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
         page.getByRole("link", { name: /Apply directly/i }),
       ).toHaveCount(0);
       await expect(
-        page.locator("a:visible", { hasText: "Apply with Premium" }).first(),
+        page.locator("a:visible", { hasText: applyButton }).first(),
       ).toBeVisible();
 
       // 5. Company Profile & Company Directory checks
@@ -351,7 +361,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
         await page.setViewportSize({ width: 390, height: 844 });
         const applyBox = await page
           .getByRole("region", { name: "Apply action bar" })
-          .getByRole("link", { name: /Apply with Premium/i })
+          .getByRole("link", { name: applyButton })
           .boundingBox();
         expect(applyBox?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
@@ -386,7 +396,6 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
         [custCreds.userId],
       );
       await page.reload();
-      await page.getByText(readMore, { exact: true }).click();
       await expect(
         page.getByRole("heading", { name: "Responsibilities" }),
       ).toBeVisible();
@@ -446,7 +455,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       )
     ).rows[0];
 
-    const tag = randomUUID().slice(0, 6);
+    const tag = makeTag(6);
     const co = await adminCreateCompany(adminCtx, `Lifecycle15 Co ${tag}`);
     const titleOrig = `Product Designer Lifecycle15 ${tag}`;
     const titleOverride = `Lead Product Designer Lifecycle15 ${tag}`;
@@ -499,7 +508,7 @@ test.describe("Step 15 — Job Details, Company Directory & Customer Completion"
       await reportDialog
         .getByRole("button", { name: /Submit report/i })
         .click();
-      await expect(page.getByText(/Report submitted/i)).toBeVisible();
+      await expect(page.getByText("Thank you for telling us")).toBeVisible();
 
       // Admin overrides job1 title -> detail & canonical slug update immediately
       let version = job1.job.version;

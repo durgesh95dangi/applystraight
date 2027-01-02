@@ -57,7 +57,8 @@ export function aiClassifierConfig(env: NodeJS.ProcessEnv = process.env) {
       "",
     ),
     embedModel: env.ROLE_AI_EMBED_MODEL?.trim() || "all-minilm",
-    threads: Number.isInteger(threads) && threads > 0 && threads <= 16 ? threads : 1,
+    threads:
+      Number.isInteger(threads) && threads > 0 && threads <= 16 ? threads : 1,
     /** Below this title-to-role closeness the model is not asked to pick. */
     minSimilarity:
       Number.isFinite(similarity) && similarity > 0 && similarity < 1
@@ -92,7 +93,9 @@ export function inHours([start, end]: [number, number], at = new Date()) {
       timeZone: "Asia/Kolkata",
     }).format(at),
   );
-  return start <= end ? hour >= start && hour < end : hour >= start || hour < end;
+  return start <= end
+    ? hour >= start && hour < end
+    : hour >= start || hour < end;
 }
 
 export type NewRole = { name: string; definition: string };
@@ -229,7 +232,10 @@ const ollamaDefine =
 
 /** "domino's delivery driver" → "Domino's Delivery Driver". */
 const titleCase = (text: string) =>
-  text.replace(/(^|\s)(\p{L})/gu, (_, space: string, letter: string) => space + letter.toUpperCase());
+  text.replace(
+    /(^|\s)(\p{L})/gu,
+    (_, space: string, letter: string) => space + letter.toUpperCase(),
+  );
 
 /**
  * Classifier backed by a local Ollama server (no key, no quota). Tested on
@@ -241,7 +247,7 @@ const titleCase = (text: string) =>
  * same occupation?" and the role is set only on a yes. An unmatched job
  * suggests a new role named after its cleaned title; the model writes the
  * definition once per name.
- */export function createOllamaClassifier(
+ */ export function createOllamaClassifier(
   rules: CompiledRules,
   options: OllamaOptions,
   fetcher: typeof fetch = fetch,
@@ -336,8 +342,12 @@ const titleCase = (text: string) =>
         .find(Boolean) ?? title;
     // "Mid-Level Backend Developer" loses "Mid" as a level; drop "Level" too.
     const tidy = (text: string) =>
-      cleanTitle(text).replace(/^level\s+/i, "").trim();
-    const name = titleCase(tidy(head) || tidy(title) || cleanTitle(input.title)).slice(0, 80);
+      cleanTitle(text)
+        .replace(/^level\s+/i, "")
+        .trim();
+    const name = titleCase(
+      tidy(head) || tidy(title) || cleanTitle(input.title),
+    ).slice(0, 80);
     if (!defined.has(name)) {
       const { parsed } = await chat(ollamaDefine, `Job title: ${name}`, {
         type: "object",
@@ -357,7 +367,9 @@ const titleCase = (text: string) =>
       .sort((a, b) => b.score - a.score);
     // Tied rule roles are checked in closeness order; otherwise only the
     // closest role (checking the second and third let wrong roles in).
-    const hinted = ranked.filter((x) => input.hint.includes(x.role.id)).slice(0, 2);
+    const hinted = ranked
+      .filter((x) => input.hint.includes(x.role.id))
+      .slice(0, 2);
     const candidates = (hinted.length ? hinted : ranked.slice(0, 1)).filter(
       (x) => x.score >= options.minSimilarity,
     );
@@ -375,7 +387,10 @@ const titleCase = (text: string) =>
       const yes = parsed.same === "yes";
       checked.push(`${role.id} ${score.toFixed(2)} ${yes ? "yes" : "no"}`);
       if (yes)
-        return { role_id: role.id, raw: `same occupation: ${checked.join(", ")}` };
+        return {
+          role_id: role.id,
+          raw: `same occupation: ${checked.join(", ")}`,
+        };
     }
     const closest = ranked
       .slice(0, 3)
@@ -383,7 +398,10 @@ const titleCase = (text: string) =>
       .join(", ");
     return {
       role_id: null,
-      raw: `none. checked: ${checked.join(", ") || "no close role"}. closest: ${closest}`.slice(0, 500),
+      raw: `none. checked: ${checked.join(", ") || "no close role"}. closest: ${closest}`.slice(
+        0,
+        500,
+      ),
       new_role: await suggest(input),
     };
   };
@@ -416,7 +434,15 @@ function providerClassifier(
   model: string,
   config: ReturnType<typeof aiClassifierConfig>,
 ): RoleClassifier {
-  const key = [config.provider, model, config.embedModel, config.ollamaUrl, config.threads, config.minSimilarity, rules.version].join("|");
+  const key = [
+    config.provider,
+    model,
+    config.embedModel,
+    config.ollamaUrl,
+    config.threads,
+    config.minSimilarity,
+    rules.version,
+  ].join("|");
   if (cachedClassifier?.key !== key)
     cachedClassifier = {
       key,
@@ -677,7 +703,11 @@ export async function askTechTitle(
  */
 export async function checkTechTitles(
   db: Queryable,
-  options: { limit?: number; ask?: (title: string) => Promise<boolean>; model?: string } = {},
+  options: {
+    limit?: number;
+    ask?: (title: string) => Promise<boolean>;
+    model?: string;
+  } = {},
 ) {
   const limit = options.limit ?? 5;
   const rows = (
@@ -704,7 +734,8 @@ export async function checkTechTitles(
     .map((row) => ({ ...row, signal: techSignal(row.title) }))
     .sort((a, b) => rank[a.signal] - rank[b.signal]);
   const ask = options.ask ?? ((title: string) => askTechTitle(title));
-  const model = options.model ?? (options.ask ? "test" : aiClassifierConfig().model);
+  const model =
+    options.model ?? (options.ask ? "test" : aiClassifierConfig().model);
   let asked = 0,
     tech = 0,
     stopped: string | null = null;
@@ -731,7 +762,15 @@ export async function checkTechTitles(
     await db.query(
       `insert into public.title_tech_checks(title_key, title, signal, is_tech, ai_says_tech, source, model)
        values ($1, $2, $3, $4, $5, $6, $7) on conflict (title_key) do nothing`,
-      [row.title_key, row.title.slice(0, 500), row.signal, isTech, aiSaysTech, row.signal === "strong" ? "rule" : "ai", row.signal === "strong" ? null : model],
+      [
+        row.title_key,
+        row.title.slice(0, 500),
+        row.signal,
+        isTech,
+        aiSaysTech,
+        row.signal === "strong" ? "rule" : "ai",
+        row.signal === "strong" ? null : model,
+      ],
     );
     if (isTech) {
       tech++;
@@ -763,7 +802,10 @@ async function scanSoon(db: Queryable, jobIds: string[]) {
  * in the quiet hours (ROLE_AI_BACKLOG_HOURS, India time, default 0-7). One
  * process runs it (advisory lock); the scans never wait for it.
  */
-export function startRoleAiLoop(pool: Pool, log: Pick<Console, "info" | "error"> = console) {
+export function startRoleAiLoop(
+  pool: Pool,
+  log: Pick<Console, "info" | "error"> = console,
+) {
   let stopped = false;
   let wake: (() => void) | null = null;
   const sleep = (ms: number) =>
@@ -839,7 +881,9 @@ export function startRoleAiLoop(pool: Pool, log: Pick<Console, "info" | "error">
             );
           const paused = result.stopped ?? titles.stopped;
           if (paused) {
-            log.error(JSON.stringify({ event: "roles.ai_paused", code: paused }));
+            log.error(
+              JSON.stringify({ event: "roles.ai_paused", code: paused }),
+            );
             await sleep(300_000);
           } else if (!result.classified && !titles.asked && !titles.tech)
             await sleep(60_000);

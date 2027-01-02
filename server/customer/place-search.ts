@@ -1,5 +1,6 @@
 import english from "i18n-iso-countries/langs/en.json" with { type: "json" };
 import type { Pool } from "pg";
+import { knownCityIn, shownCity } from "../../src/shared/job-text.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
 import { CUSTOMER_ELIGIBLE_SQL } from "./eligibility.ts";
 
@@ -106,6 +107,14 @@ export type PlaceBook = {
   states: Map<string, { stored: string[]; jobs: number }>;
   /** " title words " of every listed job. */
   titles: string[];
+  /**
+   * For the city filter: the city as we show it, lower case ("bengaluru"),
+   * with every stored spelling ("bangalore", "in - bangalore") and the
+   * countries it is in.
+   */
+  shown: Map<string, { stored: Set<string>; countries: Map<string, number> }>;
+  /** State or region, lower case, with its countries. */
+  stateCountries: Map<string, Map<string, number>>;
 };
 
 export type TypedPlace = {
@@ -123,13 +132,27 @@ export type PlaceSearch = {
 };
 
 export function buildPlaceBook(
-  places: Array<{ city: string | null; state: string | null; jobs: number }>,
+  places: Array<{
+    city: string | null;
+    state: string | null;
+    country?: string | null;
+    jobs: number;
+  }>,
   titles: string[],
 ): PlaceBook {
   const book: PlaceBook = {
     cities: new Map(),
     states: new Map(),
     titles: titles.map((title) => ` ${plain(title)} `),
+    shown: new Map(),
+    stateCountries: new Map(),
+  };
+  const addCountry = (
+    countries: Map<string, number>,
+    code: string | null | undefined,
+    jobs: number,
+  ) => {
+    if (code) countries.set(code, (countries.get(code) ?? 0) + jobs);
   };
   const add = (
     map: PlaceBook["cities"],
@@ -144,6 +167,25 @@ export function buildPlaceBook(
     map.set(name, entry);
   };
   for (const row of places) {
+    if (row.city) {
+      const name = shownCity(
+        knownCityIn(row.city) ?? row.city.split(/[,/]/)[0],
+      ).toLowerCase();
+      const entry = book.shown.get(name) ?? {
+        stored: new Set<string>(),
+        countries: new Map<string, number>(),
+      };
+      entry.stored.add(row.city.toLowerCase());
+      addCountry(entry.countries, row.country, row.jobs);
+      book.shown.set(name, entry);
+    }
+    if (row.state) {
+      const name = row.state.toLowerCase();
+      const countries =
+        book.stateCountries.get(name) ?? new Map<string, number>();
+      addCountry(countries, row.country, row.jobs);
+      book.stateCountries.set(name, countries);
+    }
     // "Bengaluru, Karnataka" and "Berlin/Remote" count for their first part.
     if (row.city)
       add(
@@ -157,6 +199,30 @@ export function buildPlaceBook(
   }
   return book;
 }
+
+const mainCountry = (countries: Map<string, number> | undefined) =>
+  [...(countries ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0];
+
+/** Picked cities: every stored spelling, and the country each one is in. */
+export function pickedCities(names: string[], book: PlaceBook) {
+  const stored = new Set<string>();
+  const countries = new Set<string>();
+  for (const name of names) {
+    const shown = shownCity(name).toLowerCase();
+    stored.add(shown).add(name.toLowerCase());
+    const entry = book.shown.get(shown);
+    for (const spelling of entry?.stored ?? []) stored.add(spelling);
+    const country = mainCountry(entry?.countries);
+    if (country) countries.add(country);
+  }
+  return { stored: [...stored], countries: [...countries] };
+}
+
+/** The countries of picked states ("Texas" is in the US). */
+export const pickedStateCountries = (names: string[], book: PlaceBook) =>
+  names
+    .map((name) => mainCountry(book.stateCountries.get(name.toLowerCase())))
+    .filter((code): code is string => Boolean(code));
 
 function findPlace(name: string, book: PlaceBook): TypedPlace | null {
   const country = COUNTRIES.get(name);
@@ -259,12 +325,12 @@ export async function getPlaceBook(pool: Pool): Promise<PlaceBook> {
     join public.job_effective_values e on e.job_id = j.id`;
   const load = Promise.all([
     pool.query(
-      `select l.city, l.state_or_region as state, count(distinct j.id)::int as jobs
+      `select l.city, l.state_or_region as state, l.country_code as country, count(distinct j.id)::int as jobs
        ${from}
        join public.job_effective_locations l on l.job_id = j.id
        where ${CUSTOMER_ELIGIBLE_SQL}
          and (l.city is not null or l.state_or_region is not null)
-       group by l.city, l.state_or_region`,
+       group by l.city, l.state_or_region, l.country_code`,
     ),
     pool.query(
       `select e.title_normalized as title ${from} where ${CUSTOMER_ELIGIBLE_SQL}`,

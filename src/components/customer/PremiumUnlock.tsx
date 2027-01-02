@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { capture } from "@/lib/analytics";
 import { usePlan } from "@/lib/customer/plan";
 import { cn } from "@/lib/utils";
+import { FREE_TRIAL_ON } from "@/shared/paywall";
 import { premiumOfferText } from "@/shared/premium-plans";
 
 /** The plans and prices this account can get, in words. */
@@ -41,7 +42,9 @@ export function PremiumUnlockBar({
             </span>
           ) : (
             <span>
-              You can see every job.{" "}
+              {FREE_TRIAL_ON
+                ? "Your free trial is over. You can still see every job."
+                : "You can see every job."}{" "}
               <span className="text-muted-foreground">
                 To apply, get Premium. It’s {offer}.
               </span>

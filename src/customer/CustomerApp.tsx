@@ -27,6 +27,7 @@ import {
   RoleStep,
 } from "./OnboardingFlow";
 import { JobDetailsOverlay } from "./JobDetailsOverlay";
+import { SavedJobsPage } from "./SavedJobsPage";
 import { WelcomePage } from "./WelcomePage";
 import {
   draftNextStep,
@@ -301,6 +302,14 @@ export default function CustomerApp() {
             element={
               <ProtectedCustomer>
                 <AccountSettingsPage />
+              </ProtectedCustomer>
+            }
+          />
+          <Route
+            path="/saved"
+            element={
+              <ProtectedCustomer>
+                <SavedJobsPage />
               </ProtectedCustomer>
             }
           />

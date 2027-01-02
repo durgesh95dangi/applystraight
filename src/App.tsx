@@ -52,7 +52,7 @@ function Brand() {
   return (
     <Link className="brand" to="/" aria-label="ApplyStraight home">
       <span className="brand-icon">
-        <BrandMark className="size-6" strokeWidth={2.4} />
+        <BrandMark className="size-8" />
       </span>
       ApplyStraight
     </Link>
@@ -798,6 +798,7 @@ const customerAppPrefixes = [
   "/pricing",
   "/refund-policy",
   "/welcome",
+  "/saved",
 ];
 
 export default function App() {

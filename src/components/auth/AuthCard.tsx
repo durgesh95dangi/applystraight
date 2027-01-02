@@ -36,7 +36,7 @@ export function AuthCard({
             aria-label="ApplyStraight home"
           >
             <span className="auth-card-brand-icon" aria-hidden="true">
-              <BrandMark className="size-6" />
+              <BrandMark className="size-8" />
             </span>
             <span>
               Apply<span className="auth-card-brand-light">Straight</span>

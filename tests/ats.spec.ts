@@ -708,6 +708,8 @@ test("shared connection tester handles valid, empty, malformed, oversized, redir
   for (const provider of Object.keys(providers) as Provider[]) {
     // JSON API boards need their own settings; tested in providers.spec.ts.
     if (provider === "json_api") continue;
+    // Finds its own list; tested in successfactors-site.test.ts.
+    if (provider === "successfactors_site") continue;
     const config = boardConfig({
       provider,
       board_identifier:
@@ -1324,6 +1326,45 @@ test("durable ATS rate limits and database-wide concurrency cap hold across serv
   }
 });
 
+test("an SAP career site board needs only the careers domain", async ({
+  context,
+  page,
+}) => {
+  await account(context);
+  const organization = await company(context.request),
+    host = `careers-${randomUUID().slice(0, 8)}.example.com`;
+  await page.goto(`/admin/companies/${organization.id}?tab=ats`);
+  await page
+    .getByRole("button", { name: "Add ATS Board", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("ATS provider", { exact: false }).click();
+  await page
+    .getByRole("option", { name: "SAP Career Site (by domain)", exact: true })
+    .click();
+  const domain = dialog.getByLabel("Careers domain", { exact: true });
+  // Already read by the older SAP type.
+  await domain.fill("careers.hcltech.com");
+  await expect(dialog.getByText("already covered")).toBeVisible();
+  await domain.fill(host);
+  await expect(
+    dialog.getByText(`Detected SAP Career Site (by domain) · ${host}`),
+  ).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Save as Not Verified", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const board = (
+    await (
+      await context.request.get(
+        `/api/admin/boards?company_id=${organization.id}&provider=successfactors_site`,
+      )
+    ).json()
+  ).items[0] as CompanyBoard;
+  expect(board.board_identifier).toBe(host);
+  expect(board.api_url).toBe(`https://${host}/sitemap.xml`);
+  expect(board.board_url).toBe(`https://${host}/`);
+});
 test("administrator configures multiple providers, tests, edits, disables and reviews real global statistics", async ({
   context,
   page,

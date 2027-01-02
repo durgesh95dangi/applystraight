@@ -2,6 +2,7 @@ import {
   buildSearchQueryString,
   type CustomerFeedResponse,
   type CustomerFilterFacets,
+  type CustomerJobCardItem,
   type CustomerRecommendationsResponse,
   type CustomerSearchFilters,
   type CustomerSuggestion,
@@ -227,6 +228,25 @@ export function markJobNotRelevant(
       body: JSON.stringify({ role_id: roleId }),
     },
   );
+}
+
+/** Save or hide a job, or undo it. */
+export function markJob(
+  jobId: string,
+  kind: "saved" | "hidden",
+  on: boolean,
+): Promise<unknown> {
+  capture(`job_${kind}`, { job_id: jobId, on });
+  return customerRequest(
+    `/api/customer/jobs/${encodeURIComponent(jobId)}/${kind}`,
+    { method: on ? "PUT" : "DELETE" },
+  );
+}
+
+export function fetchSavedJobs(
+  signal?: AbortSignal,
+): Promise<{ items: CustomerJobCardItem[]; total: number; saved: number }> {
+  return customerRequest("/api/customer/jobs/saved", { signal });
 }
 
 export function undoJobNotRelevant(

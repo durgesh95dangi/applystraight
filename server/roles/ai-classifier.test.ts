@@ -26,7 +26,11 @@ const options = {
 };
 // Fake embeddings: one axis per kind of title.
 const vector = (text: string) =>
-  /graphic/i.test(text) ? [1, 0, 0] : /product/i.test(text) ? [0, 1, 0] : [0, 0, 1];
+  /graphic/i.test(text)
+    ? [1, 0, 0]
+    : /product/i.test(text)
+      ? [0, 1, 0]
+      : [0, 0, 1];
 
 test("config: Ollama is the default, needs no key and has no daily cap", () => {
   const config = aiClassifierConfig({ ROLE_AI_CLASSIFIER: "on" });
@@ -70,10 +74,11 @@ test("Ollama: a yes sets the role; no close role suggests a new one", async () =
     definition: "Delivers orders to customers.",
   });
   await classify(input("Delivery Driver - Downtown Yakima, WA (7170)"));
-  assert.deepEqual(asked, [
-    "same? Graphic Designer",
-    "define Job title: Delivery Driver",
-  ], "only the closest role is checked, and each new role is defined once");
+  assert.deepEqual(
+    asked,
+    ["same? Graphic Designer", "define Job title: Delivery Driver"],
+    "only the closest role is checked, and each new role is defined once",
+  );
 });
 
 test("Ollama: a no keeps the job unmatched", async () => {
@@ -84,7 +89,9 @@ test("Ollama: a no keeps the job unmatched", async () => {
     const user = body.messages[1].content as string;
     return json({
       message: {
-        content: user.includes("\nRole: ") ? '{"same":"no"}' : '{"definition":""}',
+        content: user.includes("\nRole: ")
+          ? '{"same":"no"}'
+          : '{"definition":""}',
       },
     });
   });
@@ -122,10 +129,26 @@ test("title check: clear tech words import, weak titles follow the AI, no-word t
       if (/from public\.job_listings l, en/.test(sql))
         return {
           rows: [
-            { title_key: "kennel assistant", title: "Kennel Assistant", companies: ["c1"] },
-            { title_key: "senior python developer", title: "Senior Python Developer", companies: ["c2"] },
-            { title_key: "solutions engineer", title: "Solutions Engineer", companies: ["c3"] },
-            { title_key: "talent partner", title: "Talent Partner", companies: ["c4"] },
+            {
+              title_key: "kennel assistant",
+              title: "Kennel Assistant",
+              companies: ["c1"],
+            },
+            {
+              title_key: "senior python developer",
+              title: "Senior Python Developer",
+              companies: ["c2"],
+            },
+            {
+              title_key: "solutions engineer",
+              title: "Solutions Engineer",
+              companies: ["c3"],
+            },
+            {
+              title_key: "talent partner",
+              title: "Talent Partner",
+              companies: ["c4"],
+            },
           ],
         };
       return { rows: [], rowCount: 1 };
@@ -140,7 +163,11 @@ test("title check: clear tech words import, weak titles follow the AI, no-word t
     },
   });
   // The strong title is not asked; the weak one is asked first.
-  assert.deepEqual(asked, ["Solutions Engineer", "Kennel Assistant", "Talent Partner"]);
+  assert.deepEqual(asked, [
+    "Solutions Engineer",
+    "Kennel Assistant",
+    "Talent Partner",
+  ]);
   const saved = Object.fromEntries(
     calls
       .filter((c) => /insert into public\.title_tech_checks/.test(c.sql))
@@ -153,7 +180,9 @@ test("title check: clear tech words import, weak titles follow the AI, no-word t
     "talent partner": { isTech: false, ai: true },
   });
   // Companies of the two tech titles are scanned again soon.
-  const scans = calls.filter((c) => /company_sync_schedules/.test(c.sql)).map((c) => c.params[0]);
+  const scans = calls
+    .filter((c) => /company_sync_schedules/.test(c.sql))
+    .map((c) => c.params[0]);
   assert.deepEqual(scans, [["c2"], ["c3"]]);
   assert.equal(result.tech, 2);
 });

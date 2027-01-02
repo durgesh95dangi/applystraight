@@ -55,13 +55,18 @@ export function domainLabel(domain: string | null | undefined): string {
   return host.split(".")[0] ?? "";
 }
 
+// "Elastic: The search database for AI" -> "Elastic". A short name, then a
+// slogan of three words or more; "MAGIC: THE GATHERING" stays.
+const SLOGAN = /^((?:[^\s:]+\s){0,2}[^\s:]+): \S+(?:\s\S+){2,}$/;
+
 /** Always a company name, never a web address. */
 export function companyDisplayName(
   name: string | null | undefined,
   websiteDomain: string | null | undefined,
 ): string {
   const clean = cleanCompanyText(name);
-  if (clean && !isNotACompanyName(clean)) return clean;
+  if (clean && !isNotACompanyName(clean))
+    return SLOGAN.exec(clean)?.[1] ?? clean;
   const inner = clean.match(TITLE_WRAPPER)?.[1]?.trim();
   if (inner && !isNotACompanyName(inner)) return inner;
   const fromHost = clean.match(/(?:[a-z0-9-]+\.)+[a-z]{2,}/i)?.[0];

@@ -16,7 +16,7 @@ import {
   companyWebsite,
 } from "../../src/shared/company-display.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
-import { customerListedSql } from "./duplicates.ts";
+import { customerCardsSql, placesOf, sameJobs } from "./duplicates.ts";
 import { pageLabel, peekSeoCatalogue, rolePageOfJob } from "./seo-catalogue.ts";
 import {
   CUSTOMER_ELIGIBLE_SQL,
@@ -32,6 +32,7 @@ type CachedJobDetailPayload = {
   more_company_jobs: CustomerJobCardItem[];
   company_open_job_count: number;
   role_page: { path: string; label: string; count: number } | null;
+  other_postings: { slug: string; places: string[] }[];
 };
 
 export const CARD_PROJECTION_SQL = `
@@ -110,6 +111,103 @@ const SKILLS_SQL = `
   )
 `;
 
+/** The most related jobs of one company. */
+const RELATED_PER_COMPANY = 2;
+
+/**
+ * Jobs for the same role, by the stored role tag that also decides which jobs
+ * a role's list shows, never by words in the title. One card per opening and
+ * at most two per company. Jobs of the same level, work type and country come
+ * first, then the newest. Without a role tag there is nothing to compare, so
+ * none are shown (Durga, 2 Jan 2027).
+ *
+ * Ranks on ids first: with the card fields in the same query every job's
+ * large stored text was read (8 s, 28 Dec 2026).
+ */
+async function relatedJobs(
+  pool: Pool,
+  job: {
+    id: string;
+    company_id: string;
+    workplace_type: string;
+    seniority_level: string;
+    countries: string[];
+  },
+  options: { ownCompany: boolean; limit: number },
+): Promise<CustomerJobCardItem[]> {
+  const same = await sameJobs(pool);
+  const own = [job.id, ...(same.get(job.id) ?? []).map((item) => item.id)];
+  const { rows } = await pool.query(
+    `
+    with candidates as materialized (
+      select
+        j.id, j.first_seen_at,
+        (case when e.seniority_level = $3 and $3 <> 'unknown' then 3 else 0 end)
+        + (case when e.workplace_type = $4 and $4 <> 'unknown' then 2 else 0 end)
+        + (case when coalesce(e.remote_eligibility, j.remote_eligibility) = 'worldwide'
+          or exists (
+            select 1 from public.job_effective_locations l
+             where l.job_id = j.id and l.country_code = any($5::text[])
+          ) then 4 else 0 end) as score,
+        j.company_id
+      from public.jobs j
+      join public.companies c on c.id = j.company_id
+      join public.job_effective_values e on e.job_id = j.id
+      where ${await customerCardsSql(pool)}
+        and j.id <> all($1::uuid[])
+        and ($7::boolean or j.company_id <> $2)
+        and exists (
+          select 1 from public.job_role_tags mine
+            join public.job_role_tags other on other.role_id = mine.role_id
+           where mine.job_id = $6 and other.job_id = j.id
+        )
+    ),
+    ranked as (
+      select id, score, first_seen_at,
+        row_number() over (
+          partition by company_id order by score desc, first_seen_at desc, id
+        ) as nth
+      from candidates
+    ),
+    best as (
+      select id, score from ranked where nth <= ${RELATED_PER_COMPANY}
+      order by score desc, first_seen_at desc, id desc
+      limit ${options.limit}
+    )
+    select ${CARD_PROJECTION_SQL}
+    from best
+    join public.jobs j on j.id = best.id
+    join public.companies c on c.id = j.company_id
+    join public.job_effective_values e on e.job_id = j.id
+    join public.job_categories cat on cat.id = e.job_category_id
+    left join public.job_roles r on r.id = e.normalized_role_id
+    order by best.score desc, j.first_seen_at desc, j.id desc
+    `,
+    [
+      own,
+      job.company_id,
+      job.seniority_level,
+      job.workplace_type,
+      job.countries,
+      job.id,
+      options.ownCompany,
+    ],
+  );
+  return rows.map((row) => cardWithPlaces(row, same));
+}
+
+/** A card that says "4 locations" when the opening is posted that often. */
+function cardWithPlaces(
+  row: Parameters<typeof mapRowToCustomerJobCard>[0],
+  same: Awaited<ReturnType<typeof sameJobs>>,
+): CustomerJobCardItem {
+  const item = mapRowToCustomerJobCard(row);
+  const group = same.get(item.id);
+  return group
+    ? { ...item, location_count: placesOf(group).length || 1 }
+    : item;
+}
+
 /** The date a company gave as the last day to apply, from its own job data. */
 const DEADLINE_SQL = `
   (
@@ -121,6 +219,17 @@ const DEADLINE_SQL = `
     where p.job_id = j.id
   )
 `;
+
+const countryCodes = (locations: unknown): string[] =>
+  Array.isArray(locations)
+    ? [
+        ...new Set(
+          locations
+            .map((place) => place?.country_code)
+            .filter((code): code is string => typeof code === "string"),
+        ),
+      ]
+    : [];
 
 /** "2027-01-04 22:59:59 UTC" and ISO dates to ISO; anything else to null. */
 export function parseDeadline(raw: unknown): string | null {
@@ -151,10 +260,10 @@ export async function getPublicJobDetail(
       more_company_jobs: cached.more_company_jobs,
       company_open_job_count: cached.company_open_job_count,
       role_page: cached.role_page,
+      other_postings: cached.other_postings,
     };
   }
 
-  const listedSql = await customerListedSql(pool);
   const { rows } = await pool.query(
     `
     select
@@ -202,6 +311,7 @@ export async function getPublicJobDetail(
         e.data->'locations' as locations,
         e.workplace_type,
         e.employment_type,
+        e.seniority_level,
         j.closed_at,
         j.first_seen_at as discovered_at
       from public.jobs j
@@ -227,42 +337,16 @@ export async function getPublicJobDetail(
       String(closed.company_name),
       String(closed.id),
     );
-    // Ranks on ids first, like the related jobs below: with the card fields
-    // in one query, every open job's stored text was read (8 s, 28 Dec 2026).
-    const { rows: altRows } = await pool.query(
-      `
-      with ranked as materialized (
-        select
-          j.id,
-          (
-            (case when $2::text is not null and e.normalized_role_id = $2::text then 40 else 0 end)
-            + (case when e.job_category_id = $3 then 20 else 0 end)
-            + (case when j.company_id = $4::uuid then 10 else 0 end)
-          ) as score
-        from public.jobs j
-        join public.companies c on c.id = j.company_id
-        join public.job_effective_values e on e.job_id = j.id
-        join public.job_categories cat on cat.id = e.job_category_id
-        where j.id <> $1
-          and ${listedSql}
-        order by score desc, j.first_seen_at desc, j.id desc
-        limit 4
-      )
-      select ${CARD_PROJECTION_SQL}
-      from ranked
-      join public.jobs j on j.id = ranked.id
-      join public.companies c on c.id = j.company_id
-      join public.job_effective_values e on e.job_id = j.id
-      join public.job_categories cat on cat.id = e.job_category_id
-      left join public.job_roles r on r.id = e.normalized_role_id
-      order by ranked.score desc, j.first_seen_at desc, j.id desc
-      `,
-      [
-        jobId,
-        closed.normalized_role_id ?? null,
-        String(closed.job_category_id),
-        String(closed.company_id),
-      ],
+    const alternatives = await relatedJobs(
+      pool,
+      {
+        id: jobId,
+        company_id: String(closed.company_id),
+        workplace_type: String(closed.workplace_type ?? "unknown"),
+        seniority_level: String(closed.seniority_level ?? "unknown"),
+        countries: countryCodes(closed.locations),
+      },
+      { ownCompany: true, limit: 4 },
     );
 
     return {
@@ -288,32 +372,25 @@ export async function getPublicJobDetail(
           : null,
         discovered_at: (closed.discovered_at as Date).toISOString(),
       },
-      alternative_jobs: altRows.map(mapRowToCustomerJobCard),
+      alternative_jobs: alternatives,
     };
   }
 
   const baseCard = mapRowToCustomerJobCard(row);
   const canonicalSlug = baseCard.slug;
 
-  const jobCountryCodes = [
-    ...new Set(
-      (baseCard.locations ?? [])
-        .map((l) => l.country_code)
-        .filter(
-          (cc): cc is string => typeof cc === "string" && cc.length === 2,
-        ),
-    ),
-  ];
+  const same = await sameJobs(pool);
+  const postings = same.get(jobId) ?? [];
+  const cardsSql = await customerCardsSql(pool);
 
-  // Fetch company open job count + same-company listings + deterministic related jobs in parallel
-  const [companyCountRes, moreCompanyRes, relatedRes] = await Promise.all([
+  const [companyCountRes, moreCompanyRes, related] = await Promise.all([
     pool.query(
       `
       select count(*)::int as total
       from public.jobs j
       join public.companies c on c.id = j.company_id
       join public.job_effective_values e on e.job_id = j.id
-      where j.company_id = $1 and ${listedSql}
+      where j.company_id = $1 and ${cardsSql}
       `,
       [baseCard.company_id],
     ),
@@ -326,79 +403,30 @@ export async function getPublicJobDetail(
       join public.job_categories cat on cat.id = e.job_category_id
       left join public.job_roles r on r.id = e.normalized_role_id
       where j.company_id = $1
-        and j.id <> $2
-        and ${listedSql}
+        and j.id <> all($2::uuid[])
+        and ${cardsSql}
       order by
         (case when e.normalized_role_id = $3 then 10 else 0 end) desc,
         j.first_seen_at desc,
         j.id desc
       limit 4
       `,
-      [baseCard.company_id, jobId, row.normalized_role_id ?? null],
-    ),
-    // Ranks on ids first: a role can have thousands of candidates, and the card
-    // fields read each job's large stored text. Only the 6 winners need them.
-    pool.query(
-      `
-      with candidates as materialized (
-        select
-          j.id,
-          j.first_seen_at,
-          (
-            (case when $2::text is not null and e.normalized_role_id = $2::text then 50 else 0 end)
-            + (case when $3::text is not null and r.role_family = $3::text then 28 else 0 end)
-            + (case when e.job_category_id = $4 then 18 else 0 end)
-            + (case when e.workplace_type = $5 then 10 else 0 end)
-            + (case when e.employment_type = $6 then 6 else 0 end)
-            + (case when cardinality($7::text[]) > 0 and (
-                coalesce(e.remote_eligibility, j.remote_eligibility) = 'worldwide'
-                or exists (
-                  select 1 from public.job_effective_locations l
-                  where l.job_id = j.id and l.country_code = any($7::text[])
-                )
-              ) then 14 else 0 end)
-            + (case when j.first_seen_at >= now() - interval '7 days' then 4 else 0 end)
-          ) as rel_score
-        from public.jobs j
-        join public.companies c on c.id = j.company_id
-        join public.job_effective_values e on e.job_id = j.id
-        join public.job_categories cat on cat.id = e.job_category_id
-        left join public.job_roles r on r.id = e.normalized_role_id
-        where j.id <> $1
-          and j.company_id <> $8
-          and ${listedSql}
-          and (
-            ($2::text is not null and e.normalized_role_id = $2::text)
-            or ($3::text is not null and r.role_family = $3::text)
-            or e.job_category_id = $4
-          )
-      ),
-      ranked as (
-        select id, rel_score
-        from candidates
-        where rel_score >= 18
-        order by rel_score desc, first_seen_at desc, id desc
-        limit 6
-      )
-      select ${CARD_PROJECTION_SQL}
-      from ranked
-      join public.jobs j on j.id = ranked.id
-      join public.companies c on c.id = j.company_id
-      join public.job_effective_values e on e.job_id = j.id
-      join public.job_categories cat on cat.id = e.job_category_id
-      left join public.job_roles r on r.id = e.normalized_role_id
-      order by ranked.rel_score desc, j.first_seen_at desc, j.id desc
-      `,
       [
-        jobId,
-        row.normalized_role_id ?? null,
-        row.role_family ?? null,
-        String(row.job_category_id),
-        String(row.workplace_type),
-        String(row.employment_type),
-        jobCountryCodes,
         baseCard.company_id,
+        [jobId, ...postings.map((item) => item.id)],
+        row.normalized_role_id ?? null,
       ],
+    ),
+    relatedJobs(
+      pool,
+      {
+        id: jobId,
+        company_id: baseCard.company_id,
+        workplace_type: baseCard.workplace_type,
+        seniority_level: baseCard.seniority_level,
+        countries: countryCodes(baseCard.locations),
+      },
+      { ownCompany: false, limit: 6 },
     ),
   ]);
 
@@ -444,11 +472,16 @@ export async function getPublicJobDetail(
     application_deadline: parseDeadline(row.application_deadline),
   };
 
-  const moreCompanyJobs = moreCompanyRes.rows.map(mapRowToCustomerJobCard);
-  const moreIds = new Set(moreCompanyJobs.map((item) => item.id));
-  const relatedJobs = relatedRes.rows
-    .map(mapRowToCustomerJobCard)
-    .filter((item) => !moreIds.has(item.id));
+  const moreCompanyJobs = moreCompanyRes.rows.map((item) =>
+    cardWithPlaces(item, same),
+  );
+  // The same opening in other cities: each posting has its own page.
+  const otherPostings = postings
+    .filter((item) => item.id !== jobId && item.places.length)
+    .map((item) => ({
+      slug: buildJobSlug(item.title, item.company_name, item.id),
+      places: item.places,
+    }));
   const companyOpenJobCount = Number(companyCountRes.rows[0]?.total ?? 0);
 
   // Never waits: until a catalogue has loaded, the role link is left out.
@@ -461,10 +494,11 @@ export async function getPublicJobDetail(
   const cachedPayload: CachedJobDetailPayload = {
     canonical_slug: canonicalSlug,
     job: detail,
-    related_jobs: relatedJobs,
+    related_jobs: related,
     more_company_jobs: moreCompanyJobs,
     company_open_job_count: companyOpenJobCount,
     role_page: rolePage,
+    other_postings: otherPostings,
   };
   setPublicDiscoveryCache(cacheKey, cachedPayload);
 
@@ -473,10 +507,11 @@ export async function getPublicJobDetail(
     canonical_slug: canonicalSlug,
     redirect_recommended: trimmedInput !== canonicalSlug,
     job: detail,
-    related_jobs: relatedJobs,
+    related_jobs: related,
     more_company_jobs: moreCompanyJobs,
     company_open_job_count: companyOpenJobCount,
     role_page: rolePage,
+    other_postings: otherPostings,
   };
 }
 

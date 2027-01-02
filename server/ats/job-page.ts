@@ -36,7 +36,9 @@ export function jobPageUrl(board: BoardConfig, job: ExtractedJob) {
     return null;
   // JSON API boards read job pages only on the hosts their settings list.
   if (config.provider === "json_api")
-    return (config.source_config as JsonApiConfig | null | undefined)?.detail_hosts?.includes(url.hostname)
+    return (
+      config.source_config as JsonApiConfig | null | undefined
+    )?.detail_hosts?.includes(url.hostname)
       ? url.href
       : null;
   if (url.hostname !== host) return null;

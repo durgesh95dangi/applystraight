@@ -19,6 +19,7 @@ import { trialDaysLeft } from "@/lib/customer/plan";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
 import {
+  answersFromPreferences,
   fetchMatchCounts,
   roleJobsPhrase,
   type MatchCounts,
@@ -44,8 +45,8 @@ function formatTrialEnd(iso: string | null | undefined) {
 }
 
 /**
- * /welcome, right after onboarding: how many jobs we ever found for the
- * person's roles, the newest open ones that fit, then Premium
+ * /welcome, right after onboarding: how many open jobs fit the
+ * person's answers (the number on the jobs page), the first few, then Premium
  * (monthly or weekly) and Dodo checkout. "Not now" goes to the free job list,
  * which has no apply links.
  */
@@ -58,18 +59,7 @@ export function WelcomePage() {
   const { data } = useCustomerSession();
   const prefs = data?.preferences;
   const answers = useMemo<WeeklyJobsAnswers | null>(
-    () =>
-      prefs
-        ? {
-            roles: prefs.roles.map((r) => ({
-              normalized_role_id: r.normalized_role_id,
-              custom_role_text: r.custom_role_text,
-              label: r.role_name ?? r.custom_role_text ?? "",
-            })),
-            workplace_types: prefs.workplace_types,
-            locations: prefs.locations,
-          }
-        : null,
+    () => (prefs ? answersFromPreferences(prefs) : null),
     [prefs],
   );
   const [jobs, setJobs] = useState<MatchCounts | null>(null);
@@ -111,7 +101,7 @@ export function WelcomePage() {
 
   const premium = billing?.plan === "premium";
   const intro = billing?.intro_available === true;
-  // Only accounts from before the free trial ended (29 Dec 2026).
+  // The free trial, counted from sign-up (src/shared/paywall.ts).
   const trialDays = trialDaysLeft(billing);
   const inTrial = Boolean(billing?.enabled) && !premium && trialDays > 0;
   useEffect(() => {
@@ -136,7 +126,7 @@ export function WelcomePage() {
     }
   }
 
-  const headline = answers && jobs ? roleJobsPhrase(answers, jobs) : "";
+  const headline = answers && jobs ? roleJobsPhrase(answers, jobs.total) : "";
 
   return (
     <CustomerPageContainer className="max-w-2xl space-y-8 pt-2">
@@ -150,7 +140,6 @@ export function WelcomePage() {
         {jobs ? (
           jobs.total > 0 ? (
             <h1 id="welcome-count" className="page-title">
-              We found{" "}
               <span className="text-primary tabular-nums">
                 {jobs.total.toLocaleString()}
               </span>{" "}
@@ -158,7 +147,7 @@ export function WelcomePage() {
             </h1>
           ) : (
             <h1 id="welcome-count" className="page-title">
-              No {headline} yet
+              No {headline} today
             </h1>
           )
         ) : jobsFailed ? (
@@ -183,14 +172,20 @@ export function WelcomePage() {
             id="welcome-latest"
             className="text-sm font-medium text-foreground"
           >
-            Newest for you
+            Best fit for you
           </h2>
           {jobs ? (
             <Card padding="none">
               <CardContent className="px-5 py-1">
                 <ul className="divide-y divide-border">
                   {jobs.latest.map((job) => (
-                    <JobRow key={job.id} job={job} />
+                    <JobRow
+                      key={job.id}
+                      job={job}
+                      home={answers?.locations.map(
+                        (place) => place.country_code,
+                      )}
+                    />
                   ))}
                 </ul>
               </CardContent>

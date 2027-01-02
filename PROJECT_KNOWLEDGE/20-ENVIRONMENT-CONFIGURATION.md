@@ -47,6 +47,7 @@ The default development command creates a persistent private PostgreSQL cluster 
 - BETTER_AUTH_SECRET: cryptographically random secret, at least 32 characters; no real value here.
 - DATABASE_URL: dedicated web login, PostgreSQL TLS configuration required across untrusted networks.
 - RESEND_API_KEY and EMAIL_FROM: private email key and verified sender.
+- `npm run dev` sends real email when RESEND_API_KEY is set; `npm run dev:local` keeps every email in the local inbox.
 - ASSETS: Cloudflare binding configured by wrangler.jsonc; not a string API key.
 
 SYNC_DATABASE_URL is required for independent worker/scheduler and health commands. The existing Node runtime's environmentValue helper optionally reads NAME_FILE for its required secrets; these are conditional file-secret names, not Cloudflare bindings. Its default HOST is loopback, PORT 3000, WEB_DB_POOL_MAX 10, WEB_MAX_BODY_BYTES 8388608 and WEB_SHUTDOWN_SECONDS 30; TRUST_PROXY_HOST is optional and must name a private proxy. These new adapter values have not passed all runtime smoke checks.

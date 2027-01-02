@@ -45,7 +45,12 @@ function splitTop(source: string, separator: string) {
 }
 
 function parseCompound(source: string): Compound {
-  const compound: Compound = { tag: null, id: null, classes: [], attributes: [] };
+  const compound: Compound = {
+    tag: null,
+    id: null,
+    classes: [],
+    attributes: [],
+  };
   let rest = source;
   const tag = /^(\*|[A-Za-z][A-Za-z0-9-]*)/.exec(rest);
   if (tag) {
@@ -64,7 +69,8 @@ function parseCompound(source: string): Compound {
         /^\[\s*([A-Za-z_][A-Za-z0-9_:-]*)\s*(?:(=|~=|\*=|\^=|\$=)\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]+))\s*)?\]/.exec(
           rest,
         );
-      if (!match) throw new SelectorError(`Invalid attribute selector "${rest}".`);
+      if (!match)
+        throw new SelectorError(`Invalid attribute selector "${rest}".`);
       compound.attributes.push({
         name: match[1].toLowerCase(),
         op: (match[2] ?? "") as Attribute["op"],
@@ -123,7 +129,8 @@ function matchesCompound(element: Element, compound: Compound) {
     const value = attrs[rule.name];
     if (value === undefined) return false;
     if (rule.op === "=" && value !== rule.value) return false;
-    if (rule.op === "~=" && !value.split(/\s+/).includes(rule.value)) return false;
+    if (rule.op === "~=" && !value.split(/\s+/).includes(rule.value))
+      return false;
     if (rule.op === "*=" && !value.includes(rule.value)) return false;
     if (rule.op === "^=" && !value.startsWith(rule.value)) return false;
     if (rule.op === "$=" && !value.endsWith(rule.value)) return false;
@@ -136,13 +143,22 @@ function parentElement(node: Element): Element | null {
   return parent && isTag(parent) ? parent : null;
 }
 
-function matchesFrom(element: Element, complex: Complex, index: number, root: AnyNode): boolean {
+function matchesFrom(
+  element: Element,
+  complex: Complex,
+  index: number,
+  root: AnyNode,
+): boolean {
   if (!matchesCompound(element, complex.compounds[index])) return false;
   if (index === 0) return true;
   const combinator = complex.combinators[index - 1];
   let ancestor = parentElement(element);
   if (combinator === ">")
-    return !!ancestor && ancestor !== root && matchesFrom(ancestor, complex, index - 1, root);
+    return (
+      !!ancestor &&
+      ancestor !== root &&
+      matchesFrom(ancestor, complex, index - 1, root)
+    );
   while (ancestor && ancestor !== root) {
     if (matchesFrom(ancestor, complex, index - 1, root)) return true;
     ancestor = parentElement(ancestor);
@@ -157,7 +173,11 @@ function matches(element: Element, selectors: Complex[], root: AnyNode) {
 }
 
 /** All elements under `root` (not root itself) matching `selector`, in document order. */
-export function selectAll(selector: string, root: AnyNode, limit = 5000): Element[] {
+export function selectAll(
+  selector: string,
+  root: AnyNode,
+  limit = 5000,
+): Element[] {
   const selectors = parseSelector(selector),
     found: Element[] = [],
     stack: AnyNode[] = [...("children" in root ? root.children : [])].reverse();
@@ -166,7 +186,8 @@ export function selectAll(selector: string, root: AnyNode, limit = 5000): Elemen
     const node = stack.pop()!;
     if (!isTag(node)) continue;
     if (matches(node, selectors, root)) found.push(node);
-    for (let i = node.children.length - 1; i >= 0; i--) stack.push(node.children[i]);
+    for (let i = node.children.length - 1; i >= 0; i--)
+      stack.push(node.children[i]);
   }
   return found;
 }

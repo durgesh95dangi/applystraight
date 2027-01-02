@@ -42,6 +42,7 @@ export const CUSTOMER_ROUTES = [
   "/profile/edit",
   "/profile/preferences",
   "/profile/settings",
+  "/saved",
 ];
 
 const ACCOUNT = new Set(ACCOUNT_ROUTES);

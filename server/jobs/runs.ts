@@ -7,6 +7,8 @@ export type RunContext = {
   board: CompanyBoard;
   actor: string | null;
   sync?: { id: string; token: string };
+  /** Scheduled scans: the age limit for new jobs (server/sync/scan-plan.ts). */
+  maxNewJobAgeDays?: number;
 };
 export const runColumns =
   "r.role_review_exclusions,r.excluded_records,case when r.source_records_received is null then null else greatest(0,r.source_records_received-r.excluded_records) end eligible_records," +

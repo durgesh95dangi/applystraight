@@ -382,6 +382,8 @@ export type CustomerJobDetailResponse =
       company_open_job_count: number;
       /** The public page for this job's role, with how many jobs are on it. */
       role_page: { path: string; label: string; count: number } | null;
+      /** The same opening posted for other places, each with its own page. */
+      other_postings?: { slug: string; places: string[] }[];
     }
   | {
       availability: "closed";

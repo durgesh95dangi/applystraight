@@ -1,5 +1,13 @@
 # Project implementation and release status
 
+## 2 January 2027 · Fixes from Durga's test as a new user
+
+Local only: not committed, not deployed, waiting for Durga's yes. A release needs the migration `saved_jobs_v1` and the role retagging. Not checked: a real LinkedIn example for the homepage (none was found, so the example is one of our own jobs). Playwright: the sign-up, customer, payment and public page tests pass, except 4 in `customer-discovery.spec.ts`. Those 4 and 42 admin and import tests on desktop fail the same way on the code from before this work. See the [changelog](28-CHANGELOG.md).
+
+## 30 December 2026 · SAP career sites by domain
+
+Local only: not committed, not deployed, waiting for Durga's yes. See the [changelog](28-CHANGELOG.md).
+
 ## 28 December 2026 · Admin forgot password at /forgot
 
 Live 28 December 2026, release `20261228035257-ff7acaeb98b8`. See the [changelog](28-CHANGELOG.md). Checked on the live site as a visitor: `/`, `/explore`, `/pricing`, `/jobs/product-designer`, `/admin/login` and `/forgot` answer 200, and `/forgot` shows the reset form. Not checked live: a real reset email. Failing before and after this change: `tests/customer-discovery.spec.ts` (4 tests) and "Company names are public" in `tests/billing.spec.ts` on mobile.
@@ -75,6 +83,8 @@ Snapshot date: 11 December 2026. Git HEAD is unavailable in this checkout; sourc
 Workday, Rippling, Gem and Greenhouse EU methods are built and checked locally (not deployed). 80 of the 100 companies from the Notion plan are ready to import from `outputs/remote-100/remote-100-import.csv`, then set to once a day with `outputs/remote-100/remote-100-daily-schedule.sql`. 20 need methods not built yet (iCIMS, Phenom, Manatal, general Oracle, HTML career pages) or have no usable board; see `outputs/remote-100/remote-100-skipped.csv`.
 
 Update 22 December 2026: a live run of the app's own fetcher showed Rippling (Cloudflare challenge) and most Cloudflare-fronted Workday tenants (429) block it, including 6 of the 7 Workday boards and the Rippling board in the remote-100 import. Gem and non-Cloudflare Workday (Salesforce wd12) work. Status of the Rippling method: implemented but not working against live boards from a server client. See the 22 December changelog entry and `outputs/ats-live-check/`.
+
+Update 30 December 2026: the Rippling method now reads `api.rippling.com` and works from the app's fetcher on this PC (Root 13 jobs, Rippling 425). Not committed or deployed; not yet checked from the live server.
 
 ## Known issues and debt
 

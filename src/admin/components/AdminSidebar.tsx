@@ -24,7 +24,7 @@ function Brand() {
       aria-label="ApplyStraight admin home"
     >
       <span className="adm-brand-icon">
-        <BrandMark className="size-5" />
+        <BrandMark className="size-8" />
       </span>
       <span className="adm-brand-copy">
         Apply<span>Straight</span>
