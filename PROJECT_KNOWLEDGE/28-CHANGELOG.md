@@ -1,12 +1,20 @@
 # Evidence-based changelog
 
+## 2 January 2027 · Logged-in jobs page without chips for the person's own answers
+
+Durga: "if user already logged in dont need to show filter until he select it should be personalised", and "remove show all jobs for logged in user". See the Jobs page entry in [Customer application](14-CUSTOMER-APPLICATION.md). Cities named "Remote" (written so by some career pages) left the city list. Filters kept in the browser before this change are forgotten once. Not live until released.
+
+## 2 January 2027 · Company pages were slow
+
+Since the release of 13:29 UTC (one card per opening), a list filtered by company took 20 to 40 seconds on the live site, so company pages did too. `search.ts` now looks up the company first and filters by `j.company_id`: the same query took 0.5 seconds on the live database, against more than 45 before. Results are the same.
+
 ## 2 January 2027 · SEO, GEO and AEO plan
 
-Not live until released. Role pages for every role in 19 places with dated answers, pay and questions; questions and links on company pages; four guides with live numbers and a RemJobs comparison; one count of jobs on every page; the plan's short addresses redirect. Also fixed: broken quotation marks in the homepage's "A real example". What was left out and why: [Public pages](SEO-PUBLIC-PAGES.md).
+Live 2 January 2027, release `20270102141908-41201db290cd`. Role pages for every role in 19 places with dated answers, pay and questions; questions and links on company pages; four guides with live numbers and a RemJobs comparison; one count of jobs on every page; the plan's short addresses redirect. Also fixed: broken quotation marks in the homepage's "A real example". What was left out and why: [Public pages](SEO-PUBLIC-PAGES.md).
 
 ## 2 January 2027 · Phone: filter chips are in the Filters sheet
 
-Durga: "In mobile don't show chips of filter, show on modal or bottom sheet which open on filter click". See [Customer application](14-CUSTOMER-APPLICATION.md). Desktop is unchanged. Not live until released.
+Durga: "In mobile don't show chips of filter, show on modal or bottom sheet which open on filter click". See [Customer application](14-CUSTOMER-APPLICATION.md). Desktop is unchanged. Live in release `20270102141908-41201db290cd`.
 
 ## 2 January 2027 · Fixes from Durga's test as a new user
 

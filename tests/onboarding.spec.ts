@@ -480,6 +480,78 @@ test("phones show the filter chips in the Filters sheet, not above the list", as
   await expect(filters).toHaveAccessibleName("Filters");
 });
 
+test("logged in: the answers shape the list without chips, only picked filters show", async ({
+  page,
+}, testInfo) => {
+  const phone = testInfo.project.name === "mobile";
+  await signUpWithCode(page, makeEmail());
+  await page.goto("/onboarding/role");
+  await completeOnboarding(page, { roleSearch: "Product Designer" });
+  const roles = (
+    await (await page.request.get("/api/customer/profile")).json()
+  ).preferences.roles.map(
+    (role: { normalized_role_id: string }) => role.normalized_role_id,
+  );
+  expect(roles.length).toBeGreaterThan(0);
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  const showAll = page.getByRole("button", { name: "Show all jobs" });
+  const above = page.getByRole("list", { name: "Applied filters" });
+  const hasRoles = () =>
+    expect
+      .poll(() => new URL(page.url()).searchParams.getAll("role").join())
+      .toBe(roles.join());
+
+  // Also from an old "all jobs" address: their own jobs, and no chip.
+  await page.goto("/explore?all=1");
+  await hasRoles();
+  expect(page.url()).not.toContain("all=1");
+  await expect(filters).toHaveAccessibleName("Filters");
+  await expect(above).toHaveCount(0);
+  // An empty list still has a way on.
+  await expect(
+    page.getByRole("status").getByText(/^[\d,]+ jobs?$/),
+  ).toBeVisible();
+  if (await page.getByText("0 jobs", { exact: true }).isVisible())
+    await expect(
+      page.getByRole("link", { name: "Change my answers" }),
+    ).toBeVisible();
+
+  // Two picked filters show; the answers still do not.
+  await filters.click();
+  const panel = page.getByRole("dialog");
+  await expect(panel.getByRole("button", { name: "Reset" })).toBeDisabled();
+  await panel.getByRole("checkbox", { name: /^Hybrid/ }).click();
+  await panel.getByRole("radio", { name: /^This month/ }).click();
+  await panel.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(filters).toHaveAccessibleName("Filters, 2 applied");
+  await expect(showAll).toHaveCount(0);
+  if (phone) {
+    await expect(above).toBeHidden();
+    await filters.click();
+    const chosen = panel.getByRole("group", { name: "Chosen filters" });
+    await expect(chosen.getByRole("button", { name: /^Remove/ })).toHaveCount(
+      2,
+    );
+    await expect(showAll).toHaveCount(0);
+  } else {
+    await expect(above.getByRole("button", { name: /^Remove/ })).toHaveCount(2);
+    await above.getByRole("button", { name: "Remove Hybrid" }).click();
+    await expect(above.getByRole("button", { name: /^Remove/ })).toHaveCount(1);
+    await hasRoles();
+    await filters.click();
+  }
+  // Reset goes back to their own jobs, not to every job.
+  await panel.getByRole("button", { name: "Reset" }).click();
+  await panel.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(filters).toHaveAccessibleName("Filters");
+  await expect(above).toHaveCount(0);
+  await hasRoles();
+  if (process.env.SHOT_DIR)
+    await page.screenshot({
+      path: `${process.env.SHOT_DIR}/own-jobs-${testInfo.project.name}.png`,
+    });
+});
+
 test("the events endpoint stores only known events and properties", async ({
   request,
 }) => {
@@ -898,8 +970,12 @@ test("home lists jobs for the saved role that are open to the person's country, 
   await expect(results.getByText(berlinJob)).toHaveCount(0);
   const titles = await results.getByRole("heading").allTextContents();
   for (const title of titles) expect(title).toContain("Management Consultant");
-  // Everywhere: the Berlin job is one click away.
-  await page.getByRole("button", { name: /^Remove .*India/ }).click();
+  // Their own country has no chip; the Filters panel takes it off.
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("checkbox", { name: /^India/ }).click();
+  await panel.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(results.getByText(berlinJob)).toBeVisible({ timeout: 20000 });
 });
 

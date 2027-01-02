@@ -371,14 +371,26 @@ const WORK_OPTIONS: { value: DiscoveryWorkplaceFilter; label: string }[] = [
   { value: "onsite", label: "Office" },
 ];
 
-/** How many of the panel's filters are set. */
-function countPanelFilters(filters: CustomerSearchFilters): number {
+/** How many of the panel's filters are set to something else than `own`. */
+function countPanelFilters(
+  filters: CustomerSearchFilters,
+  own: CustomerSearchFilters,
+): number {
+  // "unknown" comes along with hybrid and office (job-preferences.ts).
+  const same = (a: string[], b: string[]) =>
+    [...a]
+      .filter((v) => v !== "unknown")
+      .sort()
+      .join("|") ===
+    [...b]
+      .filter((v) => v !== "unknown")
+      .sort()
+      .join("|");
+  const lists = ["workplaces", "countries", "cities", "employments"] as const;
   return (
-    (filters.workplaces.length ? 1 : 0) +
-    (filters.countries.length ? 1 : 0) +
-    (filters.cities.length ? 1 : 0) +
-    (filters.experience ? 1 : 0) +
-    (filters.employments.length ? 1 : 0) +
+    lists.filter((key) => filters[key].length && !same(filters[key], own[key]))
+      .length +
+    (filters.experience && filters.experience !== own.experience ? 1 : 0) +
     (filters.discovered !== DEFAULT_WINDOW ? 1 : 0)
   );
 }
@@ -390,17 +402,23 @@ function countPanelFilters(filters: CustomerSearchFilters): number {
  * the job list stays as it is until "Apply". Closing without Apply drops the
  * draft. Role is set in onboarding and changed in Profile, so it is not here.
  * Role, categories, companies and salary work from a link and show as a
- * removable chip, but are not asked for here. On phones the removable chips
+ * removable chip, but are not asked for here. Someone logged in gets their own
+ * answers quietly (`own`): no chip, not counted, and Reset goes back to them. On phones the removable chips
  * are in this sheet, not above the list (Durga, 2 Jan 2027).
  */
 function ExploreFiltersButton({
   filters,
   facets,
+  own,
+  personal,
   listFilters,
   onChange,
 }: {
   filters: CustomerSearchFilters;
   facets: CustomerFilterFacets | null;
+  /** The answers of the person who is logged in; empty for a visitor. */
+  own: CustomerSearchFilters;
+  personal: boolean;
   listFilters: (filters: CustomerSearchFilters) => ListFilter[];
   onChange: (next: CustomerSearchFilters) => void;
 }) {
@@ -413,7 +431,7 @@ function ExploreFiltersButton({
   // Phones show no chips above the list, so there the number counts them all.
   const applied = isMobile
     ? listFilters(filters).length
-    : countPanelFilters(filters);
+    : countPanelFilters(filters, own);
   const chosen = isMobile ? listFilters(draft) : [];
   const counts = useDraftCounts(draft, open);
   // Cities of the picked countries, and those already picked.
@@ -423,7 +441,17 @@ function ExploreFiltersButton({
   for (const city of draft.cities)
     if (!cities.some((option) => option.value === city))
       cities.unshift({ value: city, label: city });
-  const draftHasChoices = countPanelFilters(draft) > 0;
+  const cleared: CustomerSearchFilters = {
+    ...draft,
+    countries: own.countries,
+    cities: own.cities,
+    regions: own.regions,
+    experience: own.experience,
+    seniorities: own.seniorities,
+    employments: own.employments,
+    workplaces: own.workplaces,
+    discovered: DEFAULT_WINDOW,
+  };
 
   return (
     <FilterPanel
@@ -433,20 +461,9 @@ function ExploreFiltersButton({
         if (next) setDraft(filters);
         setOpen(next);
       }}
-      clearLabel="Clear"
-      clearDisabled={!draftHasChoices}
-      onClear={() =>
-        set({
-          countries: [],
-          cities: [],
-          regions: [],
-          experience: null,
-          seniorities: [],
-          employments: [],
-          discovered: DEFAULT_WINDOW,
-          workplaces: [],
-        })
-      }
+      clearLabel={personal ? "Reset" : "Clear"}
+      clearDisabled={filterQuery(cleared) === filterQuery(draft)}
+      onClear={() => set(cleared)}
       applyLabel="Apply"
       onApply={() => onChange({ ...draft, cursor: null })}
     >
@@ -455,6 +472,7 @@ function ExploreFiltersButton({
           title="Chosen filters"
           role="group"
           footer={
+            !personal &&
             chosen.length > 1 && (
               <Button
                 type="button"
@@ -714,10 +732,24 @@ export function ExplorePage() {
     () => answersQuery(signedIn ? data?.preferences : draftAnswers()),
     [signedIn, data],
   );
+  // The list of someone logged in is always about their answers; "all jobs" is
+  // for visitors (Durga, 2 Jan 2027).
+  const personal = signedIn && answers !== "";
+  const own = useMemo(() => {
+    try {
+      if (personal)
+        return parseCustomerSearchParams(new URLSearchParams(answers));
+    } catch {
+      // Answers that make no valid address: the list works like a visitor's.
+    }
+    return createEmptyFilters();
+  }, [personal, answers]);
   // An address without any filter opens with the person's own ones, written
   // into the address. Until the session is known there is nothing to show.
-  const bare = [...searchParams.keys()].every((key) =>
-    PASS_ALONG.includes(key),
+  const bare = [...searchParams.keys()].every(
+    (key) =>
+      PASS_ALONG.includes(key) ||
+      (key === ALL_JOBS && (personal || status === "loading")),
   );
   const opening = !bare
     ? ""
@@ -738,7 +770,7 @@ export function ExplorePage() {
     if (!opening) return;
     const next = new URLSearchParams(opening);
     for (const [key, value] of searchParams)
-      if (key !== "welcome") next.set(key, value);
+      if (key !== "welcome" && key !== ALL_JOBS) next.set(key, value);
     setSearchParams(next, { replace: true });
   }, [opening, searchParams, setSearchParams]);
   const { filters, paramError } = parsedState;
@@ -784,7 +816,8 @@ export function ExplorePage() {
     setReloadNonce((n) => n + 1);
   }, [stale]);
 
-  function commitFilters(next: CustomerSearchFilters) {
+  function commitFilters(picked: CustomerSearchFilters) {
+    const next = personal && !filterQuery(picked) ? own : picked;
     // The search was cleared: back to the person's own filters.
     if (filters.q && !next.q) {
       setSearchParams(new URLSearchParams(), { replace: true });
@@ -796,7 +829,7 @@ export function ExplorePage() {
     setSearchParams(params, { replace: true });
   }
 
-  const clearAllFilters = () => commitFilters(createEmptyFilters());
+  const clearAllFilters = () => commitFilters(own);
 
   // Names of the filter options. Their counts are loaded by the Filters panel,
   // for the search and filters in use (useDraftCounts).
@@ -938,22 +971,33 @@ export function ExplorePage() {
   const employmentLabels = new Map(
     (facets?.employments ?? []).map((e) => [e.value, e.label] as const),
   );
-  /** One chip for each value of a filter; its × takes off just that one. */
+  /**
+   * One chip for each value of a filter; its × takes off just that one. What
+   * comes from the person's own answers gets no chip, and is back when the
+   * last picked value of that filter goes.
+   */
   const listFilters = (filters: CustomerSearchFilters): ListFilter[] => {
     const chipsOf = <K extends keyof CustomerSearchFilters>(
       key: K,
       values: string[],
       label: (value: string) => string,
-    ): ListFilter[] =>
-      values.map((value) => ({
-        key: `${key}:${value}`,
-        label: label(value),
-        without: {
-          ...filters,
-          [key]: values.filter((other) => other !== value),
-          cursor: null,
-        },
-      }));
+    ): ListFilter[] => {
+      const mine = own[key] as string[];
+      return values
+        .filter((value) => !mine.includes(value))
+        .map((value) => {
+          const left = values.filter((other) => other !== value);
+          return {
+            key: `${key}:${value}`,
+            label: label(value),
+            without: {
+              ...filters,
+              [key]: left.length ? left : mine,
+              cursor: null,
+            },
+          };
+        });
+    };
     return [
       ...chipsOf(
         "roles",
@@ -969,12 +1013,16 @@ export function ExplorePage() {
       ...chipsOf("countries", filters.countries, countryFromCode),
       ...chipsOf("regions", filters.regions, (region) => region),
       ...chipsOf("cities", filters.cities, (city) => city),
-      ...(filters.experience
+      ...(filters.experience && filters.experience !== own.experience
         ? [
             {
               key: "experience",
               label: EXPERIENCE_BAND_LABELS[filters.experience],
-              without: { ...filters, experience: null, seniorities: [] },
+              without: {
+                ...filters,
+                experience: own.experience,
+                seniorities: own.seniorities,
+              },
             },
           ]
         : []),
@@ -996,7 +1044,7 @@ export function ExplorePage() {
             },
           ]
         : []),
-      ...(filters.q
+      ...(filters.q && filters.q !== own.q
         ? [
             {
               key: "q",
@@ -1032,6 +1080,8 @@ export function ExplorePage() {
     ];
   };
   const active = listFilters(filters);
+  const filtered = filterQuery(filters) !== "";
+  const canClear = filterQuery(filters) !== filterQuery(own);
 
   const ready = !waiting && shownKey === queryKey;
   const total = Math.max(0, (feed?.total ?? 0) - removed);
@@ -1067,6 +1117,8 @@ export function ExplorePage() {
             <ExploreFiltersButton
               filters={filters}
               facets={facets}
+              own={own}
+              personal={personal}
               listFilters={listFilters}
               onChange={commitFilters}
             />
@@ -1093,7 +1145,7 @@ export function ExplorePage() {
         )}
 
       <section aria-label="Job search results" className="min-w-0 space-y-4">
-        {/* One chip per applied filter; its × removes only that filter.
+        {/* One chip per filter the person picked; its × removes only that one.
             Phones have them in the Filters sheet. */}
         {active.length > 0 && (
           <ul
@@ -1108,7 +1160,7 @@ export function ExplorePage() {
                 />
               </li>
             ))}
-            {active.length > 1 && (
+            {!personal && active.length > 1 && (
               <li>
                 <Button
                   type="button"
@@ -1168,19 +1220,19 @@ export function ExplorePage() {
             title={
               filters.q
                 ? `No jobs match “${filters.q}”`
-                : active.length > 0
+                : filtered
                   ? "No open jobs fit all of this today"
                   : "No jobs yet"
             }
             description={
-              active.length > 0
+              filtered
                 ? "We would rather say so than show you jobs that don’t fit. Here is what you can do:"
                 : "New jobs show up here as soon as they are found on company career pages."
             }
             action={
               <div className="space-y-4">
                 {help}
-                {active.length > 0 && (
+                {canClear && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -1188,6 +1240,11 @@ export function ExplorePage() {
                     onClick={clearAllFilters}
                   >
                     Clear filters
+                  </Button>
+                )}
+                {personal && !canClear && (
+                  <Button asChild variant="outline" className="min-h-11">
+                    <Link to="/profile/preferences">Change my answers</Link>
                   </Button>
                 )}
               </div>

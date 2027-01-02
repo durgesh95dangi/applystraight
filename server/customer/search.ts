@@ -629,10 +629,15 @@ async function buildSearchWhere(
   }
 
   if (filters.companies.length) {
-    const lowerComps = filters.companies.map((c) => c.toLowerCase());
-    const pComps = push(lowerComps);
+    // Looked up first: with the names inside the big query the database read
+    // every job for one company, 30 seconds on the live site (2 Jan 2027).
+    const found = await pool.query(
+      `select c.id from public.companies c
+        where lower(c.id::text) = any($1::text[]) or lower(c.slug) = any($1::text[])`,
+      [filters.companies.map((c) => c.toLowerCase())],
+    );
     whereClauses.push(
-      `(lower(c.id::text) = any(${pComps}::text[]) or lower(c.slug) = any(${pComps}::text[]))`,
+      `j.company_id = any(${push(found.rows.map((row) => row.id))}::uuid[])`,
     );
   }
 
@@ -1338,7 +1343,8 @@ function mergeCities(
         country_code: row.country_code,
       },
     ]);
-    if (!place?.city) continue;
+    // Some career pages write "Remote" where the city goes.
+    if (!place?.city || /\bremote\b/i.test(place.city)) continue;
     const key = `${place.city.toLowerCase()}|${row.country_code}`;
     const option = merged.get(key);
     if (option) option.count += Number(row.count);

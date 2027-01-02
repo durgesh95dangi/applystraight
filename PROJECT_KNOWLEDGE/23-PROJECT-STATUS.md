@@ -38,7 +38,7 @@ Live 24 December 2026, release `20261224072729-13b45eba5447`. See the [changelog
 
 ## 2 January 2027 · SEO, GEO and AEO plan
 
-Built and tested locally, not live. Waiting for Durga's yes to push and release, and for Search Console and Bing access. See [Public pages](SEO-PUBLIC-PAGES.md).
+Live 2 January 2027, release `20270102141908-41201db290cd`. Waiting for Durga: Search Console and Bing access. See [Public pages](SEO-PUBLIC-PAGES.md).
 
 ## 23 December 2026 · SEO gaps and homepage links
 

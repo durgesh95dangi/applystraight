@@ -12,9 +12,10 @@ import { readOnboardingDraft } from "./onboarding-draft";
  * Which filters the jobs page opens with (Durga, 2 Jan 2027): the ones this
  * person set last time in this browser, else their answers from sign-up or
  * Profile. They always end up in the address, so the switch, the chips and
- * the list read the same thing, and a reload shows the same.
+ * the list read the same thing, and a reload shows the same. The ".2": what
+ * was kept before the chips changed could hold filters nobody sees any more.
  */
-const KEY = "applystraight.job-filters";
+const KEY = "applystraight.job-filters.2";
 
 /** In the address when someone took every filter off on purpose. */
 export const ALL_JOBS = "all";

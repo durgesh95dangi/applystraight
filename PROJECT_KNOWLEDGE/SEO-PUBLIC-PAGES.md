@@ -20,7 +20,7 @@ Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durg
 
 `seo-catalogue.ts` groups the eligible jobs by role, place and level. It loads in the background at startup, and again on the first visit after 5 minutes or an admin change; that visit still gets the last one. Only one load runs at a time. A failed load keeps the last one, logs `seo.catalogue_failed` and waits 30 seconds before the next try. Role pages wait only when there is no catalogue at all; job pages never wait and leave the role link out instead. `seo-html.ts` is the shared head, header and footer. `/jobs` and the role pages have the app's header with the search box (`searchHeader`); it opens `/explore?q=`. The other pages keep the site header.
 
-## SEO, GEO and AEO plan (2 January 2027, built, not live until released)
+## SEO, GEO and AEO plan (live since 2 January 2027)
 
 Durga's plan, "implement this in a way which bring result, don't change app functionality".
 
