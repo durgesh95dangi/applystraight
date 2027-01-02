@@ -20,6 +20,15 @@ import {
 import { companyRequest, useCompanyResource } from "./companies/api";
 import { useAdminUser } from "./session";
 import { adminDefaults } from "../shared/admin";
+import {
+  customerWorkplaceDetails,
+  type CustomerExperienceLevel,
+  type CustomerWorkplaceType,
+} from "../shared/customer";
+import {
+  EXPERIENCE_OPTIONS,
+  experienceBandFromLevel,
+} from "../lib/customer/experience";
 import { atsProviderIds } from "../shared/ats";
 import "./synchronization.css";
 import { RecordDetails } from "./components/RecordDetails";
@@ -28,13 +37,43 @@ type Row = Record<string, any>;
 const label = (key: string) => key.replaceAll("_", " "),
   time = (value: unknown) =>
     value ? new Date(String(value)).toLocaleString() : "Unknown";
+/** Sign-up answers in the words the customer saw on the questions. */
+function withSignUpAnswers(row: Row): Row {
+  if (row.role === "admin") return row;
+  const { id, name, email, answers, ...account } = row;
+  const workplaces: CustomerWorkplaceType[] = answers?.workplace_types ?? [],
+    level: CustomerExperienceLevel | undefined = answers?.experience_level,
+    band = experienceBandFromLevel(level);
+  return {
+    id,
+    name,
+    email,
+    work_type:
+      workplaces
+        .map((value) =>
+          value === "onsite" ? "Office" : customerWorkplaceDetails[value].label,
+        )
+        .join(", ") || "Not answered",
+    job_role: answers?.open_to_any_role
+      ? "Any role"
+      : answers?.roles?.join(", ") || "Not answered",
+    // "open" is also what an account has before the question is answered.
+    experience:
+      EXPERIENCE_OPTIONS.find((option) => option.value === band)?.label ??
+      (workplaces.length ? "Any level" : "Not answered"),
+    ...account,
+  };
+}
 function RecordsTable({
   rows,
   columns,
+  show,
   action,
 }: {
   rows: Row[];
   columns: string[];
+  /** The exact columns to show, when the usual five are not enough. */
+  show?: string[];
   action?: (row: Row) => ReactNode;
 }) {
   const preferred = columns.includes("email")
@@ -58,9 +97,8 @@ function RecordsTable({
               : columns.includes("severity")
                 ? ["severity", "status", "type", "message", "last_detected_at"]
                 : columns;
-  const visibleColumns = preferred
-    .filter((key) => columns.includes(key))
-    .slice(0, 5);
+  const visibleColumns =
+    show ?? preferred.filter((key) => columns.includes(key)).slice(0, 5);
   const kindOf = (column: string): ColumnKind => {
     const sample = rows.find((row) => row[column] != null)?.[column];
     if (column.endsWith("_at")) return "date";
@@ -70,9 +108,16 @@ function RecordsTable({
     if (typeof sample === "number") return "number";
     if (
       typeof sample === "boolean" ||
-      ["status", "role", "severity", "outcome", "kind", "provider"].includes(
-        column,
-      )
+      [
+        "status",
+        "role",
+        "severity",
+        "outcome",
+        "kind",
+        "provider",
+        "work_type",
+        "experience",
+      ].includes(column)
     )
       return "status";
     return "text";
@@ -104,7 +149,7 @@ function RecordsTable({
       id: "__action",
       header: "Action",
       kind: "actions",
-      actions: 2,
+      actions: show ? 3 : 2,
       cell: (row) =>
         action ? (
           action(row)
@@ -409,7 +454,12 @@ export function UsersPage() {
                     {row.role === "admin" ? "View" : "Manage"}
                   </Button>
                 )}
-                rows={resource.data.items}
+                rows={resource.data.items.map(withSignUpAnswers)}
+                show={
+                  roleView === "admin"
+                    ? undefined
+                    : ["name", "email", "work_type", "job_role", "experience"]
+                }
                 columns={[
                   "name",
                   "email",
@@ -442,7 +492,7 @@ export function UsersPage() {
           <Button variant="outline" onClick={() => setDetail(null)}>
             Close account details
           </Button>
-          <Facts data={detail} />
+          <Facts data={withSignUpAnswers(detail)} />
           {detail.role === "admin" ? (
             <p>
               This is an administrator account. It can’t be suspended or signed

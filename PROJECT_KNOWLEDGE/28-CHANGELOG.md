@@ -1,5 +1,9 @@
 # Evidence-based changelog
 
+## 2 January 2027 · Admin Users shows the sign-up answers
+
+Durga: "show the user selection, like what kind of job he wants". The Customers list and each account page now show work type, role and experience next to the name and email, newest sign-up first. To keep the Manage button on screen, the list no longer shows the account role (always "user" here), Suspended and active sessions; they are on the account page, and the Status filter still finds suspended accounts. No database change. Not live until released.
+
 ## 2 January 2027 · Visits counted without cookies, PostHog only
 
 Durga: "remove the cookie question and the cookies themselves ... Remove Google Analytics and use PostHog only". Not live until released.

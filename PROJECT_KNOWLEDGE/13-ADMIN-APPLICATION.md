@@ -68,7 +68,7 @@ The company list can be sorted by recently updated/added, company name A to Z or
 ## Choose roles for ATS imports
 
 **Users.** The Users page has two views:
-- **Customers** (default). You can suspend, restore or sign out a customer account, with a reason.
+- **Customers** (default). Each row shows the name, email and sign-up answers: work type (Remote, Hybrid or Office), role and experience, in the words of the onboarding questions (2 Jan 2027). "Not answered" means the person has not finished the questions. The same details are at the top of the account page. You can suspend, restore or sign out a customer account, with a reason. The answers are read under each customer's own id (`withAnswers` in [server/admin/repository.ts](../server/admin/repository.ts)), so the row security on those tables stays as it is.
 - **Administrators** (view only). Administrator accounts, including your own, can't be suspended or signed out from this page; the server enforces this with 403 `ADMIN_ACCOUNT_PROTECTED`. Administrator access changes use `scripts/admin-role.mjs`.
 
 **Reviewing a flagged job.** Dashboard stat cards are clickable as whole cards. "Needs review" opens `/admin/jobs?view=review`, where each row lists up to two open issues and has a **Review** button. The job page opens with a checklist:

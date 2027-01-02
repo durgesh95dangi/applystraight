@@ -341,6 +341,78 @@ test("user suspension revokes sessions restoration settings exports and audit lo
   }
   await customer.close();
 });
+test("the Users page shows what each customer chose at sign-up", async ({
+  context,
+  browser,
+  page,
+}) => {
+  await account(context);
+  const answered = await browser.newContext(),
+    blank = await browser.newContext(),
+    customer = await account(answered, "user"),
+    newcomer = await account(blank, "user");
+  const role = (
+    await db.query(
+      "select id,name from public.job_roles where is_enabled order by id limit 1",
+    )
+  ).rows[0];
+  for (const data of [
+    {
+      step: "role",
+      roles: [
+        { normalized_role_id: role.id },
+        { custom_role_text: "Lighthouse keeper" },
+      ],
+    },
+    {
+      step: "preferences",
+      skip: false,
+      locations: [],
+      workplace_types: ["onsite"],
+      experience_level: "junior",
+    },
+  ])
+    expect(
+      (
+        await answered.request.patch(origin + "/api/customer/onboarding/step", {
+          headers: { origin },
+          data,
+        })
+      ).status(),
+    ).toBe(200);
+  // A customer still cannot read the admin list.
+  expect(
+    (await answered.request.get(origin + "/api/admin/users")).status(),
+  ).toBe(403);
+
+  await page.goto("/admin/users?q=" + encodeURIComponent(customer.email));
+  const row = page.getByRole("row").filter({ hasText: customer.email });
+  for (const text of [
+    "Completion QA",
+    "Office",
+    role.name + ", Lighthouse keeper",
+    "1 to 3 years",
+  ])
+    await expect(row.getByText(text, { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Manage " + customer.email, exact: true })
+    .click();
+  const facts = page.locator(".cmp-facts");
+  await expect(facts).toContainText(role.name + ", Lighthouse keeper");
+  await expect(facts).toContainText("Office");
+  await expect(facts).toContainText("1 to 3 years");
+
+  // Someone who has not answered gets no made-up answer, and no one else's.
+  await page.goto("/admin/users?q=" + encodeURIComponent(newcomer.email));
+  await expect(
+    page
+      .getByRole("row")
+      .filter({ hasText: newcomer.email })
+      .getByText("Not answered", { exact: true }),
+  ).toHaveCount(3);
+  await answered.close();
+  await blank.close();
+});
 test("monitoring filters dates quality alerts and source freshness use actual database evidence", async ({
   context,
   page,
