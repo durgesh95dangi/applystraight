@@ -11,6 +11,7 @@ import {
   EXPLORE_DEFAULT_WINDOW,
   parseCustomerSearchParams,
 } from "../../src/shared/jobs-discovery.ts";
+import { companyAbout } from "./company-about.ts";
 import {
   getPublicCompanyProfile,
   listPublicCompanies,
@@ -21,6 +22,7 @@ import {
   recordJobApplyClick,
   submitCustomerJobReport,
 } from "./job-detail.ts";
+import { peekSeoCatalogue } from "./seo-catalogue.ts";
 import { loadJobSignals } from "./signals.ts";
 import {
   countJobsEverFound,
@@ -268,7 +270,8 @@ export function createPublicJobsService(
         const filters = parseCustomerSearchParams(params);
         filters.companies = [company.slug];
         const feed = await searchPublicJobs(pool, filters);
-        return Response.json({ company, ...feed });
+        const about = companyAbout(peekSeoCatalogue(pool), company);
+        return Response.json({ company, about, ...feed });
       }
 
       const compProfileMatch = /^\/api\/companies\/([^/]+)$/.exec(path);

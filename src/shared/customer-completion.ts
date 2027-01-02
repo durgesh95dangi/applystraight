@@ -416,8 +416,19 @@ export type CustomerCompanyProfile = CustomerCompanyDirectoryItem & {
   linkedin_url: string | null;
 };
 
+/** Questions, answers and links under a company's jobs (company-about.ts). */
+export type CompanyAbout = {
+  faqs: Array<{ q: string; a: string }>;
+  roles: Array<{ href: string; label: string }>;
+  similar: {
+    title: string;
+    links: Array<{ href: string; label: string }>;
+  } | null;
+};
+
 export type CustomerCompanyProfileResponse = {
   company: CustomerCompanyProfile;
+  about?: CompanyAbout | null;
 };
 
 export type AdminJobReportItem = {

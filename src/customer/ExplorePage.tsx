@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { FilterChip } from "@/components/customer/Controls";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import {
   EmptyState,
@@ -389,15 +390,18 @@ function countPanelFilters(filters: CustomerSearchFilters): number {
  * the job list stays as it is until "Apply". Closing without Apply drops the
  * draft. Role is set in onboarding and changed in Profile, so it is not here.
  * Role, categories, companies and salary work from a link and show as a
- * removable chip, but are not asked for here.
+ * removable chip, but are not asked for here. On phones the removable chips
+ * are in this sheet, not above the list (Durga, 2 Jan 2027).
  */
 function ExploreFiltersButton({
   filters,
   facets,
+  listFilters,
   onChange,
 }: {
   filters: CustomerSearchFilters;
   facets: CustomerFilterFacets | null;
+  listFilters: (filters: CustomerSearchFilters) => ListFilter[];
   onChange: (next: CustomerSearchFilters) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -405,7 +409,12 @@ function ExploreFiltersButton({
   const [draft, setDraft] = useState(filters);
   const set = (patch: Partial<CustomerSearchFilters>) =>
     setDraft((current) => ({ ...current, ...patch, cursor: null }));
-  const applied = countPanelFilters(filters);
+  const isMobile = useIsMobile();
+  // Phones show no chips above the list, so there the number counts them all.
+  const applied = isMobile
+    ? listFilters(filters).length
+    : countPanelFilters(filters);
+  const chosen = isMobile ? listFilters(draft) : [];
   const counts = useDraftCounts(draft, open);
   // Cities of the picked countries, and those already picked.
   const cities: CountedOption[] = (facets?.cities ?? [])
@@ -441,6 +450,33 @@ function ExploreFiltersButton({
       applyLabel="Apply"
       onApply={() => onChange({ ...draft, cursor: null })}
     >
+      {chosen.length > 0 && (
+        <FilterSection
+          title="Chosen filters"
+          role="group"
+          footer={
+            chosen.length > 1 && (
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="mt-2 px-0"
+                onClick={() => setDraft(createEmptyFilters())}
+              >
+                Show all jobs
+              </Button>
+            )
+          }
+        >
+          {chosen.map((chip) => (
+            <FilterChip
+              key={chip.key}
+              label={chip.label}
+              onRemove={() => setDraft(chip.without)}
+            />
+          ))}
+        </FilterSection>
+      )}
       <ChipOptions
         title="Work type"
         options={WORK_OPTIONS.map((option) => ({
@@ -903,96 +939,99 @@ export function ExplorePage() {
     (facets?.employments ?? []).map((e) => [e.value, e.label] as const),
   );
   /** One chip for each value of a filter; its × takes off just that one. */
-  const chipsOf = <K extends keyof CustomerSearchFilters>(
-    key: K,
-    values: string[],
-    label: (value: string) => string,
-  ): ListFilter[] =>
-    values.map((value) => ({
-      key: `${key}:${value}`,
-      label: label(value),
-      without: {
-        ...filters,
-        [key]: values.filter((other) => other !== value),
-        cursor: null,
-      },
-    }));
-  const active: ListFilter[] = [
-    ...chipsOf(
-      "roles",
-      filters.roles,
-      (role) => `Role: ${roleLabelById.get(role) ?? "Selected role"}`,
-    ),
-    // "unknown" comes along with hybrid and office (job-preferences.ts).
-    ...chipsOf(
-      "workplaces",
-      filters.workplaces.filter((type) => type !== "unknown"),
-      (type) => WORK_OPTIONS.find((w) => w.value === type)?.label ?? type,
-    ),
-    ...chipsOf("countries", filters.countries, countryFromCode),
-    ...chipsOf("regions", filters.regions, (region) => region),
-    ...chipsOf("cities", filters.cities, (city) => city),
-    ...(filters.experience
-      ? [
-          {
-            key: "experience",
-            label: EXPERIENCE_BAND_LABELS[filters.experience],
-            without: { ...filters, experience: null, seniorities: [] },
-          },
-        ]
-      : []),
-    ...chipsOf(
-      "employments",
-      filters.employments,
-      (type) =>
-        employmentLabels.get(type) ?? formatEnumLabel(type) ?? "Job type",
-    ),
-    ...(filters.discovered !== DEFAULT_WINDOW
-      ? [
-          {
-            key: "found",
-            label:
-              DISCOVERED_WINDOW_LABELS.find(
-                (w) => w.value === filters.discovered,
-              )?.label ?? "Found",
-            without: { ...filters, discovered: DEFAULT_WINDOW },
-          },
-        ]
-      : []),
-    ...(filters.q
-      ? [
-          {
-            key: "q",
-            label: `Search: "${filters.q}"`,
-            without: { ...filters, q: "" },
-          },
-        ]
-      : []),
-    ...chipsOf(
-      "categories",
-      filters.categories,
-      (cat) => `Category: ${categoryLabelMap.get(cat) ?? cat}`,
-    ),
-    ...chipsOf(
-      "companies",
-      filters.companies,
-      (comp) => `Company: ${companyLabelMap.get(comp) ?? comp}`,
-    ),
-    ...(filters.salaryMin !== null
-      ? [
-          {
-            key: "salary",
-            label: `Salary ≥ ${filters.salaryCurrency ?? "USD"} ${filters.salaryMin.toLocaleString()} (${filters.salaryPeriod ?? "annual"})`,
-            without: {
-              ...filters,
-              salaryMin: null,
-              salaryCurrency: null,
-              salaryPeriod: null,
+  const listFilters = (filters: CustomerSearchFilters): ListFilter[] => {
+    const chipsOf = <K extends keyof CustomerSearchFilters>(
+      key: K,
+      values: string[],
+      label: (value: string) => string,
+    ): ListFilter[] =>
+      values.map((value) => ({
+        key: `${key}:${value}`,
+        label: label(value),
+        without: {
+          ...filters,
+          [key]: values.filter((other) => other !== value),
+          cursor: null,
+        },
+      }));
+    return [
+      ...chipsOf(
+        "roles",
+        filters.roles,
+        (role) => `Role: ${roleLabelById.get(role) ?? "Selected role"}`,
+      ),
+      // "unknown" comes along with hybrid and office (job-preferences.ts).
+      ...chipsOf(
+        "workplaces",
+        filters.workplaces.filter((type) => type !== "unknown"),
+        (type) => WORK_OPTIONS.find((w) => w.value === type)?.label ?? type,
+      ),
+      ...chipsOf("countries", filters.countries, countryFromCode),
+      ...chipsOf("regions", filters.regions, (region) => region),
+      ...chipsOf("cities", filters.cities, (city) => city),
+      ...(filters.experience
+        ? [
+            {
+              key: "experience",
+              label: EXPERIENCE_BAND_LABELS[filters.experience],
+              without: { ...filters, experience: null, seniorities: [] },
             },
-          },
-        ]
-      : []),
-  ];
+          ]
+        : []),
+      ...chipsOf(
+        "employments",
+        filters.employments,
+        (type) =>
+          employmentLabels.get(type) ?? formatEnumLabel(type) ?? "Job type",
+      ),
+      ...(filters.discovered !== DEFAULT_WINDOW
+        ? [
+            {
+              key: "found",
+              label:
+                DISCOVERED_WINDOW_LABELS.find(
+                  (w) => w.value === filters.discovered,
+                )?.label ?? "Found",
+              without: { ...filters, discovered: DEFAULT_WINDOW },
+            },
+          ]
+        : []),
+      ...(filters.q
+        ? [
+            {
+              key: "q",
+              label: `Search: "${filters.q}"`,
+              without: { ...filters, q: "" },
+            },
+          ]
+        : []),
+      ...chipsOf(
+        "categories",
+        filters.categories,
+        (cat) => `Category: ${categoryLabelMap.get(cat) ?? cat}`,
+      ),
+      ...chipsOf(
+        "companies",
+        filters.companies,
+        (comp) => `Company: ${companyLabelMap.get(comp) ?? comp}`,
+      ),
+      ...(filters.salaryMin !== null
+        ? [
+            {
+              key: "salary",
+              label: `Salary ≥ ${filters.salaryCurrency ?? "USD"} ${filters.salaryMin.toLocaleString()} (${filters.salaryPeriod ?? "annual"})`,
+              without: {
+                ...filters,
+                salaryMin: null,
+                salaryCurrency: null,
+                salaryPeriod: null,
+              },
+            },
+          ]
+        : []),
+    ];
+  };
+  const active = listFilters(filters);
 
   const ready = !waiting && shownKey === queryKey;
   const total = Math.max(0, (feed?.total ?? 0) - removed);
@@ -1028,6 +1067,7 @@ export function ExplorePage() {
             <ExploreFiltersButton
               filters={filters}
               facets={facets}
+              listFilters={listFilters}
               onChange={commitFilters}
             />
           </div>
@@ -1053,11 +1093,12 @@ export function ExplorePage() {
         )}
 
       <section aria-label="Job search results" className="min-w-0 space-y-4">
-        {/* One chip per applied filter; its × removes only that filter. */}
+        {/* One chip per applied filter; its × removes only that filter.
+            Phones have them in the Filters sheet. */}
         {active.length > 0 && (
           <ul
             aria-label="Applied filters"
-            className="flex flex-wrap items-center gap-2"
+            className="hidden flex-wrap items-center gap-2 md:flex"
           >
             {active.map((chip) => (
               <li key={chip.key}>

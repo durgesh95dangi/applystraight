@@ -440,6 +440,46 @@ test("a customer stays signed in for a year on this browser; an administrator aw
   }
 });
 
+test("phones show the filter chips in the Filters sheet, not above the list", async ({
+  page,
+}, testInfo) => {
+  const phone = testInfo.project.name === "mobile";
+  await page.goto("/explore?role=frontend-developer&workplace=remote");
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  const above = page.getByRole("list", { name: "Applied filters" });
+  if (!phone) {
+    await expect(above.getByRole("button", { name: /^Remove/ })).toHaveCount(2);
+    await filters.click();
+    await expect(
+      page.getByRole("dialog").getByRole("group", { name: "Chosen filters" }),
+    ).toHaveCount(0);
+    return;
+  }
+  await expect(filters).toHaveAccessibleName("Filters, 2 applied");
+  await expect(above).toBeHidden();
+  await filters.click();
+  const sheet = page.getByRole("dialog");
+  const chosen = sheet.getByRole("group", { name: "Chosen filters" });
+  await expect(chosen.getByRole("button", { name: /^Remove/ })).toHaveCount(2);
+  // A chip taken off changes the list only after Apply.
+  await chosen.getByRole("button", { name: "Remove Remote" }).click();
+  await expect(
+    sheet.getByRole("checkbox", { name: /^Remote/ }),
+  ).not.toBeChecked();
+  expect(page.url()).toContain("workplace=remote");
+  await sheet.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page).not.toHaveURL(/workplace=remote/);
+  await expect(page).toHaveURL(/role=frontend-developer/);
+  await expect(filters).toHaveAccessibleName("Filters, 1 applied");
+  await expect(above).toBeHidden();
+  // The role can be taken off too.
+  await filters.click();
+  await chosen.getByRole("button", { name: /^Remove Role/ }).click();
+  await sheet.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page).not.toHaveURL(/role=/);
+  await expect(filters).toHaveAccessibleName("Filters");
+});
+
 test("the events endpoint stores only known events and properties", async ({
   request,
 }) => {

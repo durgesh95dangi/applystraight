@@ -2,6 +2,7 @@
  * Titles and descriptions for public pages, shared by the server HTML
  * (server/customer/seo.ts) and the app screens, so both always say the same.
  */
+import { longDate } from "./page-dates.ts";
 import { FREE_TRIAL_ON, TRIAL_OFFER } from "./paywall.ts";
 import { PREMIUM_OFFER_TEXT } from "./premium-plans.ts";
 
@@ -34,6 +35,13 @@ export const GUIDE_LINKS: ReadonlyArray<readonly [string, string]> = [
     "Remote design jobs you can get from India",
   ],
   [
+    "/guides/companies-hiring-remotely-from-india",
+    "Companies hiring remotely from India",
+  ],
+  ["/guides/design-jobs-today", "How many design jobs were posted today?"],
+  ["/guides/remote-jobs-with-salary", "Remote jobs that show the pay"],
+  ["/guides/designer-salary", "What designer jobs pay in 2027"],
+  [
     "/guides/why-am-i-not-seeing-enough-jobs",
     "Why you’re not seeing enough jobs",
   ],
@@ -47,14 +55,22 @@ export const GUIDE_LINKS: ReadonlyArray<readonly [string, string]> = [
   ],
   ["/alternatives/hiring-cafe", "ApplyStraight vs Hiring Cafe"],
   ["/alternatives/wellfound", "ApplyStraight vs Wellfound"],
+  ["/alternatives/remjobs", "ApplyStraight vs RemJobs"],
 ];
 
 /**
  * Role pages linked from the footer of every public page. Only pages that had
- * plenty of jobs when added: "Bengaluru" and "remote India" were empty or
- * nearly empty (Dec 23 test).
+ * plenty of jobs when added: design jobs in Bengaluru or open to India were
+ * nearly empty (Dec 23 test), tech jobs there are not (2 Jan 2027).
  */
 export const POPULAR_SEARCHES: ReadonlyArray<readonly [string, string]> = [
+  ["/jobs/tech/remote", "Remote tech jobs"],
+  ["/jobs/tech/india", "Tech jobs in India"],
+  ["/jobs/tech/bengaluru", "Tech jobs in Bengaluru"],
+  ["/jobs/tech/remote-india", "Remote tech jobs open to India"],
+  ["/jobs/software-engineer/remote", "Remote software engineer jobs"],
+  ["/jobs/software-engineer/india", "Software engineer jobs in India"],
+  ["/jobs/design", "Design jobs"],
   ["/jobs/product-designer", "Product designer jobs"],
   ["/jobs/product-designer/remote", "Remote product designer jobs"],
   ["/jobs/product-designer/remote-us", "Product designer jobs, remote US"],
@@ -255,6 +271,16 @@ export const COMPANIES_DESCRIPTION = "Companies with jobs on ApplyStraight.";
 export const MIN_INDEXED_COMPANY_JOBS = 1;
 
 export const companyPageTitle = (company: string) => `${company} jobs`;
+export const companyJobsHref = (slug: string) => `/companies/${slug}`;
+
+const openJobs = (jobs: number) =>
+  `${jobs.toLocaleString("en-US")} open ${jobs === 1 ? "job" : "jobs"}`;
+
+/** The browser tab and search result of a company page. */
+export const companyDocumentTitle = (company: string, jobs: number) =>
+  jobs
+    ? `${company} careers: ${openJobs(jobs)}`
+    : `${companyPageTitle(company)}`;
 
 /** The first line of a company page. */
 export function companyLead(
@@ -264,13 +290,13 @@ export function companyLead(
 ): string {
   if (!jobs)
     return `We found no open tech or design jobs on ${company}’s careers page today. New ones show up here as soon as we find them.`;
-  return `${jobs.toLocaleString("en-US")} open ${jobs === 1 ? "job" : "jobs"}, read straight from ${company}’s careers page.${newestFoundAt ? ` The newest was found ${daysAgo(newestFoundAt)}.` : ""}`;
+  return `As of ${longDate(new Date().toISOString().slice(0, 10))}, ${company} has ${openJobs(jobs)} in tech and design, read straight from its careers page.${newestFoundAt ? ` The newest was found ${daysAgo(newestFoundAt)}.` : ""}`;
 }
 
 export const companyPageDescription = (company: string, jobs: number) =>
   cutText(
     jobs
-      ? `${jobs.toLocaleString("en-US")} open ${jobs === 1 ? "job" : "jobs"} at ${company}, straight from its careers page. Newest first, updated every day. You apply on the company’s site.`
+      ? `${openJobs(jobs)} at ${company}, straight from its careers page. Newest first, updated every day. You apply on the company’s site.`
       : companyLead(company, 0),
   );
 

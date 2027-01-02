@@ -269,5 +269,5 @@ test("popular searches are the same on the homepage, without the empty ones", as
   expect(links.map(([, href, label]) => [href, label])).toEqual(
     POPULAR_SEARCHES.map((link) => [...link]),
   );
-  expect(list).not.toMatch(/bengaluru|remote-india/);
+  expect(list).not.toMatch(/designer\/(bengaluru|remote-india)/);
 });

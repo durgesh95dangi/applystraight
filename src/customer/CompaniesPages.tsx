@@ -47,6 +47,7 @@ import {
 import { readPageData } from "@/lib/customer/page-data";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import type {
+  CompanyAbout,
   CompanyDirectoryFilters,
   CompanyDirectorySort,
   CustomerCompanyDirectoryItem,
@@ -63,6 +64,7 @@ import {
 } from "../shared/jobs-discovery";
 import {
   COMPANIES_DESCRIPTION,
+  companyDocumentTitle,
   companyLead,
   companyPageDescription,
   companyPageTitle,
@@ -561,6 +563,68 @@ const nameFromSlug = (slug: string) =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ") || "Company";
 
+/** A short list of links as pills. Role pages are not screens of the app. */
+function AboutLinks({
+  title,
+  links,
+}: {
+  title: string;
+  links: CompanyAbout["roles"];
+}) {
+  if (!links.length) return null;
+  return (
+    <div>
+      <SectionHeader title={title} />
+      <ul className="flex flex-wrap gap-2">
+        {links.map((item) => (
+          <li key={item.href}>
+            <Button asChild variant="outline" className="min-h-11">
+              {item.href.startsWith("/companies/") ? (
+                <Link to={item.href}>{item.label}</Link>
+              ) : (
+                <a href={item.href}>{item.label}</a>
+              )}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The same questions, answers and links as in the page's own HTML. */
+function CompanyAboutSection({
+  name,
+  about,
+}: {
+  name: string;
+  about: CompanyAbout;
+}) {
+  return (
+    <section aria-label={`About jobs at ${name}`} className="space-y-8">
+      <div>
+        <SectionHeader title={`Questions about ${name}`} />
+        <Card>
+          <CardContent className="space-y-5 p-5 sm:p-6">
+            {about.faqs.map((item) => (
+              <div key={item.q}>
+                <h3 className="font-medium">{item.q}</h3>
+                <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">
+                  {item.a}
+                </p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+      <AboutLinks title="Roles it hires for" links={about.roles} />
+      {about.similar && (
+        <AboutLinks title={about.similar.title} links={about.similar.links} />
+      )}
+    </section>
+  );
+}
+
 export function CompanyProfilePage() {
   const { slug = "" } = useParams();
   const navigate = useNavigate();
@@ -589,12 +653,16 @@ export function CompanyProfilePage() {
     searchParams.size
       ? null
       : readPageData<
-          CustomerFeedResponse & { company: CustomerCompanyProfile }
+          CustomerFeedResponse & {
+            company: CustomerCompanyProfile;
+            about?: CompanyAbout | null;
+          }
         >(`/companies/${slug}`),
   );
   const [company, setCompany] = useState<CustomerCompanyProfile | null>(
     first?.company ?? null,
   );
+  const [about, setAbout] = useState(first?.about ?? null);
   const [feed, setFeed] = useState<CustomerFeedResponse | null>(first);
   const [jobs, setJobs] = useState<CustomerJobCardItem[]>(first?.items ?? []);
   /** When the newest job was found; only the unfiltered list knows. */
@@ -627,6 +695,7 @@ export function CompanyProfilePage() {
     fetchPublicCompanyJobs(slug, parsedFilters, controller.signal)
       .then((res) => {
         setCompany(res.company);
+        setAbout(res.about ?? null);
         setFeed(res);
         setJobs(res.items);
         setShownKey(queryKey);
@@ -661,7 +730,7 @@ export function CompanyProfilePage() {
 
   useCustomerDocumentMeta({
     title: company
-      ? companyPageTitle(company.name)
+      ? companyDocumentTitle(company.name, company.active_job_count)
       : notFound
         ? "Company not found"
         : companyPageTitle(nameFromSlug(slug)),
@@ -1059,6 +1128,8 @@ export function CompanyProfilePage() {
           </div>
         )}
       </section>
+
+      {about && <CompanyAboutSection name={company.name} about={about} />}
     </CustomerPageContainer>
   );
 }

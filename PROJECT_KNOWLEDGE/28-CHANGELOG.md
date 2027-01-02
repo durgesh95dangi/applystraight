@@ -1,5 +1,13 @@
 # Evidence-based changelog
 
+## 2 January 2027 · SEO, GEO and AEO plan
+
+Not live until released. Role pages for every role in 19 places with dated answers, pay and questions; questions and links on company pages; four guides with live numbers and a RemJobs comparison; one count of jobs on every page; the plan's short addresses redirect. Also fixed: broken quotation marks in the homepage's "A real example". What was left out and why: [Public pages](SEO-PUBLIC-PAGES.md).
+
+## 2 January 2027 · Phone: filter chips are in the Filters sheet
+
+Durga: "In mobile don't show chips of filter, show on modal or bottom sheet which open on filter click". See [Customer application](14-CUSTOMER-APPLICATION.md). Desktop is unchanged. Not live until released.
+
 ## 2 January 2027 · Fixes from Durga's test as a new user
 
 Live 2 January 2027 13:29 UTC, release `20270102132130-b53f98cd4772`. Durga tested sign-up as a Frontend Developer, remote, 3 to 5 years, India, and asked for seven parts in order, plus "make onboarding a little gamify".

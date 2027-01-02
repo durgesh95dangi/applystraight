@@ -7,17 +7,30 @@ Built 22 December 2026 from Durga's approved SEO and AEO plan. Decisions by Durg
 | Path | What it is | Source |
 | --- | --- | --- |
 | `/jobs` | Every role with its count | `renderJobsHub` |
-| `/jobs/{role}` | Every enabled role | `renderRolePage` |
-| `/jobs/{role}/{place}` | 7 design roles in 16 places | `renderRolePage` |
-| `/jobs/{level}-{role}/{place}` | senior, staff, lead, junior; design roles | `renderRolePage` |
+| `/jobs/{role}` | Every enabled role, React developer (found by title), and the collections `tech` (every job) and `design` | `renderRolePage` |
+| `/jobs/{role}/{place}` | Every role in 19 places; `today` (found in 24 hours) counts as a place | `renderRolePage` |
+| `/jobs/{level}-{role}`, `/jobs/{level}-{role}/{place}` | senior, staff, lead, junior; design roles | `renderRolePage` |
+| `/guides/companies-hiring-remotely-from-india`, `/guides/design-jobs-today`, `/guides/remote-jobs-with-salary`, `/guides/designer-salary` | Guides made of live numbers | `seo-data-pages.ts` |
 | `/jobs/{title}-{company}-{id}` | One job: the app, with its text also in the HTML | `server/customer/seo.ts` |
 | `/companies/{slug}` | "{Company} jobs": the app, with its first page of jobs also in the HTML | `server/customer/seo.ts` |
-| `/about`, `/how-it-works`, 3 `/guides/*`, 2 `/alternatives/*` | Written pages | `server/customer/seo-content.ts` |
+| `/about`, `/how-it-works`, 3 `/guides/*`, 3 `/alternatives/*` | Written pages | `server/customer/seo-content.ts` |
 | `/blog`, `/blog/remote-design-jobs-open-to-india` | Index, and a post with live numbers | `seo-pages.ts` |
 | `/pricing`, `/terms`, `/privacy`, `/refund-policy` | The React page, also sent as finished HTML | `src/prerender.tsx`, `scripts/prerender.mjs` |
 | `/llms.txt` | Summary for AI assistants | `renderLlmsTxt` |
 
 `seo-catalogue.ts` groups the eligible jobs by role, place and level. It loads in the background at startup, and again on the first visit after 5 minutes or an admin change; that visit still gets the last one. Only one load runs at a time. A failed load keeps the last one, logs `seo.catalogue_failed` and waits 30 seconds before the next try. Role pages wait only when there is no catalogue at all; job pages never wait and leave the role link out instead. `seo-html.ts` is the shared head, header and footer. `/jobs` and the role pages have the app's header with the search box (`searchHeader`); it opens `/explore?q=`. The other pages keep the site header.
+
+## SEO, GEO and AEO plan (2 January 2027, built, not live until released)
+
+Durga's plan, "implement this in a way which bring result, don't change app functionality".
+
+- **One count everywhere.** The catalogue has one job per opening (`oneJobPerOpening`, with `sameJobs` from `duplicates.ts`), as the cards of `/explore`. Before, the homepage said 6,134 and `/jobs` 7,089 on the same day. The kept job has the places of all its copies, so each city's page has it.
+- **Role pages** start with a dated answer, then four number boxes, 20 jobs, companies, pay by currency (at least 3 jobs with yearly pay), links, and questions. Counts, pay and dates are in `seo-stats.ts`. We say "found", never "posted", because we count from the day we first saw a job.
+- **One address per page.** The plan's flat addresses (`/jobs/remote-product-designer`, `/jobs/software-engineer-jobs-in-pune`, `/jobs/remote-jobs-open-to-india`) redirect with 301 to the ones above (`shortRoleAddress`).
+- **Trial button** on role pages: `/signup?next=` the app's list of the same jobs (`exploreLink`).
+- **Company pages** have the title "{Company} careers: N open jobs", and questions, roles and similar companies under the jobs (`company-about.ts`). The server HTML, the API (`about`) and the app show the same ones.
+- **Live guides** name companies and link them; the other content pages don't.
+- **Left out on purpose:** JobPosting data (see below), new job addresses, trial emails (emails were dropped the same day), an exit pop-up (it changes the app), design engineer pages (the titles are mechanical and electrical jobs), and any promise that closed jobs are removed.
 
 ## Pricing and policy pages as HTML
 
@@ -65,6 +78,7 @@ Setup, by the owner of the Google account:
 
 ## Rules
 
+- `LIVE_PATHS` in `seo-pages.ts` lists the static addresses whose `lastmod` is the newest job's date.
 - A role page with a place or level and fewer than 5 jobs (`MIN_INDEXED_JOBS`), or a role without jobs, opens but is `noindex` and not in the sitemap. An unknown role or place is 404.
 - `/companies` and `/explore` are open to search engines and in the static sitemap (Durga, 28 Dec 2026). A guest's plain address has the first list in its HTML (`browsePage` in `seo.ts`), locked as for any guest. That list is kept for a minute, and up to 15 minutes while a new one loads (`browseList`). Searches and signed-in visitors get the app alone, and a search or filter is `noindex, follow` (`isListSearch`); the app leaves the robots tag of both pages to the server. The homepage's footer links both; the other pages' footers don't.
 - `/index.html` and `/home/index.html` redirect to `/` (`homeCopyRedirect`).
@@ -78,11 +92,11 @@ Setup, by the owner of the Google account:
 
 ## Checks
 
-`tests/seo-pages.spec.ts`, the last four tests in `tests/billing.spec.ts`, `server/customer/job-summary.test.ts` (`npm run test:listing`), and the public page checks in `scripts/verify-production-runtime.mjs` and `scripts/test-worker.mjs`.
+`tests/seo-pages.spec.ts`, `tests/public-search.spec.ts`, the last four tests in `tests/billing.spec.ts`, `server/customer/job-summary.test.ts` (`npm run test:listing`), and the public page checks in `scripts/verify-production-runtime.mjs` and `scripts/test-worker.mjs`.
 
 ## Not done
 
 - Monthly hiring reports: they need real January and February 2027 data.
 - Search Console and Bing: need Durga's accounts.
 - Storing which page a sign-up came from: needs a database migration.
-- Engineering roles have no place or level pages yet (the plan's phase 2).
+- Engineering roles have no level pages.

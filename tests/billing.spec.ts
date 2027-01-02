@@ -1640,7 +1640,9 @@ test("Job and company pages work for a reader that can't open /api/", async ({
   const slug = (await (await request.get(`/api/jobs/${fresh.id}`)).json()).job
     .company_slug;
   const companyHtml = await html(request, `/companies/${slug}`);
-  expect(companyHtml).toContain(`<title>${fresh.company} jobs | ApplyStraight`);
+  expect(companyHtml).toContain(
+    `<title>${fresh.company} careers: 1 open job | ApplyStraight`,
+  );
   expect(companyHtml).toContain('content="index, follow"');
   expect(companyHtml).toContain(fresh.title);
   expect(companyHtml).not.toContain(fresh.applyUrl);

@@ -3,6 +3,7 @@ import { CustomerError } from "../../src/shared/customer.ts";
 import {
   buildJobSlug,
   validateCompanyDirectoryParams,
+  type CompanyAbout,
   type CustomerCompanyDirectoryResponse,
   type CustomerCompanyProfile,
   type CustomerJobDetail,
@@ -23,6 +24,7 @@ import {
 } from "../../src/shared/jobs-discovery.ts";
 import {
   cleanJobTitle,
+  companyDocumentTitle,
   companyLead,
   companyPageDescription,
   companyPageTitle,
@@ -45,6 +47,7 @@ import {
   publicDiscoveryEpoch,
   setPublicDiscoveryCache,
 } from "./cache.ts";
+import { companyAbout } from "./company-about.ts";
 import {
   getPublicCompanyProfile,
   listPublicCompanies,
@@ -71,11 +74,17 @@ import {
   breadcrumbJsonLd,
   escapeHtmlAttr,
   escapeXml,
+  faqJsonLd,
   organizationJsonLd,
   pageTitle,
   safeJsonLd,
 } from "./seo-html.ts";
-import { isSeoPagePath, renderSeoPage, SEO_STATIC_PATHS } from "./seo-pages.ts";
+import {
+  isSeoPagePath,
+  LIVE_PATHS,
+  renderSeoPage,
+  SEO_STATIC_PATHS,
+} from "./seo-pages.ts";
 
 const SITEMAP_CHUNK_SIZE = 5000;
 /** A closed job keeps its page this long, then answers 410. */
@@ -372,7 +381,12 @@ ${role_page ? `<p>${link(role_page.path, `${role_page.label}: ${role_page.count.
 function companyBodyHtml(
   company: CustomerCompanyProfile,
   feed: CustomerFeedResponse,
+  about: CompanyAbout | null,
 ): string {
+  const links = (title: string, items: CompanyAbout["roles"]) =>
+    items.length
+      ? `<section><h2 class="font-semibold">${escapeHtmlAttr(title)}</h2><ul>${items.map((item) => `<li>${link(item.href, item.label)}</li>`).join("")}</ul></section>`
+      : "";
   const rows = feed.items.map((job) => {
     const place = jobPlaceText(job);
     return `<li>${link(`/jobs/${job.slug}`, cleanJobTitle(job.title))}${place ? `, ${escapeHtmlAttr(place)}` : ""}. Found ${daysAgo(job.discovered_at)}</li>`;
@@ -382,7 +396,12 @@ function companyBodyHtml(
 <h1 class="text-2xl font-semibold">${escapeHtmlAttr(companyPageTitle(company.name))}</h1>
 <p>${escapeHtmlAttr(companyLead(company.name, company.active_job_count, feed.items[0]?.discovered_at))}</p>
 ${company.description ? `<p>${escapeHtmlAttr(company.description)}</p>` : ""}
-${rows.length ? `<section><h2 class="font-semibold">Open roles at ${escapeHtmlAttr(company.name)}</h2><ul>${rows.join("")}</ul></section>` : ""}`);
+${rows.length ? `<section><h2 class="font-semibold">Open roles at ${escapeHtmlAttr(company.name)}</h2><ul>${rows.join("")}</ul></section>` : ""}
+${
+  about
+    ? `<section><h2 class="font-semibold">${escapeHtmlAttr(`Questions about ${company.name}`)}</h2>${about.faqs.map((item) => `<h3>${escapeHtmlAttr(item.q)}</h3><p>${escapeHtmlAttr(item.a)}</p>`).join("")}</section>${links("Roles it hires for", about.roles)}${about.similar ? links(about.similar.title, about.similar.links) : ""}`
+    : ""
+}`);
 }
 
 /** One job of a list: title, company, place and when it was found. */
@@ -714,13 +733,18 @@ export async function renderPublicSeoHtmlResponse(
       const filters = parseCustomerSearchParams(new URLSearchParams());
       filters.companies = [company.slug];
       // The same answer as /api/companies/{slug}/jobs, as a guest gets it.
+      const about = companyAbout(
+        await getSeoCatalogue(pool).catch(() => null),
+        company,
+      );
       const page = guestView({
         company,
+        about,
         ...(await searchPublicJobs(pool, filters)),
       }) as { company: CustomerCompanyProfile } & CustomerFeedResponse;
       const canonicalPath = `/companies/${company.slug}`;
       const html = injectDocumentSeoHtml(baseHtml, {
-        title: `${companyPageTitle(company.name)} | ApplyStraight`,
+        title: `${companyDocumentTitle(company.name, company.active_job_count)} | ApplyStraight`,
         description: companyPageDescription(
           company.name,
           company.active_job_count,
@@ -740,8 +764,9 @@ export async function renderPublicSeoHtmlResponse(
             ],
             origin,
           ),
+          about ? faqJsonLd(about.faqs) : null,
         ],
-        body: companyBodyHtml(company, page),
+        body: companyBodyHtml(company, page, about),
         data: { path: canonicalPath, value: page },
       });
       return new Response(html, {
@@ -853,7 +878,11 @@ export async function renderDynamicSitemapResponse(
           sitemapUrl(
             origin,
             item,
-            item === "/jobs" ? newestJob : CONTENT_UPDATED,
+            LIVE_PATHS.has(item)
+              ? newestJob
+              : item === "/alternatives/remjobs"
+                ? "2027-01-02"
+                : CONTENT_UPDATED,
           ),
         ),
         ...Object.entries(APP_PAGES)

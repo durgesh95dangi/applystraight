@@ -4,7 +4,6 @@ import {
   PRICE_LINE,
 } from "./homepage-jobs.ts";
 import type { Pool } from "pg";
-import { buildJobSlug } from "../../src/shared/customer-completion.ts";
 import { quote, star, starFilled, user } from "../../src/shared/icon-paths.ts";
 import {
   REVIEWS,
@@ -12,19 +11,25 @@ import {
   type Review,
   type Testimonial,
 } from "../../src/shared/reviews.ts";
-import { FREE_TRIAL_ON, TRIAL_DAYS } from "../../src/shared/paywall.ts";
-import { newJobMsLeft } from "../../src/shared/new-job.ts";
-import { cleanJobTitle, daysAgo } from "../../src/shared/seo-text.ts";
+import {
+  FREE_TRIAL_ON,
+  TRIAL_DAYS,
+  TRIAL_TITLE,
+} from "../../src/shared/paywall.ts";
+import { cleanJobTitle, cutText, daysAgo } from "../../src/shared/seo-text.ts";
 import {
   capitalise,
   cataloguePlaceText,
+  DESIGN_ROLES,
   findRolePage,
   getSeoCatalogue,
   GROUP_ORDER,
   indexedRolePages,
   isIndexed,
   levelPages,
+  MIN_INDEXED_JOBS,
   pageLabel,
+  peoplePhrase,
   placePages,
   placePhrase,
   plural,
@@ -35,6 +40,25 @@ import {
   type RolePage,
   type SeoCatalogue,
 } from "./seo-catalogue.ts";
+import { DATA_PAGES } from "./seo-data-pages.ts";
+import {
+  companiesOf,
+  companyCounts,
+  foundWithin,
+  inIndia,
+  jobItem,
+  jobPath,
+  jobPay,
+  money,
+  monthYear,
+  n,
+  numberBoxes,
+  openToIndia,
+  payOf,
+  shortToday,
+  tableHtml,
+  today,
+} from "./seo-stats.ts";
 import {
   CHECKED_ON,
   CONTENT_UPDATED,
@@ -44,6 +68,7 @@ import {
   type SiteFacts,
 } from "./seo-content.ts";
 import {
+  button,
   esc,
   htmlResponse,
   linkList,
@@ -58,78 +83,14 @@ import {
  * homepage. Every number comes from the jobs in the database.
  */
 
-const DAY = 86_400_000;
 const PAGE_JOBS = 20;
 const INDIA_POST = "/blog/remote-design-jobs-open-to-india";
-
-const foundWithin = (jobs: CatalogueJob[], days: number) => {
-  const since = Date.now() - days * DAY;
-  return jobs.filter((job) => job.first_seen_at.getTime() >= since).length;
-};
 
 export function siteFacts(catalogue: SeoCatalogue): SiteFacts {
   return {
     jobs: catalogue.jobs.length,
     week: foundWithin(catalogue.jobs, 7),
     companies: catalogue.companies,
-  };
-}
-
-const dateFormat = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options });
-const monthYear = () =>
-  dateFormat({ month: "short", year: "numeric" })
-    .format(new Date())
-    .replace("Sept", "Sep");
-const today = () =>
-  dateFormat({ day: "numeric", month: "long", year: "numeric" }).format(
-    new Date(),
-  );
-
-export const jobPath = (
-  job: Pick<CatalogueJob, "id" | "title" | "company_name">,
-) => `/jobs/${buildJobSlug(job.title, job.company_name, job.id)}`;
-
-/** One row of a job list: title, company and place, and when it was found. */
-const jobItem = (job: CatalogueJob) =>
-  `<li><a href="${esc(jobPath(job))}"><strong>${esc(cleanJobTitle(job.title))}${newJobMsLeft(job.first_seen_at) ? " <b>New</b>" : ""}</strong><span>${esc(`${job.company_name} · ${cataloguePlaceText(job)}`)}</span><time datetime="${job.first_seen_at.toISOString()}">Found ${daysAgo(job.first_seen_at)}</time></a></li>`;
-
-function topCompanies(jobs: CatalogueJob[], limit = 5) {
-  const counts = new Map<string, number>();
-  for (const job of jobs)
-    counts.set(job.company_name, (counts.get(job.company_name) ?? 0) + 1);
-  return [...counts]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, limit)
-    .map(([name]) => name);
-}
-
-/** Yearly pay in the currency most of these jobs give, or null under 3 jobs. */
-function salaryRange(jobs: CatalogueJob[]) {
-  const byCurrency = new Map<string, Array<[number, number]>>();
-  for (const job of jobs) {
-    const pay = job.salary_ranges.find(
-      (item) =>
-        item.period === "annual" && item.currency && (item.min ?? item.max),
-    );
-    if (!pay) continue;
-    const low = pay.min ?? pay.max!;
-    const high = pay.max ?? pay.min!;
-    // Skips typing mistakes such as 120 for 120,000.
-    if (low < 5000 || high < low) continue;
-    const list = byCurrency.get(pay.currency!) ?? [];
-    list.push([low, high]);
-    byCurrency.set(pay.currency!, list);
-  }
-  const [best] = [...byCurrency].sort((a, b) => b[1].length - a[1].length);
-  if (!best || best[1].length < 3) return null;
-  const [currency, ranges] = best;
-  const low = Math.min(...ranges.map((range) => range[0]));
-  const high = Math.max(...ranges.map((range) => range[1]));
-  return {
-    currency,
-    count: ranges.length,
-    text: `${currency} ${Math.round(low).toLocaleString("en-US")} to ${Math.round(high).toLocaleString("en-US")} a year`,
   };
 }
 
@@ -146,46 +107,139 @@ const seniorShare = (jobs: CatalogueJob[]) =>
       )
     : 0;
 
-const listNames = (names: string[]) =>
-  names.length < 2
-    ? (names[0] ?? "")
-    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+/** Pages where "open to India" says something: no place, or remote anywhere. */
+const asksAboutIndia = ({ place }: RolePage) =>
+  !place || ["remote", "remote-worldwide"].includes(place.slug);
+
+const INDIA_RULE =
+  "We count a remote job only when the company names India, says worldwide, or lists the job in India.";
+
+/** "remote product designers in India": for "Which companies are hiring ...?" */
+const hiredPeople = (page: RolePage) =>
+  `${peoplePhrase(page)}${
+    page.place?.kind === "today"
+      ? ""
+      : page.place?.slug === "remote-india"
+        ? " in India"
+        : placePhrase(page)
+  }`;
 
 function roleFaqs(page: RolePage): Faq[] {
-  const { jobs } = page;
+  const { jobs, place } = page;
   if (!jobs.length) return [];
-  const about = `${rolePhrase(page)}s${placePhrase(page)}`;
-  const pay = salaryRange(jobs);
-  const usd = jobs.filter((job) =>
-    job.salary_ranges.some((item) => item.currency === "USD"),
-  ).length;
+  const people = hiredPeople(page);
+  const phrase = `${rolePhrase(page)} jobs${placePhrase(page)}`;
   const week = foundWithin(jobs, 7);
-  return [
+  const day = foundWithin(jobs, 1);
+  const pay = payOf(jobs)[0];
+  const faqs: Faq[] = [
+    place?.kind === "today"
+      ? {
+          q: `How many new ${rolePhrase(page)} jobs are there today?`,
+          a: `We found ${n(jobs.length)} in the 24 hours before this page was made on ${today()}. A job counts from the moment we first see it on the company’s careers page.`,
+        }
+      : {
+          q: `How many ${phrase} are there right now?`,
+          a: `ApplyStraight lists ${n(jobs.length)} on ${today()}, from ${plural(companiesOf(jobs).length, "company").replace(/companys$/, "companies")}. ${week ? `${n(week)} ${week === 1 ? "was" : "were"} found in the last 7 days, and ${n(day)} in the last 24 hours.` : `The newest was found ${daysAgo(jobs[0].first_seen_at)}.`}`,
+        },
     {
-      q: `Which companies are hiring ${about}?`,
-      a: `${topCompanies(jobs, 5).length === 1 ? "Right now it’s" : "The ones with the most jobs listed right now are"} ${listNames(topCompanies(jobs, 5))}. The list changes as companies add and close jobs.`,
-    },
-    {
-      q: "Do these jobs pay in USD?",
-      a: usd
-        ? `${usd} of the ${plural(jobs.length, "job")} here ${usd === 1 ? "gives" : "give"} pay in US dollars.${pay ? ` Where companies post yearly pay in ${pay.currency}, it runs from ${pay.text.replace(`${pay.currency} `, "")}.` : ""} Many companies don’t post pay at all, so check the job’s own page.`
-        : "None of the companies listed here give pay in US dollars right now. Many don’t post pay at all, so ask in the first call.",
-    },
-    {
-      q: "How new are these jobs?",
-      a: `The newest one was found ${daysAgo(jobs[0].first_seen_at)}. ${week ? `${plural(week, "job")} here ${week === 1 ? "was" : "were"} found in the last 7 days.` : "None were found in the last 7 days."} The newest is always at the top.`,
+      q: `Which companies are hiring ${people}${place?.kind === "today" ? " today" : ""}?`,
+      a: `${companiesOf(jobs).length === 1 ? "Right now it’s" : "The ones with the most jobs here are"} ${companyCounts(jobs)}. The list changes as companies add and close jobs.`,
     },
   ];
+  if (asksAboutIndia(page)) {
+    const open = jobs.filter(openToIndia).length;
+    const office = jobs.filter((job) => inIndia(job) && !openToIndia(job));
+    faqs.push({
+      q: "Are any of these jobs open to people in India?",
+      a: `${open ? `Yes. ${n(open)} of the ${n(jobs.length)} ${open === 1 ? "is a remote job" : "are remote jobs"} open to India.` : "No remote job here is open to India today."}${office.length ? ` ${n(office.length)} more ${office.length === 1 ? "is" : "are"} at an office in India.` : ""} ${INDIA_RULE}`,
+    });
+  }
+  faqs.push({
+    q: `What do ${phrase} pay?`,
+    a: pay
+      ? `${n(pay.count)} of the ${n(jobs.length)} jobs here give yearly pay in ${pay.currency}. They run from ${money(pay.currency, pay.low)} to ${money(pay.currency, pay.high)}, and the middle one is ${money(pay.currency, pay.middle)}. The others don’t, so ask in the first call.`
+      : "Too few companies here say what they pay, so we can’t give a fair number. Ask in the first call.",
+  });
+  // Once per role, not on each of its places.
+  if (!place && !page.level)
+    faqs.push({
+      q: "How is this different from LinkedIn?",
+      a: "Every job here comes from the company’s own careers page, and the newest is always at the top. No company can pay to be higher. On LinkedIn, promoted jobs can show at the top of the results. You apply on the company’s own site.",
+    });
+  return faqs;
 }
 
-/** The app's job list with this role (and remote) already picked, any date. */
-function exploreLink(page: RolePage) {
+const CITY_FILTER: Record<string, string> = {
+  bengaluru: "Bengaluru",
+  hyderabad: "Hyderabad",
+  pune: "Pune",
+  mumbai: "Mumbai",
+  chennai: "Chennai",
+};
+
+/** The app's job list with this role and place already picked, any date. */
+function exploreLink({ role, place }: RolePage) {
   // These two are found by title; the app has no such role to pick.
-  if (["design-lead", "brand-designer"].includes(page.role.slug))
+  if (["design-lead", "brand-designer"].includes(role.slug))
     return "/explore?pick=role";
-  const remote = page.place?.kind === "remote" ? "&workplace=remote" : "";
-  return `/explore?role=${page.role.slug}${remote}&discovered=any`;
+  const params = [
+    role.slug === "react-developer"
+      ? "q=react"
+      : role.slug === "design"
+        ? `role=${DESIGN_ROLES.join(",")}`
+        : role.slug === "tech"
+          ? ""
+          : `role=${role.slug}`,
+    place?.kind === "remote" ? "workplace=remote" : "",
+    place && (place.slug.endsWith("india") || CITY_FILTER[place.slug])
+      ? "country=IN"
+      : "",
+    place && CITY_FILTER[place.slug] ? `city=${CITY_FILTER[place.slug]}` : "",
+    `discovered=${place?.kind === "today" ? "24h" : "any"}`,
+  ];
+  return `/explore?${params.filter(Boolean).join("&")}`;
 }
+
+/** Sign up, then the app's list of this page's jobs. */
+const trialCta = (page: RolePage) =>
+  FREE_TRIAL_ON
+    ? {
+        href: `/signup?next=${encodeURIComponent(exploreLink(page))}`,
+        label: TRIAL_TITLE,
+      }
+    : { href: exploreLink(page), label: "See these jobs" };
+
+function roleLead(page: RolePage): string {
+  const { jobs, place } = page;
+  const phrase = `${rolePhrase(page)} ${jobs.length === 1 ? "job" : "jobs"}${placePhrase(page)}`;
+  if (!jobs.length)
+    return place?.kind === "today"
+      ? `We found no new ${rolePhrase(page)} jobs in the last 24 hours. New ones show up here as soon as we find them.`
+      : `There are no ${rolePhrase(page)} jobs${placePhrase(page)} on the careers pages we read today. New ones show up here as soon as we find them.`;
+  if (place?.kind === "today")
+    return `As of ${today()}, we found ${n(jobs.length)} new ${rolePhrase(page)} ${jobs.length === 1 ? "job" : "jobs"} on company careers pages in the last 24 hours.`;
+  const week = foundWithin(jobs, 7);
+  const day = foundWithin(jobs, 1);
+  const india = asksAboutIndia(page) ? jobs.filter(openToIndia).length : 0;
+  return [
+    `As of ${today()}, ApplyStraight lists ${n(jobs.length)} ${phrase} from company careers pages.`,
+    week
+      ? `${n(week)} ${week === 1 ? "was" : "were"} found in the last 7 days${day ? `, ${n(day)} of them in the last 24 hours` : ""}.`
+      : `The newest was found ${daysAgo(jobs[0].first_seen_at)}.`,
+    india
+      ? `${n(india)} ${india === 1 ? "is a remote job" : "are remote jobs"} open to India.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+const toLink = (page: RolePage) => ({
+  href: page.path,
+  label: pageLabel(page),
+  count: page.jobs.length,
+});
 
 function renderRolePage(
   catalogue: SeoCatalogue,
@@ -195,38 +249,32 @@ function renderRolePage(
   const { jobs, role, place } = page;
   const label = pageLabel(page);
   const phrase = `${rolePhrase(page)} ${jobs.length === 1 ? "job" : "jobs"}${placePhrase(page)}`;
-  const count = jobs.length.toLocaleString("en-US");
-  const week = foundWithin(jobs, 7);
-  const threeDays = foundWithin(jobs, 3);
-  const senior = seniorShare(jobs);
-  const pay = salaryRange(jobs);
-  const companies = topCompanies(jobs);
-
-  const lead = !jobs.length
-    ? `There are no ${rolePhrase(page)} jobs${placePhrase(page)} on the careers pages we read today. New ones show up here as soon as we find them.`
-    : [
-        `${count} ${phrase}.`,
-        week
-          ? `${week.toLocaleString("en-US")} were found in the last 7 days${threeDays ? `, ${threeDays.toLocaleString("en-US")} of them in the last 3` : ""}.`
-          : `The newest was found ${daysAgo(jobs[0].first_seen_at)}.`,
-      ].join(" ");
+  const count = n(jobs.length);
+  const pay = payOf(jobs);
+  const companies = companiesOf(jobs);
+  const cta = trialCta(page);
 
   const facts: Array<[string, string]> = [
-    ["Found this week", week.toLocaleString("en-US")],
+    ["Companies", n(companies.length)],
+    [
+      "Newest found",
+      jobs.length ? capitalise(daysAgo(jobs[0].first_seen_at)) : "",
+    ],
   ];
-  if (!page.level) facts.push(["Senior or above", `${senior}%`]);
-  if (pay) facts.push([`Pay, from ${plural(pay.count, "job")}`, pay.text]);
-  if (companies.length) facts.push(["Hiring most", companies.join(", ")]);
+  if (!page.level) facts.push(["Senior or above", `${seniorShare(jobs)}%`]);
+  if (pay[0])
+    facts.push([
+      `Middle of the pay, from ${plural(pay[0].count, "job")}`,
+      `${money(pay[0].currency, pay[0].middle)} a year`,
+    ]);
 
-  const toLink = (item: RolePage) => ({
-    href: item.path,
-    label: pageLabel(item),
-    count: item.jobs.length,
-  });
-  const sameRolePlaces = role.design ? placePages(catalogue, page) : [];
-  const levels = role.design ? levelPages(catalogue, page) : [];
   const siblings = [...catalogue.roles.values()]
-    .filter((item) => item.slug !== role.slug && item.group === role.group)
+    .filter(
+      (item) =>
+        item.slug !== role.slug &&
+        !item.collection &&
+        (role.slug === "tech" || item.group === role.group),
+    )
     .map((item) => rolePage(catalogue, item.slug, place))
     .filter((item): item is RolePage => item !== null && isIndexed(item))
     .sort((a, b) => b.jobs.length - a.jobs.length)
@@ -236,30 +284,69 @@ function renderRolePage(
   const crumbs = [
     { name: "Jobs", path: "/jobs" },
     { name: pageLabel(hub), path: hub.path },
-    ...(place ? [{ name: label, path: page.path }] : []),
+    ...(page.path !== hub.path ? [{ name: label, path: page.path }] : []),
+  ];
+
+  const boxes: Array<[string, number]> = [
+    ["Listed now", jobs.length],
+    ["Found in 7 days", foundWithin(jobs, 7)],
+    ["Found in 24 hours", foundWithin(jobs, 1)],
+    asksAboutIndia(page)
+      ? ["Remote, open to India", jobs.filter(openToIndia).length]
+      : ["Say what they pay", jobs.filter(jobPay).length],
   ];
 
   const body = `${
     jobs.length
-      ? `<div class="pg-role"><section><h2>Newest ${esc(rolePhrase(page))} jobs${esc(placePhrase(page))}</h2>
+      ? `${jobs.length >= MIN_INDEXED_JOBS ? numberBoxes(boxes) : ""}
+<div class="pg-role"><section><h2>Newest ${esc(rolePhrase(page))} jobs${esc(placePhrase(page))}</h2>
 <ul class="led">${jobs.slice(0, PAGE_JOBS).map(jobItem).join("")}</ul>
-${jobs.length > PAGE_JOBS ? `<p class="pg-more">Showing the newest ${PAGE_JOBS} of ${count}. <a href="${esc(exploreLink(page))}">See the rest and filter them</a>.</p>` : ""}</section>
+${jobs.length > PAGE_JOBS ? `<p class="pg-more">Showing the newest ${PAGE_JOBS} of ${count}. <a href="${esc(exploreLink(page))}">See the rest and filter them</a>.</p>` : ""}
+${FREE_TRIAL_ON ? `<p class="pg-more">Every job is free to read. The apply links are free for your first ${TRIAL_DAYS} days, no card needed.</p><p class="pg-more">${button(cta.href, cta.label)}</p>` : ""}</section>
 <dl class="pg-facts">${facts.map(([term, value]) => `<div><dt>${esc(term)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></div>`
       : ""
   }
-${linkList(`${capitalise(page.level ? `${page.level.slug} ${role.noun}` : role.noun)} jobs in other places`, sameRolePlaces.map(toLink))}
-${linkList("By level", levels.map(toLink))}
-${linkList(place ? `Other roles, ${place.name}` : `Other ${role.group.toLowerCase()} roles`, siblings.map(toLink))}
+${
+  companies.length > 1
+    ? linkList(
+        `Companies hiring ${hiredPeople(page)}`,
+        companies.slice(0, 12).map((company) => ({
+          href: `/companies/${company.slug}`,
+          label: company.name,
+          count: company.count,
+        })),
+      )
+    : ""
+}
+${
+  pay.length
+    ? `<section class="pg-sec"><h2>What these jobs pay</h2><div class="pg-in">${tableHtml(
+        ["Currency", "Jobs", "Middle", "Lowest to highest"],
+        pay.map((item) => [
+          esc(item.currency),
+          n(item.count),
+          n(Math.round(item.middle)),
+          `${n(Math.round(item.low))} to ${n(Math.round(item.high))}`,
+        ]),
+      )}<p class="pg-more">Yearly pay, as the companies wrote it on ${today()}. Jobs that don’t give it are not counted.</p></div></section>`
+    : ""
+}
+${linkList(`More ${page.level ? `${page.level.slug} ` : ""}${role.noun} jobs`, placePages(catalogue, page).map(toLink))}
+${role.design ? linkList("By level", levelPages(catalogue, page).map(toLink)) : ""}
+${linkList(role.slug === "tech" ? "By role" : place ? `Other roles, ${place.name}` : `Other ${role.group.toLowerCase()} roles`, siblings.map(toLink))}
 <p class="pg-updated">Updated ${today()}</p>`;
 
+  const date = place?.kind === "today" ? shortToday() : monthYear();
   const title = jobs.length
-    ? `${count} ${phrase} (${monthYear()})`
-    : `${label} (${monthYear()})`;
+    ? `${count} ${phrase} (${date})`
+    : `${label} (${date})`;
   const description = !jobs.length
-    ? `No ${rolePhrase(page)} jobs${placePhrase(page)} today. New ones from company careers pages show up here as soon as we find them.`
-    : page.level
-      ? `${count} ${page.level.slug} ${role.noun} jobs${place?.slug === "remote" ? " you can do remotely" : placePhrase(page)}, from company careers pages. Updated daily, newest first.`
-      : `${count} ${phrase}, straight from company careers pages. Newest first, updated every day. You apply on the company’s site.`;
+    ? cutText(roleLead(page))
+    : place?.kind === "today"
+      ? `${count} ${rolePhrase(page)} ${jobs.length === 1 ? "job" : "jobs"} found in the last 24 hours on company careers pages. You apply on the company’s site.`
+      : page.level
+        ? `${count} ${page.level.slug} ${role.noun} jobs${place?.slug === "remote" ? " you can do remotely" : placePhrase(page)}, from company careers pages. Updated daily, newest first.`
+        : `${count} ${phrase}, straight from company careers pages. Newest first, updated every day. You apply on the company’s site.`;
 
   return htmlResponse(
     renderPage(
@@ -269,11 +356,12 @@ ${linkList(place ? `Other roles, ${place.name}` : `Other ${role.group.toLowerCas
         description,
         crumbs,
         h1: label,
-        lead,
+        lead: roleLead(page),
         body,
         faqs: roleFaqs(page),
         index: isIndexed(page),
         searchHeader: true,
+        cta,
       },
       origin,
     ),
@@ -282,21 +370,13 @@ ${linkList(place ? `Other roles, ${place.name}` : `Other ${role.group.toLowerCas
 
 function renderJobsHub(catalogue: SeoCatalogue, origin: string): Response {
   const hubs = [...catalogue.roles.values()]
+    .filter((role) => !role.collection)
     .map((role) => rolePage(catalogue, role.slug)!)
     .filter((page) => page.jobs.length > 0)
     .sort((a, b) => b.jobs.length - a.jobs.length);
-  const design = [...catalogue.roles.values()]
-    .filter((role) => role.design)
-    .flatMap((role) =>
-      SEO_PLACES.map((place) => rolePage(catalogue, role.slug, place)!),
-    )
-    .filter(isIndexed)
-    .sort((a, b) => b.jobs.length - a.jobs.length);
-  const toLink = (page: RolePage) => ({
-    href: page.path,
-    label: pageLabel(page),
-    count: page.jobs.length,
-  });
+  const indexed = indexedRolePages(catalogue);
+  const at = (slug: string) =>
+    indexed.filter((page) => page.place?.slug === slug && !page.level);
   const facts = siteFacts(catalogue);
   return htmlResponse(
     renderPage(
@@ -308,14 +388,33 @@ function renderJobsHub(catalogue: SeoCatalogue, origin: string): Response {
         crumbs: [{ name: "Jobs", path: "/jobs" }],
         h1: "All roles",
         searchHeader: true,
-        lead: `${plural(facts.jobs, "job")} from ${facts.companies.toLocaleString("en-US")} companies. Pick a role and start with the newest.`,
-        body: `${GROUP_ORDER.map((group) =>
-          linkList(
-            group,
-            hubs.filter((page) => page.role.group === group).map(toLink),
-          ),
-        ).join("\n")}
-${linkList("Design jobs by place", design.map(toLink))}
+        lead: `As of ${today()}, ${plural(facts.jobs, "job")} from ${n(facts.companies)} companies. Pick a role and start with the newest.`,
+        body: `${linkList(
+          "All tech and design jobs",
+          indexed
+            .filter((page) => page.role.collection && !page.level)
+            .map(toLink),
+        )}
+${GROUP_ORDER.map((group) =>
+  linkList(group, hubs.filter((page) => page.role.group === group).map(toLink)),
+).join("\n")}
+${linkList("New today", at("today").slice(0, 12).map(toLink))}
+${linkList("Remote, by role", at("remote").slice(0, 24).map(toLink))}
+${linkList("Remote jobs open to India", at("remote-india").slice(0, 12).map(toLink))}
+${linkList("Jobs in India", at("india").slice(0, 24).map(toLink))}
+${linkList(
+  "Design jobs by place",
+  indexed
+    .filter(
+      (page) =>
+        page.role.design &&
+        !page.role.collection &&
+        page.place !== null &&
+        page.place.kind !== "today" &&
+        !page.level,
+    )
+    .map(toLink),
+)}
 <p class="pg-updated">Updated ${today()}</p>`,
       },
       origin,
@@ -340,11 +439,12 @@ const articleJsonLd = (
   description: string,
   modified: string,
   origin: string,
+  published = CONTENT_UPDATED,
 ) => ({
   "@type": "Article",
   headline,
   description,
-  datePublished: CONTENT_UPDATED,
+  datePublished: published,
   dateModified: modified,
   author: {
     "@type": "Organization",
@@ -372,7 +472,7 @@ ${article.blocks.map(blockHtml).join("\n")}
 ${article.links ? linkList("Keep going", article.links) : ""}
 ${
   article.sources
-    ? `<div class="pg-src"><p>Sources, checked on ${CHECKED_ON}:</p><ul>${article.sources.map((source) => `<li><a href="${esc(source.href)}" rel="noopener">${esc(source.label)}</a></li>`).join("")}</ul><p>Other sites’ names belong to their owners. ApplyStraight isn’t connected with them.</p></div>`
+    ? `<div class="pg-src"><p>Sources, checked on ${article.checkedOn ?? CHECKED_ON}:</p><ul>${article.sources.map((source) => `<li><a href="${esc(source.href)}" rel="noopener">${esc(source.label)}</a></li>`).join("")}</ul><p>Other sites’ names belong to their owners. ApplyStraight isn’t connected with them.</p></div>`
     : ""
 }`,
     faqs: article.faqs,
@@ -384,8 +484,9 @@ ${
         article.path,
         article.title,
         article.description,
-        CONTENT_UPDATED,
+        article.published ?? CONTENT_UPDATED,
         origin,
+        article.published,
       ),
     ];
   }
@@ -411,7 +512,7 @@ function renderBlog(facts: SiteFacts, origin: string): Response {
         crumbs: [{ name: "Blog", path: "/blog" }],
         h1: "Hiring data and job search guides",
         lead: "What we see on company careers pages, and what helps your search.",
-        body: `<section class="pg-sec pg-list"><h2>From the data</h2><ul class="led">${card(INDIA_POST, INDIA_TITLE, INDIA_DESCRIPTION)}</ul></section>
+        body: `<section class="pg-sec pg-list"><h2>From the data</h2><ul class="led">${card(INDIA_POST, INDIA_TITLE, INDIA_DESCRIPTION)}${DATA_PAGES.map((page) => card(page.path, page.h1, page.description)).join("")}</ul></section>
 <section class="pg-sec pg-list"><h2>Guides</h2><ul class="led">${cards("guide")}</ul></section>
 <section class="pg-sec pg-list"><h2>Comparisons</h2><ul class="led">${cards("alternative")}</ul></section>`,
       },
@@ -508,6 +609,15 @@ const STATIC_PATHS = new Set([
   "/guides/find-jobs-before-linkedin",
   "/alternatives/hiring-cafe",
   "/alternatives/wellfound",
+  "/alternatives/remjobs",
+  ...DATA_PAGES.map((page) => page.path),
+]);
+
+/** Static addresses whose numbers change with the newest job. */
+export const LIVE_PATHS = new Set([
+  "/jobs",
+  INDIA_POST,
+  ...DATA_PAGES.map((page) => page.path),
 ]);
 
 /** Pages this module renders whole (not the app). */
@@ -554,6 +664,41 @@ const redirect = (origin: string, path: string) =>
     headers: { Location: `${origin}${path}` },
   });
 
+/**
+ * One address per page. The ways people write the same page go to it:
+ * /jobs/remote-product-designer, /jobs/software-engineer-jobs-in-pune,
+ * /jobs/product-designer-jobs-today, /jobs/remote-design-jobs-open-to-india.
+ */
+export function shortRoleAddress(
+  catalogue: SeoCatalogue,
+  path: string,
+): string | null {
+  const slug = /^\/jobs\/([a-z0-9-]+)$/.exec(path)?.[1];
+  if (!slug) return null;
+  const remote = slug.startsWith("remote-");
+  let rest = remote ? slug.slice(7) : slug;
+  let place = remote ? "remote" : null;
+  if (/-open-to-india$/.test(rest)) {
+    rest = rest.replace(/-open-to-india$/, "");
+    place = "remote-india";
+  } else {
+    const end = SEO_PLACES.filter((item) => item.kind !== "remote").find(
+      (item) => rest.endsWith(`-${item.slug}`),
+    );
+    if (end && remote && end.slug !== "india") return null;
+    if (end) {
+      rest = rest.slice(0, -end.slug.length - 1).replace(/-in$/, "");
+      place = remote ? "remote-india" : end.slug;
+    }
+  }
+  rest = rest.replace(/(^|-)jobs$/, "") || "tech";
+  const page = findRolePage(
+    catalogue,
+    `/jobs/${rest}${place ? `/${place}` : ""}`,
+  );
+  return page && page.path !== path ? page.path : null;
+}
+
 /** The page for a path, or null for the app and job pages to answer. */
 export async function renderSeoPage(
   pool: Pool,
@@ -574,12 +719,11 @@ export async function renderSeoPage(
       return findRolePage(catalogue, path.toLowerCase())
         ? redirect(origin, path.toLowerCase())
         : notFound(origin, path);
-    // One page for UI/UX, and a level needs a place.
+    // One page for UI/UX.
     if (path === "/jobs/ui-ux-designer")
       return redirect(origin, "/jobs/ux-designer");
-    const remote = path.split("/").length === 3 ? `${path}/remote` : null;
-    if (remote && findRolePage(catalogue, remote))
-      return redirect(origin, remote);
+    const same = shortRoleAddress(catalogue, path);
+    if (same) return redirect(origin, same);
     return notFound(origin, path);
   }
 
@@ -587,6 +731,39 @@ export async function renderSeoPage(
   if (path === "/jobs") return renderJobsHub(catalogue, origin);
   if (path === "/blog") return renderBlog(facts, origin);
   if (path === INDIA_POST) return renderIndiaPost(catalogue, origin);
+  const live = DATA_PAGES.find((page) => page.path === path);
+  if (live) {
+    const { lead, body, faqs } = live.build(catalogue);
+    return htmlResponse(
+      renderPage(
+        {
+          path,
+          title: live.title,
+          description: live.description,
+          crumbs: [
+            { name: "Guides", path: "/blog" },
+            { name: live.h1, path },
+          ],
+          h1: live.h1,
+          lead,
+          body: `${body}\n<p class="pg-updated">Numbers updated ${today()}</p>`,
+          faqs,
+          ogType: "article",
+          jsonLd: [
+            articleJsonLd(
+              path,
+              live.title,
+              live.description,
+              new Date().toISOString().slice(0, 10),
+              origin,
+              live.published,
+            ),
+          ],
+        },
+        origin,
+      ),
+    );
+  }
   if (path === "/llms.txt")
     return new Response(
       renderLlmsTxt(
@@ -597,6 +774,8 @@ export async function renderSeoPage(
           path: page.path,
           count: page.jobs.length,
         })),
+        DATA_PAGES,
+        today(),
       ),
       { headers: { "Content-Type": "text/plain; charset=utf-8" } },
     );
@@ -604,12 +783,20 @@ export async function renderSeoPage(
   return article ? renderArticle(article, origin) : notFound(origin, path);
 }
 
-/** 20 pages for llms.txt: design pages first, then the biggest roles. */
-export function topRolePages(catalogue: SeoCatalogue, limit = 20): RolePage[] {
-  const pages = indexedRolePages(catalogue);
-  const design = pages.filter((page) => page.role.design).slice(0, limit / 2);
-  const rest = pages.filter((page) => !page.role.design);
-  return [...design, ...rest].slice(0, limit);
+/** Pages for llms.txt: everything together, design, the biggest roles, India. */
+export function topRolePages(catalogue: SeoCatalogue): RolePage[] {
+  const pages = indexedRolePages(catalogue).filter((page) => !page.level);
+  const all = pages.filter((page) => page.role.collection);
+  const roles = pages.filter((page) => !page.role.collection);
+  const design = roles.filter((page) => page.role.design).slice(0, 10);
+  const rest = roles.filter((page) => !page.role.design);
+  return [
+    ...all,
+    ...design,
+    ...rest.filter((page) => !page.place).slice(0, 15),
+    ...rest.filter((page) => page.place?.slug === "remote").slice(0, 10),
+    ...rest.filter((page) => page.place?.slug === "india").slice(0, 10),
+  ];
 }
 
 /** Rounded down to whole thousands, so it is never more than the real count. */

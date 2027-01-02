@@ -8,6 +8,10 @@ import {
   renderTestimonials,
   roundedCount,
 } from "../server/customer/seo-pages";
+import {
+  oneJobPerOpening,
+  type CatalogueJob,
+} from "../server/customer/seo-catalogue";
 import { ACCOUNT_ROUTES, CUSTOMER_ROUTES } from "../src/shared/app-routes";
 import { onboardingPaths } from "../src/shared/customer";
 import { longDate, PAGE_UPDATED } from "../src/shared/page-dates";
@@ -32,6 +36,14 @@ import {
 
 // The server-rendered public pages (server/customer/seo-pages.ts).
 
+/** Guides made of live numbers (server/customer/seo-data-pages.ts). */
+const LIVE_GUIDES = [
+  "/guides/companies-hiring-remotely-from-india",
+  "/guides/design-jobs-today",
+  "/guides/remote-jobs-with-salary",
+  "/guides/designer-salary",
+];
+
 const CONTENT_PAGES = [
   "/jobs",
   "/about",
@@ -43,6 +55,8 @@ const CONTENT_PAGES = [
   "/guides/find-jobs-before-linkedin",
   "/alternatives/hiring-cafe",
   "/alternatives/wellfound",
+  "/alternatives/remjobs",
+  ...LIVE_GUIDES,
 ];
 
 const get = (request: APIRequestContext, path: string) =>
@@ -76,7 +90,9 @@ test("public pages: one title, description and canonical each, in the sitemap, n
     expect(description.length, path).toBeLessThanOrEqual(155);
     expect(html).toContain(`<link rel="canonical" href="${testOrigin}${path}"`);
     expect(html).not.toContain("noindex");
-    expect(html).not.toContain('href="/companies');
+    // Only the live guides name companies, each with its own page.
+    if (!LIVE_GUIDES.includes(path))
+      expect(html).not.toContain('href="/companies');
     expect(html).toContain("Popular searches");
     expect(sitemap).toContain(`<loc>${testOrigin}${path}</loc>`);
   }
@@ -113,6 +129,81 @@ test("role pages: thin ones are not indexed, wrong addresses are 404, old forms 
   expect(uiux.headers().location).toBe(`${testOrigin}/jobs/ux-designer`);
 });
 
+test("role pages: one address each, a dated answer, and the same answers in the data", async ({
+  request,
+}) => {
+  for (const [short, path] of [
+    ["/jobs/remote-product-designer", "/jobs/product-designer/remote"],
+    [
+      "/jobs/remote-software-engineer-india",
+      "/jobs/software-engineer/remote-india",
+    ],
+    ["/jobs/software-engineer-jobs-in-pune", "/jobs/software-engineer/pune"],
+    ["/jobs/product-designer-jobs-today", "/jobs/product-designer/today"],
+    ["/jobs/remote-jobs-open-to-india", "/jobs/tech/remote-india"],
+    ["/jobs/design-jobs-open-to-india", "/jobs/design/remote-india"],
+    ["/jobs/design-jobs-bengaluru", "/jobs/design/bengaluru"],
+    ["/jobs/remote-react-developer", "/jobs/react-developer/remote"],
+  ]) {
+    const response = await get(request, short);
+    expect(response.status(), short).toBe(301);
+    expect(response.headers().location, short).toBe(testOrigin + path);
+    expect((await get(request, path)).status(), path).toBe(200);
+  }
+
+  const html = await (await get(request, "/jobs/tech")).text();
+  const day = longDate(new Date().toISOString().slice(0, 10));
+  expect(html).toContain(`As of ${day}, ApplyStraight lists `);
+  const faq = jsonLd(html).find((item) => item["@type"] === "FAQPage")!;
+  const text = words(html);
+  for (const item of faq.mainEntity as Array<{
+    name: string;
+    acceptedAnswer: { text: string };
+  }>) {
+    expect(text).toContain(item.name);
+    expect(text).toContain(item.acceptedAnswer.text);
+  }
+  // Its button opens the app's own list of the same jobs, after sign-up.
+  if (FREE_TRIAL_ON) expect(html).toContain("/signup?next=%2Fexplore");
+  // One count everywhere: the page, and the list in the app.
+  const listed = Number(
+    /<title>([\d,]+) tech jobs/.exec(html)![1].replace(",", ""),
+  );
+  const feed = await (await request.get("/api/jobs?discovered=any")).json();
+  expect(listed).toBe(feed.total);
+});
+
+test("an opening posted once per city is one job, with all its places", () => {
+  const job = (id: string, city: string, minutes: number) =>
+    ({
+      id,
+      title: "Engineer",
+      roles: ["software-engineer"],
+      places: [["IN", city]],
+      remote_countries: [],
+      first_seen_at: new Date(Date.now() - minutes * 60_000),
+    }) as unknown as CatalogueJob;
+  const group = [{ id: "a" }, { id: "b" }];
+  const { jobs, copies } = oneJobPerOpening(
+    [job("a", "Pune", 1), job("b", "Chennai", 2), job("c", "Pune", 3)],
+    new Map([
+      ["a", group],
+      ["b", group],
+    ]),
+  );
+  expect(jobs.map((item) => [item.id, item.places])).toEqual([
+    [
+      "a",
+      [
+        ["IN", "Pune"],
+        ["IN", "Chennai"],
+      ],
+    ],
+    ["c", [["IN", "Pune"]]],
+  ]);
+  expect(copies.get("b")).toBe(jobs[0]);
+});
+
 test("llms.txt, and the job list and companies are open to search engines", async ({
   page,
   request,
@@ -123,7 +214,8 @@ test("llms.txt, and the job list and companies are open to search engines", asyn
   const text = await llms.text();
   expect(text).toMatch(/^# ApplyStraight\n\n> /);
   expect(text).toContain("/how-it-works");
-  expect(text).not.toContain("/companies");
+  expect(text).not.toContain(`${testOrigin}/companies`);
+  for (const path of LIVE_GUIDES) expect(text).toContain(path);
 
   for (const path of ["/explore", "/companies"])
     for (const address of [path, `${path}?q=designer`]) {

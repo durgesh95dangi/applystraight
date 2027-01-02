@@ -35,6 +35,10 @@ export type Article = {
   blocks: Block[];
   faqs: Faq[];
   sources?: Array<{ label: string; href: string }>;
+  /** When its sources were read, if not on CHECKED_ON. */
+  checkedOn?: string;
+  /** Its first day, if later than the first pages ("2027-01-02"). */
+  published?: string;
   links?: Array<{ href: string; label: string }>;
 };
 
@@ -581,6 +585,104 @@ export function siteArticles(facts: SiteFacts): Article[] {
       sources: WELLFOUND_SOURCES,
       links: DESIGN_LINKS,
     },
+    {
+      path: "/alternatives/remjobs",
+      kind: "alternative",
+      title: "ApplyStraight vs RemJobs: what’s different",
+      description:
+        "Both read company careers pages. Here’s how they differ on size, job details, price and applying, checked on 2 January 2027.",
+      crumb: "vs RemJobs",
+      h1: "ApplyStraight vs RemJobs",
+      lead: "Both sites read jobs from company careers pages, and both charge for the apply link. RemJobs is much bigger and covers every field. ApplyStraight covers only tech and design, and shows the full job details for free.",
+      checkedOn: "2 January 2027",
+      published: "2027-01-02",
+      blocks: [
+        {
+          h: "Before you read on",
+          p: [
+            "We make ApplyStraight, so we’re not neutral. What we say about RemJobs is from its own pages, linked below.",
+          ],
+        },
+        {
+          h: "Side by side",
+          table: {
+            head: ["", "ApplyStraight", "RemJobs"],
+            rows: [
+              [
+                "Where jobs come from",
+                "Company careers pages",
+                "Company careers pages",
+              ],
+              [
+                "Size",
+                `${n(facts.jobs)} jobs from ${n(facts.companies)} companies`,
+                "It says it has over 2.9 million open jobs in 229 countries",
+              ],
+              ["Fields", "Tech and design", "Every field"],
+              [
+                "Full job details",
+                FREE_TRIAL_ON ? "Free, without an account" : "With Premium",
+                "With its membership",
+              ],
+              [
+                "Apply link",
+                FREE_TRIAL_ON
+                  ? `Free for ${TRIAL_DAYS} days without a card, then Premium`
+                  : "With Premium",
+                "With its membership",
+              ],
+              [
+                "Price",
+                PREMIUM_PRICE_TEXT,
+                "$6 a week, $20 a month or $40 for 3 months",
+              ],
+              [
+                "Extra tools",
+                "None",
+                "A map of startups, founder contacts for members, and daily emails",
+              ],
+            ],
+          },
+        },
+        {
+          h: "Use RemJobs when",
+          list: [
+            "your field isn’t tech or design",
+            "you want jobs in many countries",
+            "you want to write to startup founders",
+            "you want new jobs by email",
+          ],
+        },
+        {
+          h: "Use ApplyStraight when",
+          list: [
+            "you want to read the whole job before you pay anything",
+            "you only want tech and design jobs",
+            "you’re in India and want to see which remote jobs are open to you",
+          ],
+        },
+      ],
+      faqs: [
+        {
+          q: "Is ApplyStraight a good RemJobs alternative?",
+          a: "Yes, if you work in tech or design and want to read the full job details before paying. For other fields, or for founder contacts, RemJobs covers more.",
+        },
+        priceFaq,
+      ],
+      sources: [
+        { label: "RemJobs: homepage", href: "https://www.remjobs.works/" },
+        { label: "RemJobs: About", href: "https://www.remjobs.works/about" },
+        { label: "RemJobs: Terms", href: "https://www.remjobs.works/terms" },
+      ],
+      links: [
+        { href: "/jobs/tech/remote", label: "Remote tech jobs" },
+        {
+          href: "/jobs/tech/remote-india",
+          label: "Remote tech jobs open to India",
+        },
+        ...DESIGN_LINKS,
+      ],
+    },
   ];
 }
 
@@ -589,6 +691,8 @@ export function renderLlmsTxt(
   facts: SiteFacts,
   origin: string,
   roles: Array<{ label: string; path: string; count: number }>,
+  livePages: ReadonlyArray<{ path: string; h1: string; description: string }>,
+  asOf: string,
 ): string {
   const articles = siteArticles(facts);
   const link = (path: string, label: string, note: string) =>
@@ -597,6 +701,7 @@ export function renderLlmsTxt(
 
 > ${USP}
 
+- Numbers on this page are from: ${asOf}
 - Jobs listed now: ${n(facts.jobs)}, from ${n(facts.companies)} companies
 - Found in the last 7 days: ${n(facts.week)}
 - Fields: tech and design roles. Not sales, finance or healthcare
@@ -625,6 +730,7 @@ ${articles
   .map((article) => link(article.path, article.title, article.description))
   .join("\n")}
 ${link("/blog/remote-design-jobs-open-to-india", "Remote design jobs you can get from India", "real postings that accept people in India")}
+${livePages.map((page) => link(page.path, page.h1, page.description)).join("\n")}
 
 ## Comparisons
 

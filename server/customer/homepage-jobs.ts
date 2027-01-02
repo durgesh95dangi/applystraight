@@ -124,7 +124,7 @@ function latestSection({ jobs, total }: HomepageFacts): string {
 function linkedinSection({ repeated }: HomepageFacts): string {
   const group = repeated;
   const example = group
-    ? `<div class="sure"><h3>A real example</h3><p>${esc(companyDisplayName(group[0].company_name, null))} has the job â€œ${esc(group[0].title)}â€ on its careers page ${group.length} times, for ${placesOf(group).length} places. A site that copies every post shows it ${group.length} times. Here it is <a class="link-in" href="/jobs/${esc(buildJobSlug(group[0].title, group[0].company_name, group[0].id))}">one job</a>, with all its places on it.</p></div>`
+    ? `<div class="sure"><h3>A real example</h3><p>${esc(companyDisplayName(group[0].company_name, null))} has the job “${esc(group[0].title)}” on its careers page ${group.length} times, for ${placesOf(group).length} places. A site that copies every post shows it ${group.length} times. Here it is <a class="link-in" href="/jobs/${esc(buildJobSlug(group[0].title, group[0].company_name, group[0].id))}">one job</a>, with all its places on it.</p></div>`
     : "";
   return `<section class="head" id="why-not-linkedin"><div class="wrap"><p class="label">LinkedIn</p><h2>Why not LinkedIn?</h2><p>Keep LinkedIn for people you know. For jobs, one opening can show up there again and again, for each city or from an agency that posts it too. Here each job shows once, and it comes from the company’s own website.</p>${example}</div></section>`;
 }
