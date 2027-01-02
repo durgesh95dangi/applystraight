@@ -41,6 +41,7 @@
     "sync:local": "node scripts/sync-local.mjs",
     "sync:local:health": "node scripts/sync-local.mjs --health",
     "telegram:connect": "node --experimental-strip-types scripts/telegram-connect.mjs",
+    "test:event-proxy": "node --experimental-strip-types --test server/event-proxy.test.ts",
     "test:telegram": "node --experimental-strip-types scripts/verify-telegram-jobs.mjs",
     "test:listing": "node --experimental-strip-types --test server/customer/listing-rules.test.ts server/customer/job-summary.test.ts src/shared/new-job.test.ts",
     "test:fast-jobs": "node --experimental-strip-types scripts/verify-fast-jobs.mjs",

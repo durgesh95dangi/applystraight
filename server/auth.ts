@@ -17,6 +17,7 @@ import { createNormalizationService } from "./normalization/service.ts";
 import { createIntelligenceService } from "./intelligence/service.ts";
 import { createCustomerService } from "./customer/service.ts";
 import { createPublicJobsService } from "./customer/public-service.ts";
+import { createEventProxy, EVENT_PROXY_PATH } from "./event-proxy.ts";
 import { recordOnboardingEvent } from "./customer/onboarding-events.ts";
 import {
   ANONYMOUS_ID_PATTERN,
@@ -64,6 +65,8 @@ export type ApiOptions = {
   google?: { clientId: string; clientSecret: string } | null;
   /** Dodo Payments; off when config is null (see server/billing/dodo.ts). */
   billing?: BillingOptions;
+  /** Where page views and events are passed on to; off when not set. */
+  posthogHost?: string | null;
   /** The homepage file; its live job counts are filled in here. */
   serveHomepage?: (request: Request) => Promise<Response>;
   /** Pricing and policy pages as HTML, by path (src/prerender.tsx). */
@@ -593,6 +596,7 @@ export function createApi(
     }),
     applyLock,
   );
+  const passEvent = createEventProxy(options.posthogHost ?? null);
   async function route(request: Request) {
     const path = requestPath(request);
     let result: Response;
@@ -736,6 +740,8 @@ export function createApi(
         code_minutes: SIGN_IN_CODE_MINUTES,
       });
     }
+    if (path.startsWith(`${EVENT_PROXY_PATH}/`))
+      return passEvent(request, path);
     if (path === "/api/events") {
       // Sign-up and onboarding funnel events from the browser.
       if (request.method !== "POST")

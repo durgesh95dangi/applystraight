@@ -8,6 +8,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { Pool } from "pg";
 import { createApi } from "./auth.ts";
+import { POSTHOG_HOST } from "./event-proxy.ts";
 import { renderAuthEmail } from "./auth-email.ts";
 import {
   isAdminPath,
@@ -158,6 +159,7 @@ export async function startWebRuntime({
           : null,
       // Dodo Payments; test or live is set by DODO_PAYMENTS_MODE alone.
       billing: { config: billingConfig },
+      posthogHost: POSTHOG_HOST,
       prerendered: async (path) => prerendered[path],
       serveHomepage: async () =>
         new Response(await readFile(resolve(dist, "." + HOME_DOCUMENT_PATH)), {

@@ -264,12 +264,6 @@ body{min-height: 100vh}
 .foot-word{display: block; margin: 64px auto 0; padding: 0 16px; max-width: 1312px; font: 700 min(11.5vw, 155px)/0.9 var(--display); letter-spacing: -0.04em; text-align: center; text-transform: uppercase; white-space: nowrap; color: var(--mint)}
 .foot-bottom{margin-top: 40px; color: #b9cbc0}
 
-/* cookie question (public/consent.js sets its look inline) */
-[aria-label="Cookies"]{border-radius: var(--r-tag) !important; box-shadow: none !important; border-color: var(--ink) !important; font-size: 16px !important}
-[aria-label="Cookies"] button{border-radius: var(--r) !important; border-color: var(--ink) !important; color: var(--ink) !important; transition: background-color var(--move)}
-[aria-label="Cookies"] button:hover{background: var(--sage) !important}
-[aria-label="Cookies"] button:active{background: var(--mint) !important}
-
 @media (max-width: 1180px) {
   .frame-in{margin: 0 36px}
   .step-t{padding: 28px 20px 24px}

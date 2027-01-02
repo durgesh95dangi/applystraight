@@ -1,5 +1,6 @@
 import { Pool } from "pg";
 import { createApi, type AuthMail } from "./auth";
+import { POSTHOG_HOST } from "./event-proxy";
 import { renderAuthEmail } from "./auth-email";
 import { isPrivateAppPath } from "../src/shared/app-routes";
 import { isPublicSeoPath } from "./customer/seo";
@@ -101,6 +102,7 @@ export default {
         undefined,
         {
           serveHomepage: homepage,
+          posthogHost: POSTHOG_HOST,
           prerendered: async (page) => {
             const pages: Record<string, string> = await env.ASSETS.fetch(
               new Request(new URL("/prerender.json", request.url)),

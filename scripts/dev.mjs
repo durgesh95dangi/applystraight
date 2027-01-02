@@ -13,6 +13,7 @@ import EmbeddedPostgres from "embedded-postgres";
 import { Pool } from "pg";
 import { toNodeHandler } from "better-auth/node";
 import { createApi } from "../server/auth.ts";
+import { POSTHOG_HOST } from "../server/event-proxy.ts";
 import { isPublicSeoPath } from "../server/customer/seo.ts";
 import { notFound, renderTestimonials } from "../server/customer/seo-pages.ts";
 import { TESTIMONIALS } from "../src/shared/reviews.ts";
@@ -314,6 +315,8 @@ const handle = toNodeHandler(
         : undefined,
     {
       google: usesLocalInbox ? null : googleConfig(),
+      // Nothing leaves the machine in tests, QA and the plan preview.
+      posthogHost: test || qa || plans ? null : POSTHOG_HOST,
       // Tests use a stand-in Dodo; normal development reads DODO_PAYMENTS_*
       // from .env (payments stay off when they are not set).
       billing:
@@ -358,9 +361,11 @@ const vite = await createServer({
     "import.meta.env.VITE_LOCAL_INBOX": JSON.stringify(
       usesLocalInbox ? `http://127.0.0.1:${mailPort}/` : "",
     ),
-    // Tests and QA never send product analytics (src/lib/analytics.ts).
+    // QA never sends product analytics (src/lib/analytics.ts). Tests use a
+    // made-up key: tests/page-views.spec.ts reads what the browser sends, and
+    // the server drops it.
     ...(test || qa || plans
-      ? { "import.meta.env.VITE_POSTHOG_KEY": '""' }
+      ? { "import.meta.env.VITE_POSTHOG_KEY": test ? '"phc_test"' : '""' }
       : {}),
   },
   server: { host: "127.0.0.1", port, strictPort: true },

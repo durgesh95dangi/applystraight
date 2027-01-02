@@ -14,6 +14,8 @@ import { homeGate } from "./server/home-gate.ts";
  */
 const homeDir = fileURLToPath(new URL("./marketing-site", import.meta.url));
 const homeFiles = ["index.html", "styles.css", "pages.css", "app.js"];
+/** Page views for the pages without the app; a fixed name, as they are not built. */
+const SITE_SCRIPT = "/site.js";
 const homeTypes: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -26,6 +28,10 @@ function marketingHome(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? "/", "http://localhost");
+        if (url.pathname === SITE_SCRIPT) {
+          req.url = "/src/site-analytics.ts";
+          return next();
+        }
         const decision = homeGate(
           new Request(url, {
             method: req.method,
@@ -76,6 +82,27 @@ function marketingHome(): Plugin {
 export default defineConfig({
   plugins: [marketingHome(), react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  build: {
+    rollupOptions: {
+      input: {
+        index: fileURLToPath(new URL("./index.html", import.meta.url)),
+        site: fileURLToPath(
+          new URL("./src/site-analytics.ts", import.meta.url),
+        ),
+      },
+      output: {
+        // Ad blockers stop files with "analytics" in the name.
+        chunkFileNames: (chunk) =>
+          chunk.name === "analytics"
+            ? "assets/shared-[hash].js"
+            : "assets/[name]-[hash].js",
+        entryFileNames: (chunk) =>
+          chunk.name === "site"
+            ? SITE_SCRIPT.slice(1)
+            : "assets/[name]-[hash].js",
+      },
+    },
+  },
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
 });

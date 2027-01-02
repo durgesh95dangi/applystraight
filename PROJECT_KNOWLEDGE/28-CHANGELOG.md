@@ -1,5 +1,16 @@
 # Evidence-based changelog
 
+## 2 January 2027 · Visits counted without cookies, PostHog only
+
+Durga: "remove the cookie question and the cookies themselves ... Remove Google Analytics and use PostHog only". Not live until released.
+
+- Everyone is counted on every page, including the homepage, `/jobs`, `/about` and the blog, which had no PostHog before, with referrer and UTM tags. Nothing is asked and nothing is saved in the browser.
+- Events go through our own address, `/api/s` ([server/event-proxy.ts](../server/event-proxy.ts)). Only the sign-in cookie is left.
+- Removed: Google Analytics, Tag Manager, the cookie question, screen recordings, click capture and the link between events and accounts. What they saved in browsers is deleted on the next visit.
+- `/privacy`: "How we learn what to improve" and "Cookies" rewritten; the cookie button is gone.
+- `tests/consent.spec.ts` is replaced by `tests/page-views.spec.ts`; its footer and address tests are now in `tests/public-footer.spec.ts`.
+- Details: [Product analytics](ANALYTICS-POSTHOG.md).
+
 ## 31 December 2026 · Admin dashboard answers at once
 
 The dashboard took about 1.5 seconds on every load: 17 method-card counts ran one after another and the sync counts (about 3 seconds) ran again every 30 seconds. The method cards are now one grouped count kept for 30 seconds, every dashboard part runs at the same time, and `server/short-cache.ts` gives a kept answer at once for up to 10 minutes past its time while one fresh query runs in the background. Tests: `server/short-cache.test.ts`.
