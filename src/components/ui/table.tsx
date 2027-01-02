@@ -4,19 +4,52 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import "./table.css";
+
+/** Copies each column name to its cells, for the phone layout in table.css. */
+function labelCells(table: HTMLTableElement) {
+  const names = [...(table.tHead?.rows[0]?.cells ?? [])].map((head) => {
+    const copy = head.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("button, svg, .sr-only").forEach((el) => el.remove());
+    return copy.textContent?.trim() ?? "";
+  });
+  for (const body of table.tBodies)
+    for (const row of body.rows)
+      [...row.cells].forEach((cell, index) => {
+        const name = cell.colSpan > 1 ? "" : names[index];
+        if (name) cell.dataset.label = name;
+        else delete cell.dataset.label;
+      });
+}
 
 function Table({
   className,
   containerClassName,
+  stack = true,
   ...props
-}: React.ComponentProps<"table"> & { containerClassName?: string }) {
+}: React.ComponentProps<"table"> & {
+  containerClassName?: string;
+  /** On phones, show each row as a block instead of scrolling sideways. */
+  stack?: boolean;
+}) {
+  const ref = React.useRef<HTMLTableElement>(null);
+  React.useEffect(() => {
+    const table = ref.current;
+    if (!table || !stack) return;
+    labelCells(table);
+    const observer = new MutationObserver(() => labelCells(table));
+    observer.observe(table, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [stack]);
   return (
     <div
       data-slot="table-container"
       className={cn("relative w-full overflow-x-auto", containerClassName)}
     >
       <table
+        ref={ref}
         data-slot="table"
+        data-stack={stack}
         className={cn("w-full caption-bottom text-sm", className)}
         {...props}
       />
@@ -28,7 +61,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      className={cn("bg-muted [&_tr]:border-b [&_tr]:border-line", className)}
       {...props}
     />
   );
@@ -62,7 +95,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        "border-b transition-colors hover:bg-muted has-aria-expanded:bg-muted data-[state=selected]:bg-accent",
         className,
       )}
       {...props}
@@ -75,7 +108,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "h-10 px-2 text-left align-middle font-mono text-xs font-normal tracking-tight whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className,
       )}
       {...props}

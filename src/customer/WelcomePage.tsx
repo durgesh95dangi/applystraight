@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, Crown } from "lucide-react";
+import { CheckIcon, PremiumIcon } from "@/components/ui/icons";
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { JobCard } from "@/components/customer/JobCard";
+import { JobRow } from "@/components/customer/JobCard";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
+import { PhoneAction } from "@/components/customer/StepShell";
 import {
   startPremiumCheckout,
   type BillingSummary,
@@ -18,9 +19,10 @@ import { trialDaysLeft } from "@/lib/customer/plan";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
 import {
-  fetchWeeklyJobs,
-  weeklyJobsHeadline,
-  type WeeklyJobs,
+  answersFromPreferences,
+  fetchMatchCounts,
+  roleJobsPhrase,
+  type MatchCounts,
   type WeeklyJobsAnswers,
 } from "@/lib/customer/weekly-jobs";
 import {
@@ -43,35 +45,24 @@ function formatTrialEnd(iso: string | null | undefined) {
 }
 
 /**
- * /welcome, right after onboarding: how many jobs we found this week for the
- * person's roles, work style and places, the newest few, then Premium
- * (monthly or weekly) and Dodo checkout. "Not now" goes to the free job list: jobs over 2
- * days old are free to apply to.
+ * /welcome, right after onboarding: how many open jobs fit the
+ * person's answers (the number on the jobs page), the first few, then Premium
+ * (monthly or weekly) and Dodo checkout. "Not now" goes to the free job list,
+ * which has no apply links.
  */
 export function WelcomePage() {
   useCustomerDocumentMeta({
-    title: "Your jobs this week",
-    description: "New jobs for you this week on ApplyStraight.",
+    title: "Your jobs",
+    description: "Jobs for you on ApplyStraight.",
     noindex: true,
   });
   const { data } = useCustomerSession();
   const prefs = data?.preferences;
   const answers = useMemo<WeeklyJobsAnswers | null>(
-    () =>
-      prefs
-        ? {
-            roles: prefs.roles.map((r) => ({
-              normalized_role_id: r.normalized_role_id,
-              custom_role_text: r.custom_role_text,
-              label: r.role_name ?? r.custom_role_text ?? "",
-            })),
-            workplace_types: prefs.workplace_types,
-            locations: prefs.locations,
-          }
-        : null,
+    () => (prefs ? answersFromPreferences(prefs) : null),
     [prefs],
   );
-  const [jobs, setJobs] = useState<WeeklyJobs | null>(null);
+  const [jobs, setJobs] = useState<MatchCounts | null>(null);
   const [jobsFailed, setJobsFailed] = useState(false);
   const [billing, setBilling] = useState<BillingSummary | null>(null);
   const [plan, setPlan] = usePlanChoice();
@@ -81,7 +72,7 @@ export function WelcomePage() {
   useEffect(() => {
     if (!answers) return;
     const controller = new AbortController();
-    fetchWeeklyJobs(answers, LATEST_COUNT, controller.signal)
+    fetchMatchCounts(answers, LATEST_COUNT, controller.signal)
       .then(setJobs)
       .catch(() => {
         if (!controller.signal.aborted) setJobsFailed(true);
@@ -110,14 +101,14 @@ export function WelcomePage() {
 
   const premium = billing?.plan === "premium";
   const intro = billing?.intro_available === true;
-  // Accounts from before 21 Dec 2026 may still be in their no-card trial.
+  // The free trial, counted from sign-up (src/shared/paywall.ts).
   const trialDays = trialDaysLeft(billing);
   const inTrial = Boolean(billing?.enabled) && !premium && trialDays > 0;
   useEffect(() => {
     if (!jobs || !billing) return;
     capture("paywall_viewed", {
       from: "onboarding",
-      jobs_this_week: jobs.total,
+      jobs_total: jobs.total,
       checkout_enabled: billing.enabled,
       plan: billing.plan,
       trial_days_left: trialDays,
@@ -135,43 +126,32 @@ export function WelcomePage() {
     }
   }
 
-  const headline =
-    answers && jobs ? weeklyJobsHeadline(answers, jobs.total) : "";
+  const headline = answers && jobs ? roleJobsPhrase(answers, jobs.total) : "";
 
   return (
-    <CustomerPageContainer className="max-w-2xl space-y-6">
+    <CustomerPageContainer className="max-w-2xl space-y-8 pt-2">
       <section
         aria-labelledby="welcome-count"
-        className="space-y-1 text-center"
+        className="space-y-3 text-center"
       >
         <p className="text-sm font-medium text-muted-foreground">
           You’re all set
         </p>
         {jobs ? (
           jobs.total > 0 ? (
-            <h1
-              id="welcome-count"
-              className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
-            >
-              We found{" "}
+            <h1 id="welcome-count" className="page-title">
               <span className="text-primary tabular-nums">
                 {jobs.total.toLocaleString()}
               </span>{" "}
-              new {headline} this week
+              {headline}
             </h1>
           ) : (
-            <h1
-              id="welcome-count"
-              className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
-            >
-              No new {headline} this week yet
+            <h1 id="welcome-count" className="page-title">
+              No {headline} today
             </h1>
           )
         ) : jobsFailed ? (
-          <h1
-            id="welcome-count"
-            className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
-          >
+          <h1 id="welcome-count" className="page-title">
             Your jobs are ready
           </h1>
         ) : (
@@ -181,8 +161,8 @@ export function WelcomePage() {
           />
         )}
         <p className="text-sm text-muted-foreground">
-          Taken straight from each company’s own careers page in the last 7
-          days. You apply on their site.
+          Taken straight from each company’s own careers page. You apply on
+          their site.
         </p>
       </section>
 
@@ -192,18 +172,28 @@ export function WelcomePage() {
             id="welcome-latest"
             className="text-sm font-medium text-foreground"
           >
-            Newest for you
+            Best fit for you
           </h2>
           {jobs ? (
-            <div className="space-y-3">
-              {jobs.latest.map((job) => (
-                <JobCard key={job.id} job={job} density="compact" />
-              ))}
-            </div>
+            <Card padding="none">
+              <CardContent className="px-5 py-1">
+                <ul className="divide-y divide-border">
+                  {jobs.latest.map((job) => (
+                    <JobRow
+                      key={job.id}
+                      job={job}
+                      home={answers?.locations.map(
+                        (place) => place.country_code,
+                      )}
+                    />
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
           ) : (
-            <div className="space-y-3" aria-label="Loading jobs">
+            <div className="space-y-2" aria-label="Loading jobs">
               {Array.from({ length: LATEST_COUNT }, (_, i) => (
-                <Skeleton key={i} className="h-24 w-full rounded-xl" />
+                <Skeleton key={i} className="h-14 w-full" />
               ))}
             </div>
           )}
@@ -211,65 +201,61 @@ export function WelcomePage() {
       ) : null}
 
       {billing && inTrial ? (
-        <Card className="border-primary/40">
-          <CardContent className="space-y-4">
-            <div className="space-y-1">
+        <Card padding="none" className="border-line">
+          <CardContent className="space-y-6 px-5 py-6">
+            <div className="space-y-2">
               <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
-                <Crown className="size-5 text-primary" aria-hidden="true" />
+                <PremiumIcon className="text-primary" />
                 Your free trial is on
                 {billing.mode === "test" && (
                   <Badge variant="outline">Test mode</Badge>
                 )}
               </p>
               <p className="text-sm text-muted-foreground">
-                You can apply to new jobs right away until{" "}
+                You get the apply link on every job until{" "}
                 <span className="font-medium text-foreground">
                   {formatTrialEnd(billing.trial_ends_at)}
                 </span>
-                . No card needed. After that, Premium is{" "}
-                {premiumOfferText(intro)}.
+                . We don’t have your card, so nothing is charged when it ends.
+                After that, Premium is {premiumOfferText(intro)}.
               </p>
             </div>
-            <ul className="space-y-2 text-sm text-foreground">
+            <ul className="space-y-3 text-sm text-foreground">
               {PREMIUM_FEATURES.map((feature) => (
                 <li key={feature} className="flex gap-2">
-                  <Check
-                    className="mt-0.5 size-4 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
+                  <CheckIcon className="mt-0.5 text-primary" />
                   {feature}
                 </li>
               ))}
             </ul>
-            <Button asChild className="min-h-11 w-full">
-              <Link
-                to="/explore?welcome=1"
-                onClick={() => window.scrollTo(0, 0)}
-              >
-                See all my jobs
-              </Link>
-            </Button>
+            <PhoneAction>
+              <Button asChild className="min-h-11 w-full">
+                <Link
+                  to="/explore?welcome=1"
+                  onClick={() => window.scrollTo(0, 0)}
+                >
+                  See all my jobs
+                </Link>
+              </Button>
+            </PhoneAction>
           </CardContent>
         </Card>
       ) : billing && !premium ? (
-        <Card className="border-primary/40">
-          <CardContent className="space-y-4">
-            <div className="space-y-1">
+        <Card padding="none" className="border-line">
+          <CardContent className="space-y-6 px-5 py-6">
+            <div className="space-y-2">
               <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
-                <Crown className="size-5 text-primary" aria-hidden="true" />
-                Be first to apply with Premium
+                <PremiumIcon className="text-primary" />
+                Apply to every job with Premium
                 {billing.mode === "test" && (
                   <Badge variant="outline">Test mode</Badge>
                 )}
               </p>
             </div>
-            <ul className="space-y-2 text-sm text-foreground">
+            <ul className="space-y-3 text-sm text-foreground">
               {PREMIUM_FEATURES.map((feature) => (
                 <li key={feature} className="flex gap-2">
-                  <Check
-                    className="mt-0.5 size-4 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
+                  <CheckIcon className="mt-0.5 text-primary" />
                   {feature}
                 </li>
               ))}
@@ -284,15 +270,16 @@ export function WelcomePage() {
             )}
             {billing.enabled ? (
               <div className="space-y-3">
-                <Button
-                  type="button"
-                  className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
-                  loading={busy}
-                  onClick={() => void upgrade()}
-                >
-                  {payLabel(plan, intro)}
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Button>
+                <PhoneAction>
+                  <Button
+                    type="button"
+                    className="min-h-12 w-full gap-2 text-base"
+                    loading={busy}
+                    onClick={() => void upgrade()}
+                  >
+                    {payLabel(plan, intro)}
+                  </Button>
+                </PhoneAction>
                 <CheckoutFootnote
                   testMode={billing.mode === "test"}
                   plan={plan}
@@ -324,13 +311,15 @@ export function WelcomePage() {
           </CardContent>
         </Card>
       ) : billing ? (
-        <Button asChild className="min-h-11 w-full">
-          <Link to="/explore?welcome=1" onClick={() => window.scrollTo(0, 0)}>
-            See all my jobs
-          </Link>
-        </Button>
+        <PhoneAction>
+          <Button asChild className="min-h-11 w-full">
+            <Link to="/explore?welcome=1" onClick={() => window.scrollTo(0, 0)}>
+              See all my jobs
+            </Link>
+          </Button>
+        </PhoneAction>
       ) : (
-        <Skeleton className="h-64 w-full rounded-xl" />
+        <Skeleton className="h-64 w-full" />
       )}
     </CustomerPageContainer>
   );

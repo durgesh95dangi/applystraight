@@ -274,13 +274,10 @@
   .ats-form-dialog .cmp-form-grid {
     padding: var(--dimension-19) 0;
   }
-  .ats-workspace .adm-stats-grid {
-    grid-template-columns: 1fr;
-  }
 }
 /* Add companies by method (Fetch Methods > Add companies) */
 .ats-method-grid > div {
-  @apply grid-cols-2 lg:grid-cols-3 xl:grid-cols-5;
+  @apply grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5;
 }
 .ats-upload {
   display: grid;

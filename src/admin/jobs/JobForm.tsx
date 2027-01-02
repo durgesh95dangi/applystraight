@@ -1,14 +1,7 @@
-// Design-system justification: bracket variants select Radix/Base UI states, child slots,
-// intrinsic grid tracks or provider-reported geometry; they are structural, not palette/spacing overrides.
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -23,44 +16,61 @@ import type {
   JobDetail,
   OverrideField,
 } from "../../shared/job-management";
-import type {
-  NormalizationConfiguration,
-  NormalizedJob,
-  NormalizationInput,
+import {
+  employmentTypes,
+  seniorities,
+  type NormalizationConfiguration,
+  type SalaryRange,
 } from "../../shared/normalization";
 import { companyRequest, useCompanyResource } from "../companies/api";
 import { AdminPageHeader, ErrorState, SectionCard } from "../components/Page";
 import { CompanyLoading } from "../companies/components";
-import { CompanyChoice, EffectiveEditor, emptyEffective } from "./JobControls";
+import { CompanyChoice, EffectiveEditor } from "./JobControls";
+type Selections = Partial<Record<OverrideField, unknown>>;
+type Match = { id: string; title_normalized: string };
+const periods: SalaryRange["period"][] = [
+  "annual",
+  "monthly",
+  "weekly",
+  "daily",
+  "hourly",
+];
+const known = (value: string | null | undefined) =>
+  !value || value === "unknown" ? "" : value;
 function localDateTime(timestamp: string) {
   const date = new Date(timestamp);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 16);
 }
-function editableInput(input: NormalizationInput): NormalizationInput {
-  const fields = [
-    "title",
-    "location_raw",
-    "locations_raw",
-    "teams_raw",
-    "source_departments",
-    "description_html",
-    "description_text",
-    "employment_type_raw",
-    "workplace_type_raw",
-    "salary_raw",
-    "salary_ranges_raw",
-    "source_job_url",
-    "apply_url",
-    "source_published_at",
-    "requisition_id",
-  ];
-  return Object.fromEntries(
-    Object.entries(input).filter(([key]) => fields.includes(key)),
-  ) as NormalizationInput;
+/** What the form shows for a saved job: its current values, corrections included. */
+function initialValues(detail: JobDetail | undefined) {
+  const job = detail?.effective,
+    salary = job?.salary_ranges[0],
+    places = detail?.overrides.some(
+      (o) => o.is_active && o.field_name === "locations",
+    )
+      ? job?.locations.map((place) => place.original_location).join("; ")
+      : detail?.manual_input?.location_raw;
+  return {
+    title: job?.title_normalized ?? "",
+    description: job?.description_html_sanitized ?? "",
+    apply_url: job?.apply_url ?? "",
+    location: places ?? "",
+    workplace_type: known(job?.workplace_type),
+    role: job?.normalized_role_id ?? "",
+    employment_type: known(job?.employment_type),
+    seniority: known(job?.seniority_level),
+    posted: detail?.job.source_published_at
+      ? localDateTime(detail.job.source_published_at)
+      : "",
+    salary_min: salary?.min == null ? "" : String(salary.min),
+    salary_max: salary?.max == null ? "" : String(salary.max),
+    currency: salary?.currency ?? "",
+    period: known(salary?.period) || "annual",
+  };
 }
-function Form({
+function ManualForm({
   detail,
   company: initialCompany,
   config,
@@ -74,135 +84,93 @@ function Form({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [company, setCompany] = useState(detail?.job.company_id ?? initialCompany),
-    [input, setInput] = useState<NormalizationInput>(
-      detail?.manual_input
-        ? editableInput(detail.manual_input)
-        : {
-            title: "",
-            description_html: "",
-            location_raw: "",
-            apply_url: null,
-          },
-    ),
-    [selections, setSelections] = useState<
-      Partial<Record<OverrideField, unknown>>
-    >(
-      detail?.job.source_provider === "manual"
-        ? Object.fromEntries(
-            detail.overrides
-              .filter((override) => override.is_active)
-              .map((override) => [
-                override.field_name,
-                override.override_value,
-              ]),
-          )
-        : {},
-    ),
-    [suggestions, setSuggestions] = useState<NormalizedJob | null>(null),
-    [effective, setEffective] = useState<EffectiveData>(
-      detail?.effective ?? emptyEffective,
-    ),
-    [notes, setNotes] = useState(detail?.job.internal_notes ?? ""),
-    [reference, setReference] = useState(
-      detail?.job.manual_source_reference ?? "",
-    ),
-    [why, setWhy] = useState(""),
-    [matches, setMatches] = useState<
-      { id: string; title_normalized: string }[]
-    >([]),
+    [values, setValues] = useState(() => initialValues(detail)),
+    [matches, setMatches] = useState<Match[]>([]),
     [duplicateReason, setDuplicateReason] = useState("");
-  const [sourceStatus, setSourceStatus] = useState(
-    detail?.job.source_status ?? "active",
-  );
-  const imported = !!detail && detail.job.source_provider !== "manual";
-  function change(field: OverrideField, value: unknown) {
-    const next = { ...selections, [field]: value };
-    if (field === "normalized_role_id" && value) {
-      const role = config.snapshot.roles.find((role) => role.id === value);
-      if (role) next.job_category_id = role.category_id;
-    }
-    setSelections(next);
-    setEffective((previous) => ({ ...previous, ...next }) as EffectiveData);
-  }
-  async function normalize() {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
+  const set = (field: keyof typeof values) => (value: string) => {
     setError("");
-    try {
-      const normalized = await companyRequest<NormalizedJob>(
-        "/api/admin/jobs/normalize",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ company_id: company, input }),
-        },
-      );
-      setSuggestions(normalized);
-      setEffective({ ...normalized, ...selections } as EffectiveData);
-    } catch (failure) {
-      setError((failure as Error).message);
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
+    setValues((previous) => ({ ...previous, [field]: value }));
+  };
+  function missing() {
+    return [
+      ["job description", values.description],
+      ["apply link", values.apply_url],
+      ["location", values.location],
+      ["workplace type", values.workplace_type],
+      ["role", values.role],
+    ]
+      .filter(([, value]) => !value.trim())
+      .map(([label]) => label);
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setError("");
     const visibility =
       (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
         "data-visibility",
       ) ?? "draft";
-    try {
-      if (imported) {
-        if (!Object.keys(selections).length)
-          throw new Error("Change at least one field.");
-        await companyRequest(
-          "/api/admin/jobs/" + detail!.job.id + "/overrides",
+    const gaps = visibility === "published" ? missing() : [];
+    if (gaps.length) {
+      setError("Fill these in before publishing: " + gaps.join(", ") + ".");
+      return;
+    }
+    const paid = values.salary_min !== "" || values.salary_max !== "";
+    if (paid && !values.currency.trim()) {
+      setError("Enter the salary currency, for example USD.");
+      return;
+    }
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    const amount = (value: string) => (value === "" ? null : Number(value));
+    const selections: Selections = {
+      ...(values.workplace_type && { workplace_type: values.workplace_type }),
+      ...(values.role && { normalized_role_id: values.role }),
+      ...(values.employment_type && {
+        employment_type: values.employment_type,
+      }),
+      ...(values.seniority && { seniority_level: values.seniority }),
+      ...(paid && {
+        salary_ranges: [
           {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              expected_version: detail!.job.version,
-              values: selections,
-              reason: why,
-            }),
+            min: amount(values.salary_min),
+            max: amount(values.salary_max),
+            currency: values.currency.trim().toUpperCase(),
+            period: values.period,
+            location: null,
           },
+        ],
+      }),
+    };
+    try {
+      const result = await companyRequest<
+        JobDetail | { duplicate_warning: boolean; matches: Match[] }
+      >("/api/admin/jobs" + (detail ? "/" + detail.job.id : ""), {
+        method: detail ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company_id: company,
+          input: {
+            title: values.title,
+            description_html: values.description || null,
+            location_raw: values.location || null,
+            apply_url: values.apply_url || null,
+            source_published_at: values.posted
+              ? new Date(values.posted).toISOString()
+              : null,
+          },
+          selections,
+          visibility_status: visibility,
+          duplicate_reason: duplicateReason || undefined,
+          ...(detail ? { expected_version: detail.job.version } : {}),
+        }),
+      });
+      if ("duplicate_warning" in result) {
+        setMatches(result.matches);
+        setError(
+          "Similar jobs exist. Check them, or give a reason to save this as a separate job.",
         );
-        navigate("/admin/jobs/" + detail!.job.id);
-      } else {
-        const result = await companyRequest<
-          | JobDetail
-          | {
-              duplicate_warning: boolean;
-              matches: { id: string; title_normalized: string }[];
-            }
-        >("/api/admin/jobs" + (detail ? "/" + detail.job.id : ""), {
-          method: detail ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            company_id: company,
-            input,
-            selections,
-            internal_notes: notes,
-            manual_source_reference: reference || null,
-            visibility_status: visibility,
-            source_status: sourceStatus,
-            duplicate_reason: duplicateReason || undefined,
-            ...(detail ? { expected_version: detail.job.version } : {}),
-          }),
-        });
-        if ("duplicate_warning" in result) {
-          setMatches(result.matches);
-          setError(
-            "Similar jobs exist. Inspect them, or provide a reason to save a separate vacancy.",
-          );
-        } else navigate("/admin/jobs/" + result.job.id);
-      }
+      } else navigate("/admin/jobs/" + result.job.id);
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -213,17 +181,11 @@ function Form({
   return (
     <form className="job-editor" onSubmit={(event) => void submit(event)}>
       <SectionCard
-        title={
-          imported ? "Administrator corrections" : "Manual source information"
-        }
-        description={
-          imported
-            ? "Corrections are stored separately from ATS source values and survive future imports."
-            : "Use verified company and source information. Missing optional values remain unknown."
-        }
+        title="Job"
+        description="Everything here is needed to publish the job. A draft needs only the company and the title."
       >
-        {!imported && (
-          <>
+        <div className="grid gap-5">
+          <div>
             <CompanyChoice
               value={company}
               disabled={!!detail}
@@ -232,221 +194,172 @@ function Form({
             <Link className="adm-text-link" to="/admin/companies/new">
               Create a company
             </Link>
-            <div className="job-field-grid">
-              <Label>
-                Source status
-                <SelectField
-                  aria-label="Source status"
-                  value={sourceStatus}
-                  disabled={!!detail}
-                  onValueChange={(value) =>
-                    setSourceStatus(value as typeof sourceStatus)
-                  }
-                >
-                  <SelectOption value="active">Active</SelectOption>
-                  <SelectOption value="closed">Closed</SelectOption>
-                  <SelectOption value="unknown">Unknown</SelectOption>
-                </SelectField>
-                <small>
-                  Use Close or Reopen on the detail page to change an existing
-                  job's lifecycle.
-                </small>
-              </Label>
-              <Label>
-                Original job title
-                <Input
-                  required
-                  maxLength={2000}
-                  value={input.title}
-                  onChange={(event) =>
-                    setInput({ ...input, title: event.target.value })
-                  }
-                />
-              </Label>
-              <Label>
-                Original locations
-                <Input
-                  aria-label="Original locations"
-                  value={input.location_raw ?? ""}
-                  onChange={(event) =>
-                    setInput({ ...input, location_raw: event.target.value })
-                  }
-                />
-                <small>Separate multiple locations with semicolons.</small>
-              </Label>
-              <Label>
-                Original employment information
-                <Input
-                  value={input.employment_type_raw ?? ""}
-                  onChange={(event) =>
-                    setInput({
-                      ...input,
-                      employment_type_raw: event.target.value || null,
-                    })
-                  }
-                />
-              </Label>
-              <Label>
-                Original workplace information
-                <Input
-                  value={input.workplace_type_raw ?? ""}
-                  onChange={(event) =>
-                    setInput({
-                      ...input,
-                      workplace_type_raw: event.target.value || null,
-                    })
-                  }
-                />
-              </Label>
-              <Label>
-                Original posting URL
-                <Input
-                  type="url"
-                  value={input.source_job_url ?? ""}
-                  onChange={(event) =>
-                    setInput({
-                      ...input,
-                      source_job_url: event.target.value || null,
-                    })
-                  }
-                />
-              </Label>
-              <Label>
-                Official application URL
-                <Input
-                  type="url"
-                  value={input.apply_url ?? ""}
-                  onChange={(event) =>
-                    setInput({
-                      ...input,
-                      apply_url: event.target.value || null,
-                    })
-                  }
-                />
-              </Label>
-              <Label>
-                Posted on career page
-                <Input
-                  type="datetime-local"
-                  value={
-                    input.source_published_at
-                      ? localDateTime(input.source_published_at)
-                      : ""
-                  }
-                  onChange={(event) =>
-                    setInput({
-                      ...input,
-                      source_published_at: event.target.value
-                        ? new Date(event.target.value).toISOString()
-                        : null,
-                    })
-                  }
-                />
-              </Label>
-              <Label>
-                Internal source reference
-                <Input
-                  value={reference}
-                  maxLength={2048}
-                  onChange={(event) => setReference(event.target.value)}
-                />
-              </Label>
-            </div>
+          </div>
+          <div className="job-field-grid">
             <Label>
-              Original job description
-              <Textarea
-                rows={8}
-                value={input.description_html ?? ""}
-                maxLength={60000}
-                onChange={(event) =>
-                  setInput({
-                    ...input,
-                    description_html: event.target.value || null,
-                  })
-                }
+              Job title
+              <Input
+                required
+                maxLength={2000}
+                value={values.title}
+                onChange={(event) => set("title")(event.target.value)}
               />
             </Label>
-            <div className="cmp-actions">
-              <Button
-                type="button"
-                disabled={busy || !company || !input.title.trim()}
-                onClick={() => void normalize()}
+            <Label>
+              Role
+              <SelectField
+                aria-label="Role"
+                value={values.role}
+                onValueChange={set("role")}
               >
-                Run normalization
-              </Button>
-              <span>
-                Suggestions use the existing rules. Your explicit selections are
-                preserved.
-              </span>
-            </div>
-          </>
-        )}
-        {imported && (
-          <p>
-            Source identity, original timestamps and raw ATS payloads cannot be
-            edited here.
-          </p>
-        )}
+                <SelectOption value="">Choose a role</SelectOption>
+                {config.snapshot.roles
+                  .filter((role) => role.is_enabled || role.id === values.role)
+                  .map((role) => (
+                    <SelectOption key={role.id} value={role.id}>
+                      {role.name}
+                    </SelectOption>
+                  ))}
+              </SelectField>
+            </Label>
+            <Label>
+              Apply link
+              <Input
+                type="url"
+                maxLength={2048}
+                value={values.apply_url}
+                onChange={(event) => set("apply_url")(event.target.value)}
+              />
+            </Label>
+            <Label>
+              Location
+              <Input
+                aria-label="Location"
+                maxLength={2048}
+                placeholder="City, country"
+                value={values.location}
+                onChange={(event) => set("location")(event.target.value)}
+              />
+              <small>Separate several locations with semicolons.</small>
+            </Label>
+            <Label>
+              Workplace type
+              <SelectField
+                aria-label="Workplace type"
+                value={values.workplace_type}
+                onValueChange={set("workplace_type")}
+              >
+                <SelectOption value="">Choose a workplace type</SelectOption>
+                <SelectOption value="remote">Remote</SelectOption>
+                <SelectOption value="hybrid">Hybrid</SelectOption>
+                <SelectOption value="onsite">Onsite</SelectOption>
+              </SelectField>
+            </Label>
+          </div>
+          <Label>
+            Job description
+            <Textarea
+              rows={10}
+              maxLength={60000}
+              value={values.description}
+              onChange={(event) => set("description")(event.target.value)}
+            />
+          </Label>
+        </div>
       </SectionCard>
-      {(imported || suggestions || detail) && (
-        <SectionCard
-          title={
-            imported
-              ? "Effective job corrections"
-              : "Normalized suggestions and selections"
-          }
-        >
-          <EffectiveEditor
-            value={effective}
-            snapshot={config.snapshot}
-            onChange={change}
-          />
-          {suggestions && (
-            <Collapsible>
-              <CollapsibleTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-auto justify-start px-0 text-left whitespace-normal"
-                >
-                  Sanitized source preview
-                </Button>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div
-                  className="job-description"
-                  dangerouslySetInnerHTML={{
-                    __html: suggestions.description_html_sanitized ?? "",
-                  }}
-                />
-                <pre className="job-pre">{suggestions.description_text}</pre>
-              </CollapsibleContent>
-            </Collapsible>
-          )}
-        </SectionCard>
-      )}
-      <SectionCard title="Administrator information">
-        {imported ? (
+      <SectionCard
+        title="Optional details"
+        description="Leave empty what the company does not say."
+      >
+        <div className="job-field-grid">
           <Label>
-            Correction reason
-            <Textarea
-              required
-              minLength={3}
-              maxLength={1000}
-              value={why}
-              onChange={(event) => setWhy(event.target.value)}
+            Employment type
+            <SelectField
+              aria-label="Employment type"
+              value={values.employment_type}
+              onValueChange={set("employment_type")}
+            >
+              <SelectOption value="">Not specified</SelectOption>
+              {employmentTypes
+                .filter((type) => type !== "unknown")
+                .map((type) => (
+                  <SelectOption key={type} value={type}>
+                    {type.replaceAll("_", " ")}
+                  </SelectOption>
+                ))}
+            </SelectField>
+          </Label>
+          <Label>
+            Seniority
+            <SelectField
+              aria-label="Seniority"
+              value={values.seniority}
+              onValueChange={set("seniority")}
+            >
+              <SelectOption value="">Not specified</SelectOption>
+              {seniorities
+                .filter((level) => level !== "unknown")
+                .map((level) => (
+                  <SelectOption key={level} value={level}>
+                    {level}
+                  </SelectOption>
+                ))}
+            </SelectField>
+          </Label>
+          <Label>
+            Posted date
+            <Input
+              type="datetime-local"
+              value={values.posted}
+              onChange={(event) => set("posted")(event.target.value)}
             />
           </Label>
-        ) : (
           <Label>
-            Internal notes
-            <Textarea
-              maxLength={10000}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
+            Minimum salary
+            <Input
+              type="number"
+              min={0}
+              step={0.0001}
+              value={values.salary_min}
+              onChange={(event) => set("salary_min")(event.target.value)}
             />
           </Label>
-        )}
+          <Label>
+            Maximum salary
+            <Input
+              type="number"
+              min={0}
+              step={0.0001}
+              value={values.salary_max}
+              onChange={(event) => set("salary_max")(event.target.value)}
+            />
+          </Label>
+          <Label>
+            Currency
+            <Input
+              maxLength={3}
+              placeholder="USD"
+              value={values.currency}
+              onChange={(event) =>
+                set("currency")(event.target.value.toUpperCase())
+              }
+            />
+          </Label>
+          <Label>
+            Salary period
+            <SelectField
+              aria-label="Salary period"
+              value={values.period}
+              onValueChange={set("period")}
+            >
+              {periods.map((period) => (
+                <SelectOption key={period} value={period}>
+                  {period}
+                </SelectOption>
+              ))}
+            </SelectField>
+          </Label>
+        </div>
         {matches.length > 0 && (
           <div className="job-warning">
             <h3>Possible existing vacancies</h3>
@@ -478,30 +391,110 @@ function Form({
         {error && <p role="alert">{error}</p>}
         <div className="job-sticky-actions">
           <Button disabled={busy || !company} data-visibility="draft">
-            {busy ? "Saving…" : imported ? "Save corrections" : "Save as Draft"}
+            {busy ? "Saving…" : "Save as Draft"}
           </Button>
-          {!imported && (
-            <Button
-              variant="outline"
-              data-visibility="hidden"
-              disabled={busy || !company}
-            >
-              Save as Hidden
-            </Button>
-          )}
-          {!imported && (
-            <Button
-              variant="outline"
-              data-visibility="published"
-              disabled={busy || !company}
-            >
-              Save and Publish
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            data-visibility="hidden"
+            disabled={busy || !company}
+          >
+            Save as Hidden
+          </Button>
+          <Button
+            variant="outline"
+            data-visibility="published"
+            disabled={busy || !company}
+          >
+            Save and Publish
+          </Button>
           <Link
             className="adm-text-link"
             to={detail ? "/admin/jobs/" + detail.job.id : "/admin/jobs"}
           >
+            Cancel
+          </Link>
+        </div>
+      </SectionCard>
+    </form>
+  );
+}
+/** Corrections to a fetched job, stored apart from what the company published. */
+function CorrectionForm({
+  detail,
+  config,
+}: {
+  detail: JobDetail;
+  config: NormalizationConfiguration;
+}) {
+  const navigate = useNavigate(),
+    pending = useRef(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [selections, setSelections] = useState<Selections>({}),
+    [effective, setEffective] = useState<EffectiveData>(detail.effective),
+    [why, setWhy] = useState("");
+  function change(field: OverrideField, value: unknown) {
+    const next = { ...selections, [field]: value };
+    if (field === "normalized_role_id" && value) {
+      const role = config.snapshot.roles.find((role) => role.id === value);
+      if (role) next.job_category_id = role.category_id;
+    }
+    setSelections(next);
+    setEffective((previous) => ({ ...previous, ...next }) as EffectiveData);
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      if (!Object.keys(selections).length)
+        throw new Error("Change at least one field.");
+      await companyRequest("/api/admin/jobs/" + detail.job.id + "/overrides", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          expected_version: detail.job.version,
+          values: selections,
+          reason: why,
+        }),
+      });
+      navigate("/admin/jobs/" + detail.job.id);
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="job-editor" onSubmit={(event) => void submit(event)}>
+      <SectionCard
+        title="Administrator corrections"
+        description="Corrections are stored separately from ATS source values and survive future imports."
+      >
+        <EffectiveEditor
+          value={effective}
+          snapshot={config.snapshot}
+          onChange={change}
+        />
+      </SectionCard>
+      <SectionCard title="Administrator information">
+        <Label>
+          Correction reason (optional)
+          <Textarea
+            maxLength={1000}
+            value={why}
+            onChange={(event) => setWhy(event.target.value)}
+          />
+        </Label>
+        {error && <p role="alert">{error}</p>}
+        <div className="job-sticky-actions">
+          <Button disabled={busy}>
+            {busy ? "Saving…" : "Save corrections"}
+          </Button>
+          <Link className="adm-text-link" to={"/admin/jobs/" + detail.job.id}>
             Cancel
           </Link>
         </div>
@@ -536,16 +529,23 @@ export default function JobForm() {
     <>
       <AdminPageHeader
         title={id ? "Edit Job" : "Create Manual Job"}
-        description="Verified administrator information, shared normalization and preserved source identity."
+        description={
+          id
+            ? "Change this job's details."
+            : "Add a job by hand from the company's own posting."
+        }
       />
-      {config.data && (
-        <Form
-          key={id ?? "new"}
-          config={config.data}
-          detail={id ? detail.data : undefined}
-          company={params.get("company_id") ?? ""}
-        />
-      )}
+      {config.data &&
+        (id && detail.data && detail.data.job.source_provider !== "manual" ? (
+          <CorrectionForm key={id} config={config.data} detail={detail.data} />
+        ) : (
+          <ManualForm
+            key={id ?? "new"}
+            config={config.data}
+            detail={id ? detail.data : undefined}
+            company={params.get("company_id") ?? ""}
+          />
+        ))}
     </>
   );
 }

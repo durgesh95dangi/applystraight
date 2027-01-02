@@ -14,13 +14,17 @@ import {
   string,
 } from "./mapping.ts";
 
-// Rippling ATS public board (ats.rippling.com/{slug}/jobs). The list API returns
-// id, title, department, locations (with workplaceType) and the job URL, 100 per
-// page. Each job's description, creation date and employment type come from
-// GET /api/v1/board/{slug}/jobs/{id} (the /api/v2 detail path answers 404).
+// Rippling ATS public board (ats.rippling.com/{slug}/jobs), read from the public
+// API at api.rippling.com/platform/api/ats. The same paths on ats.rippling.com
+// sit behind a Cloudflare challenge (403 for servers), so never call that host.
+// The list returns id, title, department, locations (with workplaceType) and the
+// job URL, 100 per page. groupJobsByLocation=true gives one row per job with all
+// its locations; without it a job repeats once per location. Each job's
+// description, creation date and employment type come from
+// GET /v1/board/{slug}/jobs/{id}.
 // Details are read only for boards of up to DETAIL_MAX_JOBS jobs, so every run
 // reads all of them within the run budget and descriptions never flip between
-// runs. Bigger boards (Rippling's own, 733 jobs) keep list fields only, and
+// runs. Bigger boards (Rippling's own, 425 jobs) keep list fields only, and
 // newness comes from the id (first_seen).
 const jobId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DETAIL_MAX_JOBS = 150;
@@ -67,7 +71,7 @@ export const rippling: ExtractionAdapter = {
       const id = rippling.identity(record, board);
       if (!id) return;
       const res = await context.fetchDetail(
-        `https://ats.rippling.com/api/v1/board/${slug}/jobs/${id}`,
+        `https://api.rippling.com/platform/api/ats/v1/board/${slug}/jobs/${id}`,
       );
       await new Promise((resolve) => setTimeout(resolve, POLITE_DELAY_MS));
       if (res.ok && object(res.data) && res.data.uuid === id)

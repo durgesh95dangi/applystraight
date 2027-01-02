@@ -89,7 +89,6 @@ export type NormalizationInput = {
   board_id?: string | null;
   source_provider?: string | null;
   external_job_id?: string | null;
-  source_internal_job_id?: string | null;
   requisition_id?: string | null;
   title: string;
   location_raw?: string | null;
@@ -100,7 +99,6 @@ export type NormalizationInput = {
     state_or_region: string | null;
     country: string | null;
   }[];
-  teams_raw?: string[];
   source_departments?: Record<string, unknown>[] | null;
   source_offices?: Record<string, unknown>[] | null;
   source_metadata?: Record<string, unknown>[] | null;
@@ -150,7 +148,6 @@ export type NormalizedJob = {
   board_id: string | null;
   source_provider: string | null;
   external_job_id: string | null;
-  source_internal_job_id: string | null;
   requisition_id: string | null;
   title_original: string;
   title_normalized: string;
@@ -162,8 +159,6 @@ export type NormalizedJob = {
   seniority_level: (typeof seniorities)[number];
   departments_original: string[];
   departments_normalized: string[];
-  teams_original: string[];
-  teams_normalized: string[];
   location_raw: string | null;
   locations: NormalizedLocation[];
   workplace_type: Workplace;
@@ -172,8 +167,6 @@ export type NormalizedJob = {
   remote_eligible_regions: string[];
   employment_type_original: string | null;
   employment_type: (typeof employmentTypes)[number];
-  contract_type: "permanent" | "fixed_term" | "independent" | "unknown";
-  working_hours_type: "full_time" | "part_time" | "unknown";
   description_html_sanitized: string | null;
   description_text: string | null;
   salary_original: string | null;

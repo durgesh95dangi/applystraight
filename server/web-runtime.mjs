@@ -8,17 +8,43 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { Pool } from "pg";
 import { createApi } from "./auth.ts";
+import { POSTHOG_HOST } from "./event-proxy.ts";
 import { renderAuthEmail } from "./auth-email.ts";
-import { isAdminPath, requestPath, secureResponse } from "./security.ts";
+import {
+  isAdminPath,
+  noindexResponse,
+  requestPath,
+  secureResponse,
+} from "./security.ts";
 import { isPublicSeoPath } from "./customer/seo.ts";
 import { peekSeoCatalogue } from "./customer/seo-catalogue.ts";
-import { HOME_DOCUMENT_PATH, exploreRedirect, homeGate } from "./home-gate.ts";
+import { notFound } from "./customer/seo-pages.ts";
 import {
+  DEFAULT_DAILY_LIMIT,
+  parseIndexingKey,
+  startGoogleIndexing,
+} from "./customer/google-indexing.ts";
+import {
+  parseTelegramSettings,
+  startTelegramJobs,
+} from "./admin/telegram-jobs.ts";
+import { JOB_PAGES_HAVE_JOB_DATA } from "./customer/seo.ts";
+import { isPrivateAppPath } from "../src/shared/app-routes.ts";
+import {
+  HOME_DOCUMENT_PATH,
+  exploreRedirect,
+  homeCopyRedirect,
+  homeGate,
+} from "./home-gate.ts";
+import { adminHomeRedirect } from "./admin-home.ts";
+import {
+  boundedInteger,
   environmentValue,
   webConfiguration,
   operationalLog,
 } from "./runtime-config.mjs";
 import { billingConfiguration } from "./billing/dodo.ts";
+import { withTrialDays } from "./customer/trial-days.ts";
 
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
@@ -44,6 +70,10 @@ export async function startWebRuntime({
 } = {}) {
   const config = webConfiguration(env);
   const index = await readFile(resolve(dist, "index.html"));
+  // Written by scripts/prerender.mjs, the last step of npm run build.
+  const prerendered = JSON.parse(
+    await readFile(resolve(dist, "prerender.json"), "utf8"),
+  );
   const pool = new Pool({
     connectionString: config.DATABASE_URL,
     options: "-c role=directapply_server",
@@ -129,6 +159,8 @@ export async function startWebRuntime({
           : null,
       // Dodo Payments; test or live is set by DODO_PAYMENTS_MODE alone.
       billing: { config: billingConfig },
+      posthogHost: POSTHOG_HOST,
+      prerendered: async (path) => prerendered[path],
       serveHomepage: async () =>
         new Response(await readFile(resolve(dist, "." + HOME_DOCUMENT_PATH)), {
           headers: { "Content-Type": contentTypes[".html"] },
@@ -185,7 +217,11 @@ export async function startWebRuntime({
         );
       }
     }
+    const adminHome = await adminHomeRedirect(request, api.requireAuth);
+    if (adminHome) return adminHome;
     // "/" : signed-in visitors go to the job feed, guests get the homepage.
+    const copy = homeCopyRedirect(path);
+    if (copy) return secureResponse(copy);
     const gate = homeGate(request);
     if (gate === "explore") return secureResponse(exploreRedirect());
     if (gate === "home") {
@@ -210,7 +246,11 @@ export async function startWebRuntime({
       );
     const target = resolve(dist, "." + path),
       child = relative(dist, target);
-    if (child.startsWith("..") || child.includes("\0"))
+    if (
+      child.startsWith("..") ||
+      child.includes("\0") ||
+      child === "prerender.json"
+    )
       return secureResponse(new Response("Not found", { status: 404 }));
     try {
       if ((await stat(target)).isFile()) {
@@ -234,7 +274,11 @@ export async function startWebRuntime({
     }
     if (path.startsWith("/assets/") || extname(path))
       return secureResponse(new Response("Not found", { status: 404 }));
-    return secureResponse(await document());
+    if (!isPrivateAppPath(path))
+      return secureResponse(notFound(config.origin, path));
+    return secureResponse(
+      noindexResponse(await withTrialDays(pool, await document())),
+    );
   }
 
   const server = createServer(async (incoming, outgoing) => {
@@ -356,6 +400,57 @@ export async function startWebRuntime({
   log("web", "started", { port: config.port });
   // Loads the role page catalogue in the background; health checks don't wait.
   peekSeoCatalogue(pool);
+  // Google's Indexing API, only with a key and on the real site, and only while
+  // job pages carry JobPosting data, which they don't now. A bad setting
+  // is logged and leaves it off: the site must open without it.
+  let stopIndexing = async () => {};
+  try {
+    const key = parseIndexingKey(environmentValue(env, "GOOGLE_INDEXING_KEY"));
+    if (JOB_PAGES_HAVE_JOB_DATA && key && config.origin.startsWith("https:")) {
+      stopIndexing = startGoogleIndexing({
+        pool,
+        origin: config.origin,
+        key,
+        dailyLimit: boundedInteger(
+          env,
+          "GOOGLE_INDEXING_DAILY_LIMIT",
+          DEFAULT_DAILY_LIMIT,
+          1,
+          100000,
+        ),
+        log,
+      });
+      log("web", "google_indexing.enabled");
+    }
+  } catch (error) {
+    log(
+      "web",
+      "google_indexing.off",
+      // A file error names the path, not what is in the file.
+      { message: error.message },
+      "error",
+    );
+  }
+  // New jobs to the administrator's private Telegram chat, only on the real
+  // site. A bad setting is logged and leaves it off.
+  let stopTelegram = async () => {};
+  try {
+    const settings = parseTelegramSettings(
+      environmentValue(env, "TELEGRAM_BOT_TOKEN"),
+      environmentValue(env, "TELEGRAM_CHAT_ID"),
+    );
+    if (settings && config.origin.startsWith("https:")) {
+      stopTelegram = startTelegramJobs({
+        pool,
+        origin: config.origin,
+        settings,
+        log,
+      });
+      log("web", "telegram_jobs.enabled");
+    }
+  } catch (error) {
+    log("web", "telegram_jobs.off", { message: error.message }, "error");
+  }
   let closing = false;
   return {
     server,
@@ -364,12 +459,16 @@ export async function startWebRuntime({
     async close() {
       if (closing) return;
       closing = true;
+      const indexingStopped = stopIndexing();
+      const telegramStopped = stopTelegram();
       const timer = setTimeout(
         () => server.closeAllConnections(),
         config.shutdownSeconds * 1000,
       ).unref();
       await new Promise((done) => server.close(done));
       clearTimeout(timer);
+      await indexingStopped;
+      await telegramStopped;
       await pool.end();
       log("web", "stopped");
     },

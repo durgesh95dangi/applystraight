@@ -1,12 +1,9 @@
 import { LiveSearchForm } from "@/admin/components/LiveSearchForm";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  type ColumnKind,
+  type DataColumn,
+} from "./components/DataTable";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -23,20 +20,60 @@ import {
 import { companyRequest, useCompanyResource } from "./companies/api";
 import { useAdminUser } from "./session";
 import { adminDefaults } from "../shared/admin";
+import {
+  customerWorkplaceDetails,
+  type CustomerExperienceLevel,
+  type CustomerWorkplaceType,
+} from "../shared/customer";
+import {
+  EXPERIENCE_OPTIONS,
+  experienceBandFromLevel,
+} from "../lib/customer/experience";
 import { atsProviderIds } from "../shared/ats";
 import "./synchronization.css";
 import { RecordDetails } from "./components/RecordDetails";
+import { FreeTrialSettings } from "./FreeTrialSettings";
 type Row = Record<string, any>;
 const label = (key: string) => key.replaceAll("_", " "),
   time = (value: unknown) =>
     value ? new Date(String(value)).toLocaleString() : "Unknown";
+/** Sign-up answers in the words the customer saw on the questions. */
+function withSignUpAnswers(row: Row): Row {
+  if (row.role === "admin") return row;
+  const { id, name, email, answers, ...account } = row;
+  const workplaces: CustomerWorkplaceType[] = answers?.workplace_types ?? [],
+    level: CustomerExperienceLevel | undefined = answers?.experience_level,
+    band = experienceBandFromLevel(level);
+  return {
+    id,
+    name,
+    email,
+    work_type:
+      workplaces
+        .map((value) =>
+          value === "onsite" ? "Office" : customerWorkplaceDetails[value].label,
+        )
+        .join(", ") || "Not answered",
+    job_role: answers?.open_to_any_role
+      ? "Any role"
+      : answers?.roles?.join(", ") || "Not answered",
+    // "open" is also what an account has before the question is answered.
+    experience:
+      EXPERIENCE_OPTIONS.find((option) => option.value === band)?.label ??
+      (workplaces.length ? "Any level" : "Not answered"),
+    ...account,
+  };
+}
 function RecordsTable({
   rows,
   columns,
+  show,
   action,
 }: {
   rows: Row[];
   columns: string[];
+  /** The exact columns to show, when the usual five are not enough. */
+  show?: string[];
   action?: (row: Row) => ReactNode;
 }) {
   const preferred = columns.includes("email")
@@ -60,68 +97,85 @@ function RecordsTable({
               : columns.includes("severity")
                 ? ["severity", "status", "type", "message", "last_detected_at"]
                 : columns;
-  const visibleColumns = preferred
-    .filter((key) => columns.includes(key))
-    .slice(0, 5);
-  return rows.length ? (
-    <div className="cmp-table-scroll">
-      <Table containerClassName="contents" className="cmp-table">
-        <TableHeader>
-          <TableRow>
-            {visibleColumns.map((column) => (
-              <TableHead key={column}>
-                {column === "action"
-                  ? "Event"
-                  : column === "banned"
-                    ? "Suspended"
-                    : label(column)}
-              </TableHead>
-            ))}
-            <TableHead>Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row, index) => (
-            <TableRow key={row.id ?? index}>
-              {visibleColumns.map((column) => (
-                <TableCell key={column}>
-                  {row[column] == null
-                    ? "—"
-                    : typeof row[column] === "boolean"
-                      ? row[column]
-                        ? "Yes"
-                        : "No"
-                      : column.endsWith("_at")
-                        ? time(row[column])
-                        : typeof row[column] === "object"
-                          ? "See details"
-                          : String(row[column])}
-                </TableCell>
-              ))}
-              <TableCell>
-                {action ? (
-                  action(row)
-                ) : (
-                  <RecordDetails
-                    title={String(
-                      row.name ??
-                        row.company_name ??
-                        row.provider ??
-                        row.kind ??
-                        row.id ??
-                        "Record",
-                    )}
-                    data={row}
-                  />
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  ) : (
-    <p>No records match.</p>
+  const visibleColumns =
+    show ?? preferred.filter((key) => columns.includes(key)).slice(0, 5);
+  const kindOf = (column: string): ColumnKind => {
+    const sample = rows.find((row) => row[column] != null)?.[column];
+    if (column.endsWith("_at")) return "date";
+    if (column === "message") return "longText";
+    if (column === "email" || column === "id" || column.endsWith("_name"))
+      return "identifier";
+    if (typeof sample === "number") return "number";
+    if (
+      typeof sample === "boolean" ||
+      [
+        "status",
+        "role",
+        "severity",
+        "outcome",
+        "kind",
+        "provider",
+        "work_type",
+        "experience",
+      ].includes(column)
+    )
+      return "status";
+    return "text";
+  };
+  const tableColumns: DataColumn<Row>[] = [
+    ...visibleColumns.map((column): DataColumn<Row> => ({
+      id: column,
+      header:
+        column === "action"
+          ? "Event"
+          : column === "banned"
+            ? "Suspended"
+            : label(column),
+      kind: kindOf(column),
+      cell: (row) =>
+        row[column] == null
+          ? "—"
+          : typeof row[column] === "boolean"
+            ? row[column]
+              ? "Yes"
+              : "No"
+            : column.endsWith("_at")
+              ? time(row[column])
+              : typeof row[column] === "object"
+                ? "See details"
+                : String(row[column]),
+    })),
+    {
+      id: "__action",
+      header: "Action",
+      kind: "actions",
+      actions: show ? 3 : 2,
+      cell: (row) =>
+        action ? (
+          action(row)
+        ) : (
+          <RecordDetails
+            title={String(
+              row.name ??
+                row.company_name ??
+                row.provider ??
+                row.kind ??
+                row.id ??
+                "Record",
+            )}
+            data={row}
+          />
+        ),
+    },
+  ];
+  return (
+    <DataTable
+      label={"Records: " + visibleColumns.join(", ")}
+      columns={tableColumns}
+      rows={rows}
+      rowKey={(row, index) => String(row.id ?? index)}
+      empty={<p>No records match.</p>}
+    />
   );
 }
 function Facts({ data }: { data: Row }) {
@@ -400,7 +454,12 @@ export function UsersPage() {
                     {row.role === "admin" ? "View" : "Manage"}
                   </Button>
                 )}
-                rows={resource.data.items}
+                rows={resource.data.items.map(withSignUpAnswers)}
+                show={
+                  roleView === "admin"
+                    ? undefined
+                    : ["name", "email", "work_type", "job_role", "experience"]
+                }
                 columns={[
                   "name",
                   "email",
@@ -433,7 +492,7 @@ export function UsersPage() {
           <Button variant="outline" onClick={() => setDetail(null)}>
             Close account details
           </Button>
-          <Facts data={detail} />
+          <Facts data={withSignUpAnswers(detail)} />
           {detail.role === "admin" ? (
             <p>
               This is an administrator account. It can’t be suspended or signed
@@ -777,6 +836,7 @@ export function AdministrationSettings() {
           onRetry={resource.reload}
         />
       )}
+      <FreeTrialSettings />
       <SectionCard title="Fetch methods and synchronization">
         <div className="cmp-actions">
           <Button variant="outline" asChild>
@@ -813,7 +873,11 @@ export function AdministrationSettings() {
               Export failed synchronizations
             </a>
           </Button>
-          <Button variant="outline" asChild>
+          <Button
+            variant="outline"
+            className="h-auto max-w-full whitespace-normal"
+            asChild
+          >
             <a href="/api/admin/exports/quality" download>
               Export jobs requiring quality review
             </a>
@@ -890,6 +954,18 @@ export function AdministrationSettings() {
     </>
   );
 }
+const monitoringFilterLabels: Record<string, string> = {
+  from: "From (UTC)",
+  to: "Through (UTC)",
+  task_type: "Task type",
+  company_id: "Company ID",
+  board_id: "ATS board ID",
+  source_provider: "Provider",
+  job_category_id: "Category ID",
+  normalization_status: "Normalization status",
+  severity: "Severity",
+  status: "Alert status",
+};
 export function MonitoringPage() {
   const [params, setParams] = useSearchParams(),
     tab = params.get("tab") ?? "Overview",
@@ -941,6 +1017,10 @@ export function MonitoringPage() {
     }
   }
   const data = resource.data;
+  const monitoringFilters = Object.entries(monitoringFilterLabels).flatMap(
+    ([key, label]) =>
+      params.get(key) ? [{ key, label, value: params.get(key)! }] : [],
+  );
   let content: ReactNode = null;
   if (data) {
     if (tab === "Overview")
@@ -1248,119 +1328,168 @@ export function MonitoringPage() {
           onRetry={resource.reload}
         />
       )}
-      <form
-        className="cmp-filters adm-table-filters"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const next = new URLSearchParams({ tab });
-          for (const [key, value] of new FormData(event.currentTarget))
-            if (String(value)) next.set(key, String(value));
+      <div className="adm-list-toolbar">
+        <FilterDrawer
+          key={tab}
+          title={"Filter " + tab.toLowerCase()}
+          params={params}
+          count={monitoringFilters.length}
+          onApply={(form) => {
+            const next = new URLSearchParams({ tab });
+            for (const [key, value] of form)
+              if (String(value)) next.set(key, String(value));
+            setParams(next);
+          }}
+        >
+          {(values) => (
+            <>
+              <Label>
+                From (UTC)
+                <Input
+                  type="date"
+                  name="from"
+                  defaultValue={values.get("from") ?? ""}
+                />
+              </Label>
+              <Label>
+                Through (UTC)
+                <Input
+                  type="date"
+                  name="to"
+                  defaultValue={values.get("to") ?? ""}
+                />
+              </Label>
+              {tab === "Queue" && (
+                <Label>
+                  Task type
+                  <SelectField
+                    name="task_type"
+                    defaultValue={values.get("task_type") ?? ""}
+                  >
+                    <SelectOption value="">All task types</SelectOption>
+                    {[
+                      "company_validate",
+                      "company_import",
+                      "connection_verify",
+                      "initial_sync",
+                      "scheduled",
+                      "manual_sync",
+                      "classification",
+                    ].map((kind) => (
+                      <SelectOption key={kind}>{kind}</SelectOption>
+                    ))}
+                  </SelectField>
+                </Label>
+              )}
+              {tab === "Quality" && (
+                <>
+                  <Label>
+                    Company ID
+                    <Input
+                      name="company_id"
+                      defaultValue={values.get("company_id") ?? ""}
+                    />
+                  </Label>
+                  <Label>
+                    ATS board ID
+                    <Input
+                      name="board_id"
+                      defaultValue={values.get("board_id") ?? ""}
+                    />
+                  </Label>
+                  <Label>
+                    Provider
+                    <SelectField
+                      name="source_provider"
+                      defaultValue={values.get("source_provider") ?? ""}
+                    >
+                      <SelectOption value="">All providers</SelectOption>
+                      {[...atsProviderIds, "manual"].map((p) => (
+                        <SelectOption key={p}>{p}</SelectOption>
+                      ))}
+                    </SelectField>
+                  </Label>
+                  <Label>
+                    Category ID
+                    <Input
+                      name="job_category_id"
+                      defaultValue={values.get("job_category_id") ?? ""}
+                    />
+                  </Label>
+                  <Label>
+                    Normalization status
+                    <SelectField
+                      name="normalization_status"
+                      defaultValue={values.get("normalization_status") ?? ""}
+                    >
+                      <SelectOption value="">All statuses</SelectOption>
+                      {["normalized", "needs_review", "invalid"].map((p) => (
+                        <SelectOption key={p}>{p}</SelectOption>
+                      ))}
+                    </SelectField>
+                  </Label>
+                  <Label>
+                    Breakdown
+                    <SelectField
+                      name="breakdown"
+                      defaultValue={
+                        values.get("breakdown") ?? "source_provider"
+                      }
+                    >
+                      {[
+                        "source_provider",
+                        "company_id",
+                        "board_id",
+                        "job_category_id",
+                        "normalization_status",
+                      ].map((p) => (
+                        <SelectOption key={p}>{p}</SelectOption>
+                      ))}
+                    </SelectField>
+                  </Label>
+                </>
+              )}
+              {tab === "Alerts" && (
+                <>
+                  <Label>
+                    Severity
+                    <SelectField
+                      name="severity"
+                      defaultValue={values.get("severity") ?? ""}
+                    >
+                      <SelectOption value="">All severities</SelectOption>
+                      {["information", "warning", "critical"].map((p) => (
+                        <SelectOption key={p}>{p}</SelectOption>
+                      ))}
+                    </SelectField>
+                  </Label>
+                  <Label>
+                    Alert status
+                    <SelectField
+                      name="status"
+                      defaultValue={values.get("status") ?? ""}
+                    >
+                      <SelectOption value="">All statuses</SelectOption>
+                      {["open", "acknowledged", "resolved"].map((p) => (
+                        <SelectOption key={p}>{p}</SelectOption>
+                      ))}
+                    </SelectField>
+                  </Label>
+                </>
+              )}
+            </>
+          )}
+        </FilterDrawer>
+      </div>
+      <ActiveFilters
+        items={monitoringFilters}
+        onRemove={(key) => {
+          const next = new URLSearchParams(params);
+          next.delete(key);
           setParams(next);
         }}
-      >
-        <Label>
-          From (UTC)
-          <Input
-            type="date"
-            name="from"
-            defaultValue={params.get("from") ?? ""}
-          />
-        </Label>
-        <Label>
-          Through (UTC)
-          <Input type="date" name="to" defaultValue={params.get("to") ?? ""} />
-        </Label>
-        {tab === "Queue" && (
-          <Label>
-            Task type
-            <SelectField name="task_type">
-              <SelectOption value="">All task types</SelectOption>
-              {[
-                "company_validate",
-                "company_import",
-                "connection_verify",
-                "initial_sync",
-                "scheduled",
-                "manual_sync",
-                "classification",
-              ].map((kind) => (
-                <SelectOption key={kind}>{kind}</SelectOption>
-              ))}
-            </SelectField>
-          </Label>
-        )}
-        {tab === "Quality" && (
-          <>
-            <Label>
-              Company ID
-              <Input name="company_id" />
-            </Label>
-            <Label>
-              ATS board ID
-              <Input name="board_id" />
-            </Label>
-            <Label>
-              Provider
-              <SelectField name="source_provider">
-                <SelectOption value="">All providers</SelectOption>
-                {[...atsProviderIds, "manual"].map((p) => (
-                  <SelectOption key={p}>{p}</SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-            <Label>
-              Category ID
-              <Input name="job_category_id" />
-            </Label>
-            <Label>
-              Normalization status
-              <SelectField name="normalization_status">
-                <SelectOption value="">All statuses</SelectOption>
-                {["normalized", "needs_review", "invalid"].map((p) => (
-                  <SelectOption key={p}>{p}</SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-            <Label>
-              Breakdown
-              <SelectField name="breakdown">
-                {[
-                  "source_provider",
-                  "company_id",
-                  "board_id",
-                  "job_category_id",
-                  "normalization_status",
-                ].map((p) => (
-                  <SelectOption key={p}>{p}</SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-          </>
-        )}
-        {tab === "Alerts" && (
-          <>
-            <Label>
-              Severity
-              <SelectField name="severity">
-                <SelectOption value="">All severities</SelectOption>
-                {["information", "warning", "critical"].map((p) => (
-                  <SelectOption key={p}>{p}</SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-            <Label>
-              Alert status
-              <SelectField name="status">
-                <SelectOption value="">All statuses</SelectOption>
-                {["open", "acknowledged", "resolved"].map((p) => (
-                  <SelectOption key={p}>{p}</SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-          </>
-        )}
-        <Button>Apply monitoring filters</Button>
-      </form>
+        onClear={() => setParams(new URLSearchParams({ tab }))}
+      />
       {!data && !resource.error && <p>Loading monitoring information…</p>}
       {!selected && content}
       {selected && (

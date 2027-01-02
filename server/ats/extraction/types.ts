@@ -6,14 +6,12 @@ export type SourceObject = Record<string, unknown>;
 export type ExtractedJob = {
   locations_raw?: string[];
   structured_locations?: import("../../../src/shared/normalization.ts").NormalizationInput["structured_locations"];
-  teams_raw?: string[];
   salary_ranges_raw?: import("../../../src/shared/normalization.ts").NormalizationInput["salary_ranges_raw"];
   source_field_presence?: import("../../../src/shared/normalization.ts").NormalizationInput["source_field_presence"];
   company_id: string;
   board_id: string;
   source_provider: Provider;
   external_job_id: string;
-  source_internal_job_id: string | null;
   requisition_id: string | null;
   title: string;
   location_raw: string | null;
@@ -35,8 +33,29 @@ export type ExtractedJob = {
   extraction_warnings: string[];
 };
 export type ExtractionResult = ExtractionSummary & {
+  /** SAP Career Site: job pages read this run, stored so they aren't read again. */
+  site?: {
+    stats: import("../../../src/shared/career-site.ts").CareerSiteStats;
+    checks: import("./successfactors-site.ts").SiteCheck[];
+    listed_ids: string[];
+  };
   jobs: ExtractedJob[];
   observed_ids: string[];
+  /** The provider answered "304 Not Modified": the list is as we last read it. */
+  unchanged?: boolean;
+  /** A clean read of only the newest jobs (early stop or date filter): it
+   * can't tell which jobs are gone. */
+  newest_only?: boolean;
+  /** ETag of a list read whole in one request. */
+  list_etag?: string | null;
+  /** Resumable listing: where the next run carries on (budget ran out). */
+  cursor?: {
+    next_offset: number;
+    observed_ids: string[];
+    warning_count: number;
+  };
+  /** Resumable listing: the offset this run started from. */
+  resumed_from?: number;
   identity_complete: boolean;
 };
 export type DetailFetchResult =
@@ -45,6 +64,10 @@ export type EnrichContext = {
   fetchDetail: (url: string) => Promise<DetailFetchResult>;
   remainingMs: () => number;
   warn: (message: string) => void;
+  /** Scheduled runs: false for a job already stored or matching no role. */
+  needsDetail?: (job: ExtractedJob) => Promise<boolean>;
+  /** The run's extraction time, for mapping a record before its detail. */
+  at?: string;
 };
 export interface ExtractionAdapter {
   identity(record: unknown, board: BoardSource): string | null;
@@ -77,6 +100,12 @@ export interface ExtractionAdapter {
     url(job: ExtractedJob, board: BoardSource): string | null;
     apply(job: ExtractedJob, page: string, board: BoardSource): ExtractedJob;
   };
+  /**
+   * The job's own page on the board's host, read one at a time for a new job
+   * that matches a role or a stored job missing its description (needsDetail).
+   * SAP SuccessFactors: the search page has no description.
+   */
+  jobPage?: (job: ExtractedJob, page: string) => ExtractedJob;
   readEnvelope(
     value: unknown,
     http: number,

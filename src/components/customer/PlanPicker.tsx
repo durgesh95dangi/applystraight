@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ChevronDown, Lock } from "lucide-react";
+import { ExpandIcon, SecureIcon } from "@/components/ui/icons";
 import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
@@ -19,10 +19,12 @@ const CHOICE_KEY = "applystraight.plan";
 
 /**
  * The picked plan. Kept for this tab, so a visitor who picks one on /pricing
- * finds it picked on /welcome after signing up.
+ * finds it picked on /welcome after signing up. A plan in the address
+ * (`linked`) wins: the emailed code or Google may open a new tab.
  */
-export function usePlanChoice() {
+export function usePlanChoice(linked?: string | null) {
   const [plan, setPlan] = useState<PlanId>(() => {
+    if (isPlanId(linked)) return linked;
     try {
       const saved = sessionStorage.getItem(CHOICE_KEY);
       return isPlanId(saved) ? saved : DEFAULT_PLAN_ID;
@@ -64,6 +66,7 @@ export function PlanPicker({
     <div className="space-y-2">
       <RadioGroup
         aria-label="Choose a plan"
+        className="sm:grid-cols-2"
         value={plan}
         onValueChange={(value) => isPlanId(value) && onChange(value)}
       >
@@ -75,10 +78,10 @@ export function PlanPicker({
               key={option}
               htmlFor={`${id}-${option}`}
               className={cn(
-                "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors",
+                "flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors active:bg-press",
                 plan === option
                   ? "border-primary bg-accent"
-                  : "border-border bg-card hover:border-ring/50",
+                  : "border-input bg-popover hover:border-primary hover:bg-muted",
               )}
             >
               <RadioGroupItem
@@ -89,10 +92,10 @@ export function PlanPicker({
               <span className="min-w-0 flex-1 space-y-1">
                 <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
                   {name}
-                  {option === "monthly" && <Badge>Best value</Badge>}
+                  {option === "monthly" && <Badge>Recommended</Badge>}
                 </span>
                 <span className="block text-foreground">
-                  <span className="text-2xl font-semibold tracking-tight">
+                  <span className="font-display text-2xl font-bold tracking-tight">
                     {money(firstPayment(option, intro))}
                   </span>{" "}
                   <span className="text-sm text-muted-foreground">
@@ -131,17 +134,14 @@ export function CheckoutFootnote({
   const { usd, period, intro: first } = PREMIUM_PLANS[plan];
   return (
     <div className="space-y-2 text-center text-sm text-muted-foreground">
-      <p className="flex items-center justify-center gap-1.5">
-        <Lock className="size-3.5" aria-hidden="true" />
+      <div className="flex items-center justify-center gap-1.5">
+        <SecureIcon size="sm" />
         Secure checkout by Dodo Payments
-      </p>
+      </div>
       <details className="group text-left">
-        <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-1 font-medium text-foreground/80 hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-1 link [&::-webkit-details-marker]:hidden">
           Billing details
-          <ChevronDown
-            className="size-4 transition-transform group-open:rotate-180"
-            aria-hidden="true"
-          />
+          <ExpandIcon className="transition-transform group-open:rotate-180" />
         </summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
           {intro && first ? (

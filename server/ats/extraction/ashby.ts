@@ -134,10 +134,8 @@ export const ashby: ExtractionAdapter = {
           ? "present"
           : "unavailable";
     const department = field(job, "source_departments", value, "department") as
-        string | null,
-      team = field(job, "teams_raw", value, "team") as string | null;
+      string | null;
     job.source_departments = department ? [{ name: department }] : null;
-    if (team !== null) job.teams_raw = team ? [team] : [];
     job.employment_type_raw = field(
       job,
       "employment_type_raw",

@@ -12,6 +12,7 @@ import {
   type CompanySummary,
   type CompanyDetailsData,
 } from "../../src/shared/companies.ts";
+import { parsePeriod, periodStart } from "../../src/shared/period.ts";
 
 const columns = `id,name,slug,website_url,website_domain,careers_url,logo_url,description,industry,company_size,headquarters_city,headquarters_country,linkedin_url,status,internal_notes,created_by,created_at,updated_at,version`;
 function dto(row: Record<string, unknown>): Company {
@@ -22,6 +23,19 @@ function dto(row: Record<string, unknown>): Company {
   } as Company;
 }
 const summarySQL = `select count(*)::int total, count(*) filter(where status='active')::int active, count(*) filter(where status='inactive')::int inactive, count(*) filter(where careers_url is not null)::int with_careers from public.companies`;
+/** Totals, plus companies added since $1 (null: all time). */
+const periodSummarySQL = `select count(*)::int total, count(*) filter(where status='active')::int active, count(*) filter(where status='inactive')::int inactive, count(*) filter(where careers_url is not null)::int with_careers, count(*) filter(where $1::timestamptz is null or created_at>=$1::timestamptz)::int added_in_period from public.companies`;
+/** ?period= for company pages: today, week, month, year or all (default). */
+function readCompanyPeriod(params: URLSearchParams) {
+  const period = parsePeriod(params.get("period"));
+  if (!period)
+    throw new CompanyError(
+      400,
+      "INVALID_QUERY",
+      "Choose today, this week, this month, this year or all time.",
+    );
+  return { period, start: periodStart(period) };
+}
 function validId(id: string) {
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
@@ -161,6 +175,8 @@ export function createCompanyRepository(
       "sort",
       "page",
       "page_size",
+      "period",
+      "with_jobs",
     ];
     if (
       [...params.keys()].some(
@@ -172,6 +188,13 @@ export function createCompanyRepository(
         "INVALID_QUERY",
         "Unsupported or repeated list parameters.",
       );
+    // Period (29 Dec 2026): "Jobs" counts jobs found in the period instead of
+    // the last 24 hours, "Most jobs" sorts by it, and with_jobs=yes keeps only
+    // companies with jobs in the period.
+    const scope = readCompanyPeriod(params);
+    const withJobs = params.get("with_jobs") ?? "";
+    if (!["", "yes"].includes(withJobs))
+      throw new CompanyError(400, "INVALID_QUERY", "Choose valid filters.");
     const q = (params.get("q") ?? "").trim(),
       status = params.get("status") ?? "",
       careers = params.get("careers") ?? "",
@@ -239,6 +262,17 @@ export function createCompanyRepository(
       where.push(
         `coalesce((select coalesce(s.grade_override,s.grade) from public.company_sync_schedules s where s.company_id=public.companies.id),'D')=${bind(grade)}`,
       );
+    // The start is our own ISO instant (periodStart), never user text.
+    const windowStart = scope.start
+      ? `'${scope.start.toISOString()}'::timestamptz`
+      : "now()-interval '24 hours'";
+    const inWindow = (alias: string) =>
+      `${alias}first_seen_at>=${windowStart} and ${alias}first_seen_at<=now()`;
+    // Only with a period: on all time the switch is hidden and ignored.
+    if (withJobs && scope.start)
+      where.push(
+        `exists(select 1 from public.jobs wj where wj.company_id=public.companies.id and wj.source_provider<>'manual' and ${inWindow("wj.")})`,
+      );
     const clause = where.length ? `where ${where.join(" and ")}` : "";
     const order = {
       name: "lower(name) asc,id asc",
@@ -247,7 +281,9 @@ export function createCompanyRepository(
       updated: "updated_at desc,id",
       jobs_24h_desc: "jobs_in_current_window desc,lower(name),id",
       jobs_24h_asc: "jobs_in_current_window asc,lower(name),id",
-      jobs_total_desc: "total_tracked_jobs desc,lower(name),id",
+      jobs_total_desc: scope.start
+        ? "jobs_in_current_window desc,total_tracked_jobs desc,lower(name),id"
+        : "total_tracked_jobs desc,lower(name),id",
       jobs_total_asc: "total_tracked_jobs asc,lower(name),id",
       score_desc: "coalesce(sched.posting_score,0) desc,lower(name),id",
     }[sort]!;
@@ -268,7 +304,7 @@ export function createCompanyRepository(
         await client.query(
           `with company_job_counts as (
              select company_id,
-               count(*) filter(where first_seen_at>=now()-interval '24 hours' and first_seen_at<=now())::int jobs_in_current_window,
+               count(*) filter(where ${inWindow("")})::int jobs_in_current_window,
                count(*)::int total_tracked_jobs
              from public.jobs where source_provider<>'manual' group by company_id
            )
@@ -280,7 +316,10 @@ export function createCompanyRepository(
           [...values, size, (effectivePage - 1) * size],
         )
       ).rows;
-      const summary: CompanySummary = (await client.query(summarySQL)).rows[0];
+      // All time keeps the old summary; a period adds added_in_period.
+      const summary: CompanySummary = scope.start
+        ? (await client.query(periodSummarySQL, [scope.start])).rows[0]
+        : (await client.query(summarySQL)).rows[0];
       const industries = (
         await client.query(
           "select distinct industry from public.companies where industry is not null order by industry limit 200",
@@ -304,6 +343,7 @@ export function createCompanyRepository(
             row.boost_until !== null && new Date(row.boost_until) > new Date(),
         })),
         summary,
+        jobs_window: scope.start ? scope.period : "24h",
         total,
         page: effectivePage,
         page_size: size,

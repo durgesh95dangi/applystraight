@@ -20,7 +20,7 @@ export async function loadJobSources(
   return (
     await client.query(
       `select j.*,r.name normalized_role,cat.name job_category,c.name company_name,c.status company_status,c.logo_url company_logo_url,b.board_name,
- coalesce(l.items,'[]') locations,coalesce(d.departments,'[]') departments_normalized,coalesce(d.teams,'[]') teams_normalized,coalesce(s.items,'[]') salary_ranges,
+ coalesce(l.items,'[]') locations,coalesce(d.departments,'[]') departments_normalized,coalesce(s.items,'[]') salary_ranges,
  coalesce(o.items,'[]') active_overrides,pe.data previous_effective_data,
  exists(select 1 from public.job_duplicate_candidates dc where (dc.job_id=j.id or dc.candidate_job_id=j.id) and dc.review_status='pending') duplicate_pending,
  (j.canonical_job_id is not null and (canonical.source_status<>'active' or cc.status<>'active' or canonical.admin_blocked)) canonical_unavailable
@@ -28,7 +28,7 @@ export async function loadJobSources(
  left join public.jobs canonical on canonical.id=j.canonical_job_id left join public.companies cc on cc.id=canonical.company_id
  left join public.job_effective_values pe on pe.job_id=j.id
  left join lateral(select jsonb_agg(jsonb_build_object('original_location',original_location,'city',city,'state_or_region',state_or_region,'country',country,'country_code',country_code,'location_type',location_type,'normalization_status',normalization_status) order by normalized_location_key) items from public.job_locations where job_id=j.id) l on true
- left join lateral(select jsonb_agg(normalized_name order by normalized_name) filter(where kind='department') departments,jsonb_agg(normalized_name order by normalized_name) filter(where kind='team') teams from public.job_departments where job_id=j.id) d on true
+ left join lateral(select jsonb_agg(normalized_name order by normalized_name) filter(where kind='department') departments from public.job_departments where job_id=j.id) d on true
  left join lateral(select jsonb_agg(jsonb_build_object('min',minimum_amount,'max',maximum_amount,'currency',currency,'period',period,'location',location_reference) order by id) items from public.job_salary_ranges where job_id=j.id) s on true
  left join lateral(select jsonb_agg(to_jsonb(ov) order by field_name) items from public.job_overrides ov where job_id=j.id and is_active) o on true where j.id=any($1::uuid[])`,
       [ids],
@@ -105,6 +105,20 @@ export async function refreshEffectiveJobs(client: PoolClient, ids: string[]) {
       )
     ).rows.map((r) => [r.job_id, r.role_id]),
   );
+  // With no Job Intelligence role, the AI role check's answer counts as the
+  // job's role (29 Dec 2026), so a job it classified can auto-publish. A title
+  // rule match counts the same way (31 Dec 2026: about 900 jobs a day such as
+  // "Software Engineer" waited in review with a rule role and no mapping).
+  // Only enabled roles in enabled categories. Admin overrides still win below.
+  for (const r of (
+    await client.query(
+      `select t.job_id,t.role_id from public.job_role_tags t
+         join public.job_roles r on r.id=t.role_id join public.job_categories c on c.id=r.category_id
+        where t.match_source in ('ai','rule') and r.is_enabled and c.is_enabled and t.job_id=any($1::uuid[])`,
+      [affected],
+    )
+  ).rows)
+    if (!primary.has(r.job_id)) primary.set(r.job_id, r.role_id);
   const primaryRoles = new Map<string, string>(
     (
       await client.query(
@@ -202,10 +216,12 @@ export async function refreshEffectiveJobs(client: PoolClient, ids: string[]) {
         "No classified role. Review the title and taxonomy.",
         data.title_normalized,
       );
+    // Remote, or any location with a known country, is enough (29 Dec 2026).
     if (
-      !data.locations.length ||
-      data.locations.some(
-        (location) => location.normalization_status !== "normalized",
+      data.workplace_type !== "remote" &&
+      !data.locations.some(
+        (location) =>
+          location.location_type === "remote" || !!location.country_code,
       )
     )
       addIssue(
@@ -252,7 +268,7 @@ export async function refreshEffectiveJobs(client: PoolClient, ids: string[]) {
       seniority_level: data.seniority_level,
       workplace_type: data.workplace_type,
       employment_type: data.employment_type,
-      contract_type: data.contract_type,
+      contract_type: "unknown", // no longer collected; the column is required
       remote_eligibility: data.remote_eligibility,
       data_quality_score: quality.data_quality_score,
       normalization_status: quality.normalization_status,

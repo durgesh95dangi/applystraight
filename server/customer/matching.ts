@@ -7,162 +7,14 @@ import {
   type CustomerMatchingWeights,
   type CustomerRecommendationsResponse,
 } from "../../src/shared/jobs-discovery.ts";
-import {
-  countryNameFromCode,
-  CUSTOMER_ELIGIBLE_SQL,
-  mapRowToCustomerJobCard,
-} from "./eligibility.ts";
+import { customerListedSql } from "./duplicates.ts";
+import { countryNameFromCode, mapRowToCustomerJobCard } from "./eligibility.ts";
+import { REGION_COUNTRY_SETS } from "./regions.ts";
 import { createCustomerRepository } from "./repository.ts";
 import { recordCustomerSearchEvent, searchPublicJobs } from "./search.ts";
 import { loadRoleRules } from "../roles/repository.ts";
 import { resolveRoleScope, storedRoleCondition } from "../roles/scope.ts";
 import { tagTitle } from "../roles/title-tagging.ts";
-
-const REGION_COUNTRY_SETS: Record<string, Set<string>> = {
-  europe: new Set([
-    "AT",
-    "BE",
-    "BG",
-    "CH",
-    "CY",
-    "CZ",
-    "DE",
-    "DK",
-    "EE",
-    "ES",
-    "FI",
-    "FR",
-    "GB",
-    "GR",
-    "HR",
-    "HU",
-    "IE",
-    "IS",
-    "IT",
-    "LT",
-    "LU",
-    "LV",
-    "MT",
-    "NL",
-    "NO",
-    "PL",
-    "PT",
-    "RO",
-    "SE",
-    "SI",
-    "SK",
-    "UA",
-  ]),
-  eu: new Set([
-    "AT",
-    "BE",
-    "BG",
-    "CY",
-    "CZ",
-    "DE",
-    "DK",
-    "EE",
-    "ES",
-    "FI",
-    "FR",
-    "GR",
-    "HR",
-    "HU",
-    "IE",
-    "IT",
-    "LT",
-    "LU",
-    "LV",
-    "MT",
-    "NL",
-    "PL",
-    "PT",
-    "RO",
-    "SE",
-    "SI",
-    "SK",
-  ]),
-  emea: new Set([
-    "AE",
-    "AT",
-    "BE",
-    "BG",
-    "CH",
-    "CY",
-    "CZ",
-    "DE",
-    "DK",
-    "EE",
-    "EG",
-    "ES",
-    "FI",
-    "FR",
-    "GB",
-    "GR",
-    "HR",
-    "HU",
-    "IE",
-    "IL",
-    "IS",
-    "IT",
-    "KE",
-    "LT",
-    "LU",
-    "LV",
-    "MT",
-    "NG",
-    "NL",
-    "NO",
-    "PL",
-    "PT",
-    "QA",
-    "RO",
-    "SA",
-    "SE",
-    "SI",
-    "SK",
-    "TR",
-    "UA",
-    "ZA",
-  ]),
-  "north america": new Set(["US", "CA", "MX"]),
-  namer: new Set(["US", "CA", "MX"]),
-  apac: new Set([
-    "AU",
-    "BD",
-    "CN",
-    "HK",
-    "ID",
-    "IN",
-    "JP",
-    "KR",
-    "MY",
-    "NZ",
-    "PH",
-    "PK",
-    "SG",
-    "TH",
-    "TW",
-    "VN",
-  ]),
-  asia: new Set([
-    "BD",
-    "CN",
-    "HK",
-    "ID",
-    "IN",
-    "JP",
-    "KR",
-    "MY",
-    "PH",
-    "PK",
-    "SG",
-    "TH",
-    "TW",
-    "VN",
-  ]),
-  latam: new Set(["AR", "BR", "CL", "CO", "CR", "EC", "MX", "PE", "UY"]),
-};
 
 function matchesRemoteRegion(
   jobRegions: string[],
@@ -328,7 +180,7 @@ export async function getPersonalizedRecommendations(
       return `$${sqlValues.length}`;
     };
 
-    const conditions: string[] = [CUSTOMER_ELIGIBLE_SQL];
+    const conditions: string[] = [await customerListedSql(pool)];
 
     if (wpStrict) {
       const allowedWp = [
@@ -436,7 +288,6 @@ export async function getPersonalizedRecommendations(
               else to_jsonb(j.remote_eligible_regions)
          end as remote_eligible_regions,
          e.employment_type,
-         e.data->>'working_hours_type' as working_hours_type,
          e.seniority_level,
          e.data->'salary_ranges' as salary_ranges,
          left(nullif(btrim(e.data->>'description_text'), ''), 260) as description_excerpt,
@@ -643,17 +494,9 @@ export async function getPersonalizedRecommendations(
       if (empStrict) {
         totalApplicable += weights.employment_weight;
         const jobEmp = String(row.employment_type ?? "unknown");
-        const workingHours = String(row.working_hours_type ?? "unknown");
         if (preferences.employment_types.includes(jobEmp as any)) {
           totalEarned += weights.employment_weight;
           reasons.push("Matches your preferred employment type");
-        } else if (
-          jobEmp === "contract" &&
-          preferences.employment_types.includes("full_time") &&
-          workingHours === "full_time"
-        ) {
-          totalEarned += weights.employment_weight * 0.6;
-          moveToBroader = true;
         } else if (jobEmp === "unknown") {
           totalEarned += weights.employment_weight * 0.45;
           moveToBroader = true;

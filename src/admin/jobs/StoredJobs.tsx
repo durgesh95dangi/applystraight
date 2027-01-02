@@ -1,13 +1,6 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import { Button } from "@/components/ui/button";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 
 import type { IngestionRun } from "../../shared/jobs";
 
@@ -49,69 +42,72 @@ export function IngestionHistory({ company }: { company?: string }) {
       ) : (
         <>
           {data.data?.items.length ? (
-            <div className="cmp-table-scroll">
-              <Table containerClassName="contents" className="cmp-table">
-                <TableHeader>
-                  <TableRow>
-                    {[
-                      "Company / Board",
-                      "Status",
-                      "Started",
-                      "New / Updated / Unchanged",
-                      "Action",
-                    ].map((label) => (
-                      <TableHead key={label}>{label}</TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.data.items.map((run) => (
-                    <Fragment key={run.id}>
-                      <TableRow>
-                        <TableCell>
-                          {run.company_name}
-                          <p>{run.board_name}</p>
-                        </TableCell>
-                        <TableCell>{run.status}</TableCell>
-                        <TableCell>
-                          {new Date(run.started_at).toLocaleString()}
-                        </TableCell>
-                        <TableCell>
-                          {run.new_jobs} / {run.updated_jobs} /{" "}
-                          {run.unchanged_jobs}
-                        </TableCell>
-                        <TableCell>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            aria-expanded={selected === run.id}
-                            aria-label={
-                              run.company_name +
-                              " · " +
-                              run.board_name +
-                              " · " +
-                              run.status
-                            }
-                            onClick={() =>
-                              setSelected(selected === run.id ? null : run.id)
-                            }
-                          >
-                            Details
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                      {selected === run.id && (
-                        <TableRow>
-                          <TableCell colSpan={5}>
-                            <IngestionResult run={run} />
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </Fragment>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            <DataTable
+              label="Import runs"
+              rows={data.data.items}
+              rowKey={(run) => run.id}
+              expanded={(run) =>
+                selected === run.id ? <IngestionResult run={run} /> : null
+              }
+              columns={[
+                {
+                  id: "company",
+                  header: "Company / Board",
+                  width: "auto",
+                  cell: (run) => (
+                    <>
+                      {run.company_name}
+                      <p>{run.board_name}</p>
+                    </>
+                  ),
+                },
+                {
+                  id: "status",
+                  header: "Status",
+                  kind: "status",
+                  cell: (run) => run.status,
+                },
+                {
+                  id: "started",
+                  header: "Started",
+                  kind: "date",
+                  cell: (run) => new Date(run.started_at).toLocaleString(),
+                },
+                {
+                  id: "counts",
+                  header: "New / Updated / Unchanged",
+                  kind: "text",
+                  width: 200,
+                  cell: (run) =>
+                    `${run.new_jobs} / ${run.updated_jobs} / ${run.unchanged_jobs}`,
+                },
+                {
+                  id: "action",
+                  header: "Action",
+                  kind: "actions",
+                  width: 120,
+                  cell: (run) => (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-expanded={selected === run.id}
+                      aria-label={
+                        run.company_name +
+                        " · " +
+                        run.board_name +
+                        " · " +
+                        run.status
+                      }
+                      onClick={() =>
+                        setSelected(selected === run.id ? null : run.id)
+                      }
+                    >
+                      Details
+                    </Button>
+                  ),
+                },
+              ]}
+            />
           ) : (
             <p>No imports recorded.</p>
           )}

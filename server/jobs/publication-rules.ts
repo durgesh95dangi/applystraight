@@ -17,7 +17,7 @@ export function publicationRequirementSql(
   if (r.role) parts.push("e.normalized_role_id is not null");
   if (r.location)
     parts.push(
-      "(e.workplace_type='remote' or exists(select 1 from jsonb_array_elements(coalesce(e.data->'locations','[]'::jsonb)) l where l->>'normalization_status'='normalized'))",
+      "(e.workplace_type='remote' or exists(select 1 from jsonb_array_elements(coalesce(e.data->'locations','[]'::jsonb)) l where l->>'location_type'='remote' or coalesce(l->>'country_code','')<>''))",
     );
   if (r.employment_type)
     parts.push("coalesce(e.employment_type,'unknown')<>'unknown'");
@@ -35,7 +35,7 @@ export function heldDraftCountsSql() {
   return `select count(*)::int drafts,
       count(*) filter(where not j.effective_publication_valid)::int missing_basics,
       count(*) filter(where e.normalized_role_id is null)::int missing_role,
-      count(*) filter(where not (e.workplace_type='remote' or exists(select 1 from jsonb_array_elements(coalesce(e.data->'locations','[]'::jsonb)) l where l->>'normalization_status'='normalized')))::int missing_location,
+      count(*) filter(where not (e.workplace_type='remote' or exists(select 1 from jsonb_array_elements(coalesce(e.data->'locations','[]'::jsonb)) l where l->>'location_type'='remote' or coalesce(l->>'country_code','')<>'')))::int missing_location,
       count(*) filter(where coalesce(e.employment_type,'unknown')='unknown')::int missing_employment_type,
       count(*) filter(where coalesce(e.seniority_level,'unknown')='unknown')::int missing_seniority,
       count(*) filter(where exists(select 1 from public.job_review_issues i where i.job_id=j.id and i.status='open'))::int open_warnings

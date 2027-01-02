@@ -300,7 +300,7 @@ test("Job Intelligence follows shared table, token, disclosure and settings rule
   );
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await expect(coverage).not.toHaveCSS("color", light);
-  await expect(coverage).toHaveCSS("font-family", /^Satoshi,/);
+  await expect(coverage).toHaveCSS("font-family", /^"?Instrument Sans/);
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement)
       document.activeElement.blur();
@@ -681,7 +681,7 @@ test("Jobs by role: admin only, counts match the database, sortable", async ({
   await expect(
     table.getByRole("columnheader", { name: "All time" }),
   ).toHaveAttribute("aria-sort", "descending");
-  const cells = table.locator('tbody tr td[data-active="true"]');
+  const cells = table.locator('tbody tr td [data-active="true"]');
   await expect(cells.first()).toBeVisible();
   const values = (await cells.allTextContents()).map((t) =>
     Number(t.replaceAll(",", "")),

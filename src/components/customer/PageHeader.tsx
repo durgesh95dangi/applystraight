@@ -32,7 +32,7 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between">
+    <div className="page-header mb-6 flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0 flex-1 space-y-1.5">
         {eyebrow && (
           <p className="text-label tracking-wider uppercase">{eyebrow}</p>

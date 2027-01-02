@@ -1,28 +1,26 @@
 // Design-system justification: bracket variants size the phone filter sheet to the dynamic
 // viewport (85dvh) and pad it for the iOS home-indicator safe area; they are structural
 // geometry, not palette/spacing overrides.
-import { Check, Compass, SlidersHorizontal } from "lucide-react";
+import { CheckIcon, JobIcon, LocationIcon } from "@/components/ui/icons";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {
-  Sheet,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { FilterChip } from "@/components/customer/Controls";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import {
   EmptyState,
   ErrorState,
   LoadingSkeleton,
 } from "@/components/customer/Feedback";
 import { JobCard } from "@/components/customer/JobCard";
+import {
+  PAYMENT_RETURN_PARAMS,
+  PaymentReturn,
+} from "@/components/customer/PaymentReturn";
 import { RolePrompt } from "@/components/customer/RolePrompt";
 import { formatEnumLabel } from "@/components/customer/Formatting";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
@@ -30,11 +28,22 @@ import {
   fetchJobFilterFacets,
   fetchPublicJobs,
 } from "@/lib/customer/discovery";
+import { readPageData } from "@/lib/customer/page-data";
+import { EXPLORE_DESCRIPTION } from "@/shared/seo-text";
 import { useCustomerSession } from "@/lib/customer/session";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
+import {
+  ALL_JOBS,
+  answersQuery,
+  draftAnswers,
+  filterQuery,
+  rememberFilters,
+  startQuery,
+} from "@/lib/customer/list-filters";
+import { listSort } from "@/shared/job-preferences";
+import { countryFromCode } from "@/shared/job-text";
 import { track } from "@/lib/onboarding-analytics";
 import { capture } from "@/lib/analytics";
-import { cn } from "@/lib/utils";
 import {
   buildSearchQueryString,
   parseCustomerSearchParams,
@@ -45,6 +54,8 @@ import {
   type CustomerSearchFilters,
   type DiscoveredWindow,
   type DiscoveryWorkplaceFilter,
+  customerExperienceBands,
+  EXPERIENCE_BAND_LABELS,
   EXPLORE_DEFAULT_WINDOW,
 } from "../shared/jobs-discovery";
 
@@ -86,36 +97,26 @@ function toggleStringValue(list: string[], val: string): string[] {
   return list.includes(val) ? list.filter((x) => x !== val) : [...list, val];
 }
 
-function countActiveFilters(filters: CustomerSearchFilters): number {
-  let count = 0;
-  if (filters.q) count += 1;
-  count += filters.roles.length;
-  count += filters.categories.length;
-  count += filters.countries.length;
-  count += filters.regions.length;
-  count += filters.cities.length;
-  count += filters.workplaces.length;
-  count += filters.employments.length;
-  count += filters.companies.length;
-  if (filters.discovered !== DEFAULT_WINDOW) count += 1;
-  if (filters.salaryMin !== null) count += 1;
-  return count;
-}
+/** One filter of a list and how the list looks without it. */
+type ListFilter = {
+  key: string;
+  label: string;
+  without: CustomerSearchFilters;
+};
+
+/** The parts of the address that are not filters. */
+const PASS_ALONG = ["welcome", "pick", ...PAYMENT_RETURN_PARAMS];
 
 function toUrlParams(filters: CustomerSearchFilters): URLSearchParams {
-  const clean: Partial<CustomerSearchFilters> = {
-    ...filters,
-    sort: filters.hasExplicitSort ? filters.sort : undefined,
-    cursor: undefined,
-    limit: filters.limit !== 20 ? filters.limit : undefined,
-  };
-  return new URLSearchParams(buildSearchQueryString(clean));
+  return new URLSearchParams(
+    buildSearchQueryString({
+      ...filters,
+      sort: undefined,
+      cursor: undefined,
+      limit: filters.limit !== 20 ? filters.limit : undefined,
+    }),
+  );
 }
-
-// Shared box for the two controls beside the title (Remote only, Filters),
-// so the toggle and the button look the same.
-const controlBox =
-  "h-9 shrink-0 rounded-md border border-border bg-card px-3 text-sm font-medium shadow-none";
 
 /** "Remote only" switch in a box; sits on the right of the page title. */
 function RemoteOnlySwitch({
@@ -128,12 +129,7 @@ function RemoteOnlySwitch({
   const remoteOnly =
     filters.workplaces.length === 1 && filters.workplaces[0] === "remote";
   return (
-    <Label
-      className={cn(
-        controlBox,
-        "flex cursor-pointer items-center gap-2 transition-colors hover:bg-accent",
-      )}
-    >
+    <Label className="flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-line bg-popover px-3 text-sm font-semibold transition-colors hover:bg-accent active:bg-press">
       <Switch
         checked={remoteOnly}
         onCheckedChange={(on) =>
@@ -182,7 +178,7 @@ function FilterSection({
 
 /**
  * A tappable chip. Several sit on one row when there is room. Chosen chips
- * get a check mark and the primary outline.
+ * get a check mark and turn light green.
  */
 function OptionChip({
   label,
@@ -200,26 +196,16 @@ function OptionChip({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="choice"
       role={kind}
       aria-checked={checked}
       onClick={onClick}
-      className={cn(
-        "h-10 min-h-10 max-w-full gap-1.5 rounded-full px-4 font-normal shadow-none",
-        checked
-          ? "border-primary bg-accent font-medium text-primary hover:bg-accent hover:text-primary"
-          : "border-border bg-card text-foreground hover:bg-accent",
-      )}
+      className="max-w-full gap-1.5"
     >
-      {checked && <Check className="size-4 shrink-0" aria-hidden="true" />}
+      {checked && <CheckIcon />}
       <span className="truncate">{label}</span>
       {count !== undefined && (
-        <span
-          className={cn(
-            "shrink-0 text-xs tabular-nums",
-            checked ? "text-primary" : "text-muted-foreground",
-          )}
-        >
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           ({count.toLocaleString()})
         </span>
       )}
@@ -235,17 +221,15 @@ function ChipOptions({
   onToggle,
   initialVisible,
   moreLabel,
-  leading,
 }: {
   title: string;
-  options: CustomerFacetOption[];
+  /** Without a count while it loads. */
+  options: CountedOption[];
   selected: string[];
   onToggle: (value: string) => void;
   /** Show only this many until "Show all" is tapped (chosen ones always show). */
   initialVisible?: number;
   moreLabel?: (total: number) => string;
-  /** Chips shown before the options (Location: "Remote"). */
-  leading?: ReactNode;
 }) {
   const [showAll, setShowAll] = useState(false);
   const limited = initialVisible !== undefined && !showAll;
@@ -276,7 +260,6 @@ function ChipOptions({
         )
       }
     >
-      {leading}
       {options.length ? (
         visible.map((opt) => (
           <OptionChip
@@ -298,17 +281,19 @@ function ChipOptions({
 type DraftCounts = {
   /** Jobs per "Posted" choice. */
   posted: Map<DiscoveredWindow, number>;
-  /** Jobs if "Remote" is on (with the other draft choices). */
-  remote: number;
+  /** Jobs per work type, job type and country (with the other draft choices). */
+  workplaces: CustomerFacetOption[];
+  employments: CustomerFacetOption[];
+  countries: CustomerFacetOption[];
 };
 
 /**
  * Live counts for the Filters panel, from the panel's draft (not yet applied).
- * While the panel is open it asks the jobs list for one job per "Posted"
- * choice and once for Remote, with every other draft choice (and the profile
- * role) as it is, and reads `total`: each number is what the list will show
- * after Apply. Asks again 250 ms after the draft stops changing. Null while
- * loading.
+ * While the panel is open it asks the jobs list for one job per "Found"
+ * choice, with every other draft choice as it is, and reads `total`; work
+ * types, job types and countries come counted the same way in one request. Each number is what the list will
+ * show after Apply with just that option picked in its group. Asks again
+ * 250 ms after the draft stops changing. Null while loading.
  */
 function useDraftCounts(
   draft: CustomerSearchFilters,
@@ -333,10 +318,15 @@ function useDraftCounts(
             count({ discovered: value }).then((n) => [value, n] as const),
           ),
         ),
-        count({ workplaces: ["remote"] as DiscoveryWorkplaceFilter[] }),
+        fetchJobFilterFacets(controller.signal, draftRef.current),
       ])
-        .then(([posted, remote]) =>
-          setCounts({ posted: new Map(posted), remote }),
+        .then(([posted, { workplaces, employments, countries }]) =>
+          setCounts({
+            posted: new Map(posted),
+            workplaces,
+            employments,
+            countries,
+          }),
         )
         .catch(() => {
           // Counts are a hint: on failure the chips keep their last numbers.
@@ -350,11 +340,17 @@ function useDraftCounts(
   return enabled ? counts : null;
 }
 
-// Location order after "Remote": these countries first, in this order, then
+// Location order: these countries first, in this order, then
 // the rest by job count (the order the server sends).
 const PINNED_COUNTRIES = ["US", "IN"];
 
-function orderCountries(options: CustomerFacetOption[]): CustomerFacetOption[] {
+type CountedOption = Omit<CustomerFacetOption, "count"> & { count?: number };
+
+/** The same chips with no number, until the counts for this list arrive. */
+const withoutCounts = (options: CustomerFacetOption[] = []): CountedOption[] =>
+  options.map((option) => ({ ...option, count: undefined }));
+
+function orderCountries<T extends { value: string }>(options: T[]): T[] {
   const pinned = PINNED_COUNTRIES.flatMap((code) =>
     options.filter((opt) => opt.value === code),
   );
@@ -368,32 +364,62 @@ function isRemoteOnly(filters: CustomerSearchFilters): boolean {
   return filters.workplaces.length === 1 && filters.workplaces[0] === "remote";
 }
 
-/** How many of the panel's filters (remote, location, job type, posted) are set. */
-function countPanelFilters(filters: CustomerSearchFilters): number {
+/** Work types to pick, in the words of the sign-up questions. */
+const WORK_OPTIONS: { value: DiscoveryWorkplaceFilter; label: string }[] = [
+  { value: "remote", label: "Remote" },
+  { value: "hybrid", label: "Hybrid" },
+  { value: "onsite", label: "Office" },
+];
+
+/** How many of the panel's filters are set to something else than `own`. */
+function countPanelFilters(
+  filters: CustomerSearchFilters,
+  own: CustomerSearchFilters,
+): number {
+  // "unknown" comes along with hybrid and office (job-preferences.ts).
+  const same = (a: string[], b: string[]) =>
+    [...a]
+      .filter((v) => v !== "unknown")
+      .sort()
+      .join("|") ===
+    [...b]
+      .filter((v) => v !== "unknown")
+      .sort()
+      .join("|");
+  const lists = ["workplaces", "countries", "cities", "employments"] as const;
   return (
-    (isRemoteOnly(filters) ? 1 : 0) +
-    (filters.countries.length ? 1 : 0) +
-    (filters.employments.length ? 1 : 0) +
+    lists.filter((key) => filters[key].length && !same(filters[key], own[key]))
+      .length +
+    (filters.experience && filters.experience !== own.experience ? 1 : 0) +
     (filters.discovered !== DEFAULT_WINDOW ? 1 : 0)
   );
 }
 
 /**
- * One "Filters" button beside "Remote only". It opens a panel with Location,
- * Job type and Posted: from the right on desktop, and on phones a full-width
+ * One "Filters" button beside "Remote only". It opens a panel with Work type,
+ * Location, City, Experience, Job type and Found: from the right on desktop, and on phones a full-width
  * sheet that slides up from the bottom (iOS style). Taps change a draft only;
  * the job list stays as it is until "Apply". Closing without Apply drops the
  * draft. Role is set in onboarding and changed in Profile, so it is not here.
- * Role, categories, cities, companies and salary work from a link and show as
- * a removable chip, but are not asked for here.
+ * Role, categories, companies and salary work from a link and show as a
+ * removable chip, but are not asked for here. Someone logged in gets their own
+ * answers quietly (`own`): no chip, not counted, and Reset goes back to them. On phones the removable chips
+ * are in this sheet, not above the list (Durga, 2 Jan 2027).
  */
 function ExploreFiltersButton({
   filters,
   facets,
+  own,
+  personal,
+  listFilters,
   onChange,
 }: {
   filters: CustomerSearchFilters;
   facets: CustomerFilterFacets | null;
+  /** The answers of the person who is logged in; empty for a visitor. */
+  own: CustomerSearchFilters;
+  personal: boolean;
+  listFilters: (filters: CustomerSearchFilters) => ListFilter[];
   onChange: (next: CustomerSearchFilters) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -401,159 +427,288 @@ function ExploreFiltersButton({
   const [draft, setDraft] = useState(filters);
   const set = (patch: Partial<CustomerSearchFilters>) =>
     setDraft((current) => ({ ...current, ...patch, cursor: null }));
-  const applied = countPanelFilters(filters);
   const isMobile = useIsMobile();
+  // Phones show no chips above the list, so there the number counts them all.
+  const applied = isMobile
+    ? listFilters(filters).length
+    : countPanelFilters(filters, own);
+  const chosen = isMobile ? listFilters(draft) : [];
   const counts = useDraftCounts(draft, open);
-  const remoteOnly = isRemoteOnly(draft);
-  const draftHasChoices = countPanelFilters(draft) > 0;
+  // Cities of the picked countries, and those already picked.
+  const cities: CountedOption[] = (facets?.cities ?? [])
+    .filter((city) => draft.countries.includes(city.country_code))
+    .map(({ value }) => ({ value, label: value }));
+  for (const city of draft.cities)
+    if (!cities.some((option) => option.value === city))
+      cities.unshift({ value: city, label: city });
+  const cleared: CustomerSearchFilters = {
+    ...draft,
+    countries: own.countries,
+    cities: own.cities,
+    regions: own.regions,
+    experience: own.experience,
+    seniorities: own.seniorities,
+    employments: own.employments,
+    workplaces: own.workplaces,
+    discovered: DEFAULT_WINDOW,
+  };
 
   return (
-    <Sheet
+    <FilterPanel
+      count={applied}
       open={open}
       onOpenChange={(next) => {
         if (next) setDraft(filters);
         setOpen(next);
       }}
+      clearLabel={personal ? "Reset" : "Clear"}
+      clearDisabled={filterQuery(cleared) === filterQuery(draft)}
+      onClear={() => set(cleared)}
+      applyLabel="Apply"
+      onApply={() => onChange({ ...draft, cursor: null })}
     >
-      <SheetTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          aria-label={applied ? `Filters, ${applied} applied` : "Filters"}
-          className={cn(controlBox, "gap-2 has-[>svg]:px-3")}
+      {chosen.length > 0 && (
+        <FilterSection
+          title="Chosen filters"
+          role="group"
+          footer={
+            !personal &&
+            chosen.length > 1 && (
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="mt-2 px-0"
+                onClick={() => setDraft(createEmptyFilters())}
+              >
+                Show all jobs
+              </Button>
+            )
+          }
         >
-          <SlidersHorizontal aria-hidden="true" />
-          Filters
-          {applied > 0 && (
-            <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
-              {applied}
-            </span>
-          )}
-        </Button>
-      </SheetTrigger>
-      <SheetContent
-        side={isMobile ? "bottom" : "right"}
-        // No description line under the title (tells Radix there isn't one).
-        aria-describedby={undefined}
-        className={cn(
-          "gap-0",
-          isMobile
-            ? "max-h-[85dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]"
-            : "w-full sm:max-w-sm",
+          {chosen.map((chip) => (
+            <FilterChip
+              key={chip.key}
+              label={chip.label}
+              onRemove={() => setDraft(chip.without)}
+            />
+          ))}
+        </FilterSection>
+      )}
+      <ChipOptions
+        title="Work type"
+        options={WORK_OPTIONS.map((option) => ({
+          ...option,
+          count: counts?.workplaces.find((w) => w.value === option.value)
+            ?.count,
+        }))}
+        selected={draft.workplaces}
+        onToggle={(value) =>
+          set({
+            workplaces: toggleStringValue(
+              draft.workplaces.filter((type) => type !== "unknown"),
+              value,
+            ) as DiscoveryWorkplaceFilter[],
+          })
+        }
+      />
+      <ChipOptions
+        title="Location"
+        options={orderCountries<CountedOption>(
+          counts?.countries ?? withoutCounts(facets?.countries),
         )}
-      >
-        {isMobile && (
-          <div
-            aria-hidden="true"
-            className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-border"
+        selected={draft.countries}
+        initialVisible={7}
+        moreLabel={(total) => `Show all ${total} countries`}
+        onToggle={(value) =>
+          // A city of a country that is taken off goes too.
+          set({
+            countries: toggleStringValue(draft.countries, value),
+            cities: [],
+            regions: [],
+          })
+        }
+      />
+      {cities.length > 0 && !isRemoteOnly(draft) && (
+        <ChipOptions
+          title="City"
+          options={cities}
+          selected={draft.cities}
+          initialVisible={8}
+          moreLabel={(total) => `Show all ${total} cities`}
+          onToggle={(value) =>
+            set({ cities: toggleStringValue(draft.cities, value) })
+          }
+        />
+      )}
+      <FilterSection title="Experience" role="radiogroup">
+        {([null, ...customerExperienceBands] as const).map((band) => (
+          <OptionChip
+            key={band ?? "any"}
+            kind="radio"
+            label={band ? EXPERIENCE_BAND_LABELS[band] : "Any level"}
+            checked={(draft.experience ?? null) === band}
+            onClick={() => set({ experience: band })}
           />
-        )}
-        <SheetHeader className="border-b border-border px-5 py-4">
-          <SheetTitle className="text-lg">Filters</SheetTitle>
-        </SheetHeader>
-        <div className="flex flex-1 flex-col gap-7 overflow-y-auto px-5 py-6">
-          <FilterSection title="Posted" role="radiogroup">
-            {DISCOVERED_WINDOW_LABELS.map((opt) => (
-              <OptionChip
-                key={opt.value}
-                kind="radio"
-                label={opt.label}
-                count={counts?.posted.get(opt.value)}
-                checked={draft.discovered === opt.value}
-                onClick={() => set({ discovered: opt.value })}
-              />
-            ))}
-          </FilterSection>
-          <ChipOptions
-            title="Job type"
-            options={facets?.employments ?? []}
-            selected={draft.employments}
-            onToggle={(value) =>
-              set({
-                employments: toggleStringValue(draft.employments, value),
-              })
-            }
+        ))}
+      </FilterSection>
+      <ChipOptions
+        title="Job type"
+        options={counts?.employments ?? withoutCounts(facets?.employments)}
+        selected={draft.employments}
+        onToggle={(value) =>
+          set({
+            employments: toggleStringValue(draft.employments, value),
+          })
+        }
+      />
+      <FilterSection title="Found" role="radiogroup">
+        {DISCOVERED_WINDOW_LABELS.map((opt) => (
+          <OptionChip
+            key={opt.value}
+            kind="radio"
+            label={opt.label}
+            count={counts?.posted.get(opt.value)}
+            checked={draft.discovered === opt.value}
+            onClick={() => set({ discovered: opt.value })}
           />
-          <ChipOptions
-            title="Location"
-            options={orderCountries(facets?.countries ?? [])}
-            selected={draft.countries}
-            initialVisible={7}
-            leading={
-              // Same filter as the "Remote only" switch (applied with Apply).
-              <OptionChip
-                kind="checkbox"
-                label="Remote"
-                count={counts?.remote}
-                checked={remoteOnly}
-                onClick={() =>
-                  set({
-                    workplaces: (remoteOnly
-                      ? []
-                      : ["remote"]) as DiscoveryWorkplaceFilter[],
-                  })
-                }
-              />
-            }
-            moreLabel={(total) => `Show all ${total} countries`}
-            onToggle={(value) =>
-              set({ countries: toggleStringValue(draft.countries, value) })
-            }
-          />
-        </div>
-        <SheetFooter className="flex-row gap-3 border-t border-border px-5 py-4">
-          <Button
-            type="button"
-            variant="outline"
-            className="flex-1"
-            disabled={!draftHasChoices}
-            onClick={() =>
-              set({
-                countries: [],
-                employments: [],
-                discovered: DEFAULT_WINDOW,
-                workplaces: [],
-              })
-            }
-          >
-            Clear
-          </Button>
-          {/* Soft blue-grey, so Apply is clear but not loud. */}
-          <Button
-            type="button"
-            variant="secondary"
-            className="flex-1 bg-accent text-accent-foreground hover:bg-accent/70"
-            onClick={() => {
-              onChange({ ...draft, cursor: null });
-              setOpen(false);
-            }}
-          >
-            Apply
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        ))}
+      </FilterSection>
+    </FilterPanel>
   );
 }
+
+/** A list this short gets ideas for more under it. */
+const FEW_JOBS = 5;
+
+type Idea = { label: string; filters: CustomerSearchFilters };
+
+/** Ways to a longer list, each changing one thing. */
+function ideasFor(
+  filters: CustomerSearchFilters,
+  homeCity: string | null,
+): Idea[] {
+  const ideas: Idea[] = [];
+  const add = (label: string, patch: Partial<CustomerSearchFilters>) =>
+    ideas.push({ label, filters: { ...filters, ...patch, cursor: null } });
+  const country =
+    filters.countries.length === 1 ? countryFromCode(filters.countries[0]) : "";
+  if (isRemoteOnly(filters)) {
+    if (homeCity)
+      add(`Try hybrid in ${homeCity}`, {
+        workplaces: ["remote", "hybrid"],
+        cities: [homeCity],
+      });
+    add(country ? `Try hybrid anywhere in ${country}` : "Add hybrid jobs", {
+      workplaces: ["remote", "hybrid"],
+      cities: [],
+    });
+  }
+  if (filters.cities.length || filters.regions.length)
+    add(country ? `Look in all of ${country}` : "Look in every city", {
+      cities: [],
+      regions: [],
+    });
+  if (filters.workplaces.length)
+    add("Show every work type", { workplaces: [] });
+  if (filters.experience)
+    add("Show every experience level", { experience: null, seniorities: [] });
+  if (filters.discovered !== DEFAULT_WINDOW)
+    add("Show older jobs too", { discovered: DEFAULT_WINDOW });
+  if (filters.employments.length)
+    add("Show every job type", { employments: [] });
+  return ideas;
+}
+
+/**
+ * Help under an empty or short list: one press changes the filters, with the
+ * real number of jobs that gives.
+ */
+function ListHelp({
+  filters,
+  total,
+  homeCity,
+  onPick,
+}: {
+  filters: CustomerSearchFilters;
+  total: number;
+  homeCity: string | null;
+  onPick: (next: CustomerSearchFilters) => void;
+}) {
+  const [ideas, setIdeas] = useState<(Idea & { total: number })[]>([]);
+  const few = total < FEW_JOBS;
+  const query = filterQuery({ ...filters, discovered: "any" });
+  useEffect(() => {
+    setIdeas([]);
+    if (!few) return;
+    const controller = new AbortController();
+    Promise.all(
+      ideasFor(filters, homeCity).map(async (idea) => ({
+        ...idea,
+        total: (
+          await fetchPublicJobs(
+            { ...idea.filters, limit: 1 },
+            controller.signal,
+          )
+        ).total,
+      })),
+    )
+      .then((counted) =>
+        setIdeas(counted.filter((idea) => idea.total > total).slice(0, 4)),
+      )
+      .catch(() => {
+        // Ideas are extra: without them the other buttons still work.
+      });
+    return () => controller.abort();
+    // The query says everything about the filters.
+  }, [query, filters.discovered, few, homeCity, total]);
+
+  return (
+    <div className="flex flex-col items-center gap-3 text-center">
+      {few && total > 0 && ideas.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          That is all we have for this today. More jobs to look at:
+        </p>
+      )}
+      {ideas.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {ideas.map((idea) => (
+            <Button
+              key={idea.label}
+              type="button"
+              variant="outline"
+              className="h-auto min-h-11 whitespace-normal"
+              onClick={() => {
+                window.scrollTo(0, 0);
+                onPick(idea.filters);
+              }}
+            >
+              {idea.label} ({idea.total.toLocaleString()})
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   useCustomerDocumentMeta({
     title: "Explore jobs",
-    description:
-      "Search and filter publicly available jobs collected directly from official company career pages.",
+    description: EXPLORE_DESCRIPTION,
     canonicalPath: "/explore",
-    // Role pages (/jobs/...) are the ones for search engines.
-    robots: "noindex, follow",
+    // The server's own tag stays: open to search engines, but not a search
+    // or filter, which would be an endless number of addresses.
+    robots: null,
   });
   const parsedState = useMemo(() => {
     try {
       const parsed = parseCustomerSearchParams(searchParams);
-      // New jobs are the point of the page: default to this week.
-      if (!searchParams.has("discovered")) parsed.discovered = DEFAULT_WINDOW;
-      // No sort control: newest found jobs always come first, even for old
-      // links that still carry ?sort=.
-      parsed.sort = "discovered";
+      // No sort control: best fit first when the list is made for someone,
+      // else the newest, also for old links that still carry ?sort=.
+      parsed.sort = listSort(parsed);
       parsed.hasExplicitSort = false;
       return {
         filters: parsed,
@@ -571,16 +726,37 @@ export function ExplorePage() {
   }, [searchParams]);
 
   const { status, data } = useCustomerSession();
-  // With no search and only the bar filters used, the list shows the jobs
-  // for the roles saved on the profile; a search or a filter from a link
-  // (role, category, company…) shows plain results instead.
-  const barOnlyKeys = new Set([
-    "workplace",
-    "country",
-    "employment",
-    "discovered",
-    "adjacent",
-  ]);
+  const signedIn = status === "authenticated";
+  const who = (signedIn && data?.profile.user_id) || "guest";
+  const answers = useMemo(
+    () => answersQuery(signedIn ? data?.preferences : draftAnswers()),
+    [signedIn, data],
+  );
+  // The list of someone logged in is always about their answers; "all jobs" is
+  // for visitors (Durga, 2 Jan 2027).
+  const personal = signedIn && answers !== "";
+  const own = useMemo(() => {
+    try {
+      if (personal)
+        return parseCustomerSearchParams(new URLSearchParams(answers));
+    } catch {
+      // Answers that make no valid address: the list works like a visitor's.
+    }
+    return createEmptyFilters();
+  }, [personal, answers]);
+  // An address without any filter opens with the person's own ones, written
+  // into the address. Until the session is known there is nothing to show.
+  const bare = [...searchParams.keys()].every(
+    (key) =>
+      PASS_ALONG.includes(key) ||
+      (key === ALL_JOBS && (personal || status === "loading")),
+  );
+  const opening = !bare
+    ? ""
+    : status === "loading"
+      ? null
+      : startQuery(who, answers);
+  const waiting = opening === null || opening !== "";
   // ?welcome=1 marks the first visit right after onboarding: remember it for
   // the first_results_viewed event, then drop it from the address.
   const firstVisit = useRef(searchParams.get("welcome") === "1");
@@ -590,14 +766,16 @@ export function ExplorePage() {
     cleaned.delete("welcome");
     setSearchParams(cleaned, { replace: true });
   }, [searchParams, setSearchParams]);
-  const showMatches =
-    status === "authenticated" &&
-    [...searchParams.keys()].every(
-      (key) => barOnlyKeys.has(key) || key === "welcome" || key === "pick",
-    );
-  const { filters: urlFilters, paramError } = parsedState;
+  useEffect(() => {
+    if (!opening) return;
+    const next = new URLSearchParams(opening);
+    for (const [key, value] of searchParams)
+      if (key !== "welcome" && key !== ALL_JOBS) next.set(key, value);
+    setSearchParams(next, { replace: true });
+  }, [opening, searchParams, setSearchParams]);
+  const { filters, paramError } = parsedState;
   // One event per search the person commits (the box updates the address).
-  const searchedFor = urlFilters.q.trim();
+  const searchedFor = filters.q.trim();
   // Only a new search counts, not a sign-in status change.
   const searchSignedInRef = useRef(false);
   searchSignedInRef.current = status === "authenticated";
@@ -608,79 +786,62 @@ export function ExplorePage() {
         signed_in: searchSignedInRef.current,
       });
   }, [searchedFor]);
-  // Signed in with a chosen role and no search: "All jobs" also lists only
-  // that role (by each job's stored role tag), so no unrelated titles appear.
-  const preferredRoleIds = useMemo(
-    () =>
-      (data?.preferences?.roles ?? [])
-        .map((role) => role.normalized_role_id)
-        .filter((id): id is string => Boolean(id)),
-    [data],
-  );
-  const filters = useMemo(
-    () =>
-      showMatches && preferredRoleIds.length && !urlFilters.roles.length
-        ? { ...urlFilters, roles: preferredRoleIds }
-        : urlFilters,
-    [showMatches, preferredRoleIds, urlFilters],
-  );
-  const roleFromPreferences = filters !== urlFilters;
-  // Only typed-in roles that match no role we know: no job carries such a
-  // role, so say so instead of listing every job.
-  const savedRoles = data?.preferences?.roles ?? [];
-  const typedRolesOnly =
-    showMatches &&
-    !urlFilters.roles.length &&
-    savedRoles.length > 0 &&
-    preferredRoleIds.length === 0;
-  const typedRoleNames = savedRoles
-    .map((role) => role.role_name ?? role.custom_role_text)
-    .filter(Boolean)
-    .join(" or ");
   const queryKey = useMemo(() => toUrlParams(filters).toString(), [filters]);
 
   const [facets, setFacets] = useState<CustomerFilterFacets | null>(null);
-  const [feed, setFeed] = useState<CustomerFeedResponse | null>(null);
-  const [items, setItems] = useState<CustomerJobCardItem[]>([]);
+  // From the page's own HTML when a guest opened it directly (page-data.ts):
+  // the list without a search.
+  const [first] = useState(() =>
+    searchParams.size ? null : readPageData<CustomerFeedResponse>("/explore"),
+  );
+  const [firstKey] = useState(queryKey);
+  const [feed, setFeed] = useState<CustomerFeedResponse | null>(first);
+  const [items, setItems] = useState<CustomerJobCardItem[]>(first?.items ?? []);
+  // The filters the jobs on screen belong to. Jobs of other filters are never
+  // shown while new ones load (Durga, 2 Jan 2027).
+  const [shownKey, setShownKey] = useState(first ? queryKey : null);
+  /** Jobs taken off the list with Hide or Not relevant. */
+  const [removed, setRemoved] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  // Premium came on while this page was open: the list was loaded without the
+  // details that come with it.
+  const [paid, setPaid] = useState(false);
+  const stale = paid && items.some((item) => item.apply_locked);
+  useEffect(() => {
+    if (!stale) return;
+    setPaid(false);
+    setReloadNonce((n) => n + 1);
+  }, [stale]);
 
-  function commitFilters(next: CustomerSearchFilters) {
-    // The preferred role is applied by the page, not written to the address.
-    const params = toUrlParams(
-      roleFromPreferences && next.roles === filters.roles
-        ? { ...next, roles: urlFilters.roles }
-        : next,
-    );
-    // "this week" is the default and stays out of the URL; "any date" must
-    // be written because leaving it out means the default.
-    if (next.discovered === DEFAULT_WINDOW) params.delete("discovered");
-    else if (next.discovered === "any") params.set("discovered", "any");
+  function commitFilters(picked: CustomerSearchFilters) {
+    const next = personal && !filterQuery(picked) ? own : picked;
+    // The search was cleared: back to the person's own filters.
+    if (filters.q && !next.q) {
+      setSearchParams(new URLSearchParams(), { replace: true });
+      return;
+    }
+    rememberFilters(who, answers, next);
+    const params = toUrlParams(next);
+    if (!params.size) params.set(ALL_JOBS, "1");
     setSearchParams(params, { replace: true });
   }
 
-  function clearAllFilters() {
-    setSearchParams(new URLSearchParams(), { replace: true });
-  }
+  const clearAllFilters = () => commitFilters(own);
 
-  // Filter options. Location counts follow the role being shown (picked or
-  // from preferences), so a country's number matches what you would see.
-  const roleKey = filters.roles.join(",");
-  const adjacentOn = Boolean(filters.adjacent);
+  // Names of the filter options. Their counts are loaded by the Filters panel,
+  // for the search and filters in use (useDraftCounts).
   useEffect(() => {
     const controller = new AbortController();
-    fetchJobFilterFacets(controller.signal, {
-      roles: roleKey ? roleKey.split(",") : [],
-      adjacent: adjacentOn,
-    })
+    fetchJobFilterFacets(controller.signal)
       .then((res) => setFacets(res))
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
       });
     return () => controller.abort();
-  }, [reloadNonce, roleKey, adjacentOn]);
+  }, [reloadNonce]);
 
   // Search again when the filters really change (queryKey), not when the
   // session finishes loading and rebuilds an equal filters object: that
@@ -696,13 +857,7 @@ export function ExplorePage() {
       setError(paramError);
       return;
     }
-    if (typedRolesOnly) {
-      setFeed(null);
-      setItems([]);
-      setError(null);
-      setLoading(false);
-      return;
-    }
+    if (waiting) return;
 
     const controller = new AbortController();
     setLoading(true);
@@ -715,6 +870,8 @@ export function ExplorePage() {
       .then((res) => {
         setFeed(res);
         setItems(res.items);
+        setShownKey(queryKey);
+        setRemoved(0);
         if (firstVisit.current && signedInRequest) {
           firstVisit.current = false;
           track("first_results_viewed", {
@@ -725,6 +882,8 @@ export function ExplorePage() {
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
+        // The list from the HTML stays: search engines can't open the API.
+        if (first && queryKey === firstKey && reloadNonce === 0) return;
         setError(
           err instanceof Error
             ? err.message
@@ -736,7 +895,7 @@ export function ExplorePage() {
       });
 
     return () => controller.abort();
-  }, [queryKey, paramError, reloadNonce, typedRolesOnly]);
+  }, [queryKey, paramError, reloadNonce, waiting, first, firstKey]);
 
   // Preserve scroll position when returning to Explore from a job detail page
   useEffect(() => {
@@ -805,152 +964,152 @@ export function ExplorePage() {
     return map;
   }, [facets]);
 
-  const activeFilterCount = countActiveFilters(urlFilters);
-
-  const activeChips: { key: string; label: string; remove: () => void }[] = [];
-  // A role picked from the search suggestions gets a chip like other filters.
   const roleLabelById = new Map([
     ...(facets?.roles ?? []).map((r) => [r.value, r.label] as const),
     ...(feed?.role_scope?.chosen ?? []).map((r) => [r.id, r.name] as const),
   ]);
-  for (const role of urlFilters.roles) {
-    activeChips.push({
-      key: `role:${role}`,
-      label: `Role: ${roleLabelById.get(role) ?? "Selected role"}`,
-      remove: () =>
-        commitFilters({
-          ...urlFilters,
-          roles: urlFilters.roles.filter((x) => x !== role),
-          cursor: null,
-        }),
-    });
-  }
-  // Panel filters: each choice is its own chip with an × that removes just it.
-  if (isRemoteOnly(urlFilters)) {
-    activeChips.push({
-      key: "remote",
-      label: "Remote",
-      remove: () =>
-        commitFilters({ ...urlFilters, workplaces: [], cursor: null }),
-    });
-  }
-  const countryLabels = new Map(
-    (facets?.countries ?? []).map((c) => [c.value, c.label] as const),
-  );
-  for (const country of urlFilters.countries) {
-    activeChips.push({
-      key: `country:${country}`,
-      // Facet names load a moment later; the browser's name avoids a bare "IN".
-      label:
-        countryLabels.get(country) ??
-        new Intl.DisplayNames(["en"], { type: "region" }).of(country) ??
-        country,
-      remove: () =>
-        commitFilters({
-          ...urlFilters,
-          countries: urlFilters.countries.filter((x) => x !== country),
-          cursor: null,
-        }),
-    });
-  }
   const employmentLabels = new Map(
     (facets?.employments ?? []).map((e) => [e.value, e.label] as const),
   );
-  for (const employment of urlFilters.employments) {
-    activeChips.push({
-      key: `employment:${employment}`,
-      label:
-        employmentLabels.get(employment) ??
-        formatEnumLabel(employment) ??
-        employment,
-      remove: () =>
-        commitFilters({
-          ...urlFilters,
-          employments: urlFilters.employments.filter((x) => x !== employment),
-          cursor: null,
-        }),
-    });
-  }
-  if (urlFilters.discovered !== DEFAULT_WINDOW) {
-    activeChips.push({
-      key: "posted",
-      label:
-        DISCOVERED_WINDOW_LABELS.find((w) => w.value === urlFilters.discovered)
-          ?.label ?? "Posted",
-      remove: () =>
-        commitFilters({
-          ...urlFilters,
-          discovered: DEFAULT_WINDOW,
-          cursor: null,
-        }),
-    });
-  }
-  if (filters.q) {
-    activeChips.push({
-      key: "q",
-      label: `Search: "${filters.q}"`,
-      remove: () => commitFilters({ ...filters, q: "", cursor: null }),
-    });
-  }
-  for (const cat of filters.categories) {
-    activeChips.push({
-      key: `cat:${cat}`,
-      label: `Category: ${categoryLabelMap.get(cat) ?? cat}`,
-      remove: () =>
-        commitFilters({
-          ...filters,
-          categories: filters.categories.filter((x) => x !== cat),
-          cursor: null,
-        }),
-    });
-  }
-  for (const city of filters.cities) {
-    activeChips.push({
-      key: `city:${city}`,
-      label: `City: ${city}`,
-      remove: () =>
-        commitFilters({
-          ...filters,
-          cities: filters.cities.filter((x) => x !== city),
-          cursor: null,
-        }),
-    });
-  }
-  for (const comp of filters.companies) {
-    activeChips.push({
-      key: `comp:${comp}`,
-      label: `Company: ${companyLabelMap.get(comp) ?? comp}`,
-      remove: () =>
-        commitFilters({
-          ...filters,
-          companies: filters.companies.filter((x) => x !== comp),
-          cursor: null,
-        }),
-    });
-  }
-  if (filters.salaryMin !== null) {
-    activeChips.push({
-      key: "salary",
-      label: `Salary ≥ ${filters.salaryCurrency ?? "USD"} ${filters.salaryMin.toLocaleString()} (${filters.salaryPeriod ?? "annual"})`,
-      remove: () =>
-        commitFilters({
-          ...filters,
-          salaryMin: null,
-          salaryCurrency: null,
-          salaryPeriod: null,
-          cursor: null,
-        }),
-    });
-  }
+  /**
+   * One chip for each value of a filter; its × takes off just that one. What
+   * comes from the person's own answers gets no chip, and is back when the
+   * last picked value of that filter goes.
+   */
+  const listFilters = (filters: CustomerSearchFilters): ListFilter[] => {
+    const chipsOf = <K extends keyof CustomerSearchFilters>(
+      key: K,
+      values: string[],
+      label: (value: string) => string,
+    ): ListFilter[] => {
+      const mine = own[key] as string[];
+      return values
+        .filter((value) => !mine.includes(value))
+        .map((value) => {
+          const left = values.filter((other) => other !== value);
+          return {
+            key: `${key}:${value}`,
+            label: label(value),
+            without: {
+              ...filters,
+              [key]: left.length ? left : mine,
+              cursor: null,
+            },
+          };
+        });
+    };
+    return [
+      ...chipsOf(
+        "roles",
+        filters.roles,
+        (role) => `Role: ${roleLabelById.get(role) ?? "Selected role"}`,
+      ),
+      // "unknown" comes along with hybrid and office (job-preferences.ts).
+      ...chipsOf(
+        "workplaces",
+        filters.workplaces.filter((type) => type !== "unknown"),
+        (type) => WORK_OPTIONS.find((w) => w.value === type)?.label ?? type,
+      ),
+      ...chipsOf("countries", filters.countries, countryFromCode),
+      ...chipsOf("regions", filters.regions, (region) => region),
+      ...chipsOf("cities", filters.cities, (city) => city),
+      ...(filters.experience && filters.experience !== own.experience
+        ? [
+            {
+              key: "experience",
+              label: EXPERIENCE_BAND_LABELS[filters.experience],
+              without: {
+                ...filters,
+                experience: own.experience,
+                seniorities: own.seniorities,
+              },
+            },
+          ]
+        : []),
+      ...chipsOf(
+        "employments",
+        filters.employments,
+        (type) =>
+          employmentLabels.get(type) ?? formatEnumLabel(type) ?? "Job type",
+      ),
+      ...(filters.discovered !== DEFAULT_WINDOW
+        ? [
+            {
+              key: "found",
+              label:
+                DISCOVERED_WINDOW_LABELS.find(
+                  (w) => w.value === filters.discovered,
+                )?.label ?? "Found",
+              without: { ...filters, discovered: DEFAULT_WINDOW },
+            },
+          ]
+        : []),
+      ...(filters.q && filters.q !== own.q
+        ? [
+            {
+              key: "q",
+              label: `Search: "${filters.q}"`,
+              without: { ...filters, q: "" },
+            },
+          ]
+        : []),
+      ...chipsOf(
+        "categories",
+        filters.categories,
+        (cat) => `Category: ${categoryLabelMap.get(cat) ?? cat}`,
+      ),
+      ...chipsOf(
+        "companies",
+        filters.companies,
+        (comp) => `Company: ${companyLabelMap.get(comp) ?? comp}`,
+      ),
+      ...(filters.salaryMin !== null
+        ? [
+            {
+              key: "salary",
+              label: `Salary ≥ ${filters.salaryCurrency ?? "USD"} ${filters.salaryMin.toLocaleString()} (${filters.salaryPeriod ?? "annual"})`,
+              without: {
+                ...filters,
+                salaryMin: null,
+                salaryCurrency: null,
+                salaryPeriod: null,
+              },
+            },
+          ]
+        : []),
+    ];
+  };
+  const active = listFilters(filters);
+  const filtered = filterQuery(filters) !== "";
+  const canClear = filterQuery(filters) !== filterQuery(own);
 
-  const signedIn = status === "authenticated";
+  const ready = !waiting && shownKey === queryKey;
+  const total = Math.max(0, (feed?.total ?? 0) - removed);
+  const shown = Math.max(0, items.length - removed);
+  // The city the person lives in, for "Try hybrid in Bengaluru".
+  const homeCity =
+    (signedIn ? data?.preferences : draftAnswers())?.locations?.find(
+      (place) =>
+        place.city &&
+        (!filters.countries.length ||
+          filters.countries.includes(place.country_code)),
+    )?.city ?? null;
+  const help = ready && !error && (
+    <ListHelp
+      filters={filters}
+      total={feed?.total ?? 0}
+      homeCity={homeCity}
+      onPick={commitFilters}
+    />
+  );
 
   return (
     <CustomerPageContainer className="max-w-feed space-y-6">
+      <PaymentReturn onPremium={() => setPaid(true)} />
       <RolePrompt />
       <section aria-label="Job filters" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
-          <h1 className="min-w-0 text-xl font-semibold tracking-tight sm:text-2xl">
+          <h1 className="page-title">
             {signedIn ? "Your jobs" : "Find a job"}
           </h1>
           <div className="flex shrink-0 items-center gap-2">
@@ -958,25 +1117,76 @@ export function ExplorePage() {
             <ExploreFiltersButton
               filters={filters}
               facets={facets}
+              own={own}
+              personal={personal}
+              listFilters={listFilters}
               onChange={commitFilters}
             />
           </div>
         </div>
       </section>
 
+      {signedIn &&
+        data &&
+        !data.preferences.locations.length &&
+        !data.preferences.open_to_any_location && (
+          <Alert>
+            <LocationIcon />
+            <AlertDescription>
+              <p>
+                Which country are you in? Tell us and we leave out remote jobs
+                that are not open to you.{" "}
+                <Link to="/profile/preferences" className="link">
+                  Add my country
+                </Link>
+              </p>
+            </AlertDescription>
+          </Alert>
+        )}
+
       <section aria-label="Job search results" className="min-w-0 space-y-4">
-        {/* One chip per applied filter; its × removes only that filter. */}
-        {activeChips.length > 0 && (
+        {/* One chip per filter the person picked; its × removes only that one.
+            Phones have them in the Filters sheet. */}
+        {active.length > 0 && (
           <ul
             aria-label="Applied filters"
-            className="flex flex-wrap items-center gap-2"
+            className="hidden flex-wrap items-center gap-2 md:flex"
           >
-            {activeChips.map((chip) => (
+            {active.map((chip) => (
               <li key={chip.key}>
-                <FilterChip label={chip.label} onRemove={chip.remove} />
+                <FilterChip
+                  label={chip.label}
+                  onRemove={() => commitFilters(chip.without)}
+                />
               </li>
             ))}
+            {!personal && active.length > 1 && (
+              <li>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  onClick={clearAllFilters}
+                >
+                  Show all jobs
+                </Button>
+              </li>
+            )}
           </ul>
+        )}
+        {!error && (
+          <p
+            role="status"
+            className="text-sm text-muted-foreground tabular-nums"
+          >
+            {!ready
+              ? "Loading jobs…"
+              : total === 0
+                ? "0 jobs"
+                : shown < total
+                  ? `Showing ${shown.toLocaleString()} of ${total.toLocaleString()} jobs`
+                  : `${total.toLocaleString()} ${total === 1 ? "job" : "jobs"}`}
+          </p>
         )}
         {error ? (
           <ErrorState
@@ -1002,52 +1212,48 @@ export function ExplorePage() {
               ) : undefined
             }
           />
-        ) : loading && items.length === 0 ? (
+        ) : !ready ? (
           <LoadingSkeleton rows={4} />
-        ) : typedRolesOnly ? (
-          <EmptyState
-            icon={Compass}
-            title={`No ${typedRoleNames} jobs right now.`}
-            description="New ones show up here as companies post them."
-            action={
-              <Button asChild variant="outline" className="min-h-11">
-                <Link to="/profile/preferences">Change your role</Link>
-              </Button>
-            }
-          />
         ) : items.length === 0 ? (
           <EmptyState
-            icon={Compass}
+            icon={JobIcon}
             title={
-              activeFilterCount > 0
-                ? "No jobs match these filters"
-                : "No jobs yet"
+              filters.q
+                ? `No jobs match “${filters.q}”`
+                : filtered
+                  ? "No open jobs fit all of this today"
+                  : "No jobs yet"
             }
             description={
-              activeFilterCount > 0
-                ? "Try removing a filter, picking a wider location, or another job title."
+              filtered
+                ? "We would rather say so than show you jobs that don’t fit. Here is what you can do:"
                 : "New jobs show up here as soon as they are found on company career pages."
             }
             action={
-              activeFilterCount > 0 ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={clearAllFilters}
-                >
-                  Clear filters
-                </Button>
-              ) : undefined
+              <div className="space-y-4">
+                {help}
+                {canClear && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11"
+                    onClick={clearAllFilters}
+                  >
+                    Clear filters
+                  </Button>
+                )}
+                {personal && !canClear && (
+                  <Button asChild variant="outline" className="min-h-11">
+                    <Link to="/profile/preferences">Change my answers</Link>
+                  </Button>
+                )}
+              </div>
             }
           />
         ) : (
           <>
             <div
-              className={cn(
-                "grid min-w-0 grid-cols-1 gap-3 transition-opacity",
-                loading && "opacity-60",
-              )}
+              className="grid min-w-0 grid-cols-1 gap-3"
               aria-busy={loading || undefined}
             >
               {items.map((job, index) => (
@@ -1056,6 +1262,10 @@ export function ExplorePage() {
                   job={job}
                   sourceContext="explore"
                   density="comfortable"
+                  home={filters.countries}
+                  showWhy
+                  actions
+                  onRemoved={(gone) => setRemoved((n) => n + (gone ? 1 : -1))}
                   onApply={
                     signedIn
                       ? () =>
@@ -1082,6 +1292,7 @@ export function ExplorePage() {
                 </Button>
               </div>
             )}
+            {!feed?.has_more && help}
           </>
         )}
       </section>

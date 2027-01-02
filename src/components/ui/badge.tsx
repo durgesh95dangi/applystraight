@@ -6,22 +6,25 @@ import { cn } from "@/lib/utils";
 import { Slot } from "radix-ui";
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border border-line px-1.5 py-0.5 font-mono text-xs tracking-tight whitespace-nowrap transition-colors aria-invalid:border-destructive [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
-        success: "border-success/30 bg-success/10 text-success",
-        warning: "border-warning/30 bg-warning/10 text-warning",
-        info: "border-info/30 bg-info/10 text-info",
-        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
+        success: "border-success bg-accent text-success",
+        warning: "border-warning bg-warning/10 text-warning",
+        info: "border-info bg-info/10 text-info",
+        /** Only for "New" on a job (NewBadge). */
+        new: "border-new bg-new text-new-foreground",
+        default: "bg-action text-action-foreground [a&]:hover:bg-action-hover",
         secondary:
-          "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
+          "border-border bg-secondary text-secondary-foreground [a&]:hover:bg-accent",
         destructive:
-          "bg-destructive text-destructive-foreground focus-visible:ring-destructive/20 [a&]:hover:bg-destructive/90",
+          "border-destructive bg-destructive text-destructive-foreground [a&]:hover:bg-destructive-hover",
         outline:
-          "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 [a&]:hover:underline",
+          "bg-popover text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        ghost:
+          "border-transparent [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        link: "border-transparent text-primary underline-offset-4 [a&]:hover:underline",
       },
     },
     defaultVariants: {

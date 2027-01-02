@@ -3,9 +3,13 @@ import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { PgBoss, type JobWithMetadata } from "pg-boss";
 import { createSyncRepository, event, type SyncLane } from "./repository.ts";
+import { EXTRACTION_REVISION, planScan } from "./scan-plan.ts";
 import { createBoardRepository } from "../ats/repository.ts";
 import { importLookup } from "../ats/extraction/import-lookup.ts";
-import { extractJobs } from "../ats/extraction/engine.ts";
+import { extractJobs, type ListingCursor } from "../ats/extraction/engine.ts";
+import { saveSiteChecks } from "../ats/site-checks.ts";
+import type { ExtractionResult } from "../ats/extraction/types.ts";
+import { retestDueBoards } from "../ats/board-retest.ts";
 import type { AtsFetch } from "../ats/http.ts";
 import { createNormalizationRepository } from "../normalization/repository.ts";
 import { Normalizer } from "../normalization/engine.ts";
@@ -18,10 +22,7 @@ import { createMonitoringRepository } from "../monitoring/repository.ts";
 import { withProviderSlot } from "../ats/provider-slots.ts";
 import { createClassificationWorker } from "../intelligence/worker.ts";
 import { tagStaleJobs } from "../roles/repository.ts";
-import {
-  aiClassifierConfig,
-  classifyUnclearJobs,
-} from "../roles/ai-classifier.ts";
+import { aiClassifierConfig, startRoleAiLoop } from "../roles/ai-classifier.ts";
 import { connectGuarded } from "../pg-client.ts";
 import { createListingIndex } from "../jobs/listings.ts";
 import { publicationRequirementSql } from "../jobs/publication-rules.ts";
@@ -31,6 +32,36 @@ export const priorityQueueName = "board-sync-priority";
 export const queueFor = (lane: string) =>
   lane === "priority" ? priorityQueueName : queueName;
 type Task = JobWithMetadata<{ run_id: string }>;
+/**
+ * Resumable listing: store where a run stopped, or clear the cursor once a run
+ * reaches the end of the list. A failed run with no new cursor keeps the old
+ * one, so a retry carries on from the same place (until it is 24 hours old).
+ */
+export async function saveListingCursor(
+  db: Pick<Pool, "query">,
+  boardId: string,
+  extraction: Pick<ExtractionResult, "cursor" | "status">,
+  resumed: boolean,
+) {
+  if (extraction.cursor)
+    await db.query(
+      // A fresh listing (not resumed) starts a new 24-hour window.
+      "insert into public.sync_listing_cursors(board_id,next_offset,observed_ids,warning_count) values($1,$2,$3,$4) on conflict(board_id) do update set next_offset=excluded.next_offset,observed_ids=excluded.observed_ids,warning_count=excluded.warning_count,updated_at=clock_timestamp(),started_at=case when $5 then sync_listing_cursors.started_at else clock_timestamp() end",
+      [
+        boardId,
+        extraction.cursor.next_offset,
+        extraction.cursor.observed_ids.slice(0, 20000),
+        extraction.cursor.warning_count,
+        resumed,
+      ],
+    );
+  else if (extraction.status !== "failed")
+    await db.query(
+      "delete from public.sync_listing_cursors where board_id=$1",
+      [boardId],
+    );
+}
+
 export async function fence(client: PoolClient, id: string, token: string) {
   await client.query(
     "select set_config('directapply.sync_run_id',$1,true),set_config('directapply.sync_token',$2,true)",
@@ -75,9 +106,14 @@ export function createSyncWorker(
     monitoring = createMonitoringRepository(pool);
   const classification = createClassificationWorker(pool, boss);
   const listings = createListingIndex(pool);
+  /** Runs that ended before this have no rows left in the table. */
+  const prunedUntil = new Map<string, string>();
+  /** Where the run-history cleanup carries on; null = from the oldest. */
+  let runsPrunedTo: string | null = null;
   let lastMonitoring = 0,
     lastTierRefresh = 0;
   let stopping = false;
+  let roleAi: ReturnType<typeof startRoleAiLoop> | null = null;
   const laneConcurrency = (config: SyncSettings) =>
     lane === "priority"
       ? Number(config.priority_concurrency ?? 2)
@@ -198,16 +234,27 @@ export function createSyncWorker(
       lastMonitoring = Date.now();
     }
     const config = (await repository.settings()).configuration;
-    // Job deletion is disabled (11 Dec 2026, Durga): jobs are kept and closed by
-    // disappearance only. Do not re-enable prune_expired_jobs without approval.
+    // One rule (Durga, 30 Dec 2026): a job is deleted job_keep_days after it
+    // was posted, open or closed. One worker does it: the daily lane.
+    if (lane === "daily") await pruneOldJobs(config.job_keep_days ?? 30);
     try {
       // Taxonomy changes reclassify stored listing titles (no re-scrape needed).
       await listings.reclassify();
       // Role tags: tag jobs with no tag or older rules, then (if enabled)
       // send a few unclear titles to the AI step. Each job is asked once.
       await tagStaleJobs(pool, 500);
-      if (aiClassifierConfig().enabled)
-        await classifyUnclearJobs(pool, { limit: 20 });
+      // Boards whose connection test failed are tested again on a backoff;
+      // a pass queues their first fetch (no clicks needed).
+      await retestDueBoards(pool, fetcher, repository.enqueue);
+      // The AI role step runs in its own loop beside the scans (one job at a
+      // time on the local model), so maintenance never waits for it.
+      if (
+        lane === "daily" &&
+        !roleAi &&
+        !stopping &&
+        aiClassifierConfig().enabled
+      )
+        roleAi = startRoleAiLoop(pool);
       // Posting score and grade: hourly, so a burst of new jobs is caught fast.
       if (Date.now() - lastTierRefresh > 3_600_000) {
         await pool.query("select directapply_auth.refresh_company_grades()");
@@ -222,20 +269,80 @@ export function createSyncWorker(
         }),
       );
     }
-    for (const table of [
-      "sync_events",
-      "sync_observations",
-      "sync_job_results",
-    ]) {
-      const condition =
-        table === "sync_events"
-          ? "created_at<clock_timestamp()-make_interval(days=>$1) and (run_id is null or exists(select 1 from public.sync_runs r where r.id=run_id and r.status not in ('pending','running','retry')))"
-          : "exists(select 1 from public.sync_runs r where r.id=run_id and r.completed_at<clock_timestamp()-make_interval(days=>$1) and r.status not in ('pending','running','retry'))";
+    // now(), not clock_timestamp(): only a fixed time can use the indexes.
+    await pool.query(
+      "delete from public.sync_events where ctid in(select ctid from public.sync_events where created_at<now()-make_interval(days=>$1) and (run_id is null or exists(select 1 from public.sync_runs r where r.id=run_id and r.status not in ('pending','running','retry'))) limit 5000)",
+      [config.log_retention_days],
+    );
+    await pruneRunRows("sync_observations", config.log_retention_days);
+    await pruneRunRows("sync_job_results", config.log_retention_days);
+    // Last: a run can go only once its events and results are gone.
+    const pruned = (
       await pool.query(
-        `delete from public.${table} where ctid in(select ctid from public.${table} where ${condition} limit 1000)`,
-        [config.log_retention_days],
+        "select deleted,next_at from directapply_auth.prune_sync_runs($1,$2::timestamptz)",
+        [config.retention_days, runsPrunedTo],
+      )
+    ).rows[0];
+    runsPrunedTo = pruned.next_at;
+  }
+  /** A failure here must not stop the log cleanup, so it is only reported. */
+  async function pruneOldJobs(days: number) {
+    try {
+      const { deleted } = (
+        await pool.query(
+          "select directapply_auth.prune_old_jobs($1) as deleted",
+          [days],
+        )
+      ).rows[0];
+      if (deleted)
+        await event(
+          pool,
+          "jobs.old_deleted",
+          null,
+          workerId,
+          null,
+          `deleted=${deleted}`,
+        );
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: "jobs.cleanup_failed",
+          worker_id: workerId,
+          code: (error as Error).message.slice(0, 200),
+        }),
       );
     }
+  }
+  /**
+   * Deletes the rows of old runs, found through sync_run_history and each
+   * table's run_id key. sync_observations has 21 million rows; reading it to
+   * find old ones took all its time to find none (28 Dec 2026).
+   */
+  async function pruneRunRows(
+    table: "sync_observations" | "sync_job_results",
+    days: number,
+  ) {
+    const { cutoff } = (
+      await pool.query(
+        "select (now()-make_interval(days=>$1))::text as cutoff",
+        [days],
+      )
+    ).rows[0];
+    const runs = (
+      await pool.query(
+        `select r.id,r.completed_at::text as completed_at from public.sync_runs r where r.completed_at<$1::timestamptz and r.completed_at>=$2::timestamptz and r.status not in ('pending','running','retry') and exists(select 1 from public.${table} o where o.run_id=r.id) order by r.completed_at limit 200`,
+        [cutoff, prunedUntil.get(table) ?? "-infinity"],
+      )
+    ).rows;
+    if (!runs.length) {
+      prunedUntil.set(table, cutoff);
+      return;
+    }
+    await pool.query(
+      `delete from public.${table} where ctid=any(array(select ctid from public.${table} where run_id=any($1::uuid[]) limit 5000))`,
+      [runs.map((run) => run.id)],
+    );
+    prunedUntil.set(table, runs[0].completed_at);
   }
   async function claim(config: SyncSettings) {
     const { client, guard } = await connectGuarded(pool);
@@ -292,6 +399,7 @@ export function createSyncWorker(
     task: Task,
     status: string,
     complete: boolean,
+    newestOnly = false,
   ) {
     const { client, guard } = await connectGuarded(pool);
     let open = false;
@@ -318,8 +426,8 @@ export function createSyncWorker(
         [id, token, status],
       );
       await client.query(
-        "update public.sync_board_settings set last_completed_at=clock_timestamp(),last_fetch_ok_at=clock_timestamp(),last_success_at=case when $2 then clock_timestamp() else last_success_at end,last_complete_snapshot_at=case when $2 then clock_timestamp() else last_complete_snapshot_at end,consecutive_failures=0,consecutive_empty=case when $3=0 then consecutive_empty+1 else 0 end where board_id=$1",
-        [row.board_id, complete, row.observed_count],
+        "update public.sync_board_settings set last_completed_at=clock_timestamp(),last_fetch_ok_at=clock_timestamp(),last_success_at=case when $2 or $4 then clock_timestamp() else last_success_at end,last_complete_snapshot_at=case when $2 then clock_timestamp() else last_complete_snapshot_at end,consecutive_failures=0,consecutive_empty=case when $4 then consecutive_empty when $3=0 then consecutive_empty+1 else 0 end where board_id=$1",
+        [row.board_id, complete, row.observed_count, newestOnly],
       );
       await client.query(
         "update public.sync_workers set completed=completed+1 where id=$1",
@@ -377,10 +485,9 @@ export function createSyncWorker(
         ).rows[0].v !== run.processing_version
       )
         throw new Error("NORMALIZATION_CHANGED");
-      await client.query(
-        "insert into public.sync_observations(run_id,external_job_id) select $1,unnest($2::text[]) on conflict do nothing",
-        [run.id, ids],
-      );
+      // The ids a scan saw are not logged per run (29 Dec 2026): nothing read the
+      // log and it was the largest table. public.job_listings keeps the last time
+      // each id was seen. Older rows still age out in maintenance.
       // Even invalid content with a trustworthy identity is an observation, never an absence.
       const seen = (
         await client.query(
@@ -602,7 +709,44 @@ export function createSyncWorker(
         [id, normalizer.snapshot.version, token],
       );
       await event(pool, "extraction.started", id, workerId);
-      const lookup = importLookup(pool, board);
+      // Resumable listing: carry on from the last run's cursor (24 h at most).
+      const resume =
+        (
+          await pool.query<ListingCursor>(
+            "select next_offset,observed_ids,warning_count from public.sync_listing_cursors where board_id=$1 and started_at>clock_timestamp()-interval '24 hours'",
+            [board.id],
+          )
+        ).rows[0] ?? null;
+      // What this scan needs to read (scan-plan.ts).
+      const known = (
+        await pool.query(
+          "select (select count(*)::int from public.job_listings where board_id=$1 and closed_at is null) open_listings,(select version from public.classification_settings where id) roles_version,(select count(*)::int from public.title_tech_checks where is_tech) tech_titles,l.etag,l.state_key,l.full_read_at from (select 1) one left join public.board_list_state l on l.board_id=$1",
+          [board.id],
+        )
+      ).rows[0];
+      const stateKey = [
+        EXTRACTION_REVISION,
+        board.version,
+        normalizer.snapshot.version,
+        known.roles_version,
+        known.tech_titles,
+      ].join(":");
+      const plan = planScan({
+        provider: board.provider,
+        now: Date.now(),
+        scheduled: row.trigger_type === "scheduled",
+        lastFetchOkAt: bs.last_fetch_ok_at,
+        lastFullReadAt:
+          known.full_read_at > bs.last_complete_snapshot_at
+            ? known.full_read_at
+            : (bs.last_complete_snapshot_at ?? known.full_read_at),
+        openListings: known.open_listings,
+        resuming: resume !== null,
+        storedEtag: known,
+        stateKey,
+      });
+      context.maxNewJobAgeDays = plan.maxNewJobAgeDays;
+      const lookup = importLookup(pool, board, plan);
       const extraction = await withProviderSlot(
         pool,
         board.provider,
@@ -614,8 +758,38 @@ export function createSyncWorker(
             greenhouseKnownUpdatedAt: lookup.knownUpdatedAt,
             greenhouseListingContext: lookup.listingContext,
             needsPostingDate: lookup.needsPostingDate,
+            needsDetail: lookup.needsDetail,
+            siteKnown: lookup.siteKnown,
+            maxNewJobAgeDays: plan.maxNewJobAgeDays,
+            etag: plan.etag,
+            releasedAfter: plan.releasedAfter,
+            stopWhenKnown: plan.mode === "newest_first",
+            fullList: plan.mode === "full",
+            resume,
+            resumable: true,
           }),
       );
+      await saveListingCursor(pool, board.id, extraction, resume !== null);
+      if (extraction.unchanged) {
+        // 304: what we saw last time is still listed, and a job that was
+        // missing then is still missing, so it can be confirmed closed.
+        extraction.observed_ids = (
+          await pool.query(
+            "select external_job_id from public.jobs where board_id=$1 and source_status='active' and consecutive_missing=0",
+            [board.id],
+          )
+        ).rows.map((job) => job.external_job_id);
+        extraction.received = known.open_listings;
+      }
+      if (plan.mode !== "full")
+        await event(
+          pool,
+          "extraction.planned",
+          id,
+          workerId,
+          null,
+          `mode=${plan.mode};unchanged=${extraction.unchanged === true};newest_only=${extraction.newest_only === true};requests=${extraction.request_count ?? 0}`,
+        );
       await event(
         pool,
         "extraction.completed",
@@ -666,14 +840,16 @@ export function createSyncWorker(
       // Thin index of every listed job (all roles), before role admission.
       // A failure here must not block ingestion of admitted jobs.
       try {
-        await listings.record(
-          board,
-          extraction.jobs,
-          extraction.observed_ids,
-          extraction.status === "success" &&
-            extraction.snapshot_complete &&
-            extraction.identity_complete,
-        );
+        if (extraction.unchanged) await listings.touch(board.id);
+        else
+          await listings.record(
+            board,
+            extraction.jobs,
+            extraction.observed_ids,
+            extraction.status === "success" &&
+              extraction.snapshot_complete &&
+              extraction.identity_complete,
+          );
       } catch (error) {
         await event(
           pool,
@@ -700,6 +876,14 @@ export function createSyncWorker(
           [ir.id],
         )
       ).rows[0];
+      if (extraction.site)
+        await saveSiteChecks(
+          pool,
+          board.id,
+          extraction.site,
+          extraction.snapshot_complete,
+          counts.failed_jobs > 0,
+        );
       await pool.query(
         "update public.sync_runs set new_jobs=(select count(*) from public.sync_job_results where run_id=$1 and outcome='new'),updated_jobs=(select count(*) from public.sync_job_results where run_id=$1 and outcome='updated'),normalization_only_updates=(select count(*) from public.sync_job_results where run_id=$1 and outcome='normalization'),unchanged_jobs=(select count(*) from public.sync_job_results where run_id=$1 and outcome='unchanged'),skipped_jobs=$5,failed_jobs=$6 where id=$1 and lease_token=$7 and $2::int>=0 and $3::int>=0 and $4::int>=0",
         [
@@ -734,10 +918,27 @@ export function createSyncWorker(
             : bs.publication_policy,
         );
       await checkpoints.checkpoint?.("after_reconciliation", id);
-      // An early stop (newest-first list, the rest already seen) is a clean run
-      // whose snapshot is incomplete: it closes nothing but is not partial.
+      // The whole list was read. Its ETag is kept only when it was clean and
+      // everything in it is stored: then an unchanged list needs no reading.
+      if (
+        !extraction.unchanged &&
+        !extraction.newest_only &&
+        !extraction.error &&
+        !extraction.cursor
+      )
+        await pool.query(
+          "insert into public.board_list_state(board_id,etag,state_key) values($1,$2,$3) on conflict(board_id) do update set etag=excluded.etag,state_key=excluded.state_key,full_read_at=clock_timestamp()",
+          [
+            board.id,
+            complete ? (extraction.list_etag ?? null) : null,
+            stateKey,
+          ],
+        );
+      // An early stop (newest-first list, the rest already seen) or a date
+      // filter is a clean run whose snapshot is incomplete: it closes nothing
+      // but is not partial.
       const earlyStopped =
-        extraction.incremental?.early_stopped === true &&
+        extraction.newest_only === true &&
         extraction.identity_complete &&
         counts.failed_jobs === 0 &&
         counts.skipped_jobs === 0;
@@ -751,7 +952,8 @@ export function createSyncWorker(
           extraction.error?.code ?? null,
         ],
       );
-      if (extraction.error)
+      // A timeout that left a cursor is not a failure: the next run carries on.
+      if (extraction.error && !extraction.cursor)
         throw Object.assign(new Error(extraction.error.code), {
           retryAfterMs: extraction.error.retry_after_ms,
         });
@@ -762,6 +964,7 @@ export function createSyncWorker(
         task,
         partial ? "partial" : "completed",
         complete,
+        earlyStopped,
       );
     } catch (error) {
       const candidate =
@@ -846,6 +1049,7 @@ export function createSyncWorker(
   }
   async function stop() {
     stopping = true;
+    await roleAi?.stop();
     await pool.query(
       "update public.sync_workers set stopped_at=clock_timestamp() where id=$1",
       [workerId],

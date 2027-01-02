@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Crown } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { PremiumIcon } from "@/components/ui/icons";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,21 +10,21 @@ import { StatusIndicator } from "@/components/customer/Feedback";
 import { capture } from "@/lib/analytics";
 import { customerRequest } from "@/lib/customer/api";
 import {
-  firstPayment,
   money,
   planPriceText,
   PREMIUM_PLANS,
   premiumOfferText,
   type PlanId,
 } from "@/shared/premium-plans";
+import { FREE_TRIAL_ON } from "@/shared/paywall";
 
 export type BillingSummary = {
   enabled: boolean;
   mode: "test" | "live" | null;
   plan: "free" | "premium";
-  /** Older accounts' no-card trial: when it ends. Null otherwise. */
+  /** When the free trial (without a card) ends. Null once it has. */
   trial_ends_at?: string | null;
-  /** No plan yet: the weekly plan's first week is $1. */
+  /** The weekly plan's first week is $1. False while that offer is off. */
   intro_available?: boolean;
   /** Plans checkout can sell (src/shared/premium-plans.ts). */
   plans?: PlanId[];
@@ -90,68 +90,28 @@ export function PlanCard() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [params] = useSearchParams();
   const returned = params.get("billing") === "done";
-  // Back from checkout and still waiting for Dodo's confirmation.
-  const [confirming, setConfirming] = useState(returned);
-  // Email-code accounts have no password (none is asked at sign-up, 21 Dec
-  // 2026); once they have paid, offer one, optional.
-  const [noPassword, setNoPassword] = useState(false);
   useEffect(() => {
-    if (!returned) return;
     let active = true;
-    void customerRequest<{ has_password: boolean }>("/api/customer/password")
+    void customerRequest<BillingSummary>("/api/customer/billing")
       .then((res) => {
-        if (active) setNoPassword(!res.has_password);
+        if (active) setSummary(res);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [returned]);
-
-  useEffect(() => {
-    let active = true;
-    let tries = 0;
-    let timer = 0;
-    setConfirming(returned);
-    // After checkout, the payment confirmation can take a few seconds to
-    // arrive, so check again for up to about 30 seconds.
-    const load = () =>
-      customerRequest<BillingSummary>("/api/customer/billing")
-        .then((res) => {
-          if (!active) return;
-          setSummary(res);
-          // Back from checkout and Premium is on: count it once.
-          if (returned && res.plan === "premium") {
-            setConfirming(false);
-            const key = `applystraight.premium-seen.${res.subscription?.current_period_end ?? ""}`;
-            if (!sessionStorage.getItem(key)) {
-              sessionStorage.setItem(key, "1");
-              capture("premium_started", { mode: res.mode });
-            }
-          }
-          if (returned && res.plan !== "premium") {
-            if (tries++ < 10) timer = window.setTimeout(load, 3000);
-            else setConfirming(false);
-          }
-        })
-        .catch(() => {
-          if (active) setConfirming(false);
-        });
-    void load();
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [returned]);
+  }, []);
 
   // The card appears only once billing has loaded, after the profile page has
-  // already tried to scroll to #plan, so scroll here (e.g. back from checkout).
+  // already tried to scroll to #plan, so scroll here (e.g. back from billing).
   const loaded = summary !== null;
   useEffect(() => {
     if (loaded && window.location.hash === "#plan")
       document.getElementById("plan")?.scrollIntoView({ block: "start" });
   }, [loaded]);
 
+  // Checkouts opened before 30 Dec 2026 come back here: on to the jobs home.
+  if (returned) return <Navigate replace to={`/explore?${params}`} />;
   if (!summary || (!summary.enabled && !summary.subscription)) return null;
 
   const sub = summary.subscription;
@@ -207,7 +167,7 @@ export function PlanCard() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1 basis-60 space-y-1">
             <p className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
-              <Crown className="size-4 text-primary" aria-hidden="true" />
+              <PremiumIcon className="text-primary" />
               Your plan:{" "}
               {premium && sub
                 ? `Premium, ${PREMIUM_PLANS[sub.plan].name.toLowerCase()}`
@@ -230,27 +190,29 @@ export function PlanCard() {
                   (sub.cancel_at_period_end || sub.status === "cancelled"
                     ? `Premium ends on ${formatDate(sub.current_period_end)}.`
                     : sub.first_period
-                      ? `You paid ${money(firstPayment(sub.plan, true))} for the first ${PREMIUM_PLANS[sub.plan].period}. The next payment is ${money(PREMIUM_PLANS[sub.plan].usd)} on ${formatDate(sub.current_period_end)}.`
+                      ? `You paid ${money((PREMIUM_PLANS[sub.plan].intro ?? PREMIUM_PLANS[sub.plan]).usd)} for the first ${PREMIUM_PLANS[sub.plan].period}. The next payment is ${money(PREMIUM_PLANS[sub.plan].usd)} on ${formatDate(sub.current_period_end)}.`
                       : `Renews on ${formatDate(sub.current_period_end)}.`)}
               </p>
             ) : trialEnd ? (
               <p className="text-caption">
-                You can apply to new jobs right away until{" "}
+                You get the full details and apply link of every job until{" "}
                 {formatDate(trialEnd)}. After that, Premium is{" "}
                 {premiumOfferText(intro)}.
               </p>
             ) : problem ? (
               <p className="text-caption">
                 <StatusIndicator tone="warning" label="Payment failed" /> Until
-                it&apos;s paid, the apply link on new jobs opens after 2 days.
+                it&apos;s paid, you can see every job but not{" "}
+                {FREE_TRIAL_ON ? "the" : "the full details and"} apply links.
               </p>
             ) : (
               <p className="text-caption">
                 {sub && sub.status !== "expired" && !problem
                   ? `${statusText[sub.status] ?? sub.status}. `
                   : ""}
-                Premium gives you the apply link on new jobs right away, without
-                the 2-day wait. It’s {premiumOfferText(intro)}.
+                You can see every job. Premium gives you{" "}
+                {FREE_TRIAL_ON ? "the" : "the full details and"} apply links
+                too. It’s {premiumOfferText(intro)}.
               </p>
             )}
           </div>
@@ -275,7 +237,7 @@ export function PlanCard() {
               {problem ? "Update payment method" : "Manage billing"}
             </Button>
           )}
-          {!premium && !problem && !confirming && summary.enabled && (
+          {!premium && !problem && summary.enabled && (
             <Button asChild className="min-h-11">
               <Link
                 to="/pricing"
@@ -291,13 +253,14 @@ export function PlanCard() {
         {sub?.can_cancel && (
           <p className="text-caption">
             {planPriceText(sub.plan)}, renews until you cancel.{" "}
-            <button
-              type="button"
-              className="text-link underline-offset-4 hover:underline"
+            <Button
+              variant="link"
+              size="sm"
+              className="px-0"
               onClick={() => setConfirmCancel(true)}
             >
               Cancel Premium
-            </button>
+            </Button>
           </p>
         )}
         {problem && (
@@ -313,42 +276,6 @@ export function PlanCard() {
             <AlertDescription>{notice}</AlertDescription>
           </Alert>
         )}
-        {returned && premium && sub?.can_cancel && !notice && (
-          <Alert variant="success" role="status">
-            <AlertDescription>
-              Payment received. You're on Premium: you can apply to every job
-              now, new ones too.
-            </AlertDescription>
-          </Alert>
-        )}
-        {returned && premium && noPassword && (
-          <p className="text-caption">
-            Optional: sign in without waiting for an email code.{" "}
-            <Link
-              className="text-link"
-              to="/set-password?next=%2Fprofile%23plan"
-            >
-              Set a password
-            </Link>
-          </p>
-        )}
-        {returned && !premium && !problem && confirming && (
-          <Alert variant="info" role="status">
-            <AlertDescription>
-              Thanks. We're confirming your payment. This usually takes a few
-              seconds.
-            </AlertDescription>
-          </Alert>
-        )}
-        {returned && !premium && !problem && !confirming && (
-          <Alert variant="info" role="status">
-            <AlertDescription>
-              We haven't had the payment confirmation yet. If you paid, Premium
-              turns on by itself within a few minutes, so there's no need to pay
-              again. Questions? Email hello@applystraight.com.
-            </AlertDescription>
-          </Alert>
-        )}
         {error && (
           <Alert variant="destructive" role="alert">
             <AlertDescription>{error}</AlertDescription>
@@ -359,7 +286,7 @@ export function PlanCard() {
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
         title="Cancel Premium?"
-        description={`You won't be charged again. Premium stays on until ${sub?.current_period_end ? formatDate(sub.current_period_end) : "the end of the time you paid for"}, then the apply link on new jobs opens after 2 days again. You can keep Premium any time before then.`}
+        description={`You won't be charged again. Premium stays on until ${sub?.current_period_end ? formatDate(sub.current_period_end) : "the end of the time you paid for"}, then you can still see every job, but not ${FREE_TRIAL_ON ? "the" : "the full details and"} apply links. You can keep Premium any time before then.`}
         confirmLabel="Cancel Premium"
         cancelLabel="Keep Premium"
         destructive

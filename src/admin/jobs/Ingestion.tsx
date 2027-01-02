@@ -229,9 +229,8 @@ export function useJobImport(onImported?: () => void) {
           <DialogDescription>
             {board.company_name} · {board.board_name}. Import jobs this board
             has not been seen with before, for enabled roles. Listings posted
-            more than 30 days ago (7 days on a board's first import) are
-            skipped; missing dates are allowed. Existing jobs are checked for
-            updates.
+            more than 2 days ago (7 days on a board's first import) are skipped;
+            missing dates are allowed. Existing jobs are checked for updates.
           </DialogDescription>
           {busy && <p role="status">Checking board jobs…</p>}
           {error && <p role="alert">{error}</p>}

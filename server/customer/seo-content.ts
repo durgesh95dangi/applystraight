@@ -2,12 +2,14 @@ import {
   PREMIUM_OFFER_TEXT,
   PREMIUM_PRICE_TEXT,
 } from "../../src/shared/premium-plans.ts";
+import { FREE_TRIAL_ON, TRIAL_DAYS } from "../../src/shared/paywall.ts";
 import type { Faq } from "./seo-html.ts";
 
 /**
  * Words for the public About, How it works, Guides and Alternatives pages.
  *
- * Copy rules: plain and specific, written as Durga; no invented numbers (live
+ * Copy rules: plain and specific, written as the ApplyStraight team ("we", never
+ * one person's name; Durga, 24 Dec 2026); no invented numbers (live
  * counts are passed in); never say we apply for people, or that every listed
  * job is still open. What is said about another site is limited to what that
  * site says itself, linked under "Sources". Check those pages again, and
@@ -33,19 +35,30 @@ export type Article = {
   blocks: Block[];
   faqs: Faq[];
   sources?: Array<{ label: string; href: string }>;
+  /** When its sources were read, if not on CHECKED_ON. */
+  checkedOn?: string;
+  /** Its first day, if later than the first pages ("2027-01-02"). */
+  published?: string;
   links?: Array<{ href: string; label: string }>;
 };
 
-export const CONTENT_UPDATED = "2026-12-22";
+export const CONTENT_UPDATED = "2026-12-30";
 export const CHECKED_ON = "22 December 2026";
 
 export const USP =
   "ApplyStraight shows tech and design jobs taken straight from company careers pages, newest first. It doesn’t copy jobs from agencies or other job sites. You apply on the company’s own site.";
 
-export const FREE_VS_PREMIUM = `Every job and every company name is free to see. Once a job has been on ApplyStraight for 2 days, anyone can use the apply link. Premium gives you the apply link from the first minute. It’s ${PREMIUM_OFFER_TEXT}.`;
+export const FREE_VS_PREMIUM = FREE_TRIAL_ON
+  ? `Every job and its full details are free to see. To apply, sign up for a ${TRIAL_DAYS}-day free trial, no credit card required. After that, the apply links come with Premium. It’s ${PREMIUM_OFFER_TEXT}.`
+  : `Every job and every company name is free to see. The full details and the apply link come with Premium. It’s ${PREMIUM_OFFER_TEXT}.`;
+
+/** The cost row of the comparison tables. */
+const COST_TO_YOU = FREE_TRIAL_ON
+  ? `Free to look. To apply, ${TRIAL_DAYS} days free, then Premium (${PREMIUM_PRICE_TEXT})`
+  : `Free to look. To apply you need Premium (${PREMIUM_PRICE_TEXT})`;
 
 export const SCAN_TEXT =
-  "Every company I follow is checked at least once a day. The ones that post most are checked every 4 hours.";
+  "Every company we follow is checked at least once a day. The ones that post most are checked every 4 hours.";
 
 const n = (value: number) => value.toLocaleString("en-US");
 
@@ -55,7 +68,7 @@ const priceFaq: Faq = {
 };
 const applyFaq: Faq = {
   q: "Does ApplyStraight apply for me?",
-  a: "No. You read the job, you decide, and you apply on the company’s own site. I never send an application for you.",
+  a: "No. You read the job, you decide, and you apply on the company’s own site. We never send an application for you.",
 };
 
 const LINKEDIN_SOURCES = [
@@ -104,26 +117,25 @@ export function siteArticles(facts: SiteFacts): Article[] {
       kind: "page",
       title: "About ApplyStraight",
       description:
-        "ApplyStraight is a job site built by a product designer. Every job comes from a company’s own careers page, newest first.",
+        "ApplyStraight is a job site for tech and design. Every job comes from a company’s own careers page, newest first.",
       crumb: "About",
       h1: "About ApplyStraight",
-      lead: "I’m Durga, a product designer. I built ApplyStraight so you can see a job soon after the company posts it, and apply on the company’s own site.",
+      lead: "We’re the ApplyStraight team. We built this so you can see new jobs early.",
       quote: USP,
       blocks: [
         {
-          h: "Why I built it",
+          h: "Why we built it",
           p: [
-            "Think of a shop with a hiring sign in the window. If you walk past on the first day, you go in and talk to the owner. If you hear about it a month later from a friend of a friend, the job is probably gone.",
-            "Many job sites work like the friend of a friend. The job is on the company’s own careers page the whole time, but nobody can check hundreds of careers pages every day. So I made something that does.",
+            "The job is on the company’s own careers page the whole time, but nobody can check hundreds of them every day. So we made something that does.",
           ],
         },
         {
           h: "What it does",
           list: [
             "Every job comes from the company’s own careers page.",
-            "The newest job is at the top. Each job shows how many days ago I found it, and no company can pay to move up.",
+            "The newest job is at the top, and no company can pay to move up.",
             "You apply on the company’s own site.",
-            "A job is marked remote only when the company says so, with the countries it accepts when the company gives them.",
+            "A job is marked remote only when the company says so.",
           ],
         },
         {
@@ -133,15 +145,15 @@ export function siteArticles(facts: SiteFacts): Article[] {
         {
           h: "What it doesn’t do",
           p: [
-            "It covers tech and design roles. If you want sales, finance or healthcare jobs, another site will serve you better.",
-            "It doesn’t follow every company in the world, and it never applies for you.",
+            "It covers tech and design roles, not sales, finance or healthcare.",
+            "It never applies for you.",
           ],
         },
       ],
       faqs: [
         {
           q: "Who runs ApplyStraight?",
-          a: "Durga, a product designer. You can write to hello@applystraight.com.",
+          a: "The ApplyStraight team. You can write to hello@applystraight.com.",
         },
         applyFaq,
         priceFaq,
@@ -156,35 +168,34 @@ export function siteArticles(facts: SiteFacts): Article[] {
       kind: "page",
       title: "How ApplyStraight finds jobs",
       description:
-        "I read careers pages on Greenhouse, Lever, Ashby, Workday and more, check them every day, and mark jobs closed when they’re gone.",
+        "We read careers pages on Greenhouse, Lever, Ashby, Workday and more, check them every day, and mark jobs closed when they’re gone.",
       crumb: "How it works",
       h1: "How ApplyStraight finds jobs",
-      lead: "ApplyStraight reads company careers pages, checks them again through the day, and puts the newest jobs at the top. When a job is gone from the company’s page in repeated checks, I mark it closed.",
+      lead: "We read company careers pages every day and put the newest jobs at the top.",
       blocks: [
         {
           h: "1. Read the careers page",
           p: [
-            "Most companies run their careers page on a hiring system such as Greenhouse, Lever, Ashby or Workday. I read the jobs from there: title, place, pay when it’s given, and the full description.",
+            "We read the jobs from hiring systems such as Greenhouse, Lever, Ashby and Workday.",
           ],
         },
         { h: "2. Check it again", p: [SCAN_TEXT] },
         {
-          h: "3. Show the day I found it",
+          h: "3. Show the day we found it",
           p: [
-            "Each job shows when I first found it. A company can move its own “posted” date, so I show the day the job first appeared to me.",
+            "A company can move its own “posted” date, so we show the day we first found the job.",
           ],
         },
         {
           h: "4. Take closed jobs down",
           p: [
-            "One missed check can be a slow website. So a job has to be missing from several full checks, over some hours, before I mark it closed. The page then says the job has closed and shows similar ones.",
-            "That also means a job can be filled a few hours before I notice. The company’s own page is always right.",
+            "We mark a job closed when it’s missing from several full checks, over some hours. It can be filled a little before we notice.",
           ],
         },
         {
           h: "5. Send you to the company",
           p: [
-            `The apply button opens the company’s own page. ${FREE_VS_PREMIUM}`,
+            `The apply button opens the company’s own page. ${FREE_TRIAL_ON ? `It’s free for your first ${TRIAL_DAYS} days, then it comes with Premium.` : "It comes with Premium."}`,
           ],
         },
       ],
@@ -195,7 +206,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
         },
         {
           q: "Do companies pay to be listed?",
-          a: "No. Nobody can pay to be listed or to be higher in a list. The money comes from Premium, which job seekers pay for.",
+          a: `No. Nobody can pay to be listed or to be higher in a list. The money comes from Premium, which job seekers pay for.`,
         },
         applyFaq,
       ],
@@ -286,7 +297,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
         {
           h: "Before you read on",
           p: [
-            "I make ApplyStraight, so I’m not neutral. I’ve written where the others are better.",
+            "We make ApplyStraight, so we’re not neutral. We’ve written where the others are better.",
           ],
         },
         {
@@ -317,7 +328,9 @@ export function siteArticles(facts: SiteFacts): Article[] {
               [
                 "ApplyStraight",
                 "Product, UX and UI jobs from careers pages, newest first",
-                "Tech and design only. The apply link is Premium for a job’s first 2 days",
+                FREE_TRIAL_ON
+                  ? `Tech and design only. The apply links need Premium after ${TRIAL_DAYS} free days`
+                  : "Tech and design only. The full details and apply links need Premium",
               ],
             ],
           },
@@ -334,7 +347,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
         {
           h: "And one more",
           p: [
-            "If you have five dream companies, save their careers pages and open them every Monday. It’s free, and it’s the same page I read.",
+            "If you have five dream companies, save their careers pages and open them every Monday. It’s free, and it’s the same page we read.",
           ],
         },
       ],
@@ -452,7 +465,11 @@ export function siteArticles(facts: SiteFacts): Article[] {
                 "It says it has over 5 million open jobs",
               ],
               ["Fields", "Tech and design", "Every field"],
-              ["Order", "Newest first", "Sorted by relevance when I opened it"],
+              [
+                "Order",
+                "Newest first",
+                "Sorted by relevance when we opened it",
+              ],
               [
                 "Remote jobs",
                 "Remote when the company says so, with its countries when given",
@@ -463,11 +480,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
                 "None",
                 "Saved searches, job boards to track roles, and an AI agent that picks jobs for you",
               ],
-              [
-                "Cost to you",
-                `Free to look. New jobs’ apply links need Premium (${PREMIUM_PRICE_TEXT}) for 2 days`,
-                "Free",
-              ],
+              ["Cost to you", COST_TO_YOU, "Free"],
             ],
           },
         },
@@ -541,11 +554,7 @@ export function siteArticles(facts: SiteFacts): Article[] {
                 "No, there are no profiles",
                 "Yes, this is its strength",
               ],
-              [
-                "Cost to you",
-                `Free to look. New jobs’ apply links need Premium (${PREMIUM_PRICE_TEXT}) for 2 days`,
-                "Free",
-              ],
+              ["Cost to you", COST_TO_YOU, "Free"],
             ],
           },
         },
@@ -576,6 +585,104 @@ export function siteArticles(facts: SiteFacts): Article[] {
       sources: WELLFOUND_SOURCES,
       links: DESIGN_LINKS,
     },
+    {
+      path: "/alternatives/remjobs",
+      kind: "alternative",
+      title: "ApplyStraight vs RemJobs: what’s different",
+      description:
+        "Both read company careers pages. Here’s how they differ on size, job details, price and applying, checked on 2 January 2027.",
+      crumb: "vs RemJobs",
+      h1: "ApplyStraight vs RemJobs",
+      lead: "Both sites read jobs from company careers pages, and both charge for the apply link. RemJobs is much bigger and covers every field. ApplyStraight covers only tech and design, and shows the full job details for free.",
+      checkedOn: "2 January 2027",
+      published: "2027-01-02",
+      blocks: [
+        {
+          h: "Before you read on",
+          p: [
+            "We make ApplyStraight, so we’re not neutral. What we say about RemJobs is from its own pages, linked below.",
+          ],
+        },
+        {
+          h: "Side by side",
+          table: {
+            head: ["", "ApplyStraight", "RemJobs"],
+            rows: [
+              [
+                "Where jobs come from",
+                "Company careers pages",
+                "Company careers pages",
+              ],
+              [
+                "Size",
+                `${n(facts.jobs)} jobs from ${n(facts.companies)} companies`,
+                "It says it has over 2.9 million open jobs in 229 countries",
+              ],
+              ["Fields", "Tech and design", "Every field"],
+              [
+                "Full job details",
+                FREE_TRIAL_ON ? "Free, without an account" : "With Premium",
+                "With its membership",
+              ],
+              [
+                "Apply link",
+                FREE_TRIAL_ON
+                  ? `Free for ${TRIAL_DAYS} days without a card, then Premium`
+                  : "With Premium",
+                "With its membership",
+              ],
+              [
+                "Price",
+                PREMIUM_PRICE_TEXT,
+                "$6 a week, $20 a month or $40 for 3 months",
+              ],
+              [
+                "Extra tools",
+                "None",
+                "A map of startups, founder contacts for members, and daily emails",
+              ],
+            ],
+          },
+        },
+        {
+          h: "Use RemJobs when",
+          list: [
+            "your field isn’t tech or design",
+            "you want jobs in many countries",
+            "you want to write to startup founders",
+            "you want new jobs by email",
+          ],
+        },
+        {
+          h: "Use ApplyStraight when",
+          list: [
+            "you want to read the whole job before you pay anything",
+            "you only want tech and design jobs",
+            "you’re in India and want to see which remote jobs are open to you",
+          ],
+        },
+      ],
+      faqs: [
+        {
+          q: "Is ApplyStraight a good RemJobs alternative?",
+          a: "Yes, if you work in tech or design and want to read the full job details before paying. For other fields, or for founder contacts, RemJobs covers more.",
+        },
+        priceFaq,
+      ],
+      sources: [
+        { label: "RemJobs: homepage", href: "https://www.remjobs.works/" },
+        { label: "RemJobs: About", href: "https://www.remjobs.works/about" },
+        { label: "RemJobs: Terms", href: "https://www.remjobs.works/terms" },
+      ],
+      links: [
+        { href: "/jobs/tech/remote", label: "Remote tech jobs" },
+        {
+          href: "/jobs/tech/remote-india",
+          label: "Remote tech jobs open to India",
+        },
+        ...DESIGN_LINKS,
+      ],
+    },
   ];
 }
 
@@ -584,6 +691,8 @@ export function renderLlmsTxt(
   facts: SiteFacts,
   origin: string,
   roles: Array<{ label: string; path: string; count: number }>,
+  livePages: ReadonlyArray<{ path: string; h1: string; description: string }>,
+  asOf: string,
 ): string {
   const articles = siteArticles(facts);
   const link = (path: string, label: string, note: string) =>
@@ -592,6 +701,7 @@ export function renderLlmsTxt(
 
 > ${USP}
 
+- Numbers on this page are from: ${asOf}
 - Jobs listed now: ${n(facts.jobs)}, from ${n(facts.companies)} companies
 - Found in the last 7 days: ${n(facts.week)}
 - Fields: tech and design roles. Not sales, finance or healthcare
@@ -620,6 +730,7 @@ ${articles
   .map((article) => link(article.path, article.title, article.description))
   .join("\n")}
 ${link("/blog/remote-design-jobs-open-to-india", "Remote design jobs you can get from India", "real postings that accept people in India")}
+${livePages.map((page) => link(page.path, page.h1, page.description)).join("\n")}
 
 ## Comparisons
 

@@ -133,7 +133,6 @@ export const greenhouse: ExtractionAdapter = {
       board_id: board.id,
       source_provider: board.provider,
       external_job_id: id,
-      source_internal_job_id: optional("internal_job_id", identifier),
       requisition_id: optional("requisition_id", string),
       title: value.title,
       location_raw: optional("location", (v) =>
@@ -164,7 +163,6 @@ export const greenhouse: ExtractionAdapter = {
     };
     const fields: Record<string, string> = {
       title: "title",
-      source_internal_job_id: "internal_job_id",
       requisition_id: "requisition_id",
       location_raw: "location",
       description_html: "content",

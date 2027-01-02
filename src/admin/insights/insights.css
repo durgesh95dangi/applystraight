@@ -16,6 +16,8 @@
 }
 .ins-switch {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: var(--space-1);
   padding: var(--space-1);
   border: var(--dimension-3) solid var(--adm-border);
@@ -54,10 +56,6 @@
   font-weight: var(--weight-550);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.ins-change svg {
-  inline-size: var(--space-3);
-  block-size: var(--space-3);
 }
 .ins-change[data-direction="up"] {
   color: var(--success);

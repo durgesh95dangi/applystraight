@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowDownRight,
-  ArrowRight,
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
+  NextIcon,
+  PreviousIcon,
+  TrendDownIcon,
+  TrendFlatIcon,
+  TrendUpIcon,
+} from "@/components/ui/icons";
 import {
   Bar,
   BarChart,
@@ -25,6 +25,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { LoadingSkeleton } from "../components/Page";
+import { HeaderSelect } from "../components/PeriodFilter";
 import { useCompanyResource } from "../companies/api";
 import "./insights.css";
 
@@ -36,7 +37,7 @@ import "./insights.css";
  * (currentColor), so light and dark themes both work.
  */
 
-export type View = "day" | "week" | "month";
+export type View = "day" | "week" | "month" | "year";
 export type Basis = "found" | "posted";
 export type Bucket = { bucket: string; jobs: number | null };
 export type Ranked = {
@@ -78,6 +79,7 @@ export const viewLabels: Record<View, string> = {
   day: "Day",
   week: "Week",
   month: "Month",
+  year: "Year",
 };
 export const basisLabels: Record<Basis, string> = {
   found: "Found by us",
@@ -103,7 +105,7 @@ function store(key: string, value: string) {
 /** View, period offset and count basis, with view and basis remembered. */
 export function useInsightControls() {
   const [view, setView] = useState<View>(() =>
-    stored<View>(storageKey, ["day", "week", "month"], "day"),
+    stored<View>(storageKey, ["day", "week", "month", "year"], "day"),
   );
   const [basis, setBasis] = useState<Basis>(() =>
     stored<Basis>(storageKey + "-basis", ["found", "posted"], "found"),
@@ -148,6 +150,8 @@ export function rangeLabel(view: View, range: Range | undefined) {
   }
   if (view === "week")
     return `${fmt(range.start, { weekday: "short", day: "numeric", month: "short" })} – ${fmt(range.end, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}${range.is_current ? " (this week)" : ""}`;
+  if (view === "year")
+    return `${fmt(range.start, { year: "numeric" })}${range.is_current ? " (this year)" : ""}`;
   return `${fmt(range.start, { month: "long", year: "numeric" })}${range.is_current ? " (this month)" : ""}`;
 }
 
@@ -166,6 +170,11 @@ export function bucketLabel(bucket: string, view: View, long = false) {
         ? { weekday: "long", day: "numeric", month: "long" }
         : { weekday: "short", day: "numeric" },
     );
+  if (view === "year")
+    return fmt(
+      bucket,
+      long ? { month: "long", year: "numeric" } : { month: "short" },
+    );
   return long
     ? fmt(bucket, { weekday: "long", day: "numeric", month: "long" })
     : String(Number(bucket.slice(8, 10)));
@@ -173,68 +182,43 @@ export function bucketLabel(bucket: string, view: View, long = false) {
 
 /** What the comparison badge is measured against. */
 export function previousLabel(view: View, range: Range | undefined) {
-  const unit = { day: "yesterday", week: "last week", month: "last month" }[
-    view
-  ];
+  const unit = {
+    day: "yesterday",
+    week: "last week",
+    month: "last month",
+    year: "last year",
+  }[view];
   if (!range?.is_current)
     return {
       day: "the day before",
       week: "the week before",
       month: "the month before",
+      year: "the year before",
     }[view];
   const time = range.previous_until.slice(11, 16);
   if (view === "day") return `yesterday until ${time}`;
   return `${unit} until the same point (${fmt(range.previous_until, { weekday: "short", day: "numeric", month: "short" })}, ${time})`;
 }
 
-function Segmented<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: Record<T, string>;
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="ins-switch" role="group" aria-label={label}>
-      {(Object.keys(options) as T[]).map((key) => (
-        <Button
-          key={key}
-          type="button"
-          size="sm"
-          variant={key === value ? "default" : "ghost"}
-          aria-pressed={key === value}
-          onClick={() => onChange(key)}
-        >
-          {options[key]}
-        </Button>
-      ))}
-    </div>
-  );
-}
-
-/** Day / Week / Month, previous and next period, and the count basis. */
+/**
+ * Previous / next period with its dates, then the Day / Week / Month / Year
+ * and count-basis dropdowns (29 Dec 2026: dropdowns, one compact row; on the
+ * Insights page it sits in the title row).
+ */
 export function InsightToolbar({
   controls,
   range,
   showBasis = true,
+  className = "",
 }: {
   controls: InsightControls;
   range: Range | undefined;
   showBasis?: boolean;
+  className?: string;
 }) {
   const { view, basis, offset } = controls;
   return (
-    <div className="ins-controls">
-      <Segmented
-        label="Show jobs by"
-        options={viewLabels}
-        value={view}
-        onChange={controls.setView}
-      />
+    <div className={"ins-controls " + className}>
       <div className="ins-nav" aria-live="polite">
         <Button
           type="button"
@@ -243,7 +227,7 @@ export function InsightToolbar({
           aria-label={`Previous ${view}`}
           onClick={() => controls.setOffset(offset + 1)}
         >
-          <ChevronLeft aria-hidden="true" />
+          <PreviousIcon />
         </Button>
         <span className="ins-nav-label">{rangeLabel(view, range)}</span>
         <Button
@@ -254,7 +238,7 @@ export function InsightToolbar({
           disabled={offset === 0}
           onClick={() => controls.setOffset(Math.max(0, offset - 1))}
         >
-          <ChevronRight aria-hidden="true" />
+          <NextIcon />
         </Button>
         {offset > 0 && (
           <Button
@@ -268,13 +252,19 @@ export function InsightToolbar({
         )}
       </div>
       {showBasis && (
-        <Segmented
+        <HeaderSelect
           label="Count each job by"
           options={basisLabels}
           value={basis}
           onChange={controls.setBasis}
         />
       )}
+      <HeaderSelect
+        label="Show jobs by"
+        options={viewLabels}
+        value={view}
+        onChange={controls.setView}
+      />
     </div>
   );
 }
@@ -330,17 +320,17 @@ export function Change({
     current > previous ? "up" : current < previous ? "down" : "flat";
   const Icon =
     direction === "up"
-      ? ArrowUpRight
+      ? TrendUpIcon
       : direction === "down"
-        ? ArrowDownRight
-        : ArrowRight;
+        ? TrendDownIcon
+        : TrendFlatIcon;
   return (
     <span
       className="ins-change"
       data-direction={direction}
       title={`${formatNumber(previous)} ${against ? `in ${against}` : "in the period before"}`}
     >
-      <Icon aria-hidden="true" />
+      <Icon size="sm" />
       {label}
     </span>
   );
@@ -429,7 +419,7 @@ export function TrendChart({
       !best || (point.jobs ?? 0) > (best.jobs ?? 0) ? point : best,
     undefined,
   );
-  const unit = view === "day" ? "hour" : "day";
+  const unit = view === "day" ? "hour" : view === "year" ? "month" : "day";
   return (
     <figure className="ins-trend" aria-busy={loading}>
       <div

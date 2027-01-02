@@ -8,7 +8,11 @@ import { createSyncWorker, fence } from "../server/sync/worker.ts";
 import { createSyncService } from "../server/sync/service.ts";
 import { createJobManagement } from "../server/jobs/management.ts";
 import { createRunRepository } from "../server/jobs/runs.ts";
-import { ashbyPosting, leverPosting } from "../tests/fixtures/providers.ts";
+// US postings: jobs only elsewhere and not remote are not stored (30 Dec 2026).
+import {
+  usAshbyPosting as ashbyPosting,
+  usLeverPosting as leverPosting,
+} from "../tests/fixtures/providers.ts";
 export async function verifySyncEdges({
   owner,
   web,
@@ -498,6 +502,42 @@ export async function verifySyncEdges({
       0,
     );
     record("retention prunes old logs while preserving permanent jobs");
+    const observed = async (old) =>
+      (
+        await owner.query(
+          `select count(*)::int n from public.sync_observations where run_id${old ? "=" : "<>"}$1`,
+          [crash.id],
+        )
+      ).rows[0].n;
+    // Scans no longer log the ids they saw. Rows from before still age out.
+    assert.equal((await observed(true)) + (await observed(false)), 0);
+    await owner.query(
+      `insert into public.sync_observations(run_id, external_job_id)
+       select id, 'before-' || n from generate_series(1, 3) n,
+         (select id from public.sync_runs where id = $1
+          union all
+          (select id from public.sync_runs where id <> $1 limit 1)) runs`,
+      [crash.id],
+    );
+    const kept = await observed(false);
+    assert.ok((await observed(true)) > 0 && kept > 0);
+    await owner.query(
+      "update public.sync_runs set completed_at=clock_timestamp()-interval '400 days' where id=$1",
+      [crash.id],
+    );
+    // The worker above already found nothing old; a new one starts afresh.
+    const pruner = createSyncWorker(runtime, fake);
+    await pruner.start();
+    try {
+      await pruner.retain();
+      assert.equal(await observed(true), 0);
+      await pruner.retain();
+      assert.equal(await observed(false), kept);
+      assert.ok(await get(crash.id));
+    } finally {
+      await pruner.stop();
+    }
+    record("retention prunes the rows of old runs only, and keeps the runs");
     const crashJobs = (
       await owner.query(
         "select id from public.jobs where board_id=$1 order by id",
@@ -543,8 +583,119 @@ export async function verifySyncEdges({
       ).rows[0].n,
       3,
     );
-    // Job deletion is disabled since 11 Dec 2026: old jobs are kept.
-    record("worker retention keeps jobs older than 24 hours (no pruning)");
+    record("worker retention keeps jobs younger than 30 days");
+
+    // A job goes 30 days after it was posted, open or closed.
+    const setJob = async (id, sql, values = []) => {
+      const client = await owner.connect();
+      try {
+        await client.query("begin");
+        await client.query("set local session_replication_role = replica");
+        await client.query(`update public.jobs set ${sql} where id=$1`, [
+          id,
+          ...values,
+        ]);
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
+    };
+    const postedAgo = (days) =>
+      `source_published_at=clock_timestamp()-interval '${days} days'`;
+    const left = async () =>
+      (
+        await owner.query(
+          "select id from public.jobs where board_id=$1 order by id",
+          [crashBoard.id],
+        )
+      ).rows.map((row) => row.id);
+    const [oldJob, recentJob, openJob] = crashJobs.map((row) => row.id);
+    await setJob(oldJob, postedAgo(31));
+    await setJob(recentJob, postedAgo(29));
+    // An open copy still points to the old job: the old job has to wait.
+    await setJob(openJob, "canonical_job_id=$2,duplicate_suppressed=true", [
+      oldJob,
+    ]);
+    await worker.retain();
+    assert.equal((await left()).length, 3);
+    await setJob(openJob, "canonical_job_id=null,duplicate_suppressed=false");
+    await worker.retain();
+    assert.deepEqual(await left(), [recentJob, openJob].sort());
+    const orphans = (
+      await owner.query(
+        "select (select count(*) from public.job_overrides where job_id=$1)+(select count(*) from public.classification_tasks where job_id=$1)+(select count(*) from public.job_effective_values where job_id=$1)+(select count(*) from public.job_activity_logs where job_id=$1)+(select count(*) from directapply_auth.job_source_payloads where job_id=$1) n",
+        [oldJob],
+      )
+    ).rows[0].n;
+    assert.equal(Number(orphans), 0);
+    // The floor: nobody can ask for less than 7 days.
+    await setJob(recentJob, postedAgo(5));
+    await runtime.query("select directapply_auth.prune_old_jobs(0)");
+    assert.equal((await left()).length, 2);
+    // Without a posting date the day we found it counts.
+    await setJob(
+      openJob,
+      "source_published_at=null,first_seen_at=clock_timestamp()-interval '31 days'",
+    );
+    await worker.retain();
+    assert.deepEqual(await left(), [recentJob]);
+    record("jobs are deleted 30 days after posting, younger ones stay");
+
+    // Run history: 30 days, except runs a job still points to.
+    const finished = (
+      await owner.query(
+        "select r.id,exists(select 1 from public.jobs j where r.id in (j.created_sync_run_id,j.last_seen_sync_run_id,j.last_missing_sync_run_id) or j.last_ingestion_run_id=r.ingestion_run_id) or exists(select 1 from public.job_activity_logs l where l.sync_run_id=r.id) used from public.sync_runs r where r.status not in ('pending','running','retry')",
+      )
+    ).rows;
+    const used = finished.filter((row) => row.used).map((row) => row.id),
+      unused = finished.filter((row) => !row.used).map((row) => row.id);
+    assert.ok(used.length > 0 && unused.length > 1);
+    const recentRun = unused.pop();
+    const countRuns = async (ids) =>
+      (
+        await owner.query(
+          "select count(*)::int n from public.sync_runs where id=any($1::uuid[])",
+          [ids],
+        )
+      ).rows[0].n;
+    const saved = (
+      await owner.query(
+        "select id,completed_at::text completed_at from public.sync_runs where id=any($1::uuid[])",
+        [used],
+      )
+    ).rows;
+    await owner.query(
+      "update public.sync_runs set completed_at=clock_timestamp()-interval '31 days' where id=any($1::uuid[])",
+      [[...used, ...unused]],
+    );
+    await owner.query(
+      "update public.sync_runs set completed_at=clock_timestamp()-interval '29 days' where id=$1",
+      [recentRun],
+    );
+    await owner.query(
+      "update public.sync_events set created_at=clock_timestamp()-interval '31 days' where run_id=any($1::uuid[])",
+      [[...used, ...unused, recentRun]],
+    );
+    const cleaner = createSyncWorker(runtime, fake);
+    await cleaner.start();
+    try {
+      await cleaner.retain();
+      await cleaner.retain();
+    } finally {
+      await cleaner.stop();
+    }
+    assert.equal(await countRuns(unused), 0);
+    assert.equal(await countRuns(used), used.length);
+    assert.equal(await countRuns([recentRun]), 1);
+    for (const row of saved)
+      await owner.query(
+        "update public.sync_runs set completed_at=$2::timestamptz where id=$1",
+        [row.id, row.completed_at],
+      );
+    record("unused runs older than 30 days are deleted, used ones stay");
     const lockKillBoard = await board("ashby", "lock-terminated");
     const lockKillRun = await repo.enqueue(lockKillBoard.id, actor);
     point = {

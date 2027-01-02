@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Mail } from "lucide-react";
+import { BackIcon, MailIcon } from "@/components/ui/icons";
 import { useAuth } from "@/auth";
 import {
   authClient,
@@ -19,9 +19,11 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { PasswordInput } from "@/components/auth/PasswordInput";
+import { PhoneAction } from "@/components/customer/StepShell";
 import { capture } from "@/lib/analytics";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FREE_TRIAL_ON, TRIAL_NOTE, TRIAL_TITLE } from "@/shared/paywall";
 import {
   onboardingPaths,
   sanitizeCustomerRedirect,
@@ -36,21 +38,22 @@ import {
   applyOnboardingDraft,
   draftComplete,
   draftNextStep,
+  KEEP_ANSWERS,
   pathAfterDraft,
   readOnboardingDraft,
+  saveOnboardingDraft,
 } from "@/lib/customer/onboarding-draft";
-import {
-  fetchMatchCounts,
-  type WeeklyJobsAnswers,
-} from "@/lib/customer/weekly-jobs";
 import { AuthCard } from "./AuthCard";
 
 /**
  * Customer sign-up and sign-in.
  * Sign-up (21 Dec 2026): two buttons only, "Sign up with Google" and "Sign
- * up with email"; email opens the address field, then a 6-digit code.
- * Sign-in (/login): a standard email + password form (or Google). An older
- * account without a password sets one through "Forgot password?".
+ * up with email"; email opens the address field, without Google
+ * (Durga, 26 Dec 2026; Back shows both again), then a 6-digit code.
+ * The email form also asks for the full name (Durga, 2 Jan 2027).
+ * Sign-in (/login): email + password, Google, or "Email me a code". Most
+ * accounts are made with a code and have no password, so the code must always
+ * be a way back in (2 Jan 2027: people were locked out without it).
  * Sign-up comes last: /signup first sends a visitor through the onboarding
  * questions, and their answers are saved to the account once signed in.
  */
@@ -59,7 +62,13 @@ const PENDING_KEY = "applystraight.pending-code";
 const CODE_LENGTH = 6;
 const MAX_TRIES = 5;
 
-type PendingCode = { email: string; sentAt: number; next: string | null };
+type PendingCode = {
+  email: string;
+  sentAt: number;
+  next: string | null;
+  /** The code was asked for on /login, so Back and expiry return there. */
+  from?: "login";
+};
 
 function readPending(): PendingCode | null {
   try {
@@ -85,7 +94,13 @@ async function destinationAfterSignIn(next: string | null): Promise<string> {
   // Answers given before sign-up are saved to the new account first.
   try {
     const saved = await applyOnboardingDraft();
-    if (saved) return pathAfterDraft(saved, next);
+    if (saved) {
+      const path = pathAfterDraft(saved, next);
+      // A new account is offered a password once; "Skip for now" goes on.
+      return saved.profile.onboarding_next === "done"
+        ? `/set-password?new=1&next=${encodeURIComponent(path)}`
+        : path;
+    }
   } catch {
     // Kept in the browser; the onboarding screens ask for what is missing.
   }
@@ -129,7 +144,10 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
   const [options, setOptions] = useState<AuthOptions | null>(null);
   const [email, setEmail] = useState(() => readPending()?.email ?? "");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState<"email" | "google" | null>(null);
+  const [name, setName] = useState(() => readOnboardingDraft()?.name ?? "");
+  const [busy, setBusy] = useState<"email" | "code" | "google" | null>(null);
+  // Wrong password: the account may never have had one.
+  const [suggestCode, setSuggestCode] = useState(false);
   const [error, setError] = useState("");
   const notice =
     params.get("updated") === "1" || params.get("reset") === "1"
@@ -139,40 +157,18 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
   useEffect(() => {
     void fetchAuthOptions().then(setOptions);
   }, []);
-  // Sign-up comes after the aha screen (MatchesPage): the title repeats how
-  // many jobs matched, and there are two ways in: Google or email.
-  const showCount =
-    mode === "sign-up" && !loading && !session && draftComplete();
-  const [matched, setMatched] = useState<number | null>(null);
+  // Sign-up comes after the matches screen, with two ways in: Google or email.
+  const answered = mode === "sign-up" && draftComplete();
   // "Sign up with email" opens the email field (already open when a code
   // was just sent, or when Google sign-in is not set up).
   const [emailOpen, setEmailOpen] = useState(
-    () => mode === "sign-in" || Boolean(readPending()?.email),
+    () =>
+      mode === "sign-in" ||
+      (params.get("google") !== "failed" && Boolean(readPending()?.email)),
   );
-  useEffect(() => {
-    if (!showCount) return;
-    const draft = readOnboardingDraft();
-    const prefs =
-      draft?.preferences && !draft.preferences.skip ? draft.preferences : null;
-    const answers: WeeklyJobsAnswers = {
-      roles: draft?.roles ?? [],
-      workplace_types: prefs?.workplace_types ?? [],
-      locations: prefs?.locations ?? [],
-      experience_level: prefs?.experience_level ?? null,
-    };
-    const controller = new AbortController();
-    fetchMatchCounts(answers, 1, controller.signal)
-      .then((res) => {
-        setMatched(res.total);
-        capture("weekly_count_viewed", {
-          jobs_total: res.total,
-          jobs_this_week: res.thisWeek,
-        });
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [showCount]);
   const showEmailForm = emailOpen || (options !== null && !options.google);
+  // Email was chosen: only the email step shows.
+  const emailChosen = mode === "sign-up" && emailOpen;
   useEffect(() => {
     if (loading || session?.user.emailVerified) return;
     // Not yet shown: a visitor with questions left is sent to them first.
@@ -220,24 +216,39 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
       window.location.replace(await destinationAfterSignIn(next));
     } catch (err) {
       setError(friendlyError(err));
+      setSuggestCode(true);
       setBusy(null);
     }
   }
 
-  async function sendCode(event: FormEvent<HTMLFormElement>) {
+  async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    await submitEmail(mode === "sign-in" ? "password" : "code");
+  }
+
+  async function submitEmail(way: "password" | "code") {
     const clean = email.trim().toLowerCase();
+    const fullName = name.replace(/\s+/g, " ").trim();
     setError("");
+    setSuggestCode(false);
+    if (mode === "sign-up" && !fullName) {
+      setError("Enter your full name.");
+      return;
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
       setError("Enter a valid email address, like name@example.com.");
       return;
     }
-    if (mode === "sign-in") {
+    if (way === "password") {
       await signInWithPassword(clean);
       return;
     }
-    setBusy("email");
-    track("signup_method_chosen", { method: "email" });
+    setBusy(mode === "sign-in" ? "code" : "email");
+    if (mode === "sign-up") {
+      // Saved to the account with the other answers once they are signed in.
+      saveOnboardingDraft({ name: fullName });
+      track("signup_method_chosen", { method: "email" });
+    }
     try {
       const { error } = await authClient.emailOtp.sendVerificationOtp({
         email: clean,
@@ -245,7 +256,12 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
         fetchOptions: { headers: anonymousIdHeader() },
       });
       if (error) throw error;
-      writePending({ email: clean, sentAt: Date.now(), next });
+      writePending({
+        email: clean,
+        sentAt: Date.now(),
+        next,
+        ...(mode === "sign-in" ? { from: "login" as const } : {}),
+      });
       navigate(next ? `/verify?next=${encodeURIComponent(next)}` : "/verify");
     } catch (err) {
       setError(friendlyError(err));
@@ -264,7 +280,10 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
         callbackURL: next
           ? `/onboarding?next=${encodeURIComponent(next)}`
           : "/onboarding",
-        errorCallbackURL: "/signup?google=failed",
+        errorCallbackURL:
+          (mode === "sign-in" ? "/login" : "/signup") +
+          "?google=failed" +
+          (next ? `&next=${encodeURIComponent(next)}` : ""),
       });
       if (error) throw error;
     } catch (err) {
@@ -282,21 +301,51 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
       title={
         mode === "sign-in"
           ? "Welcome back"
-          : matched
-            ? `Sign up to see your ${matched.toLocaleString()} jobs`
-            : "Create your account"
+          : FREE_TRIAL_ON
+            ? TRIAL_TITLE
+            : answered
+              ? "Sign up to see your jobs"
+              : "Create your account"
       }
       subtitle={
         mode === "sign-in"
           ? "Sign in to see your jobs."
-          : "Your answers are saved. Pick how you want to sign up."
+          : (FREE_TRIAL_ON ? `${TRIAL_NOTE}. ` : "") +
+            (emailChosen
+              ? "Your answers are saved."
+              : "Your answers are saved. Pick how you want to sign up.")
       }
       showSubtitle
+      back={
+        emailChosen && options?.google ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy !== null}
+            onClick={() => {
+              setError("");
+              setEmailOpen(false);
+            }}
+          >
+            <BackIcon />
+            Back
+          </Button>
+        ) : undefined
+      }
       footer={
         <div className="auth-links">
-          {showCount && (
+          {answered && (
             <p>
-              <Link to={onboardingPaths.role}>Change my answers</Link>
+              <Link
+                to={
+                  onboardingPaths.role +
+                  (next ? `?next=${encodeURIComponent(next)}` : "")
+                }
+                state={KEEP_ANSWERS}
+              >
+                Change my answers
+              </Link>
             </p>
           )}
           <p>
@@ -314,15 +363,23 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
         <Notice error>Google sign-in didn’t finish. Please try again.</Notice>
       )}
       {notice && !error && <Notice>{notice}</Notice>}
-      {error && <Notice error>{error}</Notice>}
-      {options?.google && (
+      {error && (
+        <Notice error>
+          {suggestCode
+            ? `${error} Signed up with an email code? Use “Email me a code” below.`
+            : error}
+        </Notice>
+      )}
+      {options?.google && !emailChosen && (
         <>
           <GoogleButton
             loading={busy === "google"}
             disabled={busy !== null}
             onClick={() => void continueWithGoogle()}
             label={
-              mode === "sign-up" ? "Sign up with Google" : "Continue with Google"
+              mode === "sign-up"
+                ? "Sign up with Google"
+                : "Continue with Google"
             }
           />
           {mode === "sign-in" && (
@@ -337,98 +394,132 @@ export function EmailCodeSignUp({ mode }: { mode: "sign-up" | "sign-in" }) {
           )}
         </>
       )}
-      {/* Sign-up: two options only (21 Dec 2026). The email field opens
-          under its button. */}
+      {/* Sign-up: two options only (21 Dec 2026). The email field
+          takes their place. */}
       {mode === "sign-up" && !showEmailForm && (
         <Button
           type="button"
           variant="outline"
           disabled={busy !== null}
           onClick={() => setEmailOpen(true)}
-          className="mt-3 h-13 w-full gap-2.5 rounded-xl border-foreground/20 bg-card text-base font-semibold text-foreground shadow-none hover:bg-muted hover:text-foreground"
+          className="mt-3 h-12 w-full gap-2.5 text-base"
         >
-          <Mail className="size-5" aria-hidden="true" />
+          <MailIcon />
           Sign up with email
         </Button>
       )}
       {showEmailForm && (
-      <form
-        onSubmit={sendCode}
-        noValidate
-        className={
-          mode === "sign-up"
-            ? "animate-in duration-panel-close fade-in slide-in-from-top-2"
-            : undefined
-        }
-      >
-        <Label>
-          Email address
-          <Input
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoFocus
-            required
-            maxLength={254}
-            placeholder="you@example.com"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={Boolean(error) || undefined}
-          />
-        </Label>
-        {mode === "sign-in" && (
-          <>
-            <PasswordInput
-              label="Password"
-              name="password"
-              autoComplete="current-password"
+        <form
+          onSubmit={submitForm}
+          noValidate
+          className={
+            mode === "sign-up"
+              ? "animate-in duration-panel-close fade-in"
+              : undefined
+          }
+        >
+          {mode === "sign-up" && (
+            <Label>
+              Full name
+              <Input
+                name="name"
+                autoComplete="name"
+                autoFocus
+                required
+                maxLength={60}
+                placeholder="e.g. Priya Sharma"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                aria-invalid={(Boolean(error) && !name.trim()) || undefined}
+              />
+            </Label>
+          )}
+          <Label>
+            Email address
+            <Input
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoFocus={mode === "sign-in"}
               required
-              maxLength={128}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              maxLength={254}
+              placeholder="you@example.com"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               aria-invalid={Boolean(error) || undefined}
             />
-            <Link
-              className="forgot-link"
-              to={
-                "/forgot-password" +
-                (next ? `?next=${encodeURIComponent(next)}` : "")
-              }
-            >
-              Forgot password?
-            </Link>
-          </>
-        )}
-        <Button type="submit" disabled={busy !== null}>
-          {mode === "sign-in"
-            ? busy === "email"
-              ? "Signing in…"
-              : "Sign in"
-            : busy === "email"
-              ? "Sending code…"
-              : "Send code"}
-          <ArrowRight size={17} />
-        </Button>
-      </form>
+          </Label>
+          {mode === "sign-in" && (
+            <>
+              <PasswordInput
+                label="Password"
+                name="password"
+                autoComplete="current-password"
+                required
+                maxLength={128}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                aria-invalid={Boolean(error) || undefined}
+              />
+              <Link
+                className="forgot-link"
+                to={
+                  "/forgot-password" +
+                  (next ? `?next=${encodeURIComponent(next)}` : "")
+                }
+              >
+                Forgot password?
+              </Link>
+            </>
+          )}
+          <PhoneAction>
+            <Button type="submit" disabled={busy !== null}>
+              {mode === "sign-in"
+                ? busy === "email"
+                  ? "Signing in…"
+                  : "Sign in"
+                : busy === "email"
+                  ? "Sending code…"
+                  : "Send code"}
+            </Button>
+          </PhoneAction>
+          {mode === "sign-in" && (
+            <div className="space-y-2 pt-1 text-center">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full gap-2"
+                disabled={busy !== null}
+                onClick={() => void submitEmail("code")}
+              >
+                <MailIcon />
+                {busy === "code" ? "Sending code…" : "Email me a code"}
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                No password? Type your email and we’ll send you a 6-digit code.
+              </p>
+            </div>
+          )}
+        </form>
       )}
       {mode === "sign-up" && (
         // .field-hint pulls itself up (negative margin) to sit under a form
         // field; under the sign-up buttons it needs room, or it overlaps.
-        <div className="pt-7">
-        <p className="field-hint">
-          {showEmailForm &&
-            "We’ll email you a 6-digit code to confirm your address. "}
-          By continuing, you agree to our{" "}
-          <Link className="text-link" to="/terms">
-            Terms
-          </Link>{" "}
-          and{" "}
-          <Link className="text-link" to="/privacy">
-            Privacy Policy
-          </Link>
-          .
-        </p>
+        <div className="pt-9">
+          <p className="field-hint">
+            {showEmailForm &&
+              "We’ll email you a 6-digit code to confirm your address. "}
+            By continuing, you agree to our{" "}
+            <Link className="text-link" to="/terms">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link className="text-link" to="/privacy">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </div>
       )}
     </AuthCard>
@@ -475,15 +566,16 @@ export function VerifyCode() {
   const resendSeconds = options?.code_resend_seconds ?? 60;
   const codeMinutes = options?.code_minutes ?? 10;
   const next = params.get("next") ?? pending?.next ?? null;
+  const from = pending?.from;
+  // Back to the page the code was asked for on. Without one (an old link, a
+  // new tab) that is /login: sign-up would start the questions again.
+  const askAgain =
+    (pending && from !== "login" ? "/signup" : "/login") +
+    (next ? `?next=${encodeURIComponent(next)}` : "");
 
   // A code is only valid for a few minutes; an old or missing one goes back.
   if (!pending || Date.now() - pending.sentAt > codeMinutes * 60_000 + 60_000)
-    return (
-      <Navigate
-        to={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}
-        replace
-      />
-    );
+    return <Navigate to={askAgain} replace />;
   const email = pending.email;
   const waitLeft = Math.max(
     0,
@@ -498,6 +590,7 @@ export function VerifyCode() {
       const { error } = await authClient.signIn.emailOtp({ email, otp: code });
       if (error) throw error;
       writePending(null);
+      if (from === "login") capture("signed_in", { method: "code" });
       track("code_verified", {
         attempts: wrongTries + 1,
         seconds_since_sent: Math.max(
@@ -505,8 +598,6 @@ export function VerifyCode() {
           Math.round((Date.now() - sentAt) / 1000),
         ),
       });
-      // A new email-code account is sent to the password step of
-      // onboarding (onboarding_next "password") before its results.
       window.location.replace(await destinationAfterSignIn(next));
     } catch (err) {
       const code = (err as { code?: string }).code;
@@ -588,7 +679,7 @@ export function VerifyCode() {
       });
       if (error) throw error;
       const at = Date.now();
-      writePending({ email, sentAt: at, next });
+      writePending({ email, sentAt: at, next, ...(from ? { from } : {}) });
       setSentAt(at);
       setWrongTries(0);
       setState({ kind: "idle" });
@@ -603,19 +694,15 @@ export function VerifyCode() {
   }
 
   const blocked = state.kind === "expired" || state.kind === "locked";
-  const changeEmail = next
-    ? `/signup?next=${encodeURIComponent(next)}`
-    : "/signup";
 
   return (
     <AuthCard
       title="Check your email"
       subtitle="Enter the 6-digit code below."
-      icon={<Mail size={25} />}
       footer={
         <div className="auth-links">
           <p>
-            Wrong address? <Link to={changeEmail}>Change email</Link>
+            Wrong address? <Link to={askAgain}>Change email</Link>
           </p>
         </div>
       }
@@ -672,7 +759,7 @@ export function VerifyCode() {
             }}
             onFocus={(event) => event.target.select()}
             aria-invalid={state.kind === "wrong" || undefined}
-            className="h-12 w-11 px-0 text-center text-lg font-semibold tabular-nums"
+            className="h-12 w-full max-w-11 min-w-0 px-0 text-center text-lg font-semibold tabular-nums"
           />
         ))}
       </fieldset>

@@ -159,6 +159,44 @@ export async function migrate(pool) {
       "subscription_started_at_v1",
       "20261223010000_subscription_started_at.sql",
     ]);
+    migrations.push([
+      "google_indexing_log_v1",
+      "20261226010000_google_indexing_log.sql",
+    ]);
+    migrations.push(["only_admin_v1", "20261228010000_only_admin.sql"]);
+    migrations.push(["listing_cursor_v1", "20261229010000_listing_cursor.sql"]);
+    migrations.push(["board_retest_v1", "20261229020000_board_retest.sql"]);
+    migrations.push([
+      "role_suggestions_v1",
+      "20261229030000_role_suggestions.sql",
+    ]);
+    migrations.push([
+      "tech_title_checks_v1",
+      "20261230010000_tech_title_checks.sql",
+    ]);
+    migrations.push([
+      "rippling_public_api_v1",
+      "20261230020000_rippling_public_api.sql",
+    ]);
+    migrations.push([
+      "telegram_new_jobs_v1",
+      "20261230030000_telegram_new_jobs.sql",
+    ]);
+    migrations.push([
+      "sap_career_site_v1",
+      "20261230040000_sap_career_site.sql",
+    ]);
+    migrations.push([
+      "free_trial_days_v1",
+      "20261230050000_free_trial_days.sql",
+    ]);
+    migrations.push([
+      "job_retention_v1",
+      "20261230060000_retention_cleanup.sql",
+    ]);
+    migrations.push(["smart_scan_v1", "20261230070000_smart_scan.sql"]);
+    migrations.push(["place_skipped_v1", "20261230080000_place_skipped.sql"]);
+    migrations.push(["saved_jobs_v1", "20270102010000_saved_jobs.sql"]);
     for (const [version, file] of migrations) {
       if (result.rows[0].history || version !== "better_auth_v1") {
         const applied = await client.query(

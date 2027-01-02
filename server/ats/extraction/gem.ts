@@ -31,7 +31,6 @@ export const gem: ExtractionAdapter = {
     if (!id || !title) return null;
     const job = baseJob(board, id, title, at, value);
     const presence = job.source_field_presence!;
-    job.source_internal_job_id = string(value.internal_job_id);
     job.requisition_id = string(value.requisition_id);
     const location = object(value.location)
       ? string(value.location.name)

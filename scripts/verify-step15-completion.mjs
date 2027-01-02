@@ -654,18 +654,11 @@ try {
   assert.equal(validJsonLd.hiringOrganization.name, "Notion");
   assert.equal("directApply" in validJsonLd, false);
   assert.equal(validJsonLd.directApply, false);
-  assert.ok(Date.parse(validJsonLd.validThrough) > Date.now());
+  // The company gave no end date, so none is claimed.
+  assert.equal("validThrough" in validJsonLd, false);
 
   const cf2Detail = await getPublicJobDetail(serverPool, ids.jCloudflare2);
   assert.equal(cf2Detail.availability, "available");
-  // Under 2 days old -> no JobPosting: applying is still Premium.
-  assert.equal(
-    buildJobPostingJsonLd(
-      { ...cf2Detail.job, discovered_at: new Date().toISOString() },
-      "https://directapply.test",
-    ),
-    null,
-  );
 
   const baseHtml =
     '<!doctype html><html><head><title>Default</title><meta name="description" content="Default"></head><body></body></html>';
@@ -682,6 +675,8 @@ try {
     canonicalHtml.includes("Senior Product Designer at Notion | ApplyStraight"),
   );
   assert.ok(canonicalHtml.includes("application/ld+json"));
+  // Applying needs Premium, so no Google for Jobs data.
+  assert.equal(canonicalHtml.includes("JobPosting"), false);
 
   const redirectRes = await renderPublicSeoHtmlResponse(
     serverPool,

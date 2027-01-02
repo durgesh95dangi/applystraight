@@ -1,19 +1,10 @@
 import { FeedbackNotice } from "../components/FeedbackNotice";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Checkbox } from "@/components/ui/checkbox";
+import { DataTable, type DataColumn } from "../components/DataTable";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { AddIcon } from "@/components/ui/icons";
 import { Button } from "../../components/ui/button";
 import CompanyFilters from "./CompanyFilters";
 import type {
@@ -31,6 +22,12 @@ import { companyRequest, useCompanyResource } from "./api";
 import { CompanyBulkActions } from "./CompanyBulkActions";
 import { Sparkline, useSparklines } from "../insights/charts";
 import {
+  HeaderSelect,
+  PeriodFilter,
+  usePeriod,
+} from "../components/PeriodFilter";
+import { periodLabels, periodWords, type Period } from "../../shared/period";
+import {
   CompanyGradeBadge,
   CompanyLoading,
   CompanyLogo,
@@ -47,7 +44,9 @@ function CompanyTable({
   syncingCompanyIds,
   selectedIds,
   onSelect,
+  window: jobsWindow = "24h",
 }: {
+  window?: "24h" | Period;
   items: CompanyListItem[];
   onStatus: (company: Company) => void;
   onSyncNow: (company: Company) => void;
@@ -60,108 +59,112 @@ function CompanyTable({
     "company",
     items.map((company) => company.id),
   );
+  const windowLabel =
+    "Jobs · " +
+    (jobsWindow === "24h" ? "24h" : periodLabels[jobsWindow].toLowerCase());
+  const columns: DataColumn<CompanyListItem>[] = [
+    {
+      id: "company",
+      header: "Company",
+      width: "auto",
+      minWidth: 230,
+      cell: (company) => (
+        <Link
+          className="cmp-company-link"
+          to={`/admin/companies/${company.id}`}
+          state={{ companiesReturnTo: location.pathname + location.search }}
+        >
+          <CompanyLogo name={company.name} />
+          <strong>{company.name}</strong>
+        </Link>
+      ),
+    },
+    {
+      id: "domain",
+      header: "Website domain",
+      kind: "identifier",
+      width: 140,
+      cell: (company) => company.website_domain,
+    },
+    {
+      id: "window",
+      header: windowLabel,
+      headerTitle:
+        jobsWindow === "24h"
+          ? "Jobs first found in the last 24 hours (when we found them, not the posting date)"
+          : `Jobs first found ${periodWords[jobsWindow]}, India time (when we found them, not the posting date)`,
+      kind: "number",
+      width: 100,
+      cell: (company) => (company.jobs_in_current_window ?? 0).toLocaleString(),
+    },
+    {
+      id: "total",
+      header: "Jobs · all time",
+      kind: "number",
+      width: 100,
+      cell: (company) => (company.total_tracked_jobs ?? 0).toLocaleString(),
+    },
+    {
+      id: "trend",
+      header: "Last 8 weeks",
+      headerTitle:
+        "New jobs per week for the last 8 weeks, newest on the right",
+      kind: "sparkline",
+      width: 100,
+      cell: (company) => <Sparkline values={sparklines?.[company.id]} />,
+    },
+    {
+      id: "grade",
+      header: "Grade · score",
+      headerTitle:
+        "Scan grade and posting score: 3 points per new job this week, 2 for last week, 1 for the two weeks before",
+      kind: "status",
+      width: 100,
+      cell: (company) => (
+        <CompanyGradeBadge
+          grade={company.grade}
+          score={company.posting_score}
+          pinned={company.grade_pinned}
+          boosted={company.boosted}
+        />
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      kind: "status",
+      width: 120,
+      cell: (company) => <CompanyStatusBadge status={company.status} />,
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      kind: "actions",
+      actions: 5,
+      cell: (company) => (
+        <CompanyRowActions
+          company={company}
+          onStatus={onStatus}
+          onSyncNow={onSyncNow}
+          syncBusy={syncingCompanyIds.includes(company.id)}
+        />
+      ),
+    },
+  ];
   return (
-    <div
-      className="cmp-table-scroll"
-      role="region"
-      aria-label="Company records"
-      tabIndex={0}
-    >
-      <Table
-        containerClassName="contents"
-        className="cmp-table cmp-company-table"
-      >
-        <TableCaption className="adm-sr-only">
-          Companies and their registration details
-        </TableCaption>
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col">Company</TableHead>
-            <TableHead scope="col">Website domain</TableHead>
-            <TableHead
-              scope="col"
-              title="Jobs first found in the last 24 hours (when we found them, not the posting date)"
-            >
-              Jobs · 24h
-            </TableHead>
-            <TableHead scope="col">Jobs · all time</TableHead>
-            <TableHead
-              scope="col"
-              title="New jobs per week for the last 8 weeks, newest on the right"
-            >
-              Last 8 weeks
-            </TableHead>
-            <TableHead
-              scope="col"
-              title="Scan grade and posting score: 3 points per new job this week, 2 for last week, 1 for the two weeks before"
-            >
-              Grade · score
-            </TableHead>
-            <TableHead scope="col">Status</TableHead>
-            <TableHead scope="col">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((company) => (
-            <TableRow key={company.id}>
-              <TableCell>
-                <div className="adm-selected-identity">
-                  <Checkbox
-                    aria-label={"Select company " + company.name}
-                    checked={selectedIds.includes(company.id)}
-                    onCheckedChange={(checked) =>
-                      onSelect(company.id, checked === true)
-                    }
-                  />
-                  <div>
-                    <Link
-                      className="cmp-company-link"
-                      to={`/admin/companies/${company.id}`}
-                      state={{
-                        companiesReturnTo: location.pathname + location.search,
-                      }}
-                    >
-                      <CompanyLogo name={company.name} />
-                      <strong>{company.name}</strong>
-                    </Link>
-                  </div>
-                </div>
-              </TableCell>
-              <TableCell>{company.website_domain}</TableCell>
-              <TableCell className="cmp-company-count">
-                {(company.jobs_in_current_window ?? 0).toLocaleString()}
-              </TableCell>
-              <TableCell className="cmp-company-count">
-                {(company.total_tracked_jobs ?? 0).toLocaleString()}
-              </TableCell>
-              <TableCell>
-                <Sparkline values={sparklines?.[company.id]} />
-              </TableCell>
-              <TableCell>
-                <CompanyGradeBadge
-                  grade={company.grade}
-                  score={company.posting_score}
-                  pinned={company.grade_pinned}
-                  boosted={company.boosted}
-                />
-              </TableCell>
-              <TableCell>
-                <CompanyStatusBadge status={company.status} />
-              </TableCell>
-
-              <TableCell>
-                <CompanyRowActions
-                  company={company}
-                  onStatus={onStatus}
-                  onSyncNow={onSyncNow}
-                  syncBusy={syncingCompanyIds.includes(company.id)}
-                />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <DataTable
+      label="Company records"
+      caption="Companies and their registration details"
+      className="cmp-company-table"
+      columns={columns}
+      rows={items}
+      rowKey={(company) => company.id}
+      selection={{
+        selected: selectedIds,
+        onChange: onSelect,
+        label: (company) => "Select company " + company.name,
+      }}
+    />
   );
 }
 function Pagination({
@@ -259,6 +262,17 @@ export default function CompanyList() {
       );
     }
   }
+  // Period filter (29 Dec 2026): "Jobs" counts jobs found in the period,
+  // "Most jobs" sorts by it, and a switch keeps only companies with jobs in it.
+  const { period, setPeriod } = usePeriod("companies");
+  const withJobs = params.get("with_jobs") === "yes";
+  function setWithJobs(next: boolean) {
+    const query = new URLSearchParams(params);
+    if (next) query.set("with_jobs", "yes");
+    else query.delete("with_jobs");
+    query.delete("page");
+    setParams(query);
+  }
   const selectionScope = params.toString();
   useEffect(() => setSelectedIds([]), [selectionScope]);
   return (
@@ -266,11 +280,32 @@ export default function CompanyList() {
       <AdminPageHeader
         title="Companies"
         description="Manage companies and their career page configurations."
-      ></AdminPageHeader>
+      >
+        <PeriodFilter
+          period={period}
+          onChange={setPeriod}
+          label="Show companies for"
+        >
+          {period !== "all" && (
+            <HeaderSelect
+              label="Which companies"
+              value={withJobs ? "with_jobs" : "all"}
+              options={{
+                all: "All companies",
+                with_jobs: "With jobs " + periodWords[period],
+              }}
+              onChange={(value) => setWithJobs(value === "with_jobs")}
+            />
+          )}
+        </PeriodFilter>
+      </AdminPageHeader>
       {notice && <FeedbackNotice role={noticeRole}>{notice}</FeedbackNotice>}
       <CompanyStats
         summary={resource.data?.summary}
         loading={resource.loading}
+        addedTitle={
+          period === "all" ? undefined : "Added " + periodWords[period]
+        }
       />
       <SectionCard
         title="Company registry"
@@ -297,7 +332,7 @@ export default function CompanyList() {
                 </Button>
                 <Button asChild>
                   <Link to="/admin/companies/new">
-                    <Plus size={16} aria-hidden="true" />
+                    <AddIcon />
                     Add Company
                   </Link>
                 </Button>
@@ -325,6 +360,7 @@ export default function CompanyList() {
             <>
               {resource.data.items.length ? (
                 <CompanyTable
+                  window={resource.data.jobs_window}
                   items={resource.data.items}
                   onStatus={setSelected}
                   onSyncNow={(company) => void syncCompany(company)}

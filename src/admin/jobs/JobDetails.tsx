@@ -1,3 +1,4 @@
+import { ExternalIcon } from "@/components/ui/icons";
 import {
   Collapsible,
   CollapsibleContent,
@@ -7,14 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -288,10 +282,7 @@ export default function JobDetails() {
     job_category: effective.job_category,
     seniority: effective.seniority_level,
     departments: effective.departments_normalized,
-    teams: effective.teams_normalized,
     employment_type: effective.employment_type,
-    contract_type: effective.contract_type,
-    working_hours: effective.working_hours_type,
     workplace: effective.workplace_type,
     remote_eligibility: effective.remote_eligibility,
     eligible_countries: effective.remote_eligible_countries,
@@ -350,7 +341,7 @@ export default function JobDetails() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            Original posting ↗
+            Original posting <ExternalIcon size="sm" />
           </a>
         )}
         {effective.apply_url && (
@@ -360,7 +351,7 @@ export default function JobDetails() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            Official application ↗
+            Official application <ExternalIcon size="sm" />
           </a>
         )}
         <Link className="adm-text-link" to={"/admin/jobs/" + id + "/edit"}>
@@ -551,7 +542,6 @@ export default function JobDetails() {
                 ),
                 closed_at: date(job.closed_at),
                 hidden_at: date(job.hidden_at),
-                manual_source_reference: job.manual_source_reference,
                 version: job.version,
               }}
             />
@@ -649,7 +639,6 @@ export default function JobDetails() {
                 provider: job.source_provider,
                 board: job.board_name,
                 external_job_id: job.external_job_id,
-                source_internal_job_id: job.source_internal_job_id,
                 requisition_id: job.requisition_id,
                 ...detail.original,
                 source_content_hash: job.source_content_hash,
@@ -713,36 +702,36 @@ export default function JobDetails() {
                 <p>
                   {override.reason} · {date(override.updated_at)}
                 </p>
-                <div
-                  className="cmp-table-scroll"
-                  role="region"
-                  aria-label={"Correction comparison " + override.field_name}
-                  tabIndex={0}
-                >
-                  <Table
-                    containerClassName="contents"
-                    className="job-comparison"
-                  >
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Source when corrected</TableHead>
-                        <TableHead>Latest normalized source</TableHead>
-                        <TableHead>Administrator value</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      <TableRow>
-                        <TableCell>
-                          {show(override.source_value_at_creation)}
-                        </TableCell>
-                        <TableCell>
-                          {show(source[override.field_name])}
-                        </TableCell>
-                        <TableCell>{show(override.override_value)}</TableCell>
-                      </TableRow>
-                    </TableBody>
-                  </Table>
-                </div>
+                <DataTable
+                  label={"Correction comparison " + override.field_name}
+                  className="job-comparison"
+                  resizable={false}
+                  rows={[override]}
+                  rowKey={(item) => item.id}
+                  columns={[
+                    {
+                      id: "before",
+                      header: "Source when corrected",
+                      width: "auto",
+                      minWidth: 160,
+                      cell: (item) => show(item.source_value_at_creation),
+                    },
+                    {
+                      id: "latest",
+                      header: "Latest normalized source",
+                      width: "auto",
+                      minWidth: 160,
+                      cell: (item) => show(source[item.field_name]),
+                    },
+                    {
+                      id: "admin",
+                      header: "Administrator value",
+                      width: "auto",
+                      minWidth: 160,
+                      cell: (item) => show(item.override_value),
+                    },
+                  ]}
+                />
                 {override.is_active && (
                   <div className="cmp-actions">
                     {["keep", "accept_source", "remove"].map((action) => (

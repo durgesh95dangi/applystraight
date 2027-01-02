@@ -36,7 +36,11 @@ export type HtmlPageDraft = {
   id_regex?: string;
   id_attribute?: string;
   date_format?: (typeof htmlDateFormats)[number];
-  detail?: { enabled: boolean; description_selector?: string; use_jsonld: boolean };
+  detail?: {
+    enabled: boolean;
+    description_selector?: string;
+    use_jsonld: boolean;
+  };
 };
 
 export const emptyHtmlPageDraft: HtmlPageDraft = {
@@ -70,10 +74,16 @@ export function cleanHtmlPageDraft(draft: HtmlPageDraft) {
         : {
             type: p.type,
             ...(p.type === "page"
-              ? { page_param: trimmed(p.page_param) ?? "page", first_page: p.first_page ?? 1 }
+              ? {
+                  page_param: trimmed(p.page_param) ?? "page",
+                  first_page: p.first_page ?? 1,
+                }
               : {}),
             ...(p.type === "offset"
-              ? { offset_param: trimmed(p.offset_param) ?? "offset", page_size: p.page_size ?? 20 }
+              ? {
+                  offset_param: trimmed(p.offset_param) ?? "offset",
+                  page_size: p.page_size ?? 20,
+                }
               : {}),
             ...(p.type === "next_link"
               ? { next_link_selector: trimmed(p.next_link_selector) ?? "" }
@@ -84,7 +94,9 @@ export function cleanHtmlPageDraft(draft: HtmlPageDraft) {
     mode: draft.mode,
     ...(selectors && draft.mode !== "jsonld" ? { selectors } : {}),
     id_from: draft.id_from,
-    ...(draft.id_from === "url_regex" ? { id_regex: draft.id_regex ?? "" } : {}),
+    ...(draft.id_from === "url_regex"
+      ? { id_regex: draft.id_regex ?? "" }
+      : {}),
     ...(draft.id_from === "attribute"
       ? { id_attribute: trimmed(draft.id_attribute) ?? "" }
       : {}),
@@ -95,7 +107,11 @@ export function cleanHtmlPageDraft(draft: HtmlPageDraft) {
             enabled: true,
             use_jsonld: draft.detail.use_jsonld,
             ...(trimmed(draft.detail.description_selector)
-              ? { description_selector: trimmed(draft.detail.description_selector) }
+              ? {
+                  description_selector: trimmed(
+                    draft.detail.description_selector,
+                  ),
+                }
               : {}),
           },
         }
@@ -133,7 +149,8 @@ export function HtmlPageSettings({
     [detectError, setDetectError] = useState<string | null>(null);
   const p = value.pagination,
     s = value.selectors ?? { item: "", title: "", link: "" };
-  const set = (changes: Partial<HtmlPageDraft>) => onChange({ ...value, ...changes });
+  const set = (changes: Partial<HtmlPageDraft>) =>
+    onChange({ ...value, ...changes });
   const page = (changes: Partial<HtmlPageDraft["pagination"]>) =>
     set({ pagination: { ...p, ...changes } });
   const number = (raw: string) => (raw === "" ? 0 : Number(raw));
@@ -142,11 +159,14 @@ export function HtmlPageSettings({
     setDetectError(null);
     setDetected(null);
     try {
-      const result = await companyRequest<Detected>("/api/admin/ats/html-detect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: value.list_url.trim() }),
-      });
+      const result = await companyRequest<Detected>(
+        "/api/admin/ats/html-detect",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: value.list_url.trim() }),
+        },
+      );
       setDetected(result);
       if (result.config) onChange({ ...value, ...result.config });
     } catch (error) {
@@ -213,7 +233,9 @@ export function HtmlPageSettings({
           value={value.mode}
           onValueChange={(mode) => set({ mode: mode as HtmlPageDraft["mode"] })}
         >
-          <SelectOption value="auto">JobPosting data, else selectors</SelectOption>
+          <SelectOption value="auto">
+            JobPosting data, else selectors
+          </SelectOption>
           <SelectOption value="jsonld">JobPosting data only</SelectOption>
           <SelectOption value="selectors">Selectors only</SelectOption>
         </SelectField>
@@ -226,7 +248,9 @@ export function HtmlPageSettings({
           onValueChange={(sort) => set({ sort: sort as HtmlPageDraft["sort"] })}
         >
           <SelectOption value="unknown">Unknown (read every page)</SelectOption>
-          <SelectOption value="newest_first">Newest first (stop at seen jobs)</SelectOption>
+          <SelectOption value="newest_first">
+            Newest first (stop at seen jobs)
+          </SelectOption>
         </SelectField>
       </div>
       {value.mode !== "jsonld" &&
@@ -253,9 +277,13 @@ export function HtmlPageSettings({
             set({ id_from: id_from as HtmlPageDraft["id_from"] })
           }
         >
-          <SelectOption value="url_path_last">Last part of the job link</SelectOption>
+          <SelectOption value="url_path_last">
+            Last part of the job link
+          </SelectOption>
           <SelectOption value="url_regex">Pattern on the job link</SelectOption>
-          <SelectOption value="attribute">Attribute of the job item</SelectOption>
+          <SelectOption value="attribute">
+            Attribute of the job item
+          </SelectOption>
         </SelectField>
       </div>
       {value.id_from === "url_regex" && (
@@ -348,7 +376,9 @@ export function HtmlPageSettings({
               min={htmlPageLimits.pageSize[0]}
               max={htmlPageLimits.pageSize[1]}
               value={p.page_size ?? 20}
-              onChange={(event) => page({ page_size: number(event.target.value) })}
+              onChange={(event) =>
+                page({ page_size: number(event.target.value) })
+              }
             />
           </div>
         </>
@@ -361,7 +391,9 @@ export function HtmlPageSettings({
             value={p.next_link_selector ?? ""}
             maxLength={htmlPageLimits.selectorLength}
             placeholder="a[rel=next]"
-            onChange={(event) => page({ next_link_selector: event.target.value })}
+            onChange={(event) =>
+              page({ next_link_selector: event.target.value })
+            }
           />
         </div>
       )}
@@ -374,7 +406,9 @@ export function HtmlPageSettings({
             min={htmlPageLimits.maxPages[0]}
             max={htmlPageLimits.maxPages[1]}
             value={p.max_pages}
-            onChange={(event) => page({ max_pages: number(event.target.value) })}
+            onChange={(event) =>
+              page({ max_pages: number(event.target.value) })
+            }
           />
         </div>
       )}
@@ -394,11 +428,13 @@ export function HtmlPageSettings({
           }
         >
           <SelectOption value="off">Don&apos;t open job pages</SelectOption>
-          <SelectOption value="on">Open new matching jobs&apos; pages</SelectOption>
+          <SelectOption value="on">
+            Open new matching jobs&apos; pages
+          </SelectOption>
         </SelectField>
         <p className="cmp-help">
-          Only for unseen jobs that match a role and aren&apos;t stale. Reads the
-          description, posting date, job type, location and pay.
+          Only for unseen jobs that match a role and aren&apos;t stale. Reads
+          the description, posting date, job type, location and pay.
         </p>
       </div>
       {value.detail?.enabled && (
@@ -411,7 +447,10 @@ export function HtmlPageSettings({
             placeholder=".job-description (if no JobPosting data)"
             onChange={(event) =>
               set({
-                detail: { ...value.detail!, description_selector: event.target.value },
+                detail: {
+                  ...value.detail!,
+                  description_selector: event.target.value,
+                },
               })
             }
           />

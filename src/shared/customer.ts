@@ -321,10 +321,8 @@ export type CustomerPublicJob = {
   discovered_at: string;
   /** Empty while apply_locked. */
   apply_url: string;
-  /** Under 2 days old and the viewer isn't Premium (shared/apply-access.ts). */
+  /** The viewer has no Premium (server/customer/premium-access.ts). */
   apply_locked?: boolean;
-  /** When anyone can apply; only with apply_locked. */
-  apply_opens_at?: string;
 };
 
 export type CustomerPublicCompany = {

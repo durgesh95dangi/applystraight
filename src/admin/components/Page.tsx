@@ -1,7 +1,11 @@
 import { InfoTip } from "./InfoTip";
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
-import { CircleDashed, ShieldAlert, TriangleAlert } from "lucide-react";
+import {
+  type Icon,
+  NeutralIcon,
+  NoAccessIcon,
+  WarningIcon,
+} from "@/components/ui/icons";
 import { Link } from "react-router-dom";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -53,13 +57,18 @@ export function AdminPageHeader({
 export function StatusBadge({
   children,
   tone = "neutral",
+  title,
 }: {
   children: ReactNode;
   tone?: "neutral" | "success";
+  /** Tooltip explaining the status. */
+  title?: string;
 }) {
   return (
     <Badge
       variant="outline"
+      // A badge cut short in a narrow table cell shows its full text on hover.
+      title={title ?? (typeof children === "string" ? children : undefined)}
       className={`adm-badge adm-badge-${tone} transition-none`}
     >
       {children}
@@ -96,20 +105,20 @@ export function SectionCard({
 export function EmptyState({
   title,
   description,
-  icon: Icon = CircleDashed,
+  icon: Icon = NeutralIcon,
   children,
   compact = false,
 }: {
   title: string;
   description: string;
-  icon?: LucideIcon;
+  icon?: Icon;
   children?: ReactNode;
   compact?: boolean;
 }) {
   return (
     <Empty className={`adm-empty ${compact ? "adm-empty-compact" : ""}`}>
       <span className="adm-empty-icon">
-        <Icon size={24} aria-hidden="true" strokeWidth={1.6} />
+        <Icon size="lg" />
       </span>
       <AdminHeading as="h3" title={title} description={description} />
       {children}
@@ -128,7 +137,7 @@ export function ErrorState({
 }) {
   return (
     <Alert variant="destructive" className="adm-error">
-      <TriangleAlert size={22} aria-hidden="true" />
+      <WarningIcon />
       <div>
         <h2>{title}</h2>
         <p>{description}</p>
@@ -180,7 +189,7 @@ export function AccessDenied() {
       <Card className="admin-panel">
         <h1 className="adm-sr-only">Access denied</h1>
         <EmptyState
-          icon={ShieldAlert}
+          icon={NoAccessIcon}
           title="Administrator access required"
           description="This account does not have permission to access the admin application."
         >
@@ -221,7 +230,7 @@ export function AdminPagePlaceholder({
           <ul>
             {page.planned.map((item) => (
               <li key={item}>
-                <CircleDashed size={15} aria-hidden="true" />
+                <NeutralIcon size="sm" />
                 {item}
               </li>
             ))}

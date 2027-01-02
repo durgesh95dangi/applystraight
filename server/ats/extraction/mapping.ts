@@ -35,7 +35,6 @@ export function baseJob(
     source_provider: board.provider,
     external_job_id: id,
     title,
-    source_internal_job_id: null,
     requisition_id: null,
     location_raw: null,
     description_html: null,

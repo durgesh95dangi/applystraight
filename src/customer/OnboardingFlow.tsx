@@ -1,4 +1,13 @@
-import { Building2, Check, House, Plus, Search, Shuffle } from "lucide-react";
+import {
+  AddIcon,
+  BackIcon,
+  CheckIcon,
+  OfficeIcon,
+  HybridIcon,
+  type Icon,
+  RemoteIcon,
+  SearchIcon,
+} from "@/components/ui/icons";
 import {
   useEffect,
   useRef,
@@ -6,25 +15,21 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-} from "@/components/ui/card";
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { ChoiceCard } from "@/components/ui/choice-card";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  OnboardingProgress,
-  useSearchPanel,
-} from "@/components/customer/OnboardingControls";
 import { CustomerPageContainer } from "@/components/customer/PageHeader";
+import { StepShell } from "@/components/customer/StepShell";
 import { customerRequest } from "@/lib/customer/api";
 import { filterRoles, loadRoleCatalog } from "@/lib/customer/role-catalog";
 import { fetchJobFilterFacets } from "@/lib/customer/discovery";
@@ -33,11 +38,7 @@ import {
   experienceBandFromLevel,
   experienceLevelFromBand,
 } from "@/lib/customer/experience";
-import { pause, Rise } from "@/components/customer/QuizMotion";
-import {
-  fetchWeeklyJobs,
-  weeklyJobsHeadline,
-} from "@/lib/customer/weekly-jobs";
+import { Rise } from "@/components/customer/QuizMotion";
 import {
   applyOnboardingDraft,
   draftNextStep,
@@ -45,6 +46,10 @@ import {
   pathAfterDraft,
   readOnboardingDraft,
   saveOnboardingDraft,
+  KEEP_ANSWERS,
+  questionsStarted,
+  startQuestions,
+  type OnboardingDraft,
 } from "@/lib/customer/onboarding-draft";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
@@ -54,19 +59,26 @@ import { cn } from "@/lib/utils";
 import {
   onboardingPaths,
   sanitizeCustomerRedirect,
+  type CustomerExperienceLevel,
   type CustomerOnboardingData,
   type CustomerRoleOption,
   type CustomerWorkplaceType,
   type OnboardingStepInput,
+  type PreferredLocationInput,
   type PreferredRoleInput,
 } from "../shared/customer";
 import type { CustomerExperienceBand } from "../shared/jobs-discovery";
+import { shownCity } from "../shared/job-text";
+import { JobsSoFar } from "@/components/customer/JobsSoFar";
+import { SelectField, SelectOption } from "@/components/ui/select-field";
+import { COUNTRIES, guessCountry, placeAnswer } from "@/lib/customer/countries";
 
 /**
- * New-user onboarding as a quiz (21 Dec 2026): Role, then Remote, Hybrid or
- * Office, then Experience, then the aha screen (MatchesPage: how many real
- * jobs match and how many were posted this week), then sign-up (Google or
- * email), then /welcome: this week's jobs and Premium. Signed-out visitors
+ * New-user onboarding as a quiz (21 Dec 2026, place added 2 Jan 2027): Role,
+ * then Remote, Hybrid or Office (one or more), then country and city, then
+ * Experience, each with the number of open jobs that fit so far, then the aha
+ * screen (MatchesPage: how many open jobs fit all the answers), then sign-up
+ * (Google or email), then /welcome: the newest jobs and Premium. Signed-out visitors
  * answer first: their answers are kept in
  * this browser (lib/customer/onboarding-draft) and saved to the account right
  * after sign-in. Signed-in people who have not finished (older accounts, or
@@ -75,8 +87,6 @@ import type { CustomerExperienceBand } from "../shared/jobs-discovery";
  * onboardingNextStep) and CustomerApp's guard keeps people on it.
  */
 
-/** The three quiz questions; the aha screen and sign-up follow. */
-const TOTAL_STEPS = 3;
 /** Most roles one person can pick (the preferences API allows 10). */
 const MAX_ROLES = 10;
 
@@ -164,54 +174,6 @@ export function OnboardingResume() {
   return <Navigate to={withNext(onboardingPaths[step])} replace />;
 }
 
-function StepShell({
-  step,
-  stepTitle,
-  title,
-  hint,
-  children,
-  footer,
-  error,
-}: {
-  step: number;
-  stepTitle: string;
-  title: string;
-  hint: string;
-  children: ReactNode;
-  footer: ReactNode;
-  error: string;
-}) {
-  // Each question slides in from the right (keyed per screen by the caller).
-  return (
-    <CustomerPageContainer className="max-w-xl">
-      <Card className="animate-in duration-500 ease-out fill-mode-both fade-in slide-in-from-right-6">
-        <CardHeader divided className="space-y-4 pb-5">
-          <OnboardingProgress
-            currentStep={step}
-            totalSteps={TOTAL_STEPS}
-            stepTitle={stepTitle}
-          />
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              {title}
-            </h1>
-            <p className="text-sm text-muted-foreground">{hint}</p>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-5 pt-5">{children}</CardContent>
-        <CardFooter className="flex flex-col items-stretch gap-3 border-t border-border pt-5">
-          {error && (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-          {footer}
-        </CardFooter>
-      </Card>
-    </CustomerPageContainer>
-  );
-}
-
 function Chip({
   pressed,
   disabled,
@@ -226,18 +188,14 @@ function Chip({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="choice"
       size="sm"
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className={cn(
-        "min-h-10 gap-1.5 rounded-full px-4",
-        pressed &&
-          "animate-quiz-pop border-primary bg-primary/10 text-foreground hover:bg-primary/15",
-      )}
+      className={cn(pressed && "animate-quiz-pop")}
     >
-      {pressed && <Check className="size-3.5" aria-hidden="true" />}
+      {pressed && <CheckIcon size="sm" />}
       {children}
     </Button>
   );
@@ -262,7 +220,7 @@ function ChipSkeletons() {
     <div className="flex flex-wrap gap-2" aria-label="Loading roles">
       {["w-28", "w-36", "w-24", "w-32", "w-40", "w-28", "w-32", "w-24"].map(
         (width, i) => (
-          <Skeleton key={i} className={cn("h-10 rounded-full", width)} />
+          <Skeleton key={i} className={cn("h-11 rounded-md", width)} />
         ),
       )}
     </div>
@@ -305,8 +263,6 @@ export function NameStep() {
 
   return (
     <StepShell
-      step={1}
-      stepTitle="Your name"
       title="What should we call you?"
       hint="Just your first name is fine."
       error={error}
@@ -328,7 +284,7 @@ export function NameStep() {
           event.preventDefault();
           void save();
         }}
-        className="space-y-1.5"
+        className="space-y-2"
       >
         <Label htmlFor="onboarding-name-input">Name</Label>
         <Input
@@ -412,10 +368,8 @@ export function PasswordStep() {
 
   return (
     <StepShell
-      step={4}
-      stepTitle="Your password"
       title="Set a password"
-      hint="You’ll use it with your email to sign in next time. You can still sign in with a code whenever you like."
+      hint="You’ll use it with your email to sign in next time."
       error={error}
       footer={
         <Button
@@ -431,10 +385,10 @@ export function PasswordStep() {
       <form
         id="onboarding-password"
         onSubmit={(event) => void save(event)}
-        className="space-y-4"
+        className="space-y-6"
         noValidate
       >
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <PasswordInput
             label="New password"
             name="password"
@@ -465,6 +419,39 @@ export function PasswordStep() {
       </form>
     </StepShell>
   );
+}
+
+type PlaceChoice = { country: string; city: string };
+
+/** What was picked so far on the later questions, from saved answers. */
+function savedAnswers(
+  prefs: {
+    workplace_types: CustomerWorkplaceType[];
+    experience_level: CustomerExperienceLevel | null;
+    locations: PreferredLocationInput[];
+  } | null,
+  draft?: OnboardingDraft | null,
+): {
+  modes: CustomerWorkplaceType[];
+  place: PlaceChoice | null;
+  experience: CustomerExperienceBand | null;
+} {
+  const home = prefs?.locations[0];
+  return {
+    modes:
+      draft?.workModes ??
+      (prefs?.workplace_types ?? []).filter((w) => w !== "flexible"),
+    place:
+      draft?.place ??
+      (home ? { country: home.country_code, city: home.city ?? "" } : null),
+    experience: experienceBandFromLevel(prefs?.experience_level),
+  };
+}
+
+/** A visitor's saved answers to the later questions. */
+function draftAnswers(draft: OnboardingDraft | null) {
+  const prefs = draft?.preferences;
+  return savedAnswers(prefs && !prefs.skip ? prefs : null, draft);
 }
 
 type RoleChoice = PreferredRoleInput & {
@@ -499,18 +486,30 @@ export function RoleStep() {
           custom_role_text: r.custom_role_text,
         })),
   );
+  // A visitor's picks are kept as they tap, so a refresh or Back keeps them.
+  function choose(roles: RoleChoice[]) {
+    setSelected(roles);
+    if (guest)
+      saveOnboardingDraft({
+        roles: roles.map((r) => ({
+          normalized_role_id: r.normalized_role_id ?? null,
+          custom_role_text: r.custom_role_text ?? null,
+          label: r.label,
+        })),
+      });
+  }
   const isSelected = (key: string) => selected.some((r) => r.key === key);
   function toggle(role: RoleChoice) {
     setError("");
     if (isSelected(role.key)) {
-      setSelected((curr) => curr.filter((r) => r.key !== role.key));
+      choose(selected.filter((r) => r.key !== role.key));
       return;
     }
     if (selected.length >= MAX_ROLES) {
       setError(`You can pick up to ${MAX_ROLES} roles.`);
       return;
     }
-    setSelected((curr) => [...curr, role]);
+    choose([...selected, role]);
   }
   const [popular, setPopular] = useState<RoleChoice[] | null>(null);
   // Open jobs per role right now, so nobody picks a role with nothing behind
@@ -525,16 +524,34 @@ export function RoleStep() {
   const [error, setError] = useState("");
 
   useEffect(() => trackView("role_viewed"), []);
+  const { state } = useLocation();
+  // Answers to the next questions, for the circle, when they come back here.
+  const [later, setLater] = useState(0);
+  useEffect(() => {
+    if (guest) startQuestions(state);
+    const { modes, place, experience } = guest
+      ? draftAnswers(readOnboardingDraft())
+      : savedAnswers(data?.preferences ?? null);
+    setLater(
+      Number(modes.length > 0) +
+        Number(place !== null) +
+        Number(experience !== null),
+    );
+  }, []);
 
-  // Popular roles = the roles with the most open jobs right now.
+  // Popular roles = the roles with the most open jobs right now. Engineering
+  // has far more jobs, so the three biggest design roles always come first.
   useEffect(() => {
     const controller = new AbortController();
     fetchJobFilterFacets(controller.signal)
       .then((facets) => {
         setRoleCounts(new Map(facets.roles.map((r) => [r.value, r.count])));
+        const byCount = [...facets.roles].sort((a, b) => b.count - a.count);
+        const design = byCount
+          .filter((r) => r.meta === DESIGN_CATEGORY)
+          .slice(0, 3);
         setPopular(
-          [...facets.roles]
-            .sort((a, b) => b.count - a.count)
+          [...design, ...byCount.filter((r) => !design.includes(r))]
             .slice(0, 10)
             .map((r) => ({
               key: `norm:${r.value}`,
@@ -597,14 +614,7 @@ export function RoleStep() {
     setError("");
     setBusy(true);
     try {
-      if (guest)
-        saveOnboardingDraft({
-          roles: selected.map((r) => ({
-            normalized_role_id: r.normalized_role_id ?? null,
-            custom_role_text: r.custom_role_text ?? null,
-            label: r.label,
-          })),
-        });
+      if (guest) choose(selected);
       else
         setData(
           await saveStep({
@@ -628,130 +638,144 @@ export function RoleStep() {
     }
   }
 
-  // Right after a role is picked: how many jobs for it we found in the last
-  // 7 days, the motivating number before the rest of the questions.
-  const [lastWeek, setLastWeek] = useState<{
-    key: string;
-    total: number;
-  } | null>(null);
-  const selectedKey = selected.map((r) => r.key).join("|");
-  const weekRoles = selected.map((r) => ({
-    normalized_role_id: r.normalized_role_id ?? null,
-    custom_role_text: r.custom_role_text ?? null,
-    label: r.label,
-  }));
-  useEffect(() => {
-    if (!selected.length) return;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      fetchWeeklyJobs(
-        { roles: weekRoles, workplace_types: [], locations: [] },
-        1,
-        controller.signal,
-      )
-        .then((res) => setLastWeek({ key: selectedKey, total: res.total }))
-        .catch(() => undefined);
-    }, 250);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [selectedKey]);
-  const weekCount =
-    selected.length && lastWeek?.key === selectedKey ? lastWeek.total : null;
-
   const shown = term ? results : (popular ?? []);
-  // The search box is focused on arrival, so suggestions start open.
-  const rolePanel = useSearchPanel(true);
+  // Picked roles that are not in the list on screen stay visible below it.
+  const alsoPicked = selected.filter(
+    (r) => !shown.some((s) => s.key === r.key),
+  );
 
   return (
     <StepShell
-      step={1}
-      stepTitle="Your role"
+      answered={selected.length ? 1 + later : 0}
       title="What job are you looking for?"
-      hint="Pick one or more roles. We’ll show jobs for them first, so you don’t have to dig through everything else. You can change them later."
+      hint="Pick one or more roles. You can change them later."
       error={error}
       footer={
-        <>
-          {weekCount !== null && (
-            <p
-              role="status"
-              className="rounded-lg bg-primary/10 px-4 py-3 text-sm text-foreground"
-            >
-              {weekCount > 0 ? (
-                <>
-                  <span className="text-lg font-semibold tabular-nums">
-                    {weekCount.toLocaleString()}
-                  </span>{" "}
-                  new{" "}
-                  {weeklyJobsHeadline(
-                    { roles: weekRoles, workplace_types: [], locations: [] },
-                    weekCount,
-                  )}{" "}
-                  found in the last 7 days.
-                </>
-              ) : (
-                <>
-                  New{" "}
-                  {weeklyJobsHeadline(
-                    { roles: weekRoles, workplace_types: [], locations: [] },
-                    0,
-                  )}{" "}
-                  show up every week. We'll send them to you.
-                </>
-              )}
-            </p>
-          )}
-          <Button
-            type="button"
-            loading={busy}
-            disabled={!selected.length}
-            onClick={() => void save()}
-            className="min-h-11 w-full sm:ml-auto sm:w-auto sm:px-8"
-          >
-            Continue
-          </Button>
-        </>
+        <Button
+          type="button"
+          loading={busy}
+          disabled={!selected.length}
+          onClick={() => void save()}
+          className="min-h-11 w-full sm:ml-auto sm:w-auto sm:px-8"
+        >
+          Continue
+        </Button>
       }
     >
-      <div
-        ref={rolePanel.ref}
-        onFocus={() => rolePanel.setOpen(true)}
-        onBlur={rolePanel.onBlur}
-        className="space-y-4"
-      >
-        <div className="space-y-1.5">
-          <Label htmlFor="role-search">Search roles</Label>
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Label htmlFor="role-search" className="sr-only">
+            Search roles
+          </Label>
           <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="role-search"
               type="search"
               autoComplete="off"
-              autoFocus
+              // On a phone the keyboard would hide the popular roles.
+              autoFocus={window.matchMedia("(pointer: fine)").matches}
               placeholder="e.g. Product Designer"
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                rolePanel.setOpen(true);
-              }}
+              onChange={(event) => setQuery(event.target.value)}
               disabled={busy}
-              className="pl-9"
+              className="pl-10"
             />
           </div>
         </div>
 
-        {!rolePanel.open && !term ? (
-          selected.length > 0 && (
-            <div className="space-y-2">
+        {/* Always on the page: a click or Tab elsewhere must not hide it. */}
+        <div className="space-y-3">
+          <p className="text-sm font-medium text-foreground">
+            {term ? "Matching roles" : "Popular roles"}
+          </p>
+          {!term && popular === null ? (
+            <ChipSkeletons />
+          ) : (
+            <ChipGroup label={term ? "Matching roles" : "Popular roles"}>
+              {shown.map((role) => (
+                <Chip
+                  key={role.key}
+                  pressed={isSelected(role.key)}
+                  disabled={busy}
+                  onClick={() => toggle(role)}
+                >
+                  {role.label}
+                </Chip>
+              ))}
+              {!term &&
+                alsoPicked.map((r) => (
+                  <Chip
+                    key={r.key}
+                    pressed
+                    disabled={busy}
+                    onClick={() => toggle(r)}
+                  >
+                    {r.label}
+                  </Chip>
+                ))}
+            </ChipGroup>
+          )}
+          {!term && popular?.length === 0 && (
+            <p className="text-sm text-muted-foreground" role="status">
+              We couldn’t load popular roles. Search for yours above.
+            </p>
+          )}
+          {roleCounts &&
+            selected
+              .filter(
+                (r) =>
+                  r.normalized_role_id && !roleCounts.get(r.normalized_role_id),
+              )
+              .map((r) => (
+                <p
+                  key={r.key}
+                  className="text-sm text-muted-foreground"
+                  role="status"
+                >
+                  No open {r.label} jobs right now. You can still pick it: new
+                  ones show up as soon as we find them.
+                </p>
+              ))}
+          {term && !searching && results.length === 0 && (
+            <p className="text-sm text-muted-foreground" role="status">
+              No roles match “{term}”.
+            </p>
+          )}
+          {term.length >= 2 &&
+            !exactMatch &&
+            !searching &&
+            results.length === 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy || term.length > 60}
+                onClick={() => {
+                  const key = `custom:${term.toLowerCase()}`;
+                  if (!isSelected(key))
+                    toggle({
+                      key,
+                      label: term,
+                      normalized_role_id: null,
+                      custom_role_text: term,
+                      via: "free_text",
+                    });
+                  setQuery("");
+                }}
+                className="min-h-10 gap-2"
+              >
+                <AddIcon />
+                Use “{term}”
+              </Button>
+            )}
+          {term && alsoPicked.length > 0 && (
+            <div className="space-y-3 pt-3">
               <p className="text-sm font-medium text-foreground">
-                Selected roles
+                Your picked roles
               </p>
-              <ChipGroup label="Selected roles">
-                {selected.map((r) => (
+              <ChipGroup label="Your picked roles">
+                {alsoPicked.map((r) => (
                   <Chip
                     key={r.key}
                     pressed
@@ -763,144 +787,80 @@ export function RoleStep() {
                 ))}
               </ChipGroup>
             </div>
-          )
-        ) : (
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-foreground">
-              {term ? "Matching roles" : "Popular roles"}
-            </p>
-            {!term && popular === null ? (
-              <ChipSkeletons />
-            ) : (
-              <ChipGroup label={term ? "Matching roles" : "Popular roles"}>
-                {shown.map((role) => (
-                  <Chip
-                    key={role.key}
-                    pressed={isSelected(role.key)}
-                    disabled={busy}
-                    onClick={() => toggle(role)}
-                  >
-                    {role.label}
-                    {roleCounts && role.normalized_role_id && (
-                      <span className="ml-1.5 font-normal tabular-nums opacity-70">
-                        {(
-                          roleCounts.get(role.normalized_role_id) ?? 0
-                        ).toLocaleString()}
-                      </span>
-                    )}
-                  </Chip>
-                ))}
-                {!term &&
-                  selected
-                    .filter((r) => !shown.some((s) => s.key === r.key))
-                    .map((r) => (
-                      <Chip
-                        key={r.key}
-                        pressed
-                        disabled={busy}
-                        onClick={() => toggle(r)}
-                      >
-                        {r.label}
-                      </Chip>
-                    ))}
-              </ChipGroup>
-            )}
-            {roleCounts && (
-              <p className="text-xs text-muted-foreground">
-                Numbers show open jobs for each role right now.
-              </p>
-            )}
-            {roleCounts &&
-              selected
-                .filter(
-                  (r) =>
-                    r.normalized_role_id &&
-                    !roleCounts.get(r.normalized_role_id),
-                )
-                .map((r) => (
-                  <p
-                    key={r.key}
-                    className="text-sm text-muted-foreground"
-                    role="status"
-                  >
-                    No open {r.label} jobs right now. You can still pick it: new
-                    ones show up as soon as companies post them.
-                  </p>
-                ))}
-            {term && !searching && results.length === 0 && (
-              <p className="text-sm text-muted-foreground" role="status">
-                No roles match “{term}”.
-              </p>
-            )}
-            {term.length >= 2 &&
-              !exactMatch &&
-              !searching &&
-              results.length === 0 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={busy || term.length > 60}
-                  onClick={() => {
-                    const key = `custom:${term.toLowerCase()}`;
-                    if (!isSelected(key))
-                      toggle({
-                        key,
-                        label: term,
-                        normalized_role_id: null,
-                        custom_role_text: term,
-                        via: "free_text",
-                      });
-                    setQuery("");
-                  }}
-                  className="min-h-10 gap-2"
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  Use “{term}”
-                </Button>
-              )}
-          </div>
+          )}
+        </div>
+        {selected.length > 0 && (
+          <JobsSoFar
+            answers={{
+              roles: selected,
+              workplace_types: [],
+              locations: [],
+            }}
+            done={selected.map((role) => role.label)}
+          />
         )}
       </div>
     </StepShell>
   );
 }
 
-/** Work type choices, one at a time. "onsite" is shown as Office. */
+/** The job category of the design roles (public.job_categories.name). */
+const DESIGN_CATEGORY = "Design and Creative";
+
+/** Work type choices, one or more. "onsite" is shown as Office. */
 const WORK_MODES: {
   value: Exclude<CustomerWorkplaceType, "flexible">;
   label: string;
   description: string;
-  icon: typeof House;
+  icon: Icon;
 }[] = [
   {
     value: "remote",
     label: "Remote",
-    description: "Work from home or anywhere the company allows.",
-    icon: House,
+    description: "Work from home, from a country the company allows.",
+    icon: RemoteIcon,
   },
   {
     value: "hybrid",
     label: "Hybrid",
     description: "Some days in the office, some days at home.",
-    icon: Shuffle,
+    icon: HybridIcon,
   },
   {
     value: "onsite",
     label: "Office",
     description: "Work in person at the company’s office.",
-    icon: Building2,
+    icon: OfficeIcon,
   },
 ];
 
-/** How long a pick stays on screen before the next question slides in. */
-const PICK_PAUSE_MS = 280;
+type PreferencesView = "mode" | "place" | "experience";
+
+/** "Remote from India, or hybrid in Bengaluru". */
+function placeSummary(
+  modes: CustomerWorkplaceType[],
+  country: string,
+  city: string,
+): string {
+  const offices = WORK_MODES.filter(
+    (mode) => mode.value !== "remote" && modes.includes(mode.value),
+  )
+    .map((mode) => mode.label.toLowerCase())
+    .join(" or ");
+  const parts = [
+    modes.includes("remote") && `remote from ${country}`,
+    offices && `${offices} in ${city || `any city in ${country}`}`,
+  ].filter(Boolean);
+  const text = parts.join(", or ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 /**
- * Steps 2 and 3 (21 Dec 2026): work type, then experience. One tap each;
- * the pick pops, then the next screen slides in. Saving finishes the
- * questions and opens the aha screen (/onboarding/matches) with the real
- * number of jobs that match.
+ * Steps 2 to 4: work type (one or more), then country and city (Durga, 2 Jan
+ * 2027: a remote job is not open to every country), then experience. Picking
+ * an experience moves on by itself; Back is at the top. The options are
+ * buttons, so arrow keys never pick one. Saving finishes the questions and
+ * opens the aha screen (/onboarding/matches) with the real number of jobs.
  */
 export function PreferencesStep() {
   useCustomerDocumentMeta({
@@ -910,62 +870,114 @@ export function PreferencesStep() {
   });
   const { withNext } = useNextParam();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
   const { data, setData } = useCustomerSession();
   const { guest, draft } = useGuestDraft();
-  const drafted =
-    draft?.preferences && !draft.preferences.skip ? draft.preferences : null;
-  const prefs = guest ? drafted : data?.preferences;
-  const savedModes = (prefs?.workplace_types ?? []).filter(
-    (w) => w !== "flexible",
+  const [saved] = useState(() =>
+    guest ? draftAnswers(draft) : savedAnswers(data?.preferences ?? null),
   );
-  const [mode, setMode] = useState<CustomerWorkplaceType | null>(
-    savedModes.length === 1 ? savedModes[0] : null,
+  const roles = guest
+    ? (draft?.roles ?? [])
+    : (data?.preferences.roles ?? []).map((role) => ({
+        ...role,
+        label: role.role_name ?? role.custom_role_text ?? "",
+      }));
+  const [modes, setModes] = useState<CustomerWorkplaceType[]>(saved.modes);
+  const [place, setPlace] = useState<PlaceChoice>(
+    () => saved.place ?? { country: guessCountry() ?? "", city: "" },
   );
+  const [placeDone, setPlaceDone] = useState(saved.place !== null);
   const [experience, setExperience] = useState<CustomerExperienceBand | null>(
-    () => experienceBandFromLevel(prefs?.experience_level),
+    saved.experience,
   );
-  const [view, setView] = useState<"mode" | "experience">("mode");
+  const home = placeAnswer(place.country, shownCity(place.city));
+  // This page opens only with a role picked.
+  const answered =
+    1 +
+    Number(modes.length > 0) +
+    Number(placeDone && home !== null) +
+    Number(experience !== null);
+  // The question is in the address, so the browser's Back and a refresh stay
+  // on the right one. Each needs the ones before it.
+  const asked = params.get("step");
+  const view: PreferencesView =
+    !modes.length || (asked !== "place" && asked !== "experience")
+      ? "mode"
+      : asked === "experience" && home
+        ? "experience"
+        : "place";
+  function open(step: PreferencesView) {
+    const to = new URLSearchParams(params);
+    to.set("step", step);
+    setParams(to);
+  }
+  function backTo(step: PreferencesView) {
+    // "default" means the page was opened here, with nothing to go back to.
+    if (location.key !== "default") return navigate(-1);
+    const to = new URLSearchParams(params);
+    if (step === "mode") to.delete("step");
+    else to.set("step", step);
+    setParams(to, { replace: true });
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => trackView("preferences_viewed"), []);
+  useEffect(questionsStarted, []);
   useEffect(() => {
     // PostHog only: the funnel table accepts a fixed list of event names.
-    if (view === "experience") capture("experience_viewed");
+    if (view !== "mode") capture(`${view}_viewed`);
   }, [view]);
 
+  // A double click on Continue must not also answer the next question, which
+  // opens in the same place.
+  const openedAt = useRef(0);
+  useEffect(() => {
+    openedAt.current = Date.now();
+  }, [view]);
+
+  function toggleMode(value: CustomerWorkplaceType) {
+    const next = modes.includes(value)
+      ? modes.filter((mode) => mode !== value)
+      : [...modes, value];
+    setModes(next);
+    if (guest) saveOnboardingDraft({ workModes: next });
+  }
+  function choosePlace(next: PlaceChoice) {
+    setPlace(next);
+    if (guest && placeDone) saveOnboardingDraft({ place: next });
+  }
+  function finishPlace() {
+    if (!home) return;
+    setPlaceDone(true);
+    if (guest) saveOnboardingDraft({ place });
+    open("experience");
+  }
+  function pickExperience(band: CustomerExperienceBand) {
+    if (!home || Date.now() - openedAt.current < 400) return;
+    setExperience(band);
+    void finish(home, band);
+  }
+
   async function finish(
-    workMode: CustomerWorkplaceType,
+    where: PreferredLocationInput,
     band: CustomerExperienceBand,
   ) {
     setError("");
     setBusy(true);
-    const workplace_types = [workMode];
-    const experience_level = experienceLevelFromBand(band);
+    const answers = {
+      skip: false as const,
+      locations: [where],
+      workplace_types: modes,
+      experience_level: experienceLevelFromBand(band),
+    };
     try {
-      if (guest)
-        saveOnboardingDraft({
-          preferences: {
-            skip: false,
-            // The location question was dropped (21 Dec 2026).
-            locations: [],
-            workplace_types,
-            experience_level,
-          },
-        });
-      else
-        setData(
-          await saveStep({
-            step: "preferences",
-            skip: false,
-            locations: [],
-            workplace_types,
-            experience_level,
-          }),
-        );
+      if (guest) saveOnboardingDraft({ preferences: answers });
+      else setData(await saveStep({ step: "preferences", ...answers }));
       track("preferences_completed", {
-        locations_count: 0,
-        work_modes: workplace_types,
+        locations_count: 1,
+        work_modes: modes,
         experience: band,
       });
       navigate(withNext(MATCHES_PATH));
@@ -975,47 +987,74 @@ export function PreferencesStep() {
     }
   }
 
-  async function pickMode(value: CustomerWorkplaceType) {
-    setMode(value);
-    await pause(PICK_PAUSE_MS);
-    setView("experience");
-  }
+  // Cities with jobs in the picked country, as quick picks.
+  const [cities, setCities] = useState<{ value: string; country: string }[]>(
+    [],
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchJobFilterFacets(controller.signal)
+      .then((facets) =>
+        setCities(
+          facets.cities.map((city) => ({
+            value: city.value,
+            country: city.country_code,
+          })),
+        ),
+      )
+      .catch(() => {
+        // The city can still be typed.
+      });
+    return () => controller.abort();
+  }, []);
+  const quickCities = cities
+    .filter((city) => city.country === place.country)
+    .slice(0, 6);
 
-  async function pickExperience(value: CustomerExperienceBand) {
-    if (!mode) {
-      setView("mode");
-      return;
-    }
-    setExperience(value);
-    await pause(PICK_PAUSE_MS);
-    await finish(mode, value);
-  }
+  const roleWords = roles.map((role) => role.label).filter(Boolean);
+  const modeWords = WORK_MODES.filter((mode) => modes.includes(mode.value)).map(
+    (mode) => mode.label,
+  );
+  const countryName = home?.country_name ?? "";
+  const backButton = (step: PreferencesView) => (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      disabled={busy}
+      onClick={() => backTo(step)}
+      className="-ml-2.5"
+    >
+      <BackIcon />
+      Back
+    </Button>
+  );
 
   if (view === "mode")
     return (
       <StepShell
         key="mode"
-        step={2}
-        stepTitle="Work type"
+        answered={answered}
         title="How do you want to work?"
-        hint="Pick one. You can change it later."
+        hint="Pick every one that is okay for you."
         error={error}
+        back={
+          <Button asChild variant="ghost" size="sm" className="-ml-2.5">
+            <Link to={withNext(onboardingPaths.role)} state={KEEP_ANSWERS}>
+              <BackIcon />
+              Back
+            </Link>
+          </Button>
+        }
         footer={
-          <>
-            <Button asChild variant="ghost" className="min-h-11 sm:mr-auto">
-              <Link to={withNext(onboardingPaths.role)}>Back</Link>
-            </Button>
-            {/* Tapping an answer moves on by itself; coming back with one
-                already picked, tapping it again does nothing, so Continue. */}
-            <Button
-              type="button"
-              className="min-h-11"
-              disabled={!mode || busy}
-              onClick={() => setView("experience")}
-            >
-              Continue
-            </Button>
-          </>
+          <Button
+            type="button"
+            disabled={!modes.length}
+            onClick={() => open("place")}
+            className="min-h-11 w-full sm:ml-auto sm:w-auto sm:px-8"
+          >
+            Continue
+          </Button>
         }
       >
         <fieldset className="space-y-3 border-0 p-0">
@@ -1023,9 +1062,10 @@ export function PreferencesStep() {
           {WORK_MODES.map((option, index) => (
             <Rise key={option.value} delay={80 + index * 70}>
               <QuizOption
-                checked={mode === option.value}
+                type="checkbox"
+                checked={modes.includes(option.value)}
                 disabled={busy}
-                onPick={() => void pickMode(option.value)}
+                onPick={() => toggleMode(option.value)}
                 title={option.label}
                 description={option.description}
                 icon={option.icon}
@@ -1033,63 +1073,152 @@ export function PreferencesStep() {
             </Rise>
           ))}
         </fieldset>
+        <JobsSoFar
+          answers={{ roles, workplace_types: modes, locations: [] }}
+          done={[...roleWords, ...modeWords]}
+        />
+      </StepShell>
+    );
+
+  if (view === "place")
+    return (
+      <StepShell
+        key="place"
+        answered={answered}
+        title="Where do you live?"
+        hint="Many remote jobs are open to some countries only. We leave out the ones that are not open to you."
+        error={error}
+        back={backButton("mode")}
+        footer={
+          <Button
+            type="submit"
+            form="onboarding-place"
+            disabled={!home}
+            className="min-h-11 w-full sm:ml-auto sm:w-auto sm:px-8"
+          >
+            Continue
+          </Button>
+        }
+      >
+        <form
+          id="onboarding-place"
+          className="space-y-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            finishPlace();
+          }}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="onboarding-country">Country</Label>
+            <SelectField
+              id="onboarding-country"
+              value={place.country}
+              onValueChange={(country) => choosePlace({ country, city: "" })}
+            >
+              <SelectOption value="" disabled>
+                Pick your country
+              </SelectOption>
+              {COUNTRIES.map((country) => (
+                <SelectOption key={country.code} value={country.code}>
+                  {country.name}
+                </SelectOption>
+              ))}
+            </SelectField>
+          </div>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="onboarding-city">City (optional)</Label>
+              <Input
+                id="onboarding-city"
+                autoComplete="address-level2"
+                maxLength={60}
+                value={place.city}
+                onChange={(event) =>
+                  choosePlace({ ...place, city: event.target.value })
+                }
+                placeholder={
+                  place.country === "IN" ? "e.g. Bengaluru" : "Your city"
+                }
+              />
+            </div>
+            {quickCities.length > 0 && (
+              <ChipGroup label="Cities with open jobs">
+                {quickCities.map((city) => (
+                  <Chip
+                    key={city.value}
+                    pressed={shownCity(place.city) === city.value}
+                    onClick={() =>
+                      choosePlace({
+                        ...place,
+                        city:
+                          shownCity(place.city) === city.value
+                            ? ""
+                            : city.value,
+                      })
+                    }
+                  >
+                    {city.value}
+                  </Chip>
+                ))}
+              </ChipGroup>
+            )}
+          </div>
+        </form>
+        {home && (
+          <JobsSoFar
+            answers={{ roles, workplace_types: modes, locations: [home] }}
+            done={[
+              ...roleWords,
+              placeSummary(modes, countryName, home.city ?? ""),
+            ]}
+          />
+        )}
       </StepShell>
     );
 
   return (
     <StepShell
       key="experience"
-      step={3}
-      stepTitle="Experience"
+      answered={answered}
       title="How much experience do you have?"
-      hint="We’ll leave out jobs that clearly aren’t your level."
+      hint="Last one. We leave out jobs that clearly aren’t your level."
       error={error}
-      footer={
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => setView("mode")}
-            className="min-h-11 sm:mr-auto"
-          >
-            Back
-          </Button>
-          <Button
-            type="button"
-            className="min-h-11"
-            loading={busy}
-            disabled={!mode || !experience || busy}
-            onClick={() => mode && experience && void finish(mode, experience)}
-          >
-            Continue
-          </Button>
-        </>
-      }
+      back={backButton("place")}
     >
       <fieldset className="space-y-3 border-0 p-0">
         <legend className="sr-only">Experience</legend>
         {EXPERIENCE_OPTIONS.map((option, index) => (
           <Rise key={option.value} delay={80 + index * 70}>
             <QuizOption
+              type="radio"
               checked={experience === option.value}
               disabled={busy}
-              onPick={() => void pickExperience(option.value)}
+              onPick={() => pickExperience(option.value)}
               title={option.label}
               description={option.description}
             />
           </Rise>
         ))}
       </fieldset>
+      {home && (
+        <JobsSoFar
+          answers={{ roles, workplace_types: modes, locations: [home] }}
+          done={[
+            ...roleWords,
+            placeSummary(modes, countryName, home.city ?? ""),
+          ]}
+        />
+      )}
     </StepShell>
   );
 }
 
 /**
- * One answer card: a radio inside a large tap target. Picking it pops the
- * card (theme.css quiz-pop) before the next screen comes in.
+ * One answer card: a radio or checkbox inside a large tap target. Picking it pops the
+ * card (theme.css quiz-pop).
  */
 function QuizOption({
+  type,
   checked,
   disabled,
   onPick,
@@ -1097,16 +1226,17 @@ function QuizOption({
   description,
   icon: Icon,
 }: {
+  type: "radio" | "checkbox";
   checked: boolean;
   disabled?: boolean;
   onPick: () => void;
   title: string;
   description: string;
-  icon?: typeof House;
+  icon?: Icon;
 }) {
   return (
     <ChoiceCard
-      type="radio"
+      type={type}
       checked={checked}
       disabled={disabled}
       onCheckedChange={onPick}
@@ -1115,7 +1245,7 @@ function QuizOption({
           <span className="flex items-center gap-2">
             <Icon
               className={cn(
-                "size-4 shrink-0 transition-colors",
+                "shrink-0 transition-colors",
                 checked ? "text-primary" : "text-muted-foreground",
               )}
               aria-hidden="true"
@@ -1128,7 +1258,7 @@ function QuizOption({
       }
       description={description}
       className={cn(
-        "transition-[border-color,background-color,box-shadow] duration-200",
+        "px-4 py-3 transition-[border-color,background-color,box-shadow] duration-200",
         checked && "animate-quiz-pop",
       )}
     />

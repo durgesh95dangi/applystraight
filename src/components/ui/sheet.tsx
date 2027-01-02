@@ -4,7 +4,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { XIcon } from "lucide-react";
+import { CloseIcon } from "@/components/ui/icons";
 import { Dialog as SheetPrimitive } from "radix-ui";
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
@@ -63,7 +63,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed z-drawer flex flex-col gap-4 bg-background shadow-lg transition ease-panel data-[state=closed]:animate-out data-[state=closed]:duration-panel-close data-[state=open]:animate-in data-[state=open]:duration-panel-open",
+          "fixed z-drawer flex flex-col gap-4 border-line bg-popover transition ease-panel data-[state=closed]:animate-out data-[state=closed]:duration-panel-close data-[state=open]:animate-in data-[state=open]:duration-panel-open",
           side === "right" &&
             "inset-y-0 right-0 h-full w-3/4 border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm",
           side === "left" &&
@@ -78,8 +78,8 @@ function SheetContent({
       >
         {children}
         {showCloseButton && (
-          <SheetPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-secondary">
-            <XIcon className="size-4" />
+          <SheetPrimitive.Close className="absolute top-3 right-3 inline-flex size-11 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-accent active:bg-press disabled:pointer-events-none data-[state=open]:bg-secondary">
+            <CloseIcon />
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         )}
@@ -115,7 +115,7 @@ function SheetTitle({
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn("font-semibold text-foreground", className)}
+      className={cn("font-display font-bold text-foreground", className)}
       {...props}
     />
   );

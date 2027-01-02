@@ -1,5 +1,7 @@
 # directapply_auth.job_source_payloads
 
+Since 29 December 2026 `raw_source_data` holds only the last day to apply, or null. See [Job pipeline](../JOB-PIPELINE.md), "Fields we keep".
+
 Application table in the directapply_auth schema. Exact constraints and triggers below define integrity and deletion behavior.
 
 RLS: **true**. Source objects were obtained from an isolated migrated database. No rows are included.

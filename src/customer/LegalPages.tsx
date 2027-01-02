@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Check } from "lucide-react";
-import { Link } from "react-router-dom";
+import { CheckIcon } from "@/components/ui/icons";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   startPremiumCheckout,
   type BillingSummary,
@@ -18,9 +18,12 @@ import {
   planOfferText,
   planPriceText,
   PREMIUM_PLANS,
+  WEEKLY_INTRO_ON,
   type PlanId,
 } from "@/shared/premium-plans";
 import { useCustomerSession } from "@/lib/customer/session";
+import { longDate, PAGE_UPDATED } from "@/shared/page-dates";
+import { FREE_TRIAL_ON, TRIAL_DAYS, TRIAL_OFFER } from "@/shared/paywall";
 import { PRICING_DESCRIPTION } from "@/shared/seo-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,19 +51,16 @@ export const BUSINESS = {
   /** Public "contact us" address on every page (Durga, 21 Dec 2026). */
   contactEmail: "hello@applystraight.com",
   jurisdiction: "India",
-  lastUpdated: "13 December 2026",
 } as const;
 
-const FREE_FEATURES = [
-  "Every job with the company name, where it is and when we found it",
-  "Newest jobs first, with role, location, remote and job type filters",
-  "A job feed built from your role, location and job type",
-  "The apply link on every job, 2 days after we find it",
-];
+/** First in the policies' plan sections while the offer is on (shared/paywall.ts). */
+const TRIAL_TERMS = `New accounts get a ${TRIAL_DAYS}-day free trial with the apply link of every job, counted from the day you sign up. We don’t ask for a card, so nothing is charged when it ends. After it you can still see every job with its full details, but the apply links need Premium.`;
 
 export const PREMIUM_FEATURES = [
-  "Everything in Free",
-  "The apply link on new jobs right away, without the 2-day wait",
+  "Every open job, your matches and all filters",
+  FREE_TRIAL_ON
+    ? "The apply link of every job, as soon as we find it"
+    : "The full details and apply link of every job, as soon as we find it",
   "Cancel anytime from your account",
 ];
 
@@ -87,9 +87,11 @@ function LegalHeader({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Card>
+    <Card className="public-section">
       <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
+        <CardTitle className="text-base">
+          <h2>{title}</h2>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm leading-relaxed text-muted-foreground">
         {children}
@@ -105,10 +107,7 @@ function ContactSection() {
       <p>
         For questions about your account, billing, cancellation, refunds or
         privacy, email{" "}
-        <a
-          className="font-medium text-primary underline-offset-4 hover:underline"
-          href={`mailto:${BUSINESS.contactEmail}`}
-        >
+        <a className="link" href={`mailto:${BUSINESS.contactEmail}`}>
           {BUSINESS.contactEmail}
         </a>
         . We reply within 2 business days.
@@ -117,12 +116,14 @@ function ContactSection() {
   );
 }
 
-/** `date` overrides the shared date for a page revised on its own. */
-function LastUpdated({ date = BUSINESS.lastUpdated }: { date?: string }) {
+/** The owner's name and address are on the policy pages only (Durga, 24 Dec 2026). */
+function LastUpdated({ page }: { page: keyof typeof PAGE_UPDATED }) {
   return (
-    <p className="text-xs text-muted-foreground">
-      Last updated {date}. ApplyStraight is operated by {BUSINESS.legalName},{" "}
-      {BUSINESS.address}. Contact: {BUSINESS.contactEmail}.
+    <p className="legal-updated text-xs text-muted-foreground">
+      Last updated {longDate(PAGE_UPDATED[page])}.{" "}
+      {page !== "/pricing" &&
+        `ApplyStraight is operated by ${BUSINESS.legalName}, ${BUSINESS.address}. `}
+      Contact: {BUSINESS.contactEmail}.
     </p>
   );
 }
@@ -132,10 +133,7 @@ function FeatureList({ items }: { items: string[] }) {
     <ul className="space-y-2.5 text-sm text-foreground">
       {items.map((item) => (
         <li key={item} className="flex items-start gap-2.5">
-          <Check
-            className="mt-0.5 size-4 shrink-0 text-primary"
-            aria-hidden="true"
-          />
+          <CheckIcon className="mt-0.5 text-primary" />
           <span>{item}</span>
         </li>
       ))}
@@ -158,6 +156,7 @@ type Account = {
   plan: "free" | "premium";
   introAvailable: boolean;
   paymentProblem: boolean;
+  trialEndsAt: string | null;
 };
 
 /**
@@ -181,9 +180,17 @@ function PremiumAction({
   const [error, setError] = useState("");
 
   let action;
-  if (!billing || status === "loading") {
+  if (FREE_TRIAL_ON && status !== "authenticated") {
+    // A visitor's button never waits for anything: it is in the page's own
+    // HTML and always works (Durga, 2 Jan 2027).
     action = (
-      <Button className="min-h-12 w-full rounded-full" disabled>
+      <Button asChild className="min-h-12 w-full gap-2 text-base">
+        <Link to="/signup?next=%2Fexplore">Start free trial</Link>
+      </Button>
+    );
+  } else if (!billing || status === "loading") {
+    action = (
+      <Button className="min-h-12 w-full" loading>
         Get Premium
       </Button>
     );
@@ -200,13 +207,13 @@ function PremiumAction({
     );
   } else if (status !== "authenticated") {
     action = (
-      <Button
-        asChild
-        className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
-      >
-        <Link to="/signup">
-          {payLabel(plan, intro)}
-          <ArrowRight className="size-4" aria-hidden="true" />
+      <Button asChild className="min-h-12 w-full gap-2 text-base">
+        {/* With the launch offer on, everyone starts with the free trial.
+            Without it, back here with the same plan picked, once they have an account. */}
+        <Link
+          to={`/signup?next=${encodeURIComponent(FREE_TRIAL_ON ? "/explore" : `/pricing?plan=${plan}`)}`}
+        >
+          {FREE_TRIAL_ON ? "Start free trial" : payLabel(plan, intro)}
         </Link>
       </Button>
     );
@@ -232,7 +239,7 @@ function PremiumAction({
   } else {
     action = (
       <Button
-        className="min-h-12 w-full gap-2 rounded-full text-base shadow-lg shadow-primary/25"
+        className="min-h-12 w-full gap-2 text-base"
         loading={busy}
         onClick={() => {
           setBusy(true);
@@ -244,7 +251,6 @@ function PremiumAction({
         }}
       >
         {payLabel(plan, intro)}
-        <ArrowRight className="size-4" aria-hidden="true" />
       </Button>
     );
   }
@@ -268,7 +274,20 @@ function PremiumAction({
   );
 }
 
+/** "2 January" */
+function trialDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "long",
+  });
+}
+
 export function PricingPage() {
+  // "Apply with Premium" sits far down a job page: show the plans, not the
+  // same place on this page.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   useCustomerDocumentMeta({
     title: "Pricing",
     description: PRICING_DESCRIPTION,
@@ -300,6 +319,7 @@ export function PricingPage() {
           plan: res.plan,
           introAvailable: res.intro_available === true,
           paymentProblem: Boolean(res.subscription?.payment_problem),
+          trialEndsAt: res.trial_ends_at ?? null,
         });
       })
       .catch(() => {});
@@ -307,51 +327,64 @@ export function PricingPage() {
       active = false;
     };
   }, [status, billing?.enabled]);
-  const [plan, setPlan] = usePlanChoice();
-  // Visitors can get the $1 week too; an account that had a plan can't.
-  const intro = account ? account.introAvailable : status !== "authenticated";
+  const [params, setParams] = useSearchParams();
+  const [plan, setPlan] = usePlanChoice(params.get("plan"));
+  const choosePlan = (next: PlanId) => {
+    setPlan(next);
+    // Keep the address in step, or going back from checkout undoes the pick.
+    if (params.has("plan"))
+      setParams({ plan: next }, { replace: true, preventScrollReset: true });
+  };
+  // While the $1 week is sold, visitors can get it too; an account that had
+  // a plan can't.
+  const intro =
+    WEEKLY_INTRO_ON &&
+    (account ? account.introAvailable : status !== "authenticated");
+  // The free trial, while it is running.
+  const trialNote =
+    billing?.enabled && account?.plan === "free" && account.trialEndsAt
+      ? `Your free trial is on until ${trialDate(account.trialEndsAt)}. If you pay now, your paid plan starts today.`
+      : null;
 
   return (
-    <CustomerPageContainer className="max-w-4xl space-y-6">
+    <CustomerPageContainer className="public-page max-w-4xl space-y-6">
       <PageHeader
         eyebrow="Pricing"
-        title="Looking is free. Premium lets you apply first."
-        description="Every job, company name and filter is free, and so is applying once a job is 2 days old. Premium lets you apply on day one."
+        title={
+          !FREE_TRIAL_ON
+            ? "Looking is free. Premium lets you apply."
+            : status !== "authenticated"
+              ? TRIAL_OFFER
+              : account?.plan === "free" && !account.trialEndsAt
+                ? "Your free trial is over. Pick a plan to apply."
+                : "Premium lets you apply."
+        }
+        description={
+          FREE_TRIAL_ON
+            ? `Everyone can see all jobs and their full details. Apply links are free for your first ${TRIAL_DAYS} days, then they come with Premium.`
+            : "Everyone can see all jobs. The full details and apply links come with Premium."
+        }
       />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="flex flex-col">
-          <CardHeader className="space-y-2">
-            <CardTitle className="text-lg">Free</CardTitle>
-            <CardDescription>For anyone looking for a job.</CardDescription>
-            <p className="text-3xl font-semibold tracking-tight text-foreground">
-              $0
-              <span className="ml-1 text-sm font-normal text-muted-foreground">
-                no card needed
-              </span>
-            </p>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col gap-6">
-            <FeatureList items={FREE_FEATURES} />
-            <Button asChild variant="outline" className="mt-auto min-h-11">
-              <Link to="/explore">Browse jobs</Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="flex flex-col border-primary">
+      <div className="pricing-frame mx-auto w-full max-w-2xl">
+        <Card className="pricing-premium flex flex-col">
           <CardHeader className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-lg">Premium</CardTitle>
               <Badge variant="secondary">Tax included</Badge>
             </div>
             <CardDescription>
-              For people who want to hear about new jobs first.
+              For people who are ready to apply.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-6">
             <FeatureList items={PREMIUM_FEATURES} />
-            <PlanPicker plan={plan} onChange={setPlan} intro={intro} />
+            {trialNote && (
+              <div className="rounded-md bg-accent p-4 text-sm font-medium text-foreground">
+                {trialNote}
+              </div>
+            )}
+            <PlanPicker plan={plan} onChange={choosePlan} intro={intro} />
             <PremiumAction
               billing={billing}
               account={account}
@@ -369,11 +402,13 @@ export function PricingPage() {
           the same thing, and both renew until you cancel.
         </p>
         <p>
-          The {money(firstPayment("weekly", true))} first week is for your first
-          plan, once per account. Cancel during that week and you won’t be
-          charged again. You pay by card, or UPI in India (the price is shown in
-          rupees at checkout). Without Premium you still see every job and its
-          company. The apply link opens for everyone 2 days after we find a job.
+          {WEEKLY_INTRO_ON &&
+            `The ${money(firstPayment("weekly", true))} first week is for your first plan, once per account. Cancel during that week and you won’t be charged again. `}
+          You pay by card, or UPI in India (the price is shown in rupees at
+          checkout).{" "}
+          {FREE_TRIAL_ON
+            ? `New accounts first get ${TRIAL_DAYS} days free, without a card. After that you still see every job with its full details, but the apply link needs Premium.`
+            : "Without Premium you still see every job and its company, but not its full details or the apply link."}
         </p>
         <p>
           Payment is taken through our payment partner’s secure hosted checkout.
@@ -383,10 +418,7 @@ export function PricingPage() {
           You can cancel anytime from Profile → Your plan → Manage billing.
           Premium stays active until the end of the week or month you have paid
           for, and you won’t be charged again. See our{" "}
-          <Link
-            className="font-medium text-primary underline-offset-4 hover:underline"
-            to="/refund-policy"
-          >
+          <Link className="link" to="/refund-policy">
             Refund and Cancellation Policy
           </Link>{" "}
           for refunds.
@@ -398,7 +430,7 @@ export function PricingPage() {
         </p>
       </Section>
 
-      <LastUpdated date="23 December 2026" />
+      <LastUpdated page="/pricing" />
     </CustomerPageContainer>
   );
 }
@@ -412,30 +444,35 @@ export function RefundPolicyPage() {
   });
 
   return (
-    <CustomerPageContainer className="max-w-3xl space-y-6">
+    <CustomerPageContainer className="public-page max-w-3xl space-y-6">
       <LegalHeader
         title="Refund and Cancellation Policy"
         description="How to cancel ApplyStraight Premium and how refunds work."
       />
 
       <Section title="What you pay for">
+        {FREE_TRIAL_ON && <p>{TRIAL_TERMS}</p>}
         <p>
-          Browsing jobs and your personalized feed are free. The only paid
-          product is ApplyStraight Premium, a subscription that renews
-          automatically until you cancel. The prices are in US dollars with tax
-          included.
+          Browsing jobs and your personalized feed are free.{" "}
+          {FREE_TRIAL_ON
+            ? "After the free trial, the apply links of jobs come with Premium."
+            : "The full details and apply links of jobs come with Premium."}{" "}
+          The only paid product is ApplyStraight Premium, a subscription that
+          renews automatically until you cancel. The prices are in US dollars
+          with tax included.
         </p>
+
         <ul className="list-disc space-y-1 pl-5">
           <li>
             Monthly: {MONTHLY} when you start, then {MONTHLY} every month.
           </li>
           <li>
-            Weekly: {money(firstPayment("weekly", true))} for the first week,
-            then {WEEKLY} every week. The lower first week is once per account.
-            Without it, the first week is {WEEKLY} too.
+            {WEEKLY_INTRO_ON
+              ? `Weekly: ${money(firstPayment("weekly", true))} for the first week, then ${WEEKLY} every week. The lower first week is once per account. Without it, the first week is ${WEEKLY} too.`
+              : `Weekly: ${WEEKLY} when you start, then ${WEEKLY} every week.`}
           </li>
         </ul>
-        <p>You pay the first amount on the day you start.</p>
+        <p>You pay the first amount on the day you start a paid plan.</p>
       </Section>
 
       <Section title="How to cancel">
@@ -451,12 +488,13 @@ export function RefundPolicyPage() {
           <li>Choose cancel subscription and confirm.</li>
         </ol>
         <p>
-          Cancelling stops all future charges. If you cancel during the first
-          week of the weekly plan, the {WEEKLY} payment is never taken. Premium
-          stays active until the end of the week or month you have already paid
-          for, then your account moves to the free plan. Nothing is deleted. If
-          you can’t sign in, email {BUSINESS.contactEmail} and we will cancel it
-          for you.
+          Cancelling stops all future charges.{" "}
+          {WEEKLY_INTRO_ON &&
+            `If you cancel during the first week of the weekly plan, the ${WEEKLY} payment is never taken. `}
+          Premium stays active until the end of the week or month you have
+          already paid for, then your account moves to the free plan. Nothing is
+          deleted. If you can’t sign in, email {BUSINESS.contactEmail} and we
+          will cancel it for you.
         </p>
       </Section>
 
@@ -490,7 +528,7 @@ export function RefundPolicyPage() {
 
       <ContactSection />
 
-      <LastUpdated date="23 December 2026" />
+      <LastUpdated page="/refund-policy" />
     </CustomerPageContainer>
   );
 }
@@ -504,7 +542,7 @@ export function PrivacyPage() {
   });
 
   return (
-    <CustomerPageContainer className="max-w-3xl space-y-6">
+    <CustomerPageContainer className="public-page max-w-3xl space-y-6">
       <LegalHeader
         title="Privacy Policy"
         description="What we collect, why, and what we never do with it."
@@ -533,21 +571,21 @@ export function PrivacyPage() {
 
       <Section title="How we learn what to improve">
         <p>
-          We use PostHog, a product analytics service, to see how people use
-          ApplyStraight: which pages they open, what they search for, which jobs
-          they view and where they get stuck. Your account is linked by a random
-          id, never by your name or email.
+          We count visits without cookies. When you open a page, PostHog, our
+          product analytics service, gets the page, the site or link you came
+          from, and basic details about your browser and device. It also gets
+          what you do on ApplyStraight, such as what you search for, which jobs
+          you view and how far you get in sign-up.
         </p>
         <p>
-          PostHog may also record how you move through our pages, like a screen
-          recording, so we can fix confusing screens. Everything you type into
-          forms, plus your name and email, is hidden from these recordings. The
-          data is stored in the United States.
+          To tell visitors apart, PostHog makes a code from your IP address and
+          browser that changes every day. It doesn’t keep the IP address, and it
+          saves nothing in your browser. Nothing we send it is linked to your
+          account, name or email, and we make no screen recordings.
         </p>
         <p>
-          We also use Google Analytics and Google Tag Manager to count visits
-          and see which pages people open and how they found us. We don’t send
-          Google your name or email, and we keep its advertising features off.
+          This data goes through our own website to PostHog, which stores it in
+          the United States.
         </p>
       </Section>
 
@@ -580,9 +618,14 @@ export function PrivacyPage() {
 
       <Section title="Cookies">
         <p>
-          We use cookies and your browser’s local storage to keep you signed in,
-          save your sign-up progress and run PostHog and Google Analytics. We
-          don’t use advertising cookies.
+          We use cookies only to sign you in and keep you signed in. We don’t
+          use cookies to count visits or for advertising.
+        </p>
+        <p>
+          Your browser’s local storage also keeps your sign-up answers, the jobs
+          you opened and a random id. We use the id on our own server to see
+          which sign-up steps people reach. If you sign up, it is linked to your
+          account.
         </p>
       </Section>
 
@@ -605,7 +648,7 @@ export function PrivacyPage() {
 
       <ContactSection />
 
-      <LastUpdated date="21 December 2026" />
+      <LastUpdated page="/privacy" />
     </CustomerPageContainer>
   );
 }
@@ -619,7 +662,7 @@ export function TermsPage() {
   });
 
   return (
-    <CustomerPageContainer className="max-w-3xl space-y-6">
+    <CustomerPageContainer className="public-page max-w-3xl space-y-6">
       <LegalHeader
         title="Terms of Service"
         description="The rules for using ApplyStraight and ApplyStraight Premium."
@@ -663,31 +706,31 @@ export function TermsPage() {
       </Section>
 
       <Section title="Free and Premium plans">
+        {FREE_TRIAL_ON && <p>{TRIAL_TERMS}</p>}
         <p>
           Browsing jobs is free. ApplyStraight Premium is an optional
-          subscription, in US dollars with tax included. Every job shows its
-          company for free, and anyone can use the apply link once a job has
-          been on ApplyStraight for 2 days. Premium gives you the apply link
-          right away.
+          subscription, in US dollars with tax included.{" "}
+          {FREE_TRIAL_ON
+            ? "Every job, its company and its full details are free to see. After the free trial, the apply link of a job is part of Premium, whatever the job’s age."
+            : "Every job and its company is free to see. The full details and the apply link of a job are part of Premium, whatever the job’s age."}
         </p>
+
         <p>
           There are two plans. Monthly is {MONTHLY} when you start, then{" "}
           {MONTHLY} every month until you cancel. Weekly is {FIRST_WEEK} until
-          you cancel. The lower first week is for an account’s first plan only;
-          after that, weekly is {WEEKLY} from the start.
+          you cancel.
+          {WEEKLY_INTRO_ON &&
+            ` The lower first week is for an account’s first plan only; after that, weekly is ${WEEKLY} from the start.`}
         </p>
         <p>
-          Premium is sold and paid through Dodo Payments, our Merchant of
-          Record, on its secure hosted checkout. Dodo Payments processes the
-          payment and handles billing and any applicable taxes. Premium starts
-          right away and renews automatically at the end of each billing period
-          until you cancel. You can cancel anytime from Profile → Your plan →
-          Manage billing. Premium stays active until the end of the paid period.
+          Paid Premium is sold through Dodo Payments, our Merchant of Record, on
+          its secure hosted checkout. Dodo Payments processes the payment and
+          handles billing and any applicable taxes. A paid plan starts right
+          away and renews automatically at the end of each billing period until
+          you cancel. You can cancel anytime from Profile → Your plan → Manage
+          billing. Premium stays active until the end of the paid period.
           Cancellation and refunds follow our{" "}
-          <Link
-            className="font-medium text-primary underline-offset-4 hover:underline"
-            to="/refund-policy"
-          >
+          <Link className="link" to="/refund-policy">
             Refund and Cancellation Policy
           </Link>
           .
@@ -715,10 +758,7 @@ export function TermsPage() {
         </p>
         <p>
           See also our{" "}
-          <Link
-            className="font-medium text-primary underline-offset-4 hover:underline"
-            to="/privacy"
-          >
+          <Link className="link" to="/privacy">
             Privacy Policy
           </Link>
           .
@@ -727,7 +767,7 @@ export function TermsPage() {
 
       <ContactSection />
 
-      <LastUpdated date="23 December 2026" />
+      <LastUpdated page="/terms" />
     </CustomerPageContainer>
   );
 }

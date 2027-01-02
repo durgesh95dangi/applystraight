@@ -4,6 +4,7 @@ import { jobPageUrl } from "./job-page.ts";
 import { sapRequest, parseSapPage } from "./sap-search.ts";
 import {
   PublicHostError,
+  keepAliveFetch,
   pinnedFetch,
   resolvePublicAddresses,
 } from "./public-host.ts";
@@ -12,7 +13,7 @@ const allowedHosts = new Set([
   "fa-etqo-saasfaprod1.fa.ocs.oraclecloud.com",
   "boards-api.greenhouse.io",
   "boards-api.eu.greenhouse.io",
-  "ats.rippling.com",
+  "api.rippling.com",
   "api.gem.com",
   "api.lever.co",
   "api.eu.lever.co",
@@ -98,12 +99,15 @@ export async function requestPublicPage(
   options: {
     timeoutMs?: number;
     maxBytes?: number;
-    accept: "html" | "text";
+    accept: "html" | "text" | "xml";
     redirects?: number;
+    /** Runs before every request, redirects included (pacing, budgets). */
+    beforeRequest?: () => Promise<void>;
   },
 ): Promise<{ http: number; bytes: number; data: string; url: string }> {
   let url = endpoint;
   for (let hop = 0; ; hop++) {
+    await options.beforeRequest?.();
     const response = await requestAts(
       url,
       fetcher,
@@ -171,9 +175,29 @@ export function workdayRequest(url: URL) {
 export function requestAtsJson(
   endpoint: string,
   fetcher: AtsFetch = fetch,
-  options: { timeoutMs?: number; maxBytes?: number; publicHost?: boolean } = {},
+  options: {
+    timeoutMs?: number;
+    maxBytes?: number;
+    publicHost?: boolean;
+    /** ETag of our last copy: an unchanged list comes back as notModified. */
+    ifNoneMatch?: string | null;
+  } = {},
 ) {
   return requestAts(endpoint, fetcher, options).then(body);
+}
+
+/** A JSON POST to an admin-entered host (SAP career sites), checked like a public page. */
+export function requestPublicJson(
+  endpoint: string,
+  json: unknown,
+  fetcher: AtsFetch = fetch,
+  options: { timeoutMs?: number; maxBytes?: number } = {},
+) {
+  return requestAts(endpoint, fetcher, {
+    ...options,
+    publicHost: true,
+    json,
+  }).then(body);
 }
 
 export function requestJobPage(
@@ -187,9 +211,13 @@ export function requestJobPage(
   return requestAts(endpoint, fetcher, options, "job_page").then(body);
 }
 // Only HTML page boards follow redirects; every other request treats one as blocked.
-function body(
-  response: Awaited<ReturnType<typeof requestAts>>,
-): { http: number; bytes: number; data: unknown } {
+function body(response: Awaited<ReturnType<typeof requestAts>>): {
+  http: number;
+  bytes: number;
+  data: unknown;
+  etag?: string | null;
+  notModified?: boolean;
+} {
   if ("location" in response)
     throw new ProviderError("REDIRECT_BLOCKED", response.http);
   return response;
@@ -198,14 +226,26 @@ function body(
 async function requestAts(
   endpoint: string,
   fetcher: AtsFetch = fetch,
-  options: { timeoutMs?: number; maxBytes?: number; publicHost?: boolean } = {},
-  mode: "json" | "job_page" | "html" | "text" = "json",
+  options: {
+    timeoutMs?: number;
+    maxBytes?: number;
+    publicHost?: boolean;
+    json?: unknown;
+    ifNoneMatch?: string | null;
+  } = {},
+  mode: "json" | "job_page" | "html" | "text" | "xml" = "json",
 ): Promise<
-  | { http: number; bytes: number; data: unknown }
+  | {
+      http: number;
+      bytes: number;
+      data: unknown;
+      etag?: string | null;
+      notModified?: boolean;
+    }
   | { http: number; location: string }
 > {
   const htmlPage = mode !== "json",
-    redirectable = mode === "html" || mode === "text";
+    redirectable = mode === "html" || mode === "text" || mode === "xml";
   const url = new URL(endpoint);
   // JSON API (custom) boards: any public host, checked by DNS below instead of
   // the static allowlist. Every other provider keeps the allowlist.
@@ -232,6 +272,11 @@ async function requestAts(
     // Connect to the checked address. An injected fetcher (tests) is used as is.
     if (fetcher === fetch) fetcher = pinnedFetch(addresses[0]);
   }
+  // Workday answers Node's built-in fetch with 429 on some tenants (Springer
+  // Nature, 29 Dec 2026) but serves the same request over plain node:https.
+  // An injected fetcher (tests) is used as is.
+  if (fetcher === fetch && workdayHost.test(url.hostname))
+    fetcher = keepAliveFetch;
   const controller = new AbortController(),
     limit = options.maxBytes ?? 5 * 1024 * 1024;
   let http: number | null = null,
@@ -261,12 +306,27 @@ async function requestAts(
             Accept:
               mode === "text"
                 ? "text/plain"
-                : htmlPage
-                  ? "text/html"
-                  : "application/json",
+                : mode === "xml"
+                  ? "application/xml, text/xml"
+                  : htmlPage
+                    ? "text/html"
+                    : "application/json",
+            ...(options.ifNoneMatch
+              ? { "If-None-Match": options.ifNoneMatch }
+              : {}),
           },
           ...sap?.init,
           ...workday?.init,
+          ...(options.json === undefined
+            ? {}
+            : {
+                method: "POST",
+                headers: {
+                  Accept: "application/json",
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify(options.json),
+              }),
           signal: controller.signal,
         },
       ),
@@ -275,6 +335,8 @@ async function requestAts(
     http = response.status;
     if (http === 206 || response.headers.has("Content-Range"))
       throw new ProviderError("INVALID_RESPONSE", http);
+    if (http === 304 && options.ifNoneMatch)
+      return { http, bytes: 0, data: null, notModified: true };
     if (http >= 300 && http < 400) {
       const location = response.headers.get("location");
       // HTML page boards follow same-site redirects (requestPublicPage).
@@ -311,7 +373,13 @@ async function requestAts(
         )
       ) &&
       !(
-        (htmlPage || sap?.html) &&
+        mode === "xml" &&
+        /^(?:text|application)\/(?:[\w.-]+\+)?xml(?:\s*;|$)/i.test(
+          response.headers.get("content-type") ?? "",
+        )
+      ) &&
+      !(
+        ((htmlPage && mode !== "xml") || sap?.html) &&
         /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(
           response.headers.get("content-type") ?? "",
         )
@@ -353,6 +421,7 @@ async function requestAts(
       return {
         http,
         bytes: size,
+        etag: response.headers.get("etag"),
         data: htmlPage
           ? parts.join("")
           : ((sap

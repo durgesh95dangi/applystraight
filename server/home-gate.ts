@@ -1,5 +1,6 @@
 /**
  * Main-domain entry ("/"):
+ * - a signed-in administrator goes to /admin/dashboard (admin-home.ts);
  * - a visitor with a session cookie goes straight to the job feed (/explore);
  * - everyone else gets the ApplyStraight marketing homepage, served at "/".
  *
@@ -9,7 +10,17 @@
  */
 export const HOME_DOCUMENT_PATH = "/home/index.html";
 
-const SESSION_COOKIE =
+/**
+ * The files behind "/" and the app also open under their own names, which
+ * search engines see as copies of the homepage. Both go to "/".
+ */
+export function homeCopyRedirect(path: string): Response | null {
+  return path === "/index.html" || path === HOME_DOCUMENT_PATH
+    ? new Response(null, { status: 301, headers: { Location: "/" } })
+    : null;
+}
+
+export const SESSION_COOKIE =
   /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=[^;\s]/;
 
 export type HomeGateDecision = "explore" | "home" | null;

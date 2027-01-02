@@ -6,6 +6,16 @@ Administrator role aliases and classification rules assign stable role IDs to jo
 
 Filters cover query, roles/company, geography, workplace, employment, seniority, discovery window and salary where supported. Multiple locations must not duplicate jobs. Suggestions/facets/recent feeds are separate bounded reads. Sorting options and bounds come from the shared parser; malformed/repeated/oversized parameters are validated rather than interpolated into SQL. Existing migrations define search, trigram, eligibility and discovery indexes; inspect actual EXPLAIN plans before adding speculative indexes.
 
+## Jobs page order and matching (2 January 2027)
+
+- **Filters:** `country` and `experience` are filters of `/api/jobs`. A remote job limited to other countries is left out. It is shown as open to a country only when the company says so, or names a region with that country or the whole world (`regions.ts`). A remote job that names no country stays in the list, and its card says that the company does not say which countries.
+- **Experience:** each answer maps to levels in `EXPERIENCE_BAND_LEVELS`; senior and lead jobs are not in the "3 to 5 years" list. When the company gives no level, the job stays and its card says so.
+- **Order:** best fit first, then newest. `match-reasons.ts` writes the "Matches:" line from the filters a job passed, and only from what the company says.
+- **Places:** Bangalore and Bengaluru are one city, and street addresses are cut to the city (`src/shared/job-text.ts`).
+- **One card per opening:** postings of one opening in several cities are one card with "N locations" (`sameJobs` and `customerCardsSql` in `duplicates.ts`). Every posting keeps its own page.
+- **Hide and "Not relevant":** hidden jobs leave the person's list; words found only in refused titles move similar jobs down, words of saved jobs move them up (`signals.ts`).
+- **Related jobs:** the same stored role tag, one card per opening, other companies, at most two per company.
+
 ## Personalized ranking
 
 server/customer/matching.ts getPersonalizedRecommendations loads own profile/preferences and current customer_matching_settings. It resolves role mappings, related roles/families/custom titles/categories and effective remote geography. Explicit location conflicts are excluded; unknown values may move to broader results rather than count as exact compatibility.
@@ -49,4 +59,16 @@ Role filters on `/explore` (`server/customer/search.ts`) and "Jobs for you" (`se
 
 ## Short searches match titles (15 December 2026)
 
-A search of up to 3 words matches the job title (`title_normalized`, `title_original`, or title words via `search_document @@ 'word:A'`), the stored role, the category or the company. Description text is searched from 4 words up. `job_effective_values.search_document` weights the title `A` and the description `C` (migration `20261215010000`). Reason: "designer" returned 401 jobs, mostly non-design roles mentioning designers in the description. Suggestion counts come from `countPublicJobs`, the same query the results page counts, with the current Explore filters applied. `/api/jobs/filters?role=` gives role-scoped country counts. Customer lists only include jobs whose stored role is an enabled role.
+A search of up to 3 words matches the job title (`title_normalized`, `title_original`, or title words via `search_document @@ 'word:A'`), the stored role, the category or the company. Description text is searched from 4 words up. `job_effective_values.search_document` weights the title `A` and the description `C` (migration `20261215010000`). Reason: "designer" returned 401 jobs, mostly non-design roles mentioning designers in the description. Suggestion counts come from `countPublicJobs`, the same query the results page counts, with the current Explore filters applied. Customer lists only include jobs whose stored role is an enabled role.
+
+## Places, copies and filter counts (23 December 2026)
+
+**Places in the search box** (`server/customer/place-search.ts`). A country, state or city at the end or start of the search filters by place, and "remote" at either end is the remote filter. Only the other words are searched. "designer bengaluru" is designer jobs in Bengaluru, under either spelling (`CITY_NAMES`). A known city with no jobs gives 0 results, and Explore says "No jobs match …". A word that is in more job titles than places stays a word ("mobile engineer"). The full typed text still matches a title or company with those words. The `city=` filter still treats Bengaluru and Bangalore as two cities.
+
+**Spelling mistakes.** Every word of 3 letters or more must be close to a word in the title or role (`FUZZY_WORD_SIMILARITY`), so one ignored word no longer brings in unrelated jobs. A single misspelled word ("desginer") finds nothing, as before.
+
+**Copies of one job** (`server/customer/duplicates.ts`). Lists and counts use `customerListedSql`: `CUSTOMER_ELIGIBLE_SQL` without near copies. Two postings are one job when the company and cleaned title are equal, one covers every place and fact of the other, and the descriptions are at least 85% alike. The one with the most places stays. Nothing is written to the database, a copy's own page still opens, and pairs an admin dismissed stay apart. The list of copies is reloaded after 5 minutes or an admin change; until it is ready the last one is used. A failed load logs `jobs.duplicates_failed`.
+
+**Filter counts.** `/api/jobs/filters` takes the same parameters as `/api/jobs`. Job type and location counts are for that list, each without its own selection, so a number is what the list shows after picking that option.
+
+**Company search** matches a web address only from its start, so "ALTEN" no longer finds a company with those letters in the middle of its address.

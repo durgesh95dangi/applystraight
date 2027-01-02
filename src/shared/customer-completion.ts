@@ -338,9 +338,6 @@ export function validateCompanyDirectoryParams(
 
 export type CustomerJobDetail = CustomerJobCardItem & {
   role_family: string | null;
-  teams: string[];
-  contract_type: string;
-  working_hours_type: string;
   description_html: string | null;
   description_text: string | null;
   last_checked_at: string;
@@ -353,6 +350,10 @@ export type CustomerJobDetail = CustomerJobCardItem & {
   company_size: string | null;
   company_headquarters_city: string | null;
   company_headquarters_country: string | null;
+  /** Skills found in the job's text, most useful first. */
+  skills: string[];
+  /** The company's own end date for applications. Few companies give one. */
+  application_deadline: string | null;
 };
 
 export type CustomerClosedJobSummary = {
@@ -381,6 +382,8 @@ export type CustomerJobDetailResponse =
       company_open_job_count: number;
       /** The public page for this job's role, with how many jobs are on it. */
       role_page: { path: string; label: string; count: number } | null;
+      /** The same opening posted for other places, each with its own page. */
+      other_postings?: { slug: string; places: string[] }[];
     }
   | {
       availability: "closed";
@@ -413,8 +416,19 @@ export type CustomerCompanyProfile = CustomerCompanyDirectoryItem & {
   linkedin_url: string | null;
 };
 
+/** Questions, answers and links under a company's jobs (company-about.ts). */
+export type CompanyAbout = {
+  faqs: Array<{ q: string; a: string }>;
+  roles: Array<{ href: string; label: string }>;
+  similar: {
+    title: string;
+    links: Array<{ href: string; label: string }>;
+  } | null;
+};
+
 export type CustomerCompanyProfileResponse = {
   company: CustomerCompanyProfile;
+  about?: CompanyAbout | null;
 };
 
 export type AdminJobReportItem = {

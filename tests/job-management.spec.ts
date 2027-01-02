@@ -154,6 +154,8 @@ test("manual jobs use real identity, safe descriptions, multiple locations, publ
     headers: { origin },
     data: {
       ...input,
+      // The form no longer sends notes; saved ones must survive an edit.
+      internal_notes: undefined,
       input: { ...input.input, title: "Updated manual position" },
       expected_version: detail.job.version,
     },
@@ -163,6 +165,7 @@ test("manual jobs use real identity, safe descriptions, multiple locations, publ
   expect(detail.job.id).toBe(first.job.id);
   expect(detail.job.first_seen_at).toBe(first.job.first_seen_at);
   expect(detail.effective.title_normalized).toBe("Updated manual position");
+  expect(detail.job.internal_notes).toBe("Private management note");
   detail = await action(request, detail, "publish");
   detail = await action(request, detail, "close", { reason: "Vacancy filled" });
   expect(detail.job.source_status).toBe("closed");
@@ -260,9 +263,6 @@ test("ATS overrides survive ingestion, show conflicts and preserve unrelated cor
     ).json(),
     item = list.items.find((job: any) => job.external_job_id === "1001");
   let detail = await (await request.get("/api/admin/jobs/" + item.id)).json();
-  const sourceBefore = await (
-    await request.get("/api/admin/jobs/" + item.id + "/source")
-  ).json();
   let response = await post(
     request,
     "/api/admin/jobs/" + item.id + "/overrides",
@@ -351,7 +351,22 @@ test("ATS overrides survive ingestion, show conflicts and preserve unrelated cor
     await request.get("/api/admin/jobs/" + item.id + "/source")
   ).json();
   expect(rawAfter.raw_source_data).toEqual(rawBefore.raw_source_data);
-  expect(rawAfter.raw_source_data).not.toEqual(sourceBefore.raw_source_data);
+  expect(rawAfter.accepted_input).toEqual(rawBefore.accepted_input);
+  // Fields we no longer collect can't be corrected either.
+  for (const values of [
+    { teams_normalized: ["Platform"] },
+    { contract_type: "permanent" },
+    { working_hours_type: "full_time" },
+  ])
+    expect(
+      (
+        await post(request, "/api/admin/jobs/" + item.id + "/overrides", {
+          expected_version: detail.job.version,
+          values,
+          reason: "Removed field",
+        })
+      ).status(),
+    ).toBe(400);
   expect(
     (
       await post(request, "/api/admin/jobs/" + item.id + "/actions", {
@@ -726,35 +741,66 @@ test("concurrent manual submissions and versioned actions prevent duplicate crea
   expect(Array.isArray((await history.json()).items)).toBe(true);
 });
 
-test("manual creation, normalization, editing, publishing and lifecycle work in the browser", async ({
+test("manual creation, editing, publishing and lifecycle work in the browser with only the 14 useful fields", async ({
   context,
   page,
 }, info) => {
   const { company } = await setup(context);
   await page.goto("/admin/jobs/new?company_id=" + company.id);
+  // Company is a search box and a choice; the other 13 fields are one each.
+  await expect(page.locator("form.job-editor .job-field-grid > *")).toHaveCount(
+    12,
+  );
+  for (const removed of [
+    "Original job title",
+    "Internal notes",
+    "Working hours",
+    "Contract type",
+    "Teams",
+    "Departments",
+  ])
+    await expect(page.getByLabel(removed, { exact: true })).toHaveCount(0);
   await page
-    .getByLabel("Original job title", { exact: true })
-    .fill("QA Manual Software Engineer");
+    .getByLabel("Job title", { exact: true })
+    .fill("Verified Manual Engineer");
   await page
-    .getByLabel("Original locations", { exact: true })
+    .getByRole("button", { name: "Save and Publish", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Fill these in before publishing: job description, apply link, location, workplace type, role.",
+  );
+  await page
+    .getByLabel("Location", { exact: true })
     .fill("London, UK; Berlin, Germany");
   await page
-    .getByLabel("Original job description", { exact: true })
+    .getByLabel("Job description", { exact: true })
     .fill("<p>Build safe products.</p><script>window.__jobXss=true</script>");
   await page
-    .getByLabel("Official application URL", { exact: true })
+    .getByLabel("Apply link", { exact: true })
     .fill("https://careers.example.test/browser-" + randomUUID());
-  await page
-    .getByRole("button", { name: "Run normalization", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", {
-      name: "Normalized suggestions and selections",
-    }),
-  ).toBeVisible();
-  await page
-    .getByLabel("Effective job title", { exact: true })
-    .fill("Verified Manual Engineer");
+  await selectOption(
+    page.getByLabel("Workplace type", { exact: true }),
+    "hybrid",
+  );
+  await selectOption(
+    page.getByLabel("Role", { exact: true }),
+    "software-engineer",
+  );
+  await selectOption(
+    page.getByLabel("Employment type", { exact: true }),
+    "full_time",
+  );
+  await selectOption(page.getByLabel("Seniority", { exact: true }), "senior");
+  await page.getByLabel("Minimum salary", { exact: true }).fill("50000");
+  await page.getByLabel("Maximum salary", { exact: true }).fill("70000");
+  await page.getByLabel("Currency", { exact: true }).fill("gbp");
+  // The message goes away once the form is being filled in.
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({
+    path: info.outputPath("manual-form.png"),
+    fullPage: true,
+  });
   await page
     .getByRole("button", { name: "Save as Draft", exact: true })
     .click();
@@ -762,6 +808,20 @@ test("manual creation, normalization, editing, publishing and lifecycle work in 
     page.getByRole("heading", { name: "Verified Manual Engineer", level: 1 }),
   ).toBeVisible();
   const id = page.url().split("/").pop()!;
+  const saved = await (
+    await context.request.get("/api/admin/jobs/" + id)
+  ).json();
+  expect(saved.effective).toMatchObject({
+    normalized_role_id: "software-engineer",
+    workplace_type: "hybrid",
+    employment_type: "full_time",
+    seniority_level: "senior",
+    salary_ranges: [
+      { min: 50000, max: 70000, currency: "GBP", period: "annual" },
+    ],
+  });
+  expect(saved.effective.job_category_id).not.toBe("unclassified");
+  expect(saved.effective.locations).toHaveLength(2);
   await page.getByRole("tab", { name: "Description", exact: true }).click();
   await expect(
     page
@@ -772,11 +832,14 @@ test("manual creation, normalization, editing, publishing and lifecycle work in 
     false,
   );
   await page.getByRole("link", { name: "Edit Job", exact: true }).click();
-  await expect(
-    page.getByLabel("Original job title", { exact: true }),
-  ).toHaveValue("QA Manual Software Engineer");
+  await expect(page.getByLabel("Job title", { exact: true })).toHaveValue(
+    "Verified Manual Engineer",
+  );
+  await expect(page.getByLabel("Minimum salary", { exact: true })).toHaveValue(
+    "50000",
+  );
   await page
-    .getByLabel("Effective job title", { exact: true })
+    .getByLabel("Job title", { exact: true })
     .fill("Updated Verified Manual Engineer");
   await page
     .getByRole("button", { name: "Save as Draft", exact: true })
@@ -1040,41 +1103,30 @@ test("rolling 24-hour discovery KPI counts unique first discoveries and reaches 
   ).rows[0].n;
   expect(dashboard.jobs.discovered_24h).toBe(expected);
   await page.setViewportSize({ width: 1440, height: 1000 });
+  // All time has no rolling 24-hour card (Durga, 29 Dec 2026); "Found" shows
+  // once a period is chosen.
   await page.goto("/admin/dashboard");
+  await expect(page.locator(".adm-dashboard-metrics > .adm-stat")).toHaveCount(
+    4,
+  );
+  await expect(
+    page.getByRole("link", { name: "View explored jobs", exact: true }),
+  ).toHaveCount(0);
+  await page.goto("/admin/dashboard?period=today");
   const card = page.locator(".adm-stat").filter({
     has: page.getByRole("link", {
       name: "View explored jobs",
       exact: true,
     }),
   });
-  await expect(card.locator(".adm-stat-value")).toHaveText(
-    expected.toLocaleString(),
-  );
   await expect(page.locator(".adm-dashboard-metrics > .adm-stat")).toHaveCount(
     5,
   );
-  await card
-    .getByRole("button", {
-      name: "About Found · 24h",
-      exact: true,
-    })
-    .focus();
-  await expect(
-    page
-      .locator('[data-slot="tooltip-content"]')
-      .filter({ hasText: /Unique jobs first discovered/ }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(
-    page
-      .locator('[data-slot="tooltip-content"]')
-      .filter({ hasText: /Unique jobs first discovered/ }),
-  ).toBeHidden();
-  expect(
-    await card
-      .locator(".adm-info-icon > circle")
-      .evaluate((e) => getComputedStyle(e).fill),
-  ).toBe("rgb(146, 153, 159)");
+  await expect(card.locator(".adm-stat-title")).toHaveText("Found today");
+  await expect(card.getByRole("link")).toHaveAttribute(
+    "href",
+    "/admin/jobs?period=today",
+  );
   await page
     .getByRole("link", { name: "View explored jobs", exact: true })
     .focus();

@@ -1,11 +1,6 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
+import { SearchField } from "@/components/ui/search-field";
+import { FilterDrawer } from "../components/FilterDrawer";
 import { RecordDetails } from "../components/RecordDetails";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -39,7 +34,6 @@ import {
   SectionCard,
 } from "../components/Page";
 import { StatCard } from "../Dashboard";
-import { SlidersHorizontal } from "lucide-react";
 import NormalizedPreview from "./NormalizedPreview";
 import { useNormalizationReview, saveNormalizationReview } from "./review";
 import "./normalization.css";
@@ -203,78 +197,101 @@ function RuleEditor({
                 : null;
   return (
     <SectionCard title="Normalization rules">
-      <div className="norm-filters">
-        <Label>
-          Search rules
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </Label>
-        <Label>
-          Filter rule category
-          <SelectField
-            aria-label="Filter rule category"
-            value={filter}
-            onValueChange={(value) => setFilter(value)}
-          >
-            <SelectOption value="">All categories</SelectOption>
-            {choices.map((c) => (
-              <SelectOption key={c}>{c}</SelectOption>
-            ))}
-          </SelectField>
-        </Label>
+      <div className="adm-list-toolbar">
+        <SearchField
+          label="Search rules"
+          placeholder="Search rules"
+          value={search}
+          onValueChange={setSearch}
+          className="min-w-0 flex-1"
+        />
+        <FilterDrawer
+          title="Filter rules"
+          params={new URLSearchParams(filter ? { category: filter } : {})}
+          count={filter ? 1 : 0}
+          onApply={(form) => setFilter(String(form.get("category") ?? ""))}
+        >
+          {(values) => (
+            <Label>
+              Filter rule category
+              <SelectField
+                aria-label="Filter rule category"
+                name="category"
+                defaultValue={values.get("category") ?? ""}
+              >
+                <SelectOption value="">All categories</SelectOption>
+                {choices.map((c) => (
+                  <SelectOption key={c}>{c}</SelectOption>
+                ))}
+              </SelectField>
+            </Label>
+          )}
+        </FilterDrawer>
       </div>
       <p>
         {rows.length} matching rules. Showing up to 100; refine search for
         others. Higher priority wins; ambiguous equal-priority outputs are left
         unresolved.
       </p>
-      <div className="norm-config-list cmp-table-scroll">
-        <Table containerClassName="contents" className="cmp-table">
-          <TableHeader>
-            <TableRow>
-              {[
-                "Rule",
-                "Category",
-                "Match type",
-                "Priority",
-                "Status",
-                "Action",
-              ].map((label) => (
-                <TableHead key={label}>{label}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.slice(0, 100).map((rule) => (
-              <TableRow key={rule.id}>
-                <TableCell>{rule.name}</TableCell>
-                <TableCell>{rule.category}</TableCell>
-                <TableCell>{rule.match_type}</TableCell>
-                <TableCell>{rule.priority}</TableCell>
-                <TableCell>
-                  {rule.is_enabled ? "Enabled" : "Disabled"}
-                </TableCell>
-                <TableCell>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={"Edit rule " + rule.name}
-                    onClick={() => {
-                      setSelected(rule);
-                      setCategory(rule.category);
-                      setMessage("");
-                    }}
-                  >
-                    Edit
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <DataTable
+        label="Normalization rules"
+        className="norm-config-list"
+        rows={rows.slice(0, 100)}
+        rowKey={(rule) => rule.id}
+        empty={null}
+        columns={[
+          {
+            id: "rule",
+            header: "Rule",
+            width: "auto",
+            cell: (rule) => rule.name,
+          },
+          {
+            id: "category",
+            header: "Category",
+            kind: "status",
+            cell: (rule) => rule.category,
+          },
+          {
+            id: "match",
+            header: "Match type",
+            kind: "status",
+            cell: (rule) => rule.match_type,
+          },
+          {
+            id: "priority",
+            header: "Priority",
+            kind: "number",
+            cell: (rule) => rule.priority,
+          },
+          {
+            id: "status",
+            header: "Status",
+            kind: "status",
+            cell: (rule) => (rule.is_enabled ? "Enabled" : "Disabled"),
+          },
+          {
+            id: "action",
+            header: "Action",
+            kind: "actions",
+            width: 100,
+            cell: (rule) => (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={"Edit rule " + rule.name}
+                onClick={() => {
+                  setSelected(rule);
+                  setCategory(rule.category);
+                  setMessage("");
+                }}
+              >
+                Edit
+              </Button>
+            ),
+          },
+        ]}
+      />
       <h3>{selected ? "Edit rule" : "Create normalization rule"}</h3>
       <form
         className="norm-form"
@@ -660,7 +677,6 @@ export default function NormalizationPage() {
                         key={title}
                         title={String(title)}
                         value={Number(value)}
-                        icon={SlidersHorizontal}
                         supporting="Live configuration"
                       />
                     ))}

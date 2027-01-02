@@ -1,7 +1,12 @@
 import { useDebouncedSearchTerm } from "@/lib/live-search";
 import { useMemo, useState, type DragEvent, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { GripVertical, Plus, Search, X } from "lucide-react";
+import {
+  AddIcon,
+  CloseIcon,
+  DragIcon,
+  SearchIcon,
+} from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -308,7 +313,7 @@ export function RoleBuilder({
             <span className="rb-muted">{visibleRoles.length}</span>
           </div>
           <div className="rb-search">
-            <Search aria-hidden="true" />
+            <SearchIcon />
             <Input
               type="search"
               aria-label="Find a role"
@@ -429,7 +434,7 @@ export function RoleBuilder({
                         }
                         data-off={a.is_enabled ? undefined : "true"}
                       >
-                        <GripVertical className="rb-grip" aria-hidden="true" />
+                        <DragIcon className="rb-grip" />
                         {a.title}
                         <Button
                           variant="ghost"
@@ -440,7 +445,7 @@ export function RoleBuilder({
                           disabled={busy}
                           onClick={() => removeAlias(a)}
                         >
-                          <X aria-hidden="true" />
+                          <CloseIcon />
                         </Button>
                       </li>
                     ))}
@@ -524,7 +529,7 @@ export function RoleBuilder({
                           disabled={busy}
                           onClick={() => removeSkill(l)}
                         >
-                          <X aria-hidden="true" />
+                          <CloseIcon />
                         </Button>
                       </li>
                     ))}
@@ -642,7 +647,7 @@ function NewRole({
         type="submit"
         disabled={busy || !slug || taken || !category || !family}
       >
-        <Plus aria-hidden="true" />
+        <AddIcon />
         Add role
       </Button>
       {taken && name.trim() && (
@@ -719,7 +724,7 @@ function Library({
         ))}
       </div>
       <div className="rb-search">
-        <Search aria-hidden="true" />
+        <SearchIcon />
         <Input
           type="search"
           aria-label={tab === "titles" ? "Find a job title" : "Find a skill"}
@@ -753,7 +758,7 @@ function Library({
                   startDrag(e, { type: "title", title: row.sample_title })
                 }
               >
-                <GripVertical className="rb-grip" aria-hidden="true" />
+                <DragIcon className="rb-grip" />
                 <span className="rb-chip-text">{row.sample_title}</span>
                 <span className="rb-muted">{row.open_jobs} jobs</span>
                 <Button
@@ -765,7 +770,7 @@ function Library({
                   aria-label={`Add ${row.sample_title} to ${target}`}
                   onClick={() => onTitle(row.sample_title)}
                 >
-                  <Plus aria-hidden="true" />
+                  <AddIcon />
                 </Button>
               </li>
             ))}
@@ -787,7 +792,7 @@ function Library({
                   startDrag(e, { type: "skill", id: String(s.id) })
                 }
               >
-                <GripVertical className="rb-grip" aria-hidden="true" />
+                <DragIcon className="rb-grip" />
                 <span className="rb-chip-text">{s.name}</span>
                 <Button
                   variant="ghost"
@@ -802,7 +807,7 @@ function Library({
                   }
                   onClick={() => onSkill(String(s.id))}
                 >
-                  <Plus aria-hidden="true" />
+                  <AddIcon />
                 </Button>
               </li>
             );

@@ -13,19 +13,30 @@ import EmbeddedPostgres from "embedded-postgres";
 import { Pool } from "pg";
 import { toNodeHandler } from "better-auth/node";
 import { createApi } from "../server/auth.ts";
+import { POSTHOG_HOST } from "../server/event-proxy.ts";
 import { isPublicSeoPath } from "../server/customer/seo.ts";
+import { notFound, renderTestimonials } from "../server/customer/seo-pages.ts";
+import { TESTIMONIALS } from "../src/shared/reviews.ts";
+import { SAMPLE_TESTIMONIALS } from "./sample-testimonials.mjs";
+import { adminHomeRedirect } from "../server/admin-home.ts";
 import { homeGate } from "../server/home-gate.ts";
+import { isPrivateAppPath } from "../src/shared/app-routes.ts";
 import { isAdminPath } from "../server/security.ts";
 import { migrate } from "./migrate.mjs";
 import { openMailbox } from "./local-mail.mjs";
 import { envFileReader, googleConfig, resendMail } from "./dev-real-mail.mjs";
 import { fakeDodo } from "./fake-dodo.mjs";
+import { planPreview } from "./plan-preview.mjs";
 import { billingConfiguration } from "../server/billing/dodo.ts";
+import { currentTrialDays } from "../server/customer/trial-days.ts";
+import { TRIAL_DAYS_SLOT } from "../src/shared/paywall.ts";
 import { liveQaFetch } from "./qa-live-fetch.mjs";
 
 const fixturePublishedAt = currentFixturePublication();
 const test = process.argv.includes("--test");
 const qa = process.argv.includes("--qa-live");
+// npm run dev:plans: payments on with the stand-in Dodo, and /__preview.
+const plans = !test && !qa && process.argv.includes("--plans");
 const qaClean = qa && process.argv.includes("--qa-clean");
 if (qa && (test || !process.env.DIRECTAPPLY_FINAL_QA_ROOT))
   throw new Error(
@@ -55,7 +66,8 @@ const mailPort = qa
 const origin = `http://127.0.0.1:${port}`;
 // Tests and QA read links from a captured local inbox; normal development
 // sends real email through Resend only. Checked before the database starts.
-const usesLocalInbox = test || qa;
+// `--local-inbox` does the same for normal development (npm run dev:local).
+const usesLocalInbox = test || qa || process.argv.includes("--local-inbox");
 const resend = usesLocalInbox ? null : resendMail();
 const workspace = createHash("sha256")
   .update(process.cwd())
@@ -133,10 +145,11 @@ const authMail = mail
       mode: `captured in the local test inbox (http://127.0.0.1:${mailPort}/)`,
     }
   : resend;
-/** Stand-in Dodo for automated tests (DIRECTAPPLY_TEST only). */
+/** Stand-in Dodo for automated tests and npm run dev:plans. */
 let fakeBilling = null;
+let api;
 const handle = toNodeHandler(
-  createApi(
+  (api = createApi(
     pool,
     origin,
     secret,
@@ -303,21 +316,44 @@ const handle = toNodeHandler(
         : undefined,
     {
       google: usesLocalInbox ? null : googleConfig(),
+      // Nothing leaves the machine in tests, QA and the plan preview.
+      posthogHost: test || qa || plans ? null : POSTHOG_HOST,
       // Tests use a stand-in Dodo; normal development reads DODO_PAYMENTS_*
       // from .env (payments stay off when they are not set).
-      billing: test
-        ? (fakeBilling ??= fakeDodo(origin))
-        : { config: qa ? null : billingConfiguration(envFileReader()) },
+      billing:
+        test || plans
+          ? (fakeBilling ??= fakeDodo(origin))
+          : { config: qa ? null : billingConfiguration(envFileReader()) },
+      prerendered: async (path) => {
+        const { PRERENDERED_PATHS, renderAppPage } =
+          await vite.ssrLoadModule("/src/prerender.tsx");
+        return PRERENDERED_PATHS.includes(path) ? renderAppPage(path) : null;
+      },
       serveHomepage: async () =>
         new Response(
-          await readFile(
-            new URL("../marketing-site/index.html", import.meta.url),
+          (
+            await readFile(
+              new URL("../marketing-site/index.html", import.meta.url),
+              "utf8",
+            )
+          ).replace("<!--testimonials-->", (marker) =>
+            test || qa || TESTIMONIALS.length
+              ? marker
+              : // Made up, to judge the design with; see the file.
+                renderTestimonials(SAMPLE_TESTIMONIALS),
           ),
           { headers: { "Content-Type": "text/html; charset=utf-8" } },
         ),
     },
-  ),
+  )),
 );
+const preview = plans
+  ? planPreview({
+      pool: migrationPool,
+      origin,
+      productId: fakeBilling.config.productIds.monthly,
+    })
+  : null;
 const vite = await createServer({
   define: {
     "import.meta.env.VITE_ADMIN_ENVIRONMENT": JSON.stringify(
@@ -326,8 +362,12 @@ const vite = await createServer({
     "import.meta.env.VITE_LOCAL_INBOX": JSON.stringify(
       usesLocalInbox ? `http://127.0.0.1:${mailPort}/` : "",
     ),
-    // Tests and QA never send product analytics (src/lib/analytics.ts).
-    ...(test || qa ? { "import.meta.env.VITE_POSTHOG_KEY": '""' } : {}),
+    // QA never sends product analytics (src/lib/analytics.ts). Tests use a
+    // made-up key: tests/page-views.spec.ts reads what the browser sends, and
+    // the server drops it.
+    ...(test || qa || plans
+      ? { "import.meta.env.VITE_POSTHOG_KEY": test ? '"phc_test"' : '""' }
+      : {}),
   },
   server: { host: "127.0.0.1", port, strictPort: true },
   // Concurrent isolated apps must not rewrite another process's dependency
@@ -336,8 +376,13 @@ const vite = await createServer({
   plugins: [
     {
       name: "directapply-api",
+      // Before the homepage gate in vite.config.ts.
+      enforce: "pre",
+      // As server/web-runtime.mjs does for the app's own screens.
+      transformIndexHtml: async (html) =>
+        html.replaceAll(TRIAL_DAYS_SLOT, String(await currentTrialDays(pool))),
       configureServer(server) {
-        server.middlewares.use((req, res, next) => {
+        server.middlewares.use(async (req, res, next) => {
           let path;
           try {
             path = decodeURIComponent(
@@ -371,6 +416,25 @@ const vite = await createServer({
             }
             return reply(404, { error: "not found" });
           }
+          if (preview && path === "/__preview") {
+            if (req.headers.host !== new URL(origin).host)
+              return res.writeHead(403).end();
+            void preview(req, res);
+            return;
+          }
+          // As server/web-runtime.mjs does: no customer pages for an admin.
+          const adminHome = await adminHomeRedirect(
+            new Request(new URL(req.url, origin), {
+              method: req.method,
+              headers: { cookie: String(req.headers.cookie ?? "") },
+            }),
+            api.requireAuth,
+          );
+          if (adminHome) {
+            res.writeHead(302, Object.fromEntries(adminHome.headers));
+            res.end();
+            return;
+          }
           const isSeoSitemap =
             path === "/sitemap.xml" ||
             path === "/llms.txt" ||
@@ -394,8 +458,27 @@ const vite = await createServer({
             !isSeoSitemap &&
             !isHomepage &&
             !isSeoHtmlDoc
-          )
+          ) {
+            // As server/web-runtime.mjs does: a real 404 for an address with no
+            // screen, noindex for private ones. Files and Vite's own go on.
+            const page = path.replace(/\/$/, "") || "/";
+            if (
+              (req.headers.accept ?? "").includes("text/html") &&
+              !/\.[^/]+$/.test(page) &&
+              !page.startsWith("/@")
+            ) {
+              if (!isPrivateAppPath(page)) {
+                const missing = notFound(origin, page);
+                void missing.text().then((html) => {
+                  res.writeHead(404, Object.fromEntries(missing.headers));
+                  res.end(html);
+                });
+                return;
+              }
+              res.setHeader("X-Robots-Tag", "noindex");
+            }
             return next();
+          }
           if (req.headers.host !== new URL(origin).host) {
             res.writeHead(403).end();
             return;
@@ -421,6 +504,7 @@ const vite = await createServer({
   ],
 });
 await vite.listen();
+if (plans) console.log(`Free, trial and Premium views: ${origin}/__preview`);
 console.log(
   `DirectApply: ${origin}\nAuth emails: ${authMail.mode}\nGoogle sign-in: ${!usesLocalInbox && googleConfig() ? "on" : "off (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)"}`,
 );

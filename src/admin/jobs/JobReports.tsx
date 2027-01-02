@@ -3,14 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import {
   jobReportReasonLabels,
   jobReportReasons,
@@ -18,6 +11,7 @@ import {
   type AdminJobReportItem,
   type AdminJobReportsResponse,
 } from "../../shared/customer-completion";
+import { ActiveFilters, FilterDrawer } from "../components/FilterDrawer";
 import { companyRequest, useCompanyResource } from "../companies/api";
 import { CompanyLoading } from "../companies/components";
 import {
@@ -55,13 +49,44 @@ export default function JobReports({ jobId }: { jobId?: string }) {
 
   const items = resource.data?.items ?? [];
 
-  function setFilter(key: string, value: string) {
+  function setFilters(patch: { status?: string; reason?: string }) {
     const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
+    for (const [key, value] of Object.entries(patch))
+      if (value) next.set(key, value);
+      else next.delete(key);
     next.delete("page");
     setParams(next);
   }
+  function setPage(value: number) {
+    const next = new URLSearchParams(params);
+    next.set("page", String(value));
+    setParams(next);
+  }
+  // "Pending" is what the list starts with, so it is not an applied filter.
+  const activeItems = [
+    ...(status !== "pending"
+      ? [
+          {
+            key: "status",
+            label: "Status",
+            value:
+              status === "all" ? "All statuses" : formatReportStatus(status),
+          },
+        ]
+      : []),
+    ...(reason
+      ? [
+          {
+            key: "reason",
+            label: "Reason",
+            value:
+              jobReportReasonLabels[
+                reason as keyof typeof jobReportReasonLabels
+              ] ?? reason,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <>
@@ -122,43 +147,64 @@ export default function JobReports({ jobId }: { jobId?: string }) {
         }
       >
         {!jobId && (
-          <div className="cmp-filters">
-            <Label>
-              Status
-              <SelectField
-                aria-label="Filter reports by status"
-                value={status}
-                onValueChange={(val) => setFilter("status", val)}
+          <>
+            <div className="adm-list-toolbar">
+              <FilterDrawer
+                title="Filter job reports"
+                params={params}
+                count={activeItems.length}
+                onApply={(form) =>
+                  setFilters({
+                    status: String(form.get("status") ?? ""),
+                    reason: String(form.get("reason") ?? ""),
+                  })
+                }
               >
-                <SelectOption value="all">All statuses</SelectOption>
-                {jobReportStatuses.map((s) => (
-                  <SelectOption key={s} value={s}>
-                    {formatReportStatus(s)}
-                  </SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-
-            <Label>
-              Reason
-              <SelectField
-                aria-label="Filter reports by reason"
-                value={reason}
-                onValueChange={(val) => setFilter("reason", val)}
-              >
-                <SelectOption value="">All reasons</SelectOption>
-                {jobReportReasons.map((r) => (
-                  <SelectOption key={r} value={r}>
-                    {jobReportReasonLabels[r]}
-                  </SelectOption>
-                ))}
-              </SelectField>
-            </Label>
-
-            <Button variant="outline" onClick={resource.reload}>
-              Refresh
-            </Button>
-          </div>
+                {(values) => (
+                  <>
+                    <Label>
+                      Status
+                      <SelectField
+                        aria-label="Filter reports by status"
+                        name="status"
+                        defaultValue={values.get("status") ?? "pending"}
+                      >
+                        <SelectOption value="all">All statuses</SelectOption>
+                        {jobReportStatuses.map((s) => (
+                          <SelectOption key={s} value={s}>
+                            {formatReportStatus(s)}
+                          </SelectOption>
+                        ))}
+                      </SelectField>
+                    </Label>
+                    <Label>
+                      Reason
+                      <SelectField
+                        aria-label="Filter reports by reason"
+                        name="reason"
+                        defaultValue={values.get("reason") ?? ""}
+                      >
+                        <SelectOption value="">All reasons</SelectOption>
+                        {jobReportReasons.map((r) => (
+                          <SelectOption key={r} value={r}>
+                            {jobReportReasonLabels[r]}
+                          </SelectOption>
+                        ))}
+                      </SelectField>
+                    </Label>
+                  </>
+                )}
+              </FilterDrawer>
+              <Button variant="outline" onClick={resource.reload}>
+                Refresh
+              </Button>
+            </div>
+            <ActiveFilters
+              items={activeItems}
+              onRemove={(key) => setFilters({ [key]: "" })}
+              onClear={() => setFilters({ status: "", reason: "" })}
+            />
+          </>
         )}
 
         {resource.loading ? (
@@ -174,118 +220,132 @@ export default function JobReports({ jobId }: { jobId?: string }) {
             description="Customer reports on public job listings will appear here for review."
           />
         ) : (
-          <div
-            className="cmp-table-scroll"
-            role="region"
-            aria-label="Customer job reports"
-            tabIndex={0}
-          >
-            <Table containerClassName="contents" className="cmp-table">
-              <TableHeader>
-                <TableRow>
-                  {[
-                    "Job / Company",
-                    "Reason & Details",
-                    "Status",
-                    "Submitted",
-                    "Actions",
-                  ].map((label) => (
-                    <TableHead key={label}>{label}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((report) => (
-                  <TableRow key={report.id}>
-                    <TableCell>
-                      <Link
-                        className="adm-text-link"
-                        to={`/admin/jobs/${report.job_id}`}
-                      >
-                        <strong>{report.job_title}</strong>
-                      </Link>
-                      <p>{report.company_name}</p>
-                      <small>
-                        {report.job_source_status} ·{" "}
-                        {report.job_visibility_status} · Open reports:{" "}
-                        {report.open_report_count}
-                      </small>
-                    </TableCell>
-                    <TableCell>
-                      <strong>{jobReportReasonLabels[report.reason]}</strong>
-                      {report.description && <p>{report.description}</p>}
-                      {report.resolution_notes && (
-                        <small>Resolution: {report.resolution_notes}</small>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge>
-                        {formatReportStatus(report.status)}
-                      </StatusBadge>
+          <DataTable
+            label="Customer job reports"
+            rows={items}
+            rowKey={(report) => report.id}
+            columns={[
+              {
+                id: "job",
+                header: "Job / Company",
+                width: "auto",
+                cell: (report) => (
+                  <>
+                    <Link
+                      className="adm-text-link"
+                      to={`/admin/jobs/${report.job_id}`}
+                    >
+                      <strong>{report.job_title}</strong>
+                    </Link>
+                    <p>{report.company_name}</p>
+                    <small>
+                      {report.job_source_status} ·{" "}
+                      {report.job_visibility_status} · Open reports:{" "}
+                      {report.open_report_count}
+                    </small>
+                  </>
+                ),
+              },
+              {
+                id: "reason",
+                header: "Reason & Details",
+                kind: "longText",
+                cell: (report) => (
+                  <>
+                    <strong>{jobReportReasonLabels[report.reason]}</strong>
+                    {report.description && <p>{report.description}</p>}
+                    {report.resolution_notes && (
+                      <small>Resolution: {report.resolution_notes}</small>
+                    )}
+                  </>
+                ),
+              },
+              {
+                id: "status",
+                header: "Status",
+                kind: "status",
+                wrap: "nowrap",
+                cell: (report) => (
+                  <>
+                    <StatusBadge>
+                      {formatReportStatus(report.status)}
+                    </StatusBadge>
+                    <p>
+                      {report.reporter_type === "customer"
+                        ? "Customer"
+                        : "Guest"}
+                    </p>
+                  </>
+                ),
+              },
+              {
+                id: "submitted",
+                header: "Submitted",
+                kind: "date",
+                wrap: "wrap",
+                cell: (report) => (
+                  <>
+                    {date(report.created_at)}
+                    {report.reviewed_at && (
                       <p>
-                        {report.reporter_type === "customer"
-                          ? "Customer"
-                          : "Guest"}
+                        Reviewed {date(report.reviewed_at)}
+                        {report.reviewed_by_name
+                          ? ` by ${report.reviewed_by_name}`
+                          : ""}
                       </p>
-                    </TableCell>
-                    <TableCell>
-                      {date(report.created_at)}
-                      {report.reviewed_at && (
-                        <p>
-                          Reviewed {date(report.reviewed_at)}
-                          {report.reviewed_by_name
-                            ? ` by ${report.reviewed_by_name}`
-                            : ""}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="cmp-actions">
-                        <Button asChild variant="outline" size="sm">
-                          <Link to={`/admin/jobs/${report.job_id}`}>
-                            Open job
-                          </Link>
+                    )}
+                  </>
+                ),
+              },
+              {
+                id: "actions",
+                header: "Actions",
+                kind: "actions",
+                width: 200,
+                wrap: "wrap",
+                cell: (report) => (
+                  <div className="cmp-actions">
+                    <Button asChild variant="outline" size="sm">
+                      <Link to={`/admin/jobs/${report.job_id}`}>Open job</Link>
+                    </Button>
+                    {report.status === "pending" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setOperation({ report, action: "start_review" })
+                        }
+                      >
+                        Mark under review
+                      </Button>
+                    )}
+                    {(report.status === "pending" ||
+                      report.status === "under_review") && (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            setOperation({ report, action: "resolve" })
+                          }
+                        >
+                          Resolve
                         </Button>
-                        {report.status === "pending" && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              setOperation({ report, action: "start_review" })
-                            }
-                          >
-                            Mark under review
-                          </Button>
-                        )}
-                        {(report.status === "pending" ||
-                          report.status === "under_review") && (
-                          <>
-                            <Button
-                              size="sm"
-                              onClick={() =>
-                                setOperation({ report, action: "resolve" })
-                              }
-                            >
-                              Resolve
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                setOperation({ report, action: "dismiss" })
-                              }
-                            >
-                              Dismiss
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setOperation({ report, action: "dismiss" })
+                          }
+                        >
+                          Dismiss
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+          />
         )}
 
         {resource.data && resource.data.pages > 1 && (
@@ -293,7 +353,7 @@ export default function JobReports({ jobId }: { jobId?: string }) {
             <Button
               variant="outline"
               disabled={resource.data.page <= 1}
-              onClick={() => setFilter("page", String(resource.data!.page - 1))}
+              onClick={() => setPage(resource.data!.page - 1)}
             >
               Previous
             </Button>
@@ -303,7 +363,7 @@ export default function JobReports({ jobId }: { jobId?: string }) {
             <Button
               variant="outline"
               disabled={resource.data.page >= resource.data.pages}
-              onClick={() => setFilter("page", String(resource.data!.page + 1))}
+              onClick={() => setPage(resource.data!.page + 1)}
             >
               Next
             </Button>

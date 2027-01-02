@@ -99,12 +99,16 @@ export const syncDefaults = {
     seniority: false,
     no_open_warnings: false,
   },
-  retention_days: 90,
+  /** Run history, days. */
+  retention_days: 30,
   minimum_interval_minutes: 30,
   retry_first_minutes: 5,
   retry_second_minutes: 15,
   retry_third_minutes: 60,
-  log_retention_days: 90,
+  /** Sync events and per-run results, days. */
+  log_retention_days: 14,
+  /** A job is deleted this many days after it was posted, open or closed. */
+  job_keep_days: 30,
   empty_snapshot_protection: true,
   /** Daily lane: every active company once per this many hours. */
   daily_hours: 24,
@@ -129,7 +133,7 @@ export const publicationRequirementLabels: Record<
   string
 > = {
   role: "Matched to a job role",
-  location: "Known location, or marked remote",
+  location: "Remote, or a known country (a city is not needed)",
   employment_type: "Known employment type (full-time, contract…)",
   seniority: "Known seniority level",
   no_open_warnings: "No open review warnings (duplicates, conflicts…)",
@@ -181,6 +185,7 @@ export function syncInput(
     retry_second_minutes: [1, 1440],
     retry_third_minutes: [1, 1440],
     log_retention_days: [7, 365],
+    job_keep_days: [7, 365],
     ...scanSettingRanges,
   };
   for (const [key, val] of Object.entries(data)) {

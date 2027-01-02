@@ -1,0 +1,6 @@
+company_name,website_url,ats_provider,ats_board_identifier,ats_region,board_name,internal_notes
+Salesforce,https://www.salesforce.com,workday,salesforce.wd12/salesforce/External_Career_Site,global,Salesforce Workday,"Checked live 22 Dec 2026 with the app's own fetcher: 1328 open jobs. Detail budget (250) is reached each run, so runs report partial and some descriptions are missing."
+Gem,https://www.gem.com,gem,gem,global,Gem Gem,"Checked live 22 Dec 2026 with the app's own fetcher: 1 open job."
+Clarity,https://www.clarityschools.com,gem,clarity,global,Clarity Gem,"Checked live 22 Dec 2026 with the app's own fetcher: 4 open jobs. Private-school admissions and billing software."
+Silkline,https://www.silkline.ai,gem,silkline,global,Silkline Gem,"Checked live 22 Dec 2026 with the app's own fetcher: 4 open jobs."
+Snout,https://www.snoutplans.com,gem,snout,global,Snout Gem,"Checked live 22 Dec 2026 with the app's own fetcher: 13 open jobs."

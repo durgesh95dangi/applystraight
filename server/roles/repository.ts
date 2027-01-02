@@ -116,7 +116,9 @@ export async function saveRoleTags(
     const aiRole =
       old?.ai_role_id &&
       old.ai_input_hash === aiInputHash(item.title, item.description) &&
-      rules.byId.has(String(old.ai_role_id))
+      rules.byId.has(String(old.ai_role_id)) &&
+      // The rules said this title is not that role ("Front End Supervisor").
+      !tag.excluded.includes(String(old.ai_role_id))
         ? String(old.ai_role_id)
         : null;
     const role_id = tag.role_id ?? aiRole;

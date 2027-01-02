@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { AddIcon, DeleteIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +32,8 @@ export type JsonApiDraft = {
   fields: Partial<Record<JsonApiField, string>>;
   exclude?: JsonApiExcludeRule[];
   detail_hosts?: string[];
+  /** Per-job detail request; set outside this form, kept when it is saved. */
+  detail?: JsonApiConfig["detail"];
   sort?: "newest_first" | "unknown";
 };
 
@@ -84,6 +86,7 @@ export function cleanJsonApiDraft(draft: JsonApiDraft) {
     fields,
     ...(draft.exclude?.length ? { exclude: draft.exclude } : {}),
     ...(draft.detail_hosts?.length ? { detail_hosts: draft.detail_hosts } : {}),
+    ...(draft.detail ? { detail: draft.detail } : {}),
     ...(draft.sort === "newest_first" ? { sort: "newest_first" } : {}),
   } as unknown as JsonApiConfig;
 }
@@ -326,7 +329,7 @@ export function JsonApiSettings({
               set({ exclude: rules.filter((_, i) => i !== index) })
             }
           >
-            <Trash2 className="size-4" aria-hidden="true" />
+            <DeleteIcon />
           </Button>
         </div>
       ))}
@@ -340,7 +343,7 @@ export function JsonApiSettings({
               set({ exclude: [...rules, { path: "", op: "present" }] })
             }
           >
-            <Plus className="size-4" aria-hidden="true" />
+            <AddIcon />
             Add skip rule
           </Button>
         </div>

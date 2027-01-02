@@ -2,6 +2,7 @@ import {
   buildSearchQueryString,
   type CustomerFeedResponse,
   type CustomerFilterFacets,
+  type CustomerJobCardItem,
   type CustomerRecommendationsResponse,
   type CustomerSearchFilters,
   type CustomerSuggestion,
@@ -67,15 +68,14 @@ export function fetchJobSuggestions(
   );
 }
 
-/** With roles, location counts are for those roles' jobs only. */
+/** With filters, job type and location counts are for that list's jobs only. */
 export function fetchJobFilterFacets(
   signal?: AbortSignal,
-  scope?: { roles: string[]; adjacent?: boolean },
+  filters?: Partial<CustomerSearchFilters>,
 ): Promise<CustomerFilterFacets> {
-  const params = new URLSearchParams();
-  if (scope?.roles.length) params.set("role", scope.roles.join(","));
-  if (scope?.adjacent) params.set("adjacent", "1");
-  const qs = params.toString();
+  const qs = filters
+    ? buildSearchQueryString({ ...filters, sort: undefined, limit: undefined })
+    : "";
   return customerRequest<CustomerFilterFacets>(
     `/api/jobs/filters${qs ? `?${qs}` : ""}`,
     { signal },
@@ -228,6 +228,25 @@ export function markJobNotRelevant(
       body: JSON.stringify({ role_id: roleId }),
     },
   );
+}
+
+/** Save or hide a job, or undo it. */
+export function markJob(
+  jobId: string,
+  kind: "saved" | "hidden",
+  on: boolean,
+): Promise<unknown> {
+  capture(`job_${kind}`, { job_id: jobId, on });
+  return customerRequest(
+    `/api/customer/jobs/${encodeURIComponent(jobId)}/${kind}`,
+    { method: on ? "PUT" : "DELETE" },
+  );
+}
+
+export function fetchSavedJobs(
+  signal?: AbortSignal,
+): Promise<{ items: CustomerJobCardItem[]; total: number; saved: number }> {
+  return customerRequest("/api/customer/jobs/saved", { signal });
 }
 
 export function undoJobNotRelevant(

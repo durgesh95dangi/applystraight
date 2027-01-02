@@ -57,6 +57,8 @@ export type CompanySummary = {
   active: number;
   inactive: number;
   with_careers: number;
+  /** Companies added in the chosen period (all time: every company). */
+  added_in_period?: number;
 };
 export type CompanyMetrics = {
   scraped_jobs: number;
@@ -68,6 +70,8 @@ export type CompanyDetailsData = Company & { metrics: CompanyMetrics };
 export type CompanyList = {
   items: CompanyListItem[];
   summary: CompanySummary;
+  /** The period "jobs_in_current_window" covers: "24h" by default, or a period key. */
+  jobs_window?: "24h" | import("./period").Period;
   total: number;
   page: number;
   page_size: number;
@@ -76,6 +80,7 @@ export type CompanyList = {
   countries: string[];
 };
 export type CompanyListItem = Company & {
+  /** Jobs found in the last 24 hours, or in the chosen period (see jobs_window). */
   jobs_in_current_window: number;
   total_tracked_jobs: number;
   /** Posting score and effective scan grade (A/B/C/D), see sync.ts. */
@@ -113,7 +118,11 @@ export type CompanyDashboard = {
     summary: import("./ats").BoardSummary;
     providers: Record<import("./ats").Provider, import("./ats").BoardSummary>;
     activity: Record<import("./ats").Provider, import("./ats").MethodActivity>;
+    /** Sync runs per method in the chosen period (null for all time). */
+    period?: Record<string, { ok: number; failed: number }> | null;
   };
+  /** The period the dashboard covers (?period=); all time by default. */
+  period?: { key: import("./period").Period; start: string | null };
   summary: CompanySummary;
   recent: Pick<Company, "id" | "name" | "website_domain" | "created_at">[];
   customer_metrics?: import("./customer-completion").AdminCustomerMetrics;

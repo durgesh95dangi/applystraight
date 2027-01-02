@@ -1,17 +1,4 @@
-import {
-  Activity,
-  Building2,
-  BriefcaseBusiness,
-  CheckCircle2,
-  ClipboardCheck,
-  Plus,
-  Upload,
-  ArrowUpRight,
-  Clock3,
-  Search,
-  Play,
-  type LucideIcon,
-} from "lucide-react";
+import { AddIcon, NextIcon, RunIcon } from "@/components/ui/icons";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Card } from "../components/ui/card";
@@ -21,6 +8,8 @@ import { extractionMethods } from "../shared/extraction-methods";
 import type { CompanyDashboard } from "../shared/companies";
 import { companyRequest, useCompanyResource } from "./companies/api";
 import { FeedbackNotice } from "./components/FeedbackNotice";
+import { PeriodFilter, usePeriod } from "./components/PeriodFilter";
+import { periodWords } from "../shared/period";
 import {
   AdminPageHeader,
   EmptyState,
@@ -30,7 +19,7 @@ import {
   StatusBadge,
 } from "./components/Page";
 
-/** Stat card: label and number only. icon/info/supporting are accepted for
+/** Stat card: label and number only. info/supporting are accepted for
  * existing callers but intentionally not shown. */
 export function StatCard({
   id,
@@ -43,7 +32,6 @@ export function StatCard({
   id?: string;
   title: string;
   value: number | null;
-  icon: LucideIcon;
   supporting?: string;
   loading?: boolean;
   info?: string;
@@ -93,9 +81,6 @@ export function ActivityList({ items }: { items: readonly AdminActivity[] }) {
     <ul className="adm-activity-list">
       {items.map((item) => (
         <li key={item.id}>
-          <span className="adm-activity-icon">
-            <Activity size={16} aria-hidden="true" />
-          </span>
           <div>
             <h3>{item.title}</h3>
             {item.description && <p>{item.description}</p>}
@@ -109,7 +94,6 @@ export function ActivityList({ items }: { items: readonly AdminActivity[] }) {
   ) : (
     <EmptyState
       compact
-      icon={Activity}
       title="Your activity feed starts here"
       description="Company changes, imports and job updates will appear here."
     />
@@ -144,7 +128,15 @@ const friendlyAction = (action: string) =>
     .replace(/^\w/, (c) => c.toUpperCase());
 
 export default function Dashboard() {
-  const resource = useCompanyResource<CompanyDashboard>("/api/admin/dashboard"),
+  // Period filter (29 Dec 2026): the cards and sections cover today, this
+  // week (from Monday), this month or this year, India time.
+  const { period, setPeriod } = usePeriod("dashboard");
+  const words = periodWords[period],
+    scoped = period !== "all";
+  const resource = useCompanyResource<CompanyDashboard>(
+      "/api/admin/dashboard" + (scoped ? "?period=" + period : ""),
+      { keepPreviousData: true },
+    ),
     data = resource.data,
     jobs = data?.jobs,
     sync = data?.synchronization;
@@ -193,20 +185,29 @@ export default function Dashboard() {
   ]
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
     .slice(0, 5);
+  const periodQuery = scoped ? "period=" + period : "";
+  const withPeriod = (to: string) =>
+    periodQuery ? to + (to.includes("?") ? "&" : "?") + periodQuery : to;
+  // "Found" only for a chosen period (Durga, 29 Dec 2026: no rolling 24 hours
+  // by default). For all time, Stored jobs already counts every job found.
   const metrics = [
+    ...(scoped
+      ? [
+          {
+            title: "Found " + words,
+            value: jobs?.total,
+            supporting:
+              "Unique jobs first found " +
+              words +
+              " (India time), including imported and manually added jobs. Repeated imports and updates to older jobs do not increase this count.",
+            to: "/admin/jobs",
+            label: "View explored jobs",
+          },
+        ]
+      : []),
     {
-      title: "Found · 24h",
-      value: jobs?.discovered_24h,
-      icon: Search,
-      supporting:
-        "Unique jobs first discovered and stored in the rolling last 24 hours, including imported and manually added jobs. Repeated imports and updates to older jobs do not increase this count. This is a rolling window, not a calendar-day total.",
-      to: "/admin/jobs",
-      label: "View explored jobs",
-    },
-    {
-      title: "Stored jobs",
-      value: jobs?.total,
-      icon: BriefcaseBusiness,
+      title: scoped ? "Still active " + words : "Stored jobs",
+      value: scoped ? jobs?.active : jobs?.total,
       supporting: jobs
         ? amount(jobs.active) +
           " jobs still active at their source; " +
@@ -217,9 +218,8 @@ export default function Dashboard() {
       label: "Manage jobs",
     },
     {
-      title: "Published",
+      title: scoped ? "Published " + words : "Published",
       value: jobs?.published,
-      icon: CheckCircle2,
       supporting: jobs
         ? amount(jobs.customer_eligible) +
           " eligible for customers. Published jobs appear to customers only when company, source status and required fields also meet publication rules."
@@ -228,18 +228,16 @@ export default function Dashboard() {
       label: "View published jobs",
     },
     {
-      title: "Needs review",
+      title: scoped ? "Needs review " + words : "Needs review",
       value: jobs?.needs_review,
-      icon: ClipboardCheck,
       supporting:
         "Jobs flagged by data quality checks or conflicts between source updates and administrator corrections. Review flags may describe optional missing information; blocking issues prevent publication.",
       to: "/admin/jobs?view=review",
       label: "Review jobs",
     },
     {
-      title: "Companies",
-      value: data?.summary.total,
-      icon: Building2,
+      title: scoped ? "Companies added " + words : "Companies",
+      value: scoped ? data?.summary.added_in_period : data?.summary.total,
       supporting: data
         ? amount(data.summary.active) +
           " active companies; " +
@@ -279,18 +277,20 @@ export default function Dashboard() {
   return (
     <>
       <AdminPageHeader title="Dashboard" description="">
-        <div className="cmp-actions">
+        <div className="cmp-actions adm-header-controls">
+          <PeriodFilter
+            period={period}
+            onChange={setPeriod}
+            label="Show dashboard for"
+          />
           <Button asChild variant="outline">
             <Link to="/admin/companies/new">
-              <Plus size={16} aria-hidden="true" />
+              <AddIcon />
               Add Company
             </Link>
           </Button>
           <Button asChild>
-            <Link to="/admin/companies/import">
-              <Upload size={16} aria-hidden="true" />
-              Import Companies
-            </Link>
+            <Link to="/admin/companies/import">Import Companies</Link>
           </Button>
         </div>
       </AdminPageHeader>
@@ -313,9 +313,8 @@ export default function Dashboard() {
             id={"dashboard-metric-" + index}
             title={metric.title}
             value={metric.value ?? null}
-            icon={metric.icon}
             info={metric.supporting}
-            to={metric.to}
+            to={withPeriod(metric.to)}
             linkLabel={metric.label}
             loading={resource.loading}
           />
@@ -323,7 +322,6 @@ export default function Dashboard() {
       </div>
       <div className="adm-overview-strip">
         <span>
-          <Clock3 size={15} aria-hidden="true" />
           Last successful sync{" "}
           <strong>{stamp(sync?.last_success_at, "No successful runs")}</strong>
         </span>
@@ -344,7 +342,7 @@ export default function Dashboard() {
           description="Company schedules fetch, normalize and import jobs at each company’s configured daily times. Running tasks are processing now; pending tasks are waiting; failed today counts unsuccessful runs."
           action={
             <Link className="adm-text-link" to="/admin/sync">
-              View synchronization <ArrowUpRight size={14} aria-hidden="true" />
+              View synchronization
             </Link>
           }
         >
@@ -380,10 +378,23 @@ export default function Dashboard() {
               <dt>Pending</dt>
               <dd>{amount(sync?.pending)}</dd>
             </div>
-            <div>
-              <dt>Failed today</dt>
-              <dd>{amount(sync?.failed_today)}</dd>
-            </div>
+            {scoped ? (
+              <>
+                <div>
+                  <dt>Runs ok {words}</dt>
+                  <dd>{amount(sync?.completed_period)}</dd>
+                </div>
+                <div>
+                  <dt>Failed {words}</dt>
+                  <dd>{amount(sync?.failed_period)}</dd>
+                </div>
+              </>
+            ) : (
+              <div>
+                <dt>Failed today</dt>
+                <dd>{amount(sync?.failed_today)}</dd>
+              </div>
+            )}
           </dl>
           <div className="adm-sync-next">
             <span>Next scheduled synchronization</span>
@@ -398,18 +409,26 @@ export default function Dashboard() {
             <Link to="/admin/jobs/duplicates">
               <span>
                 <strong>Review duplicate candidates</strong>
-                <small>Compare source records before making a decision</small>
+                <small>
+                  {scoped
+                    ? "Detected " + words + ", still to decide"
+                    : "Compare source records before making a decision"}
+                </small>
               </span>
               <b>{amount(jobs?.potential_duplicates)}</b>
-              <ArrowUpRight size={16} aria-hidden="true" />
+              <NextIcon />
             </Link>
             <Link to="/admin/monitoring?tab=Alerts">
               <span>
                 <strong>Operational alerts</strong>
-                <small>Provider, queue and source freshness issues</small>
+                <small>
+                  {scoped
+                    ? "Open, and seen again " + words
+                    : "Provider, queue and source freshness issues"}
+                </small>
               </span>
               <b>{amount(data?.operations.open_alerts)}</b>
-              <ArrowUpRight size={16} aria-hidden="true" />
+              <NextIcon />
             </Link>
             <Link to="/admin/jobs/reports?status=pending">
               <span>
@@ -417,7 +436,7 @@ export default function Dashboard() {
                 <small>Flagged broken links or unavailable roles</small>
               </span>
               <b>{amount(data?.customer_metrics?.pending_job_reports)}</b>
-              <ArrowUpRight size={16} aria-hidden="true" />
+              <NextIcon />
             </Link>
           </div>
           <p className="adm-dashboard-note">
@@ -431,7 +450,7 @@ export default function Dashboard() {
           description="Configured boards are saved ATS sources. Verified boards have passed their connection test. Connected means the saved configuration is working; it does not mean jobs have already been imported."
           action={
             <Link className="adm-text-link" to="/admin/integrations">
-              Open fetch methods <ArrowUpRight size={14} aria-hidden="true" />
+              Open fetch methods
             </Link>
           }
         >
@@ -472,6 +491,15 @@ export default function Dashboard() {
                           {amount(activity.not_fetched_24h)} not fetched
                         </small>
                       )}
+                      {scoped && data?.boards.period && (
+                        <small>
+                          Runs {words}:{" "}
+                          {amount(data.boards.period[provider.id]?.ok ?? 0)} ok
+                          ·{" "}
+                          {amount(data.boards.period[provider.id]?.failed ?? 0)}{" "}
+                          failed
+                        </small>
+                      )}
                     </div>
                     {/* One pill: the method's latest sync run, else its latest test. */}
                     <StatusBadge
@@ -506,7 +534,7 @@ export default function Dashboard() {
                       void runProviderSync(provider.id, provider.label)
                     }
                   >
-                    <Play size={15} fill="currentColor" aria-hidden="true" />
+                    <RunIcon />
                   </Button>
                 </div>
               );
@@ -518,7 +546,7 @@ export default function Dashboard() {
           description="The latest recorded company changes, job updates and imports, ordered from newest to oldest. Open the audit log for the complete history and event details."
           action={
             <Link className="adm-text-link" to="/admin/audit-logs">
-              View audit log <ArrowUpRight size={14} aria-hidden="true" />
+              View audit log
             </Link>
           }
         >
@@ -543,7 +571,7 @@ export default function Dashboard() {
         <span>{amount(data?.operations.active_imports)} active imports</span>
         <span>{amount(jobs?.active)} active source jobs</span>
         <Link className="adm-text-link" to="/admin/monitoring">
-          Open monitoring <ArrowUpRight size={14} aria-hidden="true" />
+          Open monitoring
         </Link>
       </section>
       {data?.customer_metrics && (
@@ -553,7 +581,6 @@ export default function Dashboard() {
           action={
             <Link className="adm-text-link" to="/admin/jobs/reports">
               Review customer reports{" "}
-              <ArrowUpRight size={14} aria-hidden="true" />
             </Link>
           }
         >

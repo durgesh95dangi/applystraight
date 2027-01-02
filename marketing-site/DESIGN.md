@@ -1,6 +1,166 @@
-# ApplyStraight — Design direction
+# ApplyStraight: design system
 
-## v10 (current, 13 Dec 2026): blue, following the founder's reference
+This file is the spec of the public pages. Since 24 Dec 2026 the whole app uses the same system; components and states are in [19-DESIGN-SYSTEM.md](../PROJECT_KNOWLEDGE/19-DESIGN-SYSTEM.md).
+
+## v13 (current, 23 Dec 2026): the green blueprint
+
+Durga asked for the look and feel of [uxpilot.ai](https://uxpilot.ai/), measured rather than guessed, with
+open source fonts, green in place of its violet, and ApplyStraight's own words and jobs. Every size below was
+read from the computed styles of its homepage, pricing and blog pages at 1440px and 390px on 23 Dec 2026.
+Their logo, mascot, pictures, customer names and text are not used.
+
+Covers every page a visitor sees before signing in: the homepage, `/jobs` and the role pages, a job's own page,
+About, How it works, Blog, guides, comparisons, pricing and the policies. The quiz, sign-up
+and the plan screen follow it too. The signed-in app, admin, sign-in and `/explore` keep the app's look for now. The dashboard comes next.
+
+### Colour
+
+| Token | Value | Takes the place of | Used for |
+| --- | --- | --- | --- |
+| `--paper` | `#E8E8E2` | same | page |
+| `--white` | `#FFFFFF` | same | cards, fields, question rows |
+| `--ink` | `#05291C` | `#130537` | text, 1px borders, dark button, footer |
+| `--band` | `#0A3626` | `#200F48` | the one dark section |
+| `--leaf` | `#0B7540` | `#8959FF` | second headline line, chips, links, focus ring |
+| `--mint` | `#A8E6BF` | `#DCB3F2` | top strip, closing band, table groups, footer wordmark |
+| `--lime` | `#A3F53D` | `#C7FF01` | main button and question toggles, always with an ink border |
+| `--sage`, `--sand`, `--mist` | `#CDEBC0`, `#DDDACD`, `#CDDCDD` | its pastel panels | panels behind pictures and cards |
+| `--soft` | `#3D5A4C` | ink at 66% | small secondary text, 6 to 1 on paper |
+
+### Type
+
+| Role | Measured there | Used here |
+| --- | --- | --- |
+| Headings | TWK Everett (paid) 700, uppercase | **Familjen Grotesk** 700, uppercase. The same slanted N, M and W |
+| Text | a paid grotesk, 300 and 400 | **Instrument Sans** 400. Same width to within 2% |
+| Labels | a paid mono | **Space Mono** 400, 700 and italic |
+
+All three are under the SIL Open Font License and load from Google Fonts. Familjen Grotesk is drawn smaller, so
+its `@font-face` has `size-adjust: 115%`. That lets every size below stay the measured one.
+
+| Style | Desktop | Phone |
+| --- | --- | --- |
+| Page title (inner pages) | 72/72, -1.8px | 40/40 |
+| Homepage title | 56/50.4, -1.4px | 30/27, -0.75px |
+| Section heading | 48/48 | 36/40 |
+| Step heading | 28/31, -0.56px | 24/26.4 |
+| Closing heading | 56/56, -1.4px | 36/45 |
+| Card heading | 22/28.6, -0.44px | 20/26 |
+| Lead | 22/31.9 homepage, 18/27 elsewhere | 18/26.1 |
+| Text | 18/28.8 | 16/25.6 |
+| Label | mono 16/24 and 14/21, -0.02em | mono 14/21 |
+| Quote | mono italic 30/36, -0.6px | 20/28 |
+
+Two sizes differ on purpose: their 13px footer links and 12px card labels are 15px and 14px here, so they can be
+read on a phone. Uppercase is done in css. The html keeps normal case for search engines and screen readers.
+
+### Space, lines and corners
+
+- Content 1280px wide (76px side margin at 1440), drawing frame 1152px, cards 1088px, questions 768px.
+  Phone side margin 16px, frame 36px.
+- Above a section 112px (80px on phones). Framed heading: 40px top and bottom. Step: 36px top, 28px sides.
+- Gaps: 16px between cards, 8px between question rows, 24px inside cards.
+- Lines are 1px ink. Frame lines are 1px dashed and run the full width. No shadows, except one: the ApplyStraight card.
+- Corners: 3px buttons and rows, 4px chips, fields and tags, 0 on cards and panels.
+
+### Parts
+
+- **Header**: 78px, links centred, dark 40px button (44px on touch screens).
+- **Button**: 54px (62px in the closing band), 18/28 weight 600, 24px side padding, lime with an ink border. The second
+  kind has no fill and the same border.
+- **Content**: the words, lists, plans and section texts are Durga's and stay as they are. A new design changes the look only. Check with `node scripts/check-homepage-text.mjs`.
+- **Hero**: live count, two-line title, lead, one lime button. The two notes under it ("No credit card", "Cancel anytime") went with the free trial (29 Dec 2026). No job list under it (Durga, 26 Dec 2026). Under it the review strip (`.reviews`, only with real reviews), then problem and fix.
+- **Problem and fix**: two cards side by side on plain white (`.compare`, `.sides`): "Other job sites" quiet grey with red crosses, ApplyStraight with a lime head, a green edge and green checks. The icons are Phosphor outline icons. Red and green icons are for this section only (Durga, 26 Dec 2026). The rows line up, so keep the same number of points in the same order. Never name another site there.
+- **Frame**: dashed lines. Nothing sits on the lines (Durga, 23 December 2026).
+- **One main button** (Durga): "Find jobs" is the homepage's call to action and opens the quiz at `/onboarding/role`. The hero button says the same.
+- **Steps**: three in one row from 901px, stacked below that. Small `(1)` tag above the title, then text and a link. No picture. This differs from the reference (stacked, with pictures) because Durga asked for it.
+- **Hero headline**: white text, no background highlights: a hand-drawn lime circle around "fresh jobs." (`mark.ring`) and a yellow arrow line under "Apply straight" (`mark.arrow`, `--sun` `#FFD35C`, used only there). Normal case, up to 64px, the only heading not in capitals. The intro is 18px and one line.
+- **Hero background**: dark green with thin stepped lines at the sides only, never behind text (`public/lines.svg`, drawn by `scripts/make-home-lines.mjs`).
+- **Text length**: an intro under a heading, a card, a step and a rule are one line each on a computer (Durga, 24 Dec 2026). Detail belongs in the FAQ or an article.
+- **No prices on the homepage** (Durga, 26 Dec 2026): they are only on `/pricing`.
+- **Order** (Durga, 26 Dec 2026): hero, reviews (when there are any), problem and fix, how it works (three steps on dark green like the hero, `.how`, nothing under them), testimonials (only real ones, on white: three columns of cards at different heights, `.t-cols`; from 6 on they move slowly up and down, fade at the top and bottom, and stop on hover and focus; fewer, or with reduced motion, stand still; on narrow and touch screens one row to swipe; a plain person outline without a picture), questions, closing band. No job lists, field tags, "What you get", "Why direct" or "Our rules".
+- **Questions**: white rows with a lime square, corner brackets around the list.
+- **Closing band**: mint with a striped edge above and below.
+- **Footer**: ink, one left edge. Popular searches in four columns, then brand line, Jobs, Company, Guides and Legal, then the name across the full width. The app's `CustomerFooter` is the same.
+
+### States and motion
+
+Hover, `:focus-visible` (2px leaf, lime on dark), `:active` and `:disabled` on every control. 150ms ease-out on
+colour only. Nothing moves on its own. Touch targets are 44px.
+
+### Words
+
+ApplyStraight's own copy, in the first person, with real jobs filled in by the server. No invented numbers,
+logos or quotes: where the reference shows customer quotes, this shows Durga's own reason for building the site.
+
+## v11 (replaced the same day, never live): the jobs column
+
+For every page a visitor sees before signing in: the homepage, `/jobs` and the role pages, a job's own
+page, About, How it works, Blog, guides, comparisons, pricing and the policies. Also the quiz, sign-up
+and the plan screen. The signed-in app, admin, sign-in and `/explore` keep the app's own look (`src/theme.css`).
+
+**Who and what feeling.** People who are tired of job sites. They should leave thinking "this is plain,
+current, and nobody is selling me anything."
+
+**Concept: the jobs column of a newspaper.** Ruled lines, a strong serif, the date a job was found, and
+real jobs as the picture. No icons in tiles, no mock app windows, no decoration.
+
+**Taken from:** newspaper classifieds (hairline rules, dense but readable rows), printed timetables
+(time in its own column, numbers lined up), annual reports (heading in a narrow left column, text right).
+
+### Palette
+
+| Name | Value | Used for | Contrast on paper |
+| --- | --- | --- | --- |
+| Paper | `#FAF9F6` | page | |
+| Sand | `#F1EEE6` | one tinted section, hover, table heads | |
+| Ink | `#141413` | headings, dark band | 17.5 |
+| Body | `#44423C` | paragraphs | 9.5 |
+| Muted | `#66635A` | times, labels (5.2 on sand) | 5.7 |
+| Rule | `#DEDACF` / `#141413` | 1px lines; ink for the top line of a list | |
+| Blue | `#2347E8`, hover `#1B37C4` | the one accent: main button, links, focus ring, logo | 6.2 |
+
+Blue stays because the logo and the app behind sign-in use it. It is never a background for a section.
+
+### Type
+
+- Headings: **Zodiak** 700 and 400 (Fontshare), tracking -0.02em to -0.035em, line height 1.02 to 1.2.
+- Everything else: **Satoshi** (Fontshare), 16px or larger for text, 1.6 line height, 14px or 15px only for
+  times and labels. Paragraphs stop at 64ch.
+- Numbers in lists use tabular figures.
+
+### Layout
+
+12 columns, 1200px, 24px gutters. 96 to 128px between sections on desktop, 72px on phones. One radius: 4px.
+No shadows. Homepage order, and each section has its own shape:
+
+1. Headline (7 columns) beside the newest real jobs (5 columns). **This list is the signature.**
+2. Roles as a ruled index, four columns.
+3. The problem as a short text, then a plain two-column table against the big job sites.
+4. How it works: the one dark band, three wide rows with large numerals.
+5. Three kinds of search: one wide list and two narrow ones, all with real jobs.
+6. A note from Durga with the three rules of the site.
+7. Prices: a narrow Free column and a wide Premium column in one ruled frame.
+8. Questions: heading left, answers right.
+9. One closing line and a button.
+
+Other pages: heading left and text right, with a rule on top of each section. Role pages put the facts in a
+side column next to the job list.
+
+### States and motion
+
+Hover, `:focus-visible` (2px blue outline), `:active` (1px down) and `:disabled` on every control. 180ms
+ease-out on colour and 1px moves only. Nothing fades in on scroll and nothing loops. Touch targets are 44px.
+
+### Voice
+
+Durga, as "I". Say what it does first. Short sentences, everyday words. No dashes, no hype words, no invented
+numbers, customers or quotes. Never say the site applies for anyone. The three policies keep "we", as written.
+
+---
+
+# Older versions, kept for reference
+## v10 (13 Dec 2026, replaced): blue, following the founder's reference
 
 The founder asked for a full site that converts, in blue, laid out like the reference site they sent:
 light grey background, white rounded cards, royal-blue actions, and a centred hero with an italic
@@ -13,7 +173,7 @@ promise: jobs from careers pages, apply direct, no middlemen.
   emails (`server/auth-email.ts`) switched to the same blue.
 - **Type:** paragraphs are 20% smaller than first built (founder request, 13 Dec), never below 13 px.
 - **Page:**
-  1. hero ("Find fresh jobs. Apply straight to the company.") with live job count, two CTAs and four icon points (Free to look, No card needed, Newest jobs first, No middleman)
+  1. hero ("Get fresh jobs. Apply straight to the company.") with live job count, two CTAs and four icon points (Free to look, No card needed, Newest jobs first, No middleman)
   2. a browser-framed copy of the real `/explore` guest board (same header, "Find a job", Remote only / Filters bar, count and sort, and guest job cards with a lock icon, blurred "Hidden company", meta line and blue Apply), filled with live jobs from `/api/jobs/recent` and using the same fields as `JobCard.tsx`. Titles that name a company are skipped.
   3. fields strip
   4. the problem (3 cards)
@@ -33,7 +193,7 @@ promise: jobs from careers pages, apply direct, no middlemen.
 - **Copy:** Durga's voice. Plain words, an offline analogy (the notice board nobody clears), no
   SaaS clichés, never claims auto-apply, and no company names.
 
-## v8 (current, 13 Dec 2026): the departures board
+## v8 (13 Dec 2026, replaced): the departures board
 
 Founder feedback on v7: "looks very vibe coded." The pro-web-design-direction checklist flagged the
 same things: fake social proof (stock avatars and ★★★★★ "Loved by job seekers"), floating cards

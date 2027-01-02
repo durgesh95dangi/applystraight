@@ -16,6 +16,7 @@ Playwright covers browser/API/database integration with Desktop Chrome and Pixel
 | Sync/operations | synchronization, admin-completion; verify-sync scripts | Durable intents, leases, retries, lifecycle, CSV and monitoring |
 | Classification | intelligence.spec; npm run test:intelligence | Deterministic evidence, protected corrections, CSV and backfill |
 | Customers | customer, customer-discovery, customer-completion | Ownership, onboarding, search/geo/matching, bookmarks/lifecycle/report/SEO |
+| Search and lists | npm run test:listing; public-search.spec | Copies of one job, places in the search box, filter counts, tab titles, role page header |
 | Worker runtime | npm run test:worker | Built assets; disposable DB on verifier's isolated port; emitted Worker |
 | Standalone Node runtime | npm run test:runtime | Build plus disposable PostgreSQL 55458 and Node HTTP 5199; migrations/replay, restricted web/worker logins, auth/role revocation, public company profile, built frontend/API, ingress bounds and shutdown; email transport stub |
 | Customer services | npm run test:customer; verify-step14-search.mjs; verify-step15-completion.mjs | Disposable DBs; fixture constraints and query checks |

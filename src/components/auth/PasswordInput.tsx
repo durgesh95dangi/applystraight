@@ -1,5 +1,5 @@
 import { useId, useState, type ComponentProps } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { HideIcon, ViewIcon } from "@/components/ui/icons";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { Label } from "../ui/label";
@@ -13,7 +13,7 @@ export function PasswordInput({
   const inputId = id ?? generatedId;
   const [visible, setVisible] = useState(false);
   const fieldName = props.name === "confirm" ? "confirm password" : "password";
-  const Icon = visible ? EyeOff : Eye;
+  const Icon = visible ? HideIcon : ViewIcon;
   return (
     <div className="auth-password-field">
       {label && <Label htmlFor={inputId}>{label}</Label>}
@@ -32,7 +32,7 @@ export function PasswordInput({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => setVisible((value) => !value)}
         >
-          <Icon size={18} aria-hidden="true" />
+          <Icon />
         </Button>
       </div>
     </div>

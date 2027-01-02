@@ -1,8 +1,52 @@
 # Project implementation and release status
 
+## 2 January 2027 · Fixes from Durga's test as a new user
+
+Live 2 January 2027 13:29 UTC, release `20270102132130-b53f98cd4772`. It also holds the SAP career sites, the Rippling API, the 30-day job deletion and the new logo from other chats, joined with release `20270102084825-dd7c2c9c1dbd`. Roles were retagged the same hour (38,858 jobs). Checked on the live site as a visitor. Not checked live: signed-in accounts and a real sign-in code. Open: about 3,900 open jobs with a clear tech title have no enabled role (Business Analyst, IT project managers, SAP and ERP), so they are not shown; Durga has to decide. Not checked: a real LinkedIn example for the homepage (none was found, so the example is one of our own jobs). Playwright: the sign-up, customer, payment and public page tests pass, except 4 in `customer-discovery.spec.ts`. 39 admin and import tests on desktop and `npm run test:runtime` (401 instead of 202) fail the same way on the release that was live before. See the [changelog](28-CHANGELOG.md).
+
+## 30 December 2026 · SAP career sites by domain
+
+Live 2 January 2027 13:29 UTC, release `20270102132130-b53f98cd4772`. See the [changelog](28-CHANGELOG.md).
+
+## 28 December 2026 · Admin forgot password at /forgot
+
+Live 28 December 2026, release `20261228035257-ff7acaeb98b8`. See the [changelog](28-CHANGELOG.md). Checked on the live site as a visitor: `/`, `/explore`, `/pricing`, `/jobs/product-designer`, `/admin/login` and `/forgot` answer 200, and `/forgot` shows the reset form. Not checked live: a real reset email. Failing before and after this change: `tests/customer-discovery.spec.ts` (4 tests) and "Company names are public" in `tests/billing.spec.ts` on mobile.
+
+## 27 December 2026 · Short job page without Premium, all-time job number, new icons
+
+Live 27 December 2026 05:14 UTC, release `20261227050112-b35d21abed02`. See the [changelog](28-CHANGELOG.md). Checked on the live site as a visitor: 13 pages answer 200, job pages are locked without JobPosting data, no sample testimonials, no `/__preview`. Not checked live: signed-in and paying accounts. Server disk after the clean-up: 80% full, see [Deployment](21-DEPLOYMENT-INFRASTRUCTURE.md).
+
+## 26 December 2026 · Job pages and company pages for search engines
+
+Live 26 December 2026, release `20261226141838-41b1ef90f8ea`. Waiting for Durga: Search Console owner access (the Google Indexing API key is not needed any more: job pages carry no JobPosting data). See [Public pages](SEO-PUBLIC-PAGES.md).
+
+## 26 December 2026 · Homepage hero, 7-day free trial without a card, no $1 week
+
+Live 26 December 2026, release `20261226141838-41b1ef90f8ea`. See the [changelog](28-CHANGELOG.md) and [Payments](PAYMENTS-DODO.md). The button text is only true with the trial, so never roll back one without the other.
+
+## 24 December 2026 · One design system for the whole app
+
+Live 24 December 2026, release `20261224072729-13b45eba5447`. See the [changelog](28-CHANGELOG.md) and the [design system](19-DESIGN-SYSTEM.md).
+
+## 23 December 2026 · New design for the pages before sign-in
+
+Live 24 December 2026, release `20261224072729-13b45eba5447`. See the [changelog](28-CHANGELOG.md).
+
+## 23 December 2026 · Fixes from the test of the live site
+
+Live 24 December 2026, release `20261224072729-13b45eba5447`. See the [changelog](28-CHANGELOG.md). Includes the four changes Durga approved the same day: the pricing line, the picked plan kept through sign-up, no postal address on the pricing page, and the cookie question.
+
+## 2 January 2027 · SEO, GEO and AEO plan
+
+Live 2 January 2027, release `20270102141908-41201db290cd`. Waiting for Durga: Search Console and Bing access. See [Public pages](SEO-PUBLIC-PAGES.md).
+
+## 23 December 2026 · SEO gaps and homepage links
+
+Live 23 December 2026 09:29 UTC, release `20261223091858-6570f4d409bb`. See [Public pages](SEO-PUBLIC-PAGES.md).
+
 ## 23 December 2026 · Two plans, public role pages, answer pages, 2-day apply rule
 
-Live since 23 December 2026 05:29 UTC, release `20261223051608-28124eb10120`. Premium is $14.99 a month, or $1 for the first week, then $5 a week. See [Payments](PAYMENTS-DODO.md). See [Public pages](SEO-PUBLIC-PAGES.md) and [Payments](PAYMENTS-DODO.md). Waiting for Durga: a real India checkout of the weekly plan, and Search Console and Bing setup. The "early alerts" and "advanced matching" lines are removed because no code does either. Not built: the monthly hiring reports (they need real January and February data), the Indexing API (needs credentials) and storing where a sign-up came from (needs a migration).
+Live since 23 December 2026 05:29 UTC, release `20261223051608-28124eb10120`. Premium was $14.99 a month, or $1 for the first week, then $5 a week (changed 26 December, above). See [Public pages](SEO-PUBLIC-PAGES.md) and [Payments](PAYMENTS-DODO.md). Waiting for Durga: a real India checkout of the weekly plan, and Search Console and Bing setup. The "early alerts" and "advanced matching" lines are removed because no code does either. Not built: the monthly hiring reports (they need real January and February data), the Indexing API (needs credentials) and storing where a sign-up came from (needs a migration).
 
 ## 22 December 2026 · Board status model; Capgemini provider removed
 
@@ -43,6 +87,8 @@ Snapshot date: 11 December 2026. Git HEAD is unavailable in this checkout; sourc
 Workday, Rippling, Gem and Greenhouse EU methods are built and checked locally (not deployed). 80 of the 100 companies from the Notion plan are ready to import from `outputs/remote-100/remote-100-import.csv`, then set to once a day with `outputs/remote-100/remote-100-daily-schedule.sql`. 20 need methods not built yet (iCIMS, Phenom, Manatal, general Oracle, HTML career pages) or have no usable board; see `outputs/remote-100/remote-100-skipped.csv`.
 
 Update 22 December 2026: a live run of the app's own fetcher showed Rippling (Cloudflare challenge) and most Cloudflare-fronted Workday tenants (429) block it, including 6 of the 7 Workday boards and the Rippling board in the remote-100 import. Gem and non-Cloudflare Workday (Salesforce wd12) work. Status of the Rippling method: implemented but not working against live boards from a server client. See the 22 December changelog entry and `outputs/ats-live-check/`.
+
+Update 30 December 2026: the Rippling method now reads `api.rippling.com` and works from the app's fetcher on this PC (Root 13 jobs, Rippling 425). Not committed or deployed; not yet checked from the live server.
 
 ## Known issues and debt
 

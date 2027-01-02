@@ -1,4 +1,4 @@
-import { ArrowRight, BriefcaseBusiness, MapPin } from "lucide-react";
+import { JobIcon, LocationIcon } from "@/components/ui/icons";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,17 +32,14 @@ export function CompanyCard({
         <CardHeader className="flex flex-row items-start gap-3 px-5">
           <Link
             to={profilePath}
-            className="shrink-0 rounded-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="shrink-0 rounded-md"
             aria-label={`Open ${company.name} company profile`}
           >
             <Avatar name={company.name} src={company.logo_url} size="lg" />
           </Link>
           <div className="min-w-0 flex-1 space-y-1">
             <h3 className="min-w-0 text-base leading-snug font-semibold break-words text-foreground">
-              <Link
-                to={profilePath}
-                className="rounded-sm break-words hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-              >
+              <Link to={profilePath} className="break-words hover:link">
                 {company.name}
               </Link>
             </h3>
@@ -51,7 +48,7 @@ export function CompanyCard({
               {company.industry && hq && <span aria-hidden="true">·</span>}
               {hq && (
                 <span className="inline-flex items-center gap-1">
-                  <MapPin className="size-3 shrink-0" aria-hidden="true" />
+                  <LocationIcon size="sm" />
                   <span>{hq}</span>
                 </span>
               )}
@@ -77,7 +74,7 @@ export function CompanyCard({
           variant={company.active_job_count > 0 ? "secondary" : "outline"}
           className="max-w-full gap-1.5"
         >
-          <BriefcaseBusiness className="size-3.5" aria-hidden="true" />
+          <JobIcon size="sm" />
           <span>
             {company.active_job_count === 0
               ? "No current openings"
@@ -91,7 +88,6 @@ export function CompanyCard({
         <Button asChild variant="ghost" size="sm" className="min-h-11 gap-1.5">
           <Link to={profilePath}>
             <span>View company</span>
-            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>
       </CardFooter>

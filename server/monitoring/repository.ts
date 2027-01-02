@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { shortCache } from "../short-cache.ts";
 import { CompanyError } from "../../src/shared/companies.ts";
 import {
   boundedPage,
@@ -139,12 +140,18 @@ export function createMonitoringRepository(pool: Pool) {
       }
     }
     const where = conditions.length ? "where " + conditions.join(" and ") : "";
-    const summary = (
-      await pool.query(
-        `select count(*)::int total,count(*) filter(where d.apply_url is not null and not('A usable official application URL is required.'=any(e.publication_errors)))::int valid_application_urls,count(*) filter(where d.apply_url is null)::int missing_application_urls,count(*) filter(where e.normalized_role_id is not null)::int classified_roles,count(*) filter(where e.normalized_role_id is null)::int unclassified_roles,count(*) filter(where exists(select 1 from public.job_effective_locations l where l.job_id=j.id and l.normalization_status<>'normalized'))::int ambiguous_locations,count(*) filter(where e.workplace_type='unknown')::int unknown_workplace,count(*) filter(where e.employment_type='unknown')::int unknown_employment,count(*) filter(where nullif(btrim(d.description_text),'') is null)::int missing_descriptions,count(*) filter(where e.needs_review)::int needs_review,count(*) filter(where cardinality(e.publication_errors)>0)::int blocking_jobs,count(*) filter(where cardinality(e.publication_errors)>0 and j.source_status='active' and not j.duplicate_suppressed and not j.admin_blocked)::int active_blocking_jobs,count(*) filter(where j.duplicate_suppressed)::int suppressed_jobs,coalesce(sum(e.override_conflicts),0)::int override_conflicts,count(*) filter(where split_part(j.normalization_version,':',2)<>(select max(version)::text from public.normalization_rule_versions))::int outdated_normalization_versions from public.jobs j join public.job_effective_values e on e.job_id=j.id cross join lateral jsonb_to_record(e.data) d(apply_url text,description_text text) ${where}`,
-        values,
-      )
-    ).rows[0];
+    // Reads every job: kept for a minute per filter (30 Dec 2026).
+    const summary = await shortCache(
+      `quality:${where}:${JSON.stringify(values)}`,
+      60_000,
+      async () =>
+        (
+          await pool.query(
+            `select count(*)::int total,count(*) filter(where d.apply_url is not null and not('A usable official application URL is required.'=any(e.publication_errors)))::int valid_application_urls,count(*) filter(where d.apply_url is null)::int missing_application_urls,count(*) filter(where e.normalized_role_id is not null)::int classified_roles,count(*) filter(where e.normalized_role_id is null)::int unclassified_roles,count(*) filter(where coalesce(e.workplace_type,'')<>'remote' and not exists(select 1 from public.job_effective_locations l where l.job_id=j.id and (l.location_type='remote' or coalesce(l.country_code,'')<>'')))::int ambiguous_locations,count(*) filter(where e.workplace_type='unknown')::int unknown_workplace,count(*) filter(where e.employment_type='unknown')::int unknown_employment,count(*) filter(where nullif(btrim(d.description_text),'') is null)::int missing_descriptions,count(*) filter(where e.needs_review and exists(select 1 from public.companies ac where ac.id=j.company_id and ac.status='active'))::int needs_review,count(*) filter(where cardinality(e.publication_errors)>0)::int blocking_jobs,count(*) filter(where cardinality(e.publication_errors)>0 and j.source_status='active' and not j.duplicate_suppressed and not j.admin_blocked)::int active_blocking_jobs,count(*) filter(where j.duplicate_suppressed)::int suppressed_jobs,coalesce(sum(e.override_conflicts),0)::int override_conflicts,count(*) filter(where split_part(j.normalization_version,':',2)<>(select max(version)::text from public.normalization_rule_versions))::int outdated_normalization_versions from public.jobs j join public.job_effective_values e on e.job_id=j.id cross join lateral jsonb_to_record(e.data) d(apply_url text,description_text text) ${where}`,
+            values,
+          )
+        ).rows[0],
+    );
     const breakdown = params.get("breakdown") ?? "source_provider",
       column = [
         "company_id",
@@ -157,7 +164,7 @@ export function createMonitoringRepository(pool: Pool) {
         : "source_provider";
     const groups = (
       await pool.query(
-        `select j.${column} group_key,count(*)::int jobs,count(*) filter(where e.needs_review)::int needs_review,count(*) filter(where cardinality(e.publication_errors)>0)::int blocking_jobs from public.jobs j join public.job_effective_values e on e.job_id=j.id ${where} group by j.${column} order by count(*) desc limit 100`,
+        `select j.${column} group_key,count(*)::int jobs,count(*) filter(where e.needs_review and exists(select 1 from public.companies ac where ac.id=j.company_id and ac.status='active'))::int needs_review,count(*) filter(where cardinality(e.publication_errors)>0)::int blocking_jobs from public.jobs j join public.job_effective_values e on e.job_id=j.id ${where} group by j.${column} order by count(*) desc limit 100`,
         values,
       )
     ).rows;
@@ -180,7 +187,7 @@ export function createMonitoringRepository(pool: Pool) {
   async function freshness() {
     return (
       await pool.query(
-        `select count(*)::int total,count(*) filter(where j.first_seen_at>=date_trunc('day',clock_timestamp() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')::int discovered_today,count(*) filter(where j.first_seen_at>=clock_timestamp()-interval '24 hours')::int discovered_24h,count(*) filter(where j.first_seen_at>=clock_timestamp()-interval '7 days')::int discovered_7d,count(*) filter(where j.source_status='active')::int active,count(*) filter(where j.source_status='closed')::int closed,count(*) filter(where j.reopen_count>0)::int reopened,count(*) filter(where j.visibility_status='published')::int published,count(*) filter(where ${customerEligibility})::int customer_eligible,count(*) filter(where j.source_provider<>'manual' and cs.enabled and j.last_seen_at<clock_timestamp()-interval '2 days')::int outdated_observations from public.jobs j join public.companies c on c.id=j.company_id left join public.company_sync_schedules cs on cs.company_id=j.company_id`,
+        `select count(*)::int total,count(*) filter(where j.first_seen_at>=date_trunc('day',clock_timestamp() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')::int discovered_today,count(*) filter(where j.first_seen_at>=clock_timestamp()-interval '24 hours')::int discovered_24h,count(*) filter(where j.first_seen_at>=clock_timestamp()-interval '7 days')::int discovered_7d,count(*) filter(where j.source_status='active')::int active,count(*) filter(where j.source_status='closed')::int closed,count(*) filter(where j.reopen_count>0)::int reopened,count(*) filter(where j.visibility_status='published')::int published,count(*) filter(where ${customerEligibility})::int customer_eligible,count(*) filter(where j.source_provider not in ('manual','smartrecruiters','workday','successfactors','json_api','html_page') and cs.enabled and j.last_seen_at<clock_timestamp()-interval '4 days')::int outdated_observations from public.jobs j join public.companies c on c.id=j.company_id left join public.company_sync_schedules cs on cs.company_id=j.company_id`,
       )
     ).rows[0];
   }

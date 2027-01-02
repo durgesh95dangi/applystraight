@@ -25,6 +25,12 @@ import { CompanyLoading } from "./components";
 import { CompanyScheduleFields } from "./CompanyScheduleFields";
 import { companyScheduleDefaults } from "../../shared/sync";
 
+/** What the server did with the company's ATS link on save. */
+type AtsBoardNotice = {
+  status: "none" | "created" | "exists" | "conflict" | "failed";
+  message?: string;
+};
+
 function useUnsavedChanges(
   dirty: boolean,
   confirm: (title: string, description: string) => Promise<boolean>,
@@ -157,15 +163,30 @@ function CompanyForm({ company }: { company?: Company }) {
   const confirmation = useConfirmDialog();
   useUnsavedChanges(dirty && !saved, confirmation.confirm);
   useEffect(() => {
-    if (saved)
-      navigate(`/admin/companies/${savedCompany.current!.id}`, {
-        replace: true,
-        state: {
-          notice: company
+    if (!saved) return;
+    // The server adds and tests the board when the careers link is a known ATS.
+    const board = (
+      savedCompany.current as (Company & { ats_board?: AtsBoardNotice }) | null
+    )?.ats_board;
+    const shown = board && board.status !== "none" && board.status !== "exists";
+    navigate(`/admin/companies/${savedCompany.current!.id}`, {
+      replace: true,
+      state: {
+        notice:
+          (company
             ? "Company updated successfully."
-            : "Company created successfully.",
-        },
-      });
+            : "Company created successfully.") +
+          (shown ? " " + board.message : ""),
+        ...(shown
+          ? {
+              noticeLink: {
+                to: `/admin/companies/${savedCompany.current!.id}?tab=ats`,
+                label: "Open the ATS tab",
+              },
+            }
+          : {}),
+      },
+    });
   }, [saved, navigate, company]);
   const savedCompany = useRef<Company | null>(null);
   async function submit(event: FormEvent) {

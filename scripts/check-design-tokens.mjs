@@ -24,11 +24,41 @@ function withoutVariables(value) {
   return result;
 }
 
+/*
+ * Borders (29 Dec 2026): border, outline and divider colours come only from
+ * the border tokens (--border-subtle, --border, --border-strong and their
+ * aliases --line, --input), or a state colour (--primary, --ring,
+ * --destructive...). Ink, band or black borders are refused, in admin and
+ * customer code alike. See PROJECT_KNOWLEDGE/19-DESIGN-SYSTEM.md, Borders.
+ */
+const borderProperty =
+  /^(?:border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?(?:-color)?|outline(?:-color)?|column-rule(?:-color)?)$/;
+const inkBorder =
+  /var\(\s*--(?:foreground|band|band-soft|line-ink|adm-text|card-foreground|popover-foreground|primary-hover|accent-foreground)\s*\)|\bblack\b/;
+export const inkBorderClass =
+  /(?:^|[\s"'`:])(?:border|divide|outline)(?:-[trblxy])?-(?:foreground|black|band|card-foreground|popover-foreground|accent-foreground|\[#[\da-f]+\])(?![\w-])/i;
+export function auditBorderClasses(source, file) {
+  return source
+    .split("\n")
+    .flatMap((line, index) =>
+      inkBorderClass.test(line)
+        ? [
+            `${file}:${index + 1}: use a border token (border, border-subtle, border-strong) instead of an ink border`,
+          ]
+        : [],
+    );
+}
+
 export function auditStylesheet(source, file, declaredTokens) {
   const violations = [];
   const root = postcss.parse(source, { from: file });
   root.walkDecls((decl) => {
     const location = `${file}:${decl.source.start.line}`;
+    if (borderProperty.test(decl.prop) && inkBorder.test(decl.value))
+      violations.push(
+        location +
+          ": border colour must be a border token (--border, --border-subtle, --border-strong)",
+      );
     if (/#[\da-f]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\(/i.test(decl.value))
       violations.push(location + ": literal color outside theme.css");
     if (decl.prop.startsWith("--") && !decl.value.includes("var("))
@@ -50,13 +80,16 @@ export function auditStylesheet(source, file, declaredTokens) {
 }
 
 async function main() {
-  const files = [];
+  const files = [],
+    classFiles = [];
   async function visit(dir) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const file = join(dir, entry.name);
       if (entry.isDirectory()) await visit(file);
       else if (file.endsWith(".css"))
         files.push({ file, source: await readFile(file, "utf8") });
+      else if (/\.(?:tsx|ts)$/.test(file) && !file.endsWith(".test.ts"))
+        classFiles.push({ file, source: await readFile(file, "utf8") });
     }
   }
   await visit("src");
@@ -65,11 +98,16 @@ async function main() {
     postcss.parse(source).walkDecls((decl) => {
       if (decl.prop.startsWith("--")) declared.add(decl.prop);
     });
-  const violations = files.flatMap(({ file, source }) =>
-    file.replaceAll("\\", "/") === "src/theme.css"
-      ? []
-      : auditStylesheet(source, file, declared),
-  );
+  const violations = [
+    ...files.flatMap(({ file, source }) =>
+      file.replaceAll("\\", "/") === "src/theme.css"
+        ? []
+        : auditStylesheet(source, file, declared),
+    ),
+    ...classFiles.flatMap(({ file, source }) =>
+      auditBorderClasses(source, file),
+    ),
+  ];
   if (violations.length) {
     console.error(violations.join("\n"));
     process.exitCode = 1;

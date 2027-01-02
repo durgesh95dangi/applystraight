@@ -1,5 +1,7 @@
 # public.sync_observations
 
+**No longer written (29 December 2026).** Nothing reads it; the worker only deletes its old rows. See [Job pipeline](../JOB-PIPELINE.md), "Fields we keep".
+
 Application table in the public schema. Exact constraints and triggers below define integrity and deletion behavior.
 
 RLS: **true**. Source objects were obtained from an isolated migrated database. No rows are included.

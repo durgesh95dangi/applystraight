@@ -41,7 +41,7 @@ test("authentication cards follow the ApplyStraight design system and reference 
     await expect(email).toHaveAttribute("data-slot", "input");
     await expect(email).toHaveCSS("height", "44px");
     await expect(password).toHaveAttribute("type", "password");
-    await expect(password).toHaveCSS("font-family", "Inter");
+    await expect(password).toHaveCSS("font-family", /^"?Instrument Sans/);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

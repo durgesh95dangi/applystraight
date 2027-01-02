@@ -36,7 +36,7 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "z-popover w-72 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none data-[state=closed]:animate-out data-[state=open]:animate-in",
+          "z-popover w-72 rounded-md border border-line bg-popover p-4 text-popover-foreground outline-none data-[state=closed]:animate-out data-[state=open]:animate-in",
           className,
         )}
         {...props}

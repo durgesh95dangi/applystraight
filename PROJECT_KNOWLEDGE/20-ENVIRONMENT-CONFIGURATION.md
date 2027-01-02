@@ -12,8 +12,7 @@ The default development command creates a persistent private PostgreSQL cluster 
 | DIRECTAPPLY_FINAL_QA_ROOT | Development/QA/operator; never assume production | [scripts/dev.mjs](../scripts/dev.mjs), [scripts/qa-live-worker.mjs](../scripts/qa-live-worker.mjs) |
 | VITE_ADMIN_ENVIRONMENT | Runtime/build setting; inspect consumer defaults | [scripts/dev.mjs](../scripts/dev.mjs) |
 | VITE_LOCAL_INBOX | Development/QA/operator; never assume production | [scripts/dev.mjs](../scripts/dev.mjs), [src/App.tsx](../src/App.tsx) |
-| VITE_POSTHOG_KEY | Public build setting (PostHog project key, shipped to browsers); `.env` locally, `/etc/directapply/build.env` live; blanked in tests/QA | [src/lib/analytics.ts](../src/lib/analytics.ts), [scripts/dev.mjs](../scripts/dev.mjs), [scripts/deploy/release.sh](../scripts/deploy/release.sh); see [Analytics](ANALYTICS-POSTHOG.md) |
-| VITE_POSTHOG_HOST | Public build setting; `https://us.i.posthog.com` | [src/lib/analytics.ts](../src/lib/analytics.ts) |
+| VITE_POSTHOG_KEY | Public build setting (PostHog project key, shipped to browsers); `.env` locally, `/etc/directapply/build.env` live; made up in tests, blank in QA | [src/lib/analytics.ts](../src/lib/analytics.ts), [scripts/dev.mjs](../scripts/dev.mjs), [scripts/deploy/release.sh](../scripts/deploy/release.sh); see [Analytics](ANALYTICS-POSTHOG.md) |
 | DIRECTAPPLY_QA_APP_PORT | Development/QA/operator; never assume production | [scripts/dev.mjs](../scripts/dev.mjs) |
 | DIRECTAPPLY_TEST_APP_PORT | Development/QA/operator; never assume production | [scripts/dev.mjs](../scripts/dev.mjs), [scripts/step16-regression.mjs](../scripts/step16-regression.mjs) |
 | DIRECTAPPLY_QA_DB_PORT | Development/QA/operator; never assume production | [scripts/dev.mjs](../scripts/dev.mjs) |
@@ -47,6 +46,7 @@ The default development command creates a persistent private PostgreSQL cluster 
 - BETTER_AUTH_SECRET: cryptographically random secret, at least 32 characters; no real value here.
 - DATABASE_URL: dedicated web login, PostgreSQL TLS configuration required across untrusted networks.
 - RESEND_API_KEY and EMAIL_FROM: private email key and verified sender.
+- `npm run dev` sends real email when RESEND_API_KEY is set; `npm run dev:local` keeps every email in the local inbox.
 - ASSETS: Cloudflare binding configured by wrangler.jsonc; not a string API key.
 
 SYNC_DATABASE_URL is required for independent worker/scheduler and health commands. The existing Node runtime's environmentValue helper optionally reads NAME_FILE for its required secrets; these are conditional file-secret names, not Cloudflare bindings. Its default HOST is loopback, PORT 3000, WEB_DB_POOL_MAX 10, WEB_MAX_BODY_BYTES 8388608 and WEB_SHUTDOWN_SECONDS 30; TRUST_PROXY_HOST is optional and must name a private proxy. These new adapter values have not passed all runtime smoke checks.

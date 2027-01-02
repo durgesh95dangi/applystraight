@@ -187,6 +187,7 @@ try {
     assert.equal(response.status, 200, path);
     assert((await response.text()).includes(text), path);
   }
+  assert.equal((await fetch("/no-such-page-xyz")).status, 404);
   const email = `${randomUUID()}@example.test`,
     pass = randomBytes(24).toString("hex");
   const signup = await fetch("/api/auth/sign-up/email", {

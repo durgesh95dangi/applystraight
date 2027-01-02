@@ -4,34 +4,31 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const cardVariants = cva(
-  "flex flex-col rounded-xl border text-card-foreground",
-  {
-    variants: {
-      variant: {
-        default: "border-border bg-card shadow-card",
-        interactive:
-          "border-border bg-card shadow-card transition-colors focus-within:border-ring/50 hover:border-ring/50",
-        muted: "border-border bg-muted/40",
-        highlight: "border-primary/30 bg-accent/40",
-        dashed: "border-dashed border-border bg-card",
-        elevated: "border-border bg-card shadow-sm",
-      },
-      padding: {
-        default: "gap-6 py-6",
-        compact: "gap-4 py-5",
-        tight: "gap-3 py-4",
-        toolbar:
-          "flex-row flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3",
-        none: "gap-0 py-0",
-      },
+const cardVariants = cva("flex flex-col border text-card-foreground", {
+  variants: {
+    variant: {
+      default: "border-line bg-card",
+      interactive:
+        "border-line bg-card transition-colors hover:bg-accent active:bg-press",
+      muted: "border-border bg-muted",
+      highlight: "border-primary bg-accent",
+      dashed: "border-dashed border-line bg-transparent",
+      elevated: "border-line bg-popover",
     },
-    defaultVariants: {
-      variant: "default",
-      padding: "default",
+    padding: {
+      default: "gap-6 py-6",
+      compact: "gap-4 py-5",
+      tight: "gap-3 py-4",
+      toolbar:
+        "flex-row flex-wrap items-center justify-between gap-3 px-4 py-3",
+      none: "gap-0 py-0",
     },
   },
-);
+  defaultVariants: {
+    variant: "default",
+    padding: "default",
+  },
+});
 
 function Card({
   className,
@@ -72,7 +69,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
-      className={cn("leading-none font-semibold", className)}
+      className={cn("font-display text-xl leading-tight font-bold", className)}
       {...props}
     />
   );

@@ -1,7 +1,5 @@
-import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { SearchField } from "@/components/ui/search-field";
 import { useLiveSearch } from "@/lib/live-search";
 
 /**
@@ -41,21 +39,16 @@ export function LiveSearchForm({
         commitNow(draft);
       }}
     >
-      <div>
-        <Label className="adm-sr-only" htmlFor={inputId}>
-          {label}
-        </Label>
-        <Search size={17} aria-hidden="true" />
-        <Input
-          id={inputId}
-          name="q"
-          type="search"
-          maxLength={maxLength}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder={placeholder}
-        />
-      </div>
+      <SearchField
+        id={inputId}
+        name="q"
+        label={label}
+        maxLength={maxLength}
+        value={draft}
+        onValueChange={setDraft}
+        placeholder={placeholder}
+        className="min-w-0 flex-1"
+      />
       <Button type="submit" variant="outline">
         {buttonLabel}
       </Button>

@@ -1,9 +1,11 @@
+import { BrandMark } from "@/components/ui/brand-mark";
 import { Skeleton } from "./components/ui/skeleton";
 import {
   lazy,
   Suspense,
   useEffect,
   useState,
+  type ComponentType,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -16,18 +18,10 @@ import {
   useLocation,
   useSearchParams,
 } from "react-router-dom";
-import {
-  ArrowUpRight,
-  ArrowRight,
-  CheckCheck,
-  CircleCheck,
-  Fingerprint,
-  Leaf,
-  Mail,
-  MoveUpRight,
-} from "lucide-react";
+import { SuccessIcon } from "@/components/ui/icons";
 import { useAuth } from "./auth";
 import { authClient, friendlyError, signedInHome } from "./lib/auth-client";
+import { useCustomerDocumentMeta } from "./lib/customer/seo";
 import { sanitizeCustomerRedirect } from "./shared/customer";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
@@ -36,21 +30,31 @@ import { Card } from "./components/ui/card";
 import { Alert, AlertDescription } from "./components/ui/alert";
 import { AuthCard as AuthLayout } from "./components/auth/AuthCard";
 import { PasswordInput } from "./components/auth/PasswordInput";
+import { cn } from "@/lib/utils";
 import { EmailCodeSignUp, VerifyCode } from "./components/auth/EmailCodeAuth";
 import { SetPassword } from "./components/auth/SetPassword";
 
 const AdminApp = lazy(() => import("./admin/AdminApp"));
-const CustomerApp = lazy(() => import("./customer/CustomerApp"));
+const loadCustomerApp = () => import("./customer/CustomerApp");
+const LazyCustomerApp = lazy(loadCustomerApp);
+let ReadyCustomerApp: ComponentType | null = null;
+
+/**
+ * Loads the customer app before the first render, so a page the server
+ * already sent as HTML is replaced by the same page and not by a skeleton.
+ */
+export async function preloadCustomerApp() {
+  ReadyCustomerApp = (await loadCustomerApp()).default;
+}
 const DesignSystem = lazy(() => import("./DesignSystem"));
 
 function Brand() {
   return (
     <Link className="brand" to="/" aria-label="ApplyStraight home">
       <span className="brand-icon">
-        <MoveUpRight size={23} strokeWidth={2.4} />
+        <BrandMark className="size-8" />
       </span>
-      Apply<span className="brand-light">Straight</span>
-      <span className="brand-dot">.</span>
+      ApplyStraight
     </Link>
   );
 }
@@ -79,7 +83,6 @@ function Header() {
             to={session ? signedInHome(session.user) : "/signup"}
           >
             {session ? "Open workspace" : "Get started"}
-            <ArrowUpRight size={16} />
           </Link>
         </Button>
       </nav>
@@ -171,9 +174,11 @@ function LoginPasswordRedirect() {
 function AuthForm({
   mode,
   customerFlow = false,
+  adminFlow = false,
 }: {
   mode: "sign-in" | "sign-up" | "forgot-password" | "resend";
   customerFlow?: boolean;
+  adminFlow?: boolean;
 }) {
   const { session, loading } = useAuth();
   const [params] = useSearchParams();
@@ -301,7 +306,9 @@ function AuthForm({
       subtitle={copy[1]}
       footer={
         <div className="auth-links">
-          {mode === "sign-in" ? (
+          {adminFlow ? (
+            <Link to="/admin/login">Back to sign in</Link>
+          ) : mode === "sign-in" ? (
             <p>
               Don’t have an account? <Link to={signUpRoute}>Sign up</Link>
             </p>
@@ -311,11 +318,6 @@ function AuthForm({
             </p>
           )}
         </div>
-      }
-      icon={
-        mode === "forgot-password" || mode === "resend" ? (
-          <Mail size={25} />
-        ) : undefined
       }
     >
       {message && (
@@ -387,7 +389,6 @@ function AuthForm({
         )}
         <Button disabled={busy} type="submit">
           {busy ? "One moment…" : copy[2]}
-          <ArrowRight size={17} />
         </Button>
       </form>
       {(mode === "sign-in" || mode === "sign-up") && (
@@ -452,7 +453,6 @@ function Callback() {
     <AuthLayout
       title="Verify your email."
       subtitle="Confirm your address to finish signing up."
-      icon={<Mail size={25} />}
     >
       {error || !token ? (
         <>
@@ -496,9 +496,11 @@ function Protected({
 function PasswordUpdate({
   recovery = false,
   customerFlow = false,
+  adminFlow = false,
 }: {
   recovery?: boolean;
   customerFlow?: boolean;
+  adminFlow?: boolean;
 }) {
   const token = useEmailToken();
   const [searchParams] = useSearchParams();
@@ -539,7 +541,11 @@ function PasswordUpdate({
       // Customers sign in at /login (email + password); operators and
       // admins use the older password page.
       window.location.replace(
-        customerFlow ? "/login?updated=1" : "/auth/sign-in?updated=1",
+        adminFlow
+          ? "/admin/login?updated=1"
+          : customerFlow
+            ? "/login?updated=1"
+            : "/auth/sign-in?updated=1",
       );
     } catch (err) {
       setError(friendlyError(err));
@@ -569,7 +575,6 @@ function PasswordUpdate({
               to={customerFlow ? "/forgot-password" : "/auth/forgot-password"}
             >
               Request a reset link
-              <ArrowRight size={17} />
             </Link>
           </Button>
         </>
@@ -591,7 +596,6 @@ function PasswordUpdate({
             <PasswordFields label="New password" confirm />
             <Button className="button full-width" disabled={busy} type="submit">
               {busy ? "Updating…" : "Update password"}
-              <ArrowRight size={17} />
             </Button>
           </form>
           <p className="field-hint">
@@ -603,9 +607,11 @@ function PasswordUpdate({
         <Link
           to={
             recovery
-              ? customerFlow
-                ? "/login"
-                : "/auth/sign-in"
+              ? adminFlow
+                ? "/admin/login"
+                : customerFlow
+                  ? "/login"
+                  : "/auth/sign-in"
               : (safeNext ?? "/account")
           }
         >
@@ -615,6 +621,23 @@ function PasswordUpdate({
     </AuthLayout>
   );
   return recovery ? form : <Protected pending={busy}>{form}</Protected>;
+}
+
+/**
+ * /forgot: an administrator's forgotten password, both asking for the email
+ * and, from the link in it, choosing the new password. No page links here.
+ */
+function AdminForgot() {
+  const { hash } = useLocation();
+  const linked = hash.startsWith("#token=");
+  const [fromEmail, setFromEmail] = useState(linked);
+  // The token leaves the address once read; stay on the password form.
+  if (linked && !fromEmail) setFromEmail(true);
+  return fromEmail ? (
+    <PasswordUpdate recovery adminFlow />
+  ) : (
+    <AuthForm mode="forgot-password" adminFlow />
+  );
 }
 
 function Account() {
@@ -673,12 +696,9 @@ function Account() {
       <div className="account-grid">
         <Card className="account-card gap-0 shadow-none">
           <div className="card-heading">
-            <span className="step-icon">
-              <Fingerprint size={23} />
-            </span>
             <h2>Your account</h2>
             <span className="verified">
-              <CheckCheck size={14} /> Verified
+              <SuccessIcon size="sm" /> Verified
             </span>
           </div>
           <dl>
@@ -718,9 +738,8 @@ function Account() {
           <div className="account-card-actions">
             <Link className="text-link" to="/account/change-password">
               Change password
-              <ArrowUpRight size={16} />
             </Link>
-            <Button className="plain-button" disabled={busy} onClick={signOut}>
+            <Button variant="outline" disabled={busy} onClick={signOut}>
               {busy ? "Signing out…" : "Sign out"}
             </Button>
           </div>
@@ -728,9 +747,6 @@ function Account() {
         </Card>
         <Card className="next-card gap-0 shadow-none">
           <span className="eyebrow">ROOM TO GROW</span>
-          <div className="next-icon">
-            <Leaf size={40} strokeWidth={1.3} />
-          </div>
           <h2>
             A beginning,
             <br />
@@ -741,7 +757,7 @@ function Account() {
             can grow from here.
           </p>
           <span className="foundation-badge">
-            <CircleCheck size={15} /> First step, complete.
+            <SuccessIcon /> First step, complete.
           </span>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button asChild size="sm">
@@ -757,6 +773,19 @@ function Account() {
   );
 }
 
+/** Tab titles of the account screens; the customer app sets its own. */
+const ACCOUNT_TITLES: Record<string, string> = {
+  "/login": "Sign in",
+  "/signup": "Create your account",
+  "/verify": "Check your email",
+  "/set-password": "Set a password",
+  "/forgot-password": "Reset your password",
+  "/forgot": "Reset your password",
+  "/reset-password": "Choose a new password",
+  "/account": "Your account",
+  "/account/change-password": "Change your password",
+};
+
 const customerAppPrefixes = [
   "/onboarding",
   "/home",
@@ -769,10 +798,20 @@ const customerAppPrefixes = [
   "/pricing",
   "/refund-policy",
   "/welcome",
+  "/saved",
 ];
 
 export default function App() {
   const { pathname } = useLocation();
+  const CustomerApp = ReadyCustomerApp ?? LazyCustomerApp;
+  const accountTitle = ACCOUNT_TITLES[pathname];
+  useCustomerDocumentMeta({
+    enabled: Boolean(accountTitle),
+    title: accountTitle ?? "",
+    description:
+      "ApplyStraight shows tech and design jobs from company careers pages, newest first.",
+    noindex: true,
+  });
   const isAuthPage =
     pathname.startsWith("/auth/") ||
     pathname === "/login" ||
@@ -783,6 +822,7 @@ export default function App() {
     pathname === "/signup" ||
     pathname === "/verify" ||
     pathname === "/forgot-password" ||
+    pathname === "/forgot" ||
     pathname === "/reset-password" ||
     pathname === "/account/change-password";
   if (pathname === "/admin" || pathname.startsWith("/admin/"))
@@ -819,7 +859,14 @@ export default function App() {
     );
   }
   return (
-    <div className={isAuthPage ? "app app-auth" : "app"}>
+    <div
+      className={cn(
+        "app",
+        isAuthPage && "app-auth",
+        // Sign-up is the last part of the quiz, so it has the same look.
+        /^\/(signup|verify)\/?$/.test(pathname) && "public-site public-flow",
+      )}
+    >
       {!isAuthPage && <Header />}
       <Routes>
         <Route
@@ -876,6 +923,7 @@ export default function App() {
             />
           ),
         )}
+        <Route path="/forgot" element={<AdminForgot />} />
         <Route path="/auth/callback" element={<Callback />} />
         <Route
           path="/auth/reset-password"
@@ -900,7 +948,6 @@ export default function App() {
               <Button asChild>
                 <Link className="button" to="/">
                   Back to home
-                  <ArrowRight size={17} />
                 </Link>
               </Button>
             </main>

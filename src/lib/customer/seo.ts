@@ -6,7 +6,8 @@ type DocumentMetaInput = {
   description: string;
   canonicalPath?: string;
   noindex?: boolean;
-  robots?: string;
+  /** null leaves the page's robots tag as it is: nothing is known yet. */
+  robots?: string | null;
   ogType?: "website" | "article";
   jsonLd?: Record<string, unknown> | null;
 };
@@ -43,11 +44,12 @@ export function useCustomerDocumentMeta({
     upsertMeta("property", "og:title", `${title} | ApplyStraight`);
     upsertMeta("property", "og:description", description);
     upsertMeta("property", "og:type", ogType);
-    upsertMeta(
-      "name",
-      "robots",
-      robots ?? (noindex ? "noindex, nofollow" : "index, follow"),
-    );
+    if (robots !== null)
+      upsertMeta(
+        "name",
+        "robots",
+        robots ?? (noindex ? "noindex, nofollow" : "index, follow"),
+      );
 
     if (canonicalPath) {
       let canonical = document.head.querySelector<HTMLLinkElement>(

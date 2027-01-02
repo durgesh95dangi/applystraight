@@ -2,12 +2,6 @@ import { FeedbackNotice } from "../components/FeedbackNotice";
 import { CompanySyncSettings } from "./CompanySyncSettings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useState } from "react";
-import {
-  BriefcaseBusiness,
-  Search,
-  CheckCircle2,
-  TriangleAlert,
-} from "lucide-react";
 import { StatCard } from "../Dashboard";
 import {
   Link,
@@ -203,6 +197,14 @@ export default function CompanyDetails() {
           }}
         >
           {notice || location.state.notice}
+          {!notice && location.state?.noticeLink && (
+            <>
+              {" "}
+              <Link to={location.state.noticeLink.to}>
+                {location.state.noticeLink.label}
+              </Link>
+            </>
+          )}
         </FeedbackNotice>
       )}
       <div className="cmp-details-links">
@@ -225,25 +227,21 @@ export default function CompanyDetails() {
         <StatCard
           title="Total scraped jobs"
           value={company.metrics.scraped_jobs}
-          icon={BriefcaseBusiness}
           info="Unique jobs stored from this company's ATS boards, including closed jobs. Manual jobs and repeated imports are excluded."
         />
         <StatCard
           title="New jobs · current 24 hr window"
           value={company.metrics.discovered_24h}
-          icon={Search}
           info="Unique ATS jobs first discovered since 9:00 AM Asia/Kolkata. The count stays fixed until the next daily cutoff; updates and repeated imports do not increase it."
         />
         <StatCard
           title="Successful syncs · last 24 hr"
           value={company.metrics.successful_syncs_24h}
-          icon={CheckCircle2}
           info="Board synchronization runs completed successfully in the last 24 hours, across this company's ATS boards. Partial, running and cancelled runs are excluded."
         />
         <StatCard
           title="Failed syncs · last 24 hr"
           value={company.metrics.failed_syncs_24h}
-          icon={TriangleAlert}
           info="Board synchronization runs that ended in failure in the last 24 hours after retries. Pending retries and partial runs are excluded. Counts follow retained synchronization history."
         />
       </div>

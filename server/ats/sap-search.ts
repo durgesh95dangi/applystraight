@@ -113,7 +113,7 @@ export function parseSapPage(
     const a = field("jobTitle-link");
     if (!a) throw new Error("Missing job link");
     const detail = new URL(a.attribs.href, url),
-      id = /^\/job\/[^/]+\/(\d+)\/?$/.exec(detail.pathname)?.[1];
+      id = /^(?:\/[\w-]+)?\/job\/[^/]+\/(\d+)\/?$/.exec(detail.pathname)?.[1];
     if (!id || detail.origin !== url.origin)
       throw new Error("Invalid job identity");
     return {

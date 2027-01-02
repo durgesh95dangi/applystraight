@@ -4,8 +4,12 @@
 //     Re-tag every stored job, print jobs per role, jobs with no role and
 //     jobs that matched several roles, then 20 random titles per role.
 //   npm run roles:ai [-- --local] [-- --limit 200]
-//     Send unclear titles to the AI step (needs ROLE_AI_CLASSIFIER=on and
-//     ANTHROPIC_API_KEY). Each job is asked once; answers are cached.
+//     Send unclear titles to the AI step (needs ROLE_AI_CLASSIFIER=on and the
+//     local Ollama server, or ROLE_AI_PROVIDER=claude with ANTHROPIC_API_KEY).
+//     Each job is asked once; answers are cached. Jobs that get a role have
+//     their review reason cleared at once; they publish at the next scan.
+//   npm run roles:suggestions [-- --local]
+//     New roles the AI suggested (name, definition, jobs, example titles).
 //   npm run roles:flags [-- --local]
 //     Most-flagged "Not relevant" titles per role.
 //
@@ -24,6 +28,7 @@ import {
 import {
   aiClassifierConfig,
   classifyUnclearJobs,
+  refreshAiRoles,
 } from "../server/roles/ai-classifier.ts";
 
 const [command = "backfill", ...args] = process.argv.slice(2);
@@ -139,17 +144,30 @@ try {
     const config = aiClassifierConfig();
     if (!config.enabled) {
       out(
-        `AI step is off (ROLE_AI_CLASSIFIER=${config.flag || "unset"}, ANTHROPIC_API_KEY ${config.hasKey ? "set" : "not set"}). Set both to turn it on.`,
+        `AI step is off (ROLE_AI_CLASSIFIER=${config.flag || "unset"}${config.keyName ? `, ${config.keyName} ${config.hasKey ? "set" : "not set"}` : ""}). Turn it on to use it.`,
       );
     } else {
       const result = await classifyUnclearJobs(pool, {
         limit: Number(option("--limit", "200")),
         includeClosed: args.includes("--include-closed"),
       });
+      if (result.assignedIds.length)
+        await refreshAiRoles(pool, result.assignedIds);
       out(
-        `AI step (${config.model}): asked ${result.classified}, got a role for ${result.assigned}.`,
+        `AI step (${config.provider}, ${config.model}): asked ${result.classified}, got a role for ${result.assigned}, new roles suggested for ${result.suggested}.${result.stopped ? ` Stopped early: ${result.stopped}.` : ""}`,
       );
     }
+  } else if (command === "suggestions") {
+    const rows = (
+      await pool.query(
+        "select name, definition, job_count, example_titles, status from public.role_suggestions order by (status='open') desc, job_count desc, name limit 200",
+      )
+    ).rows;
+    if (!rows.length) out("No new roles suggested yet.");
+    for (const row of rows)
+      out(
+        `- ${row.name} (${row.job_count} jobs, ${row.status}): ${row.definition} Examples: ${row.example_titles.join("; ")}`,
+      );
   } else if (command === "flags") {
     const rows = await mostFlaggedTitles(pool, {
       perRole: Number(option("--per-role", "20")),
@@ -169,7 +187,7 @@ try {
     }
   } else {
     throw new Error(
-      "Usage: node scripts/role-tags.mjs backfill|ai|flags [--local]",
+      "Usage: node scripts/role-tags.mjs backfill|ai|suggestions|flags [--local]",
     );
   }
 } finally {

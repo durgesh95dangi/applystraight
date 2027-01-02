@@ -1,0 +1,117 @@
+/*
+ * Shared table on phones: each row becomes a small block with the column name
+ * beside its value, so nothing is cut off and nobody scrolls sideways to read.
+ * Table (table.tsx) copies each column name to data-label. Opt out: stack={false}.
+ */
+@media (max-width: 767px) {
+  table[data-slot="table"][data-stack="true"][data-stack][data-stack] {
+    display: block;
+    width: 100%;
+    min-width: 0;
+
+    & > :is(thead, tbody, tfoot),
+    & > * > tr {
+      display: block;
+    }
+    /* Column names sit next to each value; only "select all" stays on top. */
+    & > thead th {
+      display: none;
+    }
+    & > thead:not(:has([data-slot="checkbox"])) {
+      position: absolute;
+      width: var(--border-width);
+      height: var(--border-width);
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    & > thead th:has([data-slot="checkbox"]) {
+      display: block;
+      position: static;
+      width: auto;
+      padding: var(--dimension-24) var(--dimension-38);
+    }
+    & > tbody > tr {
+      padding-block: var(--dimension-42);
+      border-bottom: var(--border-width) solid var(--line);
+    }
+    & > tbody > tr:last-child {
+      border-bottom: 0;
+    }
+    & > tbody > tr > :is(td, th) {
+      display: block;
+      position: relative;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      padding: var(--dimension-42) var(--dimension-38);
+      border: 0;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+    & > tbody > tr > [data-label]:not(:first-child) {
+      min-height: var(--dimension-100);
+      padding-left: 42%;
+    }
+    & > tbody > tr > [data-label]:not(:first-child)::before {
+      content: attr(data-label);
+      position: absolute;
+      left: var(--dimension-38);
+      width: 34%;
+      font-family: var(--font-family-mono);
+      font-size: var(--font-size-caption);
+      line-height: var(--line-height-caption);
+      color: var(--muted-foreground);
+      overflow-wrap: break-word;
+    }
+  }
+  /* The whole list is on the page now, so the box needs no scroll of its own. */
+  :has(> [data-slot="table-container"] > table[data-stack="true"]),
+  [data-slot="table-container"]:has(> table[data-stack="true"]) {
+    max-height: none;
+  }
+}
+
+/* Column resize handle (table.tsx, inside a ColumnResizeProvider): a thin
+   strip on the right edge of each header; a line shows on hover and focus.
+   The last column has none. */
+[data-slot="table-column-resize"] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: var(--z-content);
+  width: calc(var(--dimension-31) * 2);
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+[data-slot="table-column-resize"]::after {
+  content: "";
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  right: 0;
+  width: calc(var(--dimension-3) * 2);
+  background: transparent;
+}
+[data-slot="table-column-resize"]:hover::after,
+[data-slot="table-column-resize"]:focus-visible::after,
+body[data-column-resizing] [data-slot="table-column-resize"]:active::after {
+  background: var(--ring);
+}
+[data-slot="table-column-resize"]:focus-visible {
+  box-shadow: inset 0 0 0 var(--dimension-3) var(--ring);
+}
+th:last-child > [data-slot="table-column-resize"] {
+  display: none;
+}
+body[data-column-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+@media (max-width: 767px) {
+  [data-slot="table-column-resize"],
+  [data-slot="table-column-reset"] {
+    display: none;
+  }
+}

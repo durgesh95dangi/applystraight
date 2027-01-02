@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { BriefcaseBusiness } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
@@ -103,11 +102,12 @@ import { RowActions } from "@/admin/components/RowActions";
 import { RecordDetails } from "@/admin/components/RecordDetails";
 import { FeedbackNotice } from "@/admin/components/FeedbackNotice";
 import { StatCard } from "@/admin/Dashboard";
+import { DesignStates } from "./DesignStates";
 import "./admin/admin.css";
 import "./admin/desktop.css";
 
 const typeScale = [
-  ["text-display", "Display · Satoshi"],
+  ["text-display", "Display · Familjen Grotesk"],
   ["text-h1", "Heading 1 · Find your next role"],
   ["text-h2", "Heading 2 · Product Designer"],
   ["text-h3", "Heading 3 · Recently published"],
@@ -135,6 +135,13 @@ export const designColors = [
   "secondary",
   "secondary-foreground",
   "muted",
+  "search-surface",
+  "action",
+  "action-hover",
+  "action-press",
+  "press",
+  "line",
+  "band",
   "muted-foreground",
   "accent",
   "accent-foreground",
@@ -226,8 +233,8 @@ export default function DesignSystem() {
         </div>
       </SectionCard>
       <SectionCard title="Typography, radius and elevation">
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="grid gap-3 md:col-span-2">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="grid min-w-0 gap-3 md:col-span-2">
             {typeScale.map(([utility, sample]) => (
               <div
                 key={utility}
@@ -254,7 +261,7 @@ export default function DesignSystem() {
               </div>
             ))}
           </div>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
             <Card className="p-4 shadow-xs">XS</Card>
             <Card className="p-4 shadow-sm">SM</Card>
             <Card className="p-4 shadow-md">MD</Card>
@@ -308,6 +315,12 @@ export default function DesignSystem() {
         </div>
       </SectionCard>
       <SectionCard
+        title="Every control in every state"
+        description="Drawn with the app's own styles. On a phone each control becomes a small list."
+      >
+        <DesignStates />
+      </SectionCard>
+      <SectionCard
         title="Buttons and interactive states"
         description="Hover, keyboard focus, active, disabled and loading use semantic tokens."
       >
@@ -347,6 +360,7 @@ export default function DesignSystem() {
           {(
             [
               "default",
+              "new",
               "secondary",
               "outline",
               "destructive",
@@ -653,18 +667,8 @@ export default function DesignSystem() {
           </Card>
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-2">
-          <StatCard
-            title="Stored jobs"
-            value={42}
-            icon={BriefcaseBusiness}
-            info="Unique stored jobs."
-          />
-          <StatCard
-            title="Loading metric"
-            value={null}
-            loading
-            icon={BriefcaseBusiness}
-          />
+          <StatCard title="Stored jobs" value={42} info="Unique stored jobs." />
+          <StatCard title="Loading metric" value={null} loading />
         </div>
         <Table>
           <TableHeader>

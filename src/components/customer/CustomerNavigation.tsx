@@ -1,5 +1,18 @@
-import { ChevronDown, LogOut, MoveUpRight, User } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { BrandMark } from "@/components/ui/brand-mark";
+import {
+  ExpandIcon,
+  SaveIcon,
+  SignOutIcon,
+  UserIcon,
+} from "@/components/ui/icons";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,8 +34,13 @@ import {
 import { cn } from "@/lib/utils";
 import type { CustomerOnboardingData } from "../../shared/customer";
 import type { CustomerSuggestion } from "../../shared/jobs-discovery";
-import { trialDaysLeft, usePlan, usePremiumLock } from "@/lib/customer/plan";
-import { POPULAR_SEARCHES } from "@/shared/seo-text";
+import {
+  trialDaysLeft,
+  usePaymentConfirming,
+  usePlan,
+  usePremiumLock,
+} from "@/lib/customer/plan";
+import { GUIDE_LINKS, POPULAR_SEARCHES } from "@/shared/seo-text";
 import { Avatar } from "./Feedback";
 import { PremiumUnlockBar } from "./PremiumUnlock";
 import { BUSINESS } from "@/customer/LegalPages";
@@ -33,6 +51,22 @@ const suggestionTypeLabels: Record<CustomerSuggestion["type"], string> = {
   company: "Company",
   location: "Location",
 };
+
+/**
+ * The address a new search starts from: the filters in use, without the role.
+ * A search for "designer" must not look only among frontend jobs.
+ */
+function searchBase(location: { pathname: string; search: string }) {
+  const params = new URLSearchParams(
+    location.pathname === "/explore" ? location.search : "",
+  );
+  for (const key of ["role", "adjacent", "all", "cursor"]) params.delete(key);
+  return params;
+}
+
+/** With the search cleared, the list goes back to the person's own filters. */
+const exploreSearch = (params: URLSearchParams) =>
+  params.has("q") && params.size > 0 ? `?${params.toString()}` : "";
 
 function CustomerHeaderSearch({ className }: { className?: string }) {
   const location = useLocation();
@@ -71,18 +105,14 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
     if (!isSearchReady(normalized)) return;
 
     const timer = window.setTimeout(() => {
-      const params =
-        location.pathname === "/explore"
-          ? new URLSearchParams(location.search)
-          : new URLSearchParams();
+      const params = searchBase(location);
       if (normalized) params.set("q", normalized);
       else params.delete("q");
-      params.delete("cursor");
       pendingInputRef.current = false;
       navigate(
         {
           pathname: "/explore",
-          search: params.size > 0 ? `?${params.toString()}` : "",
+          search: exploreSearch(params),
         },
         { replace: location.pathname === "/explore" },
       );
@@ -101,13 +131,7 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setSuggestionsLoading(true);
-      fetchJobSuggestions(
-        trimmed,
-        controller.signal,
-        location.pathname === "/explore"
-          ? new URLSearchParams(location.search)
-          : undefined,
-      )
+      fetchJobSuggestions(trimmed, controller.signal, searchBase(location))
         .then((result) => setSuggestions(result.suggestions))
         .catch((error) => {
           if (error instanceof DOMException && error.name === "AbortError")
@@ -154,27 +178,20 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
     pendingInputRef.current = false;
     closeSuggestions();
     if (location.pathname === "/explore" && normalized === currentQuery) return;
-    const params =
-      location.pathname === "/explore"
-        ? new URLSearchParams(location.search)
-        : new URLSearchParams();
+    const params = searchBase(location);
     if (normalized) params.set("q", normalized);
     else params.delete("q");
-    params.delete("cursor");
     navigate(
       {
         pathname: "/explore",
-        search: params.size > 0 ? `?${params.toString()}` : "",
+        search: exploreSearch(params),
       },
       { replace: location.pathname === "/explore" },
     );
   }
 
   function applySuggestion(suggestion: CustomerSuggestion) {
-    const params =
-      location.pathname === "/explore"
-        ? new URLSearchParams(location.search)
-        : new URLSearchParams();
+    const params = searchBase(location);
     const filterKey = suggestion.filter_key;
     if (filterKey === "q") {
       params.set("q", suggestion.value);
@@ -185,7 +202,6 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
       params.set(filterKey, current.join(","));
       if (params.get("sort") === "relevance") params.delete("sort");
     }
-    params.delete("cursor");
     pendingInputRef.current = false;
     setFocused(false);
     setQuery(filterKey === "q" ? suggestion.value : "");
@@ -206,6 +222,10 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
       role="search"
       aria-label="Search jobs"
       onFocusCapture={() => setFocused(true)}
+      onClick={(event) => {
+        // After Escape the box still has focus: a click shows the list again.
+        if (event.target instanceof HTMLInputElement) setFocused(true);
+      }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && focused) {
           event.preventDefault();
@@ -242,7 +262,7 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
           id={listboxId}
           role="listbox"
           aria-label="Job search suggestions"
-          className="absolute right-0 left-0 z-dropdown mt-1.5 max-h-80 overflow-y-auto rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-md"
+          className="absolute right-0 left-0 z-dropdown mt-1.5 max-h-80 overflow-y-auto rounded-md border border-line bg-popover p-1 text-popover-foreground"
         >
           {suggestionsLoading && suggestions.length === 0 ? (
             <p className="px-3 py-2 text-xs text-muted-foreground">
@@ -258,7 +278,7 @@ function CustomerHeaderSearch({ className }: { className?: string }) {
                 aria-selected={false}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => applySuggestion(suggestion)}
-                className="flex h-auto min-h-11 w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm font-normal whitespace-normal transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="flex h-auto min-h-11 w-full items-center justify-between gap-3 rounded-sm px-3 py-2 text-left font-normal whitespace-normal"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">
@@ -296,21 +316,17 @@ export function CustomerHeader({
     : "";
 
   return (
-    <header className="sticky top-0 z-dropdown border-b border-border bg-card shadow-card">
+    <header className="sticky top-0 z-dropdown bg-background">
       <div className="mx-auto flex min-h-16 w-full max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:flex-nowrap sm:px-6 sm:py-0 lg:gap-4">
         <Link
           to={session ? "/home" : "/"}
           aria-label="ApplyStraight home"
-          className="inline-flex min-h-12 shrink-0 items-center gap-2 text-lg font-bold tracking-tight whitespace-nowrap text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="inline-flex min-h-12 shrink-0 items-center gap-2 text-lg font-bold tracking-tight whitespace-nowrap text-foreground"
         >
-          <span className="inline-flex size-8 items-center justify-center rounded-md bg-brand-icon-bg text-brand-icon-text">
-            <MoveUpRight className="size-4" aria-hidden="true" />
+          <span className="inline-flex text-brand-icon-text">
+            <BrandMark className="size-8" />
           </span>
-          <span>
-            Apply
-            <span className="font-normal text-muted-foreground">Straight</span>
-            <span className="text-primary">.</span>
-          </span>
+          <span>ApplyStraight</span>
         </Link>
 
         {showSearch && (
@@ -324,8 +340,7 @@ export function CustomerHeader({
                 <Button
                   type="button"
                   variant="outline"
-                  // Boxed like the Explore "Filters" button: card fill, grey border.
-                  className="h-11 min-h-11 gap-2 rounded-md border-border bg-card py-0 pr-2.5 pl-1.5 shadow-none"
+                  className="pr-2.5 pl-1.5"
                   aria-label="Account menu"
                 >
                   <span data-private>
@@ -341,16 +356,7 @@ export function CustomerHeader({
                   >
                     {displayName}
                   </span>
-                  {/* Divider line between name and the dropdown arrow. */}
-                  <span
-                    aria-hidden="true"
-                    // A border (not a 1px fill) so it renders exactly like the box's own edge.
-                    className="w-0 shrink-0 self-stretch border-l border-border"
-                  />
-                  <ChevronDown
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
+                  <ExpandIcon className="text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -364,8 +370,14 @@ export function CustomerHeader({
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
+                  <Link to="/saved">
+                    <SaveIcon />
+                    Saved jobs
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                   <Link to="/profile">
-                    <User className="size-4" aria-hidden="true" />
+                    <UserIcon />
                     Profile
                   </Link>
                 </DropdownMenuItem>
@@ -378,7 +390,7 @@ export function CustomerHeader({
                         void onSignOut();
                       }}
                     >
-                      <LogOut className="size-4" aria-hidden="true" />
+                      <SignOutIcon />
                       Sign out
                     </DropdownMenuItem>
                   </>
@@ -387,12 +399,15 @@ export function CustomerHeader({
             </DropdownMenu>
           ) : (
             <div className="flex items-center gap-2">
-              <Button asChild variant="ghost" size="sm" className="min-h-11">
+              <Button asChild variant="ghost">
                 <Link to="/login">Sign in</Link>
               </Button>
-              <Button asChild size="sm" className="min-h-11">
-                <Link to="/signup">Create account</Link>
-              </Button>
+              {/* The quiz ends in sign-up, so it has one button: Continue. */}
+              {showSearch && (
+                <Button asChild>
+                  <Link to="/signup">Create account</Link>
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -400,6 +415,14 @@ export function CustomerHeader({
     </header>
   );
 }
+
+const PUBLIC_SITE_PATHS =
+  /^\/(pricing|terms|privacy|refund-policy|jobs\/[^/]+)\/?$/;
+
+/** The quiz, its results and the plan screen: the same look, signed in or not. */
+const FLOW_PATHS = /^\/(onboarding|welcome)(\/|$)/;
+/** The quiz and its results have no footer; the plan screen keeps it. */
+const ONBOARDING_PATHS = /^\/onboarding(\/|$)/;
 
 export function CustomerLayout({
   session,
@@ -414,6 +437,7 @@ export function CustomerLayout({
 }) {
   const lock = usePremiumLock();
   const plan = usePlan();
+  const paying = usePaymentConfirming();
   // Last 3 days of the free trial: a reminder in the same bar.
   const trialDays = trialDaysLeft(plan);
   const trialEnding =
@@ -428,14 +452,25 @@ export function CustomerLayout({
   const showUnlockBar =
     Boolean(session) &&
     !hideNavigation &&
+    !paying &&
     (lock === "locked" || trialEnding) &&
     !/^\/(jobs|pricing|profile|privacy|terms|refund-policy)(\/|$)/.test(
       pathname,
     );
+  // The pages visitors read before signing up look like the homepage
+  // (src/public-pages.css). Signed in, they look like the app.
+  const flow = FLOW_PATHS.test(pathname);
+  const publicSite = flow || (!session && PUBLIC_SITE_PATHS.test(pathname));
   return (
     // Column layout: on a short page the footer sits at the bottom of the
     // window, with no grey band under it (Dec 14 review).
-    <div className="customer-shell flex min-h-screen flex-col bg-background text-foreground">
+    <div
+      className={cn(
+        "customer-shell flex min-h-screen flex-col bg-background text-foreground",
+        publicSite && "public-site",
+        flow && "public-flow",
+      )}
+    >
       <CustomerHeader
         session={session}
         onSignOut={onSignOut}
@@ -450,7 +485,9 @@ export function CustomerLayout({
       >
         {children}
       </main>
-      <CustomerFooter />
+      {!ONBOARDING_PATHS.test(pathname) && (
+        <CustomerFooter signedIn={Boolean(session)} />
+      )}
       {showUnlockBar && (
         <PremiumUnlockBar trialDaysLeft={trialEnding ? trialDays : 0} />
       )}
@@ -458,62 +495,120 @@ export function CustomerLayout({
   );
 }
 
-const footerLinks = [
-  ["/jobs", "All roles"],
-  ["/about", "About"],
-  ["/how-it-works", "How it works"],
-  ["/blog", "Guides"],
-  ["/pricing", "Pricing"],
-  ["/terms", "Terms of Service"],
-  ["/privacy", "Privacy Policy"],
-  ["/refund-policy", "Refund and Cancellation Policy"],
-] as const;
+type FooterLink = readonly [href: string, label: string];
 
 /**
- * Pricing, policy and contact links on every customer page (Dodo Payments
- * website review needs all of these, plus a contact route).
+ * The same footer as the homepage and the job pages (marketing-site and
+ * server/customer/seo-html.ts): popular searches, then the brand beside four
+ * columns, then the name in large type. Pricing, policy and contact links must
+ * stay on every customer page (Dodo Payments website review), except the
+ * onboarding screens, which sell nothing (Durga, 26 Dec 2026).
  */
-export function CustomerFooter() {
-  return (
-    <footer className="border-t border-border bg-card">
-      <nav
-        aria-label="Popular searches"
-        className="mx-auto w-full max-w-6xl px-4 pt-6 text-sm text-muted-foreground sm:px-6"
-      >
-        <h2 className="font-medium text-foreground">Popular searches</h2>
-        <ul className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
-          {POPULAR_SEARCHES.map(([href, label]) => (
-            <li key={href}>
-              <a
-                href={href}
-                className="hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-              >
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>© {new Date().getFullYear()} ApplyStraight</p>
-        <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
-          {footerLinks.map(([to, label]) => (
-            // Some of these are server pages, not app screens.
-            <a
-              key={to}
-              href={to}
-              className="hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              {label}
-            </a>
-          ))}
-          <a
-            href={`mailto:${BUSINESS.contactEmail}`}
-            className="hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-          >
-            Contact us: {BUSINESS.contactEmail}
+export function CustomerFooter({ signedIn = false }: { signedIn?: boolean }) {
+  const columns: ReadonlyArray<
+    readonly [heading: string, links: ReadonlyArray<FooterLink>]
+  > = [
+    [
+      "Jobs",
+      [
+        ["/jobs", "All roles"],
+        [signedIn ? "/explore" : "/onboarding/role", "Find jobs"],
+        ["/pricing", "Pricing"],
+        ...(signedIn
+          ? []
+          : ([
+              ["/login?next=%2Fexplore", "Sign in"],
+              ["/signup?next=%2Fexplore", "Create account"],
+            ] as const)),
+      ],
+    ],
+    [
+      "Company",
+      [
+        ["/about", "About"],
+        ["/how-it-works", "How it works"],
+        ["/blog", "Blog"],
+        [
+          `mailto:${BUSINESS.contactEmail}`,
+          `Contact us: ${BUSINESS.contactEmail}`,
+        ],
+      ],
+    ],
+    ["Guides", GUIDE_LINKS],
+    [
+      "Legal",
+      [
+        ["/terms", "Terms of Service"],
+        ["/privacy", "Privacy Policy"],
+        ["/refund-policy", "Refund and Cancellation Policy"],
+      ],
+    ],
+  ];
+  // Plain links: some of these are server pages, not app screens.
+  const list = (links: ReadonlyArray<FooterLink>) => (
+    <ul>
+      {links.map(([href, label]) => (
+        <li key={href}>
+          <a href={href}>
+            <span>
+              {/* The email may only break after its @. */}
+              {label.split(/(?<=@)/).map((part, index) => (
+                <Fragment key={part}>
+                  {index > 0 && <wbr />}
+                  {part}
+                </Fragment>
+              ))}
+            </span>
           </a>
-        </nav>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <footer className="site-footer">
+      <nav aria-label="Popular searches" className="foot-wrap foot-popular">
+        <h2>Popular searches</h2>
+        {list(POPULAR_SEARCHES)}
+      </nav>
+      <div className="foot-wrap foot-grid">
+        <div className="foot-brand">
+          <Link to="/" className="foot-home" aria-label="ApplyStraight home">
+            <span className="foot-logo" aria-hidden="true">
+              <BrandMark className="size-8" />
+            </span>
+            ApplyStraight
+          </Link>
+          <p>
+            Tech and design jobs, read straight from company careers pages. You
+            apply on the company’s own site.
+          </p>
+          <a
+            className="foot-badge"
+            href="https://peerpush.com/p/applystraight"
+            target="_blank"
+            rel="noopener"
+          >
+            <img
+              src="https://peerpush.com/p/applystraight/badge.png"
+              alt="ApplyStraight on PeerPush"
+              width="230"
+              height="65"
+              loading="lazy"
+            />
+          </a>
+        </div>
+        {columns.map(([heading, links]) => (
+          <nav key={heading} aria-label={heading}>
+            <h2>{heading}</h2>
+            {list(links)}
+          </nav>
+        ))}
+      </div>
+      <p className="foot-word" aria-hidden="true">
+        ApplyStraight
+      </p>
+      <div className="foot-wrap foot-bottom">
+        © {new Date().getFullYear()} ApplyStraight. All rights reserved.
       </div>
     </footer>
   );

@@ -7,7 +7,8 @@ import type {
   CustomerCompanyProfile,
 } from "../../src/shared/customer-completion.ts";
 import { getPublicDiscoveryCache, setPublicDiscoveryCache } from "./cache.ts";
-import { CUSTOMER_ELIGIBLE_SQL, validateSafeApplyUrl } from "./eligibility.ts";
+import { customerCardsSql } from "./duplicates.ts";
+import { validateSafeApplyUrl } from "./eligibility.ts";
 import {
   companyDisplayDescription,
   companyDisplayName,
@@ -154,10 +155,16 @@ export async function listPublicCompanies(
 
   const where: string[] = ["c.status = 'active'"];
   if (filters.q) {
-    const pattern = bind(`%${filters.q.replace(/[\\%_]/g, "\\$&")}%`);
+    const escaped = filters.q.replace(/[\\%_]/g, "\\$&");
+    const pattern = bind(`%${escaped}%`);
+    // A web address only from its start: "alten" is in "universaltennis.com",
+    // which is another company (Dec 23 test).
+    const domain = bind(
+      `${escaped.replace(/^(https?:\/\/)?(www\.)?/i, "").replace(/\/.*$/, "")}%`,
+    );
     where.push(
       `(c.name ilike ${pattern}
-        or c.website_domain ilike ${pattern}
+        or regexp_replace(c.website_domain, '^www\\.', '') ilike ${domain}
         or coalesce(c.industry, '') ilike ${pattern}
         or coalesce(c.headquarters_city, '') ilike ${pattern}
         or coalesce(c.headquarters_country, '') ilike ${pattern})`,
@@ -175,13 +182,14 @@ export async function listPublicCompanies(
     where.push(`c.company_size = ${bind(filters.size)}`);
   }
 
+  const listedSql = await customerCardsSql(pool);
   const eligibleSub = `
     eligible_counts as (
       select j.company_id, count(*)::int as active_job_count
       from public.jobs j
       join public.companies c on c.id = j.company_id
       join public.job_effective_values e on e.job_id = j.id
-      where ${CUSTOMER_ELIGIBLE_SQL}
+      where ${listedSql}
       group by j.company_id
     )
   `;
@@ -318,6 +326,7 @@ export async function getPublicCompanyProfile(
       clean,
     );
 
+  const listedSql = await customerCardsSql(pool);
   // Never project internal_notes, created_by, or ATS configuration
   const { rows } = await pool.query(
     `
@@ -339,7 +348,7 @@ export async function getPublicCompanyProfile(
         select count(*)::int
         from public.jobs j
         join public.job_effective_values e on e.job_id = j.id
-        where j.company_id = c.id and ${CUSTOMER_ELIGIBLE_SQL}
+        where j.company_id = c.id and ${listedSql}
       ) as active_job_count
     from public.companies c
     where c.status = 'active'

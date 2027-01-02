@@ -1,13 +1,10 @@
 import {
-  ArrowLeft,
-  BriefcaseBusiness,
-  Building2,
-  ExternalLink,
-  Globe,
-  MapPin,
-  Search,
-  SlidersHorizontal,
-} from "lucide-react";
+  BackIcon,
+  CompanyIcon,
+  ExternalIcon,
+  JobIcon,
+  LocationIcon,
+} from "@/components/ui/icons";
 import { useEffect, useMemo, useState } from "react";
 import {
   Link,
@@ -18,18 +15,11 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { CompanyCard } from "@/components/customer/CompanyCard";
 import {
   FilterChip,
@@ -54,8 +44,10 @@ import {
   fetchPublicCompanies,
   fetchPublicCompanyJobs,
 } from "@/lib/customer/discovery";
+import { readPageData } from "@/lib/customer/page-data";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import type {
+  CompanyAbout,
   CompanyDirectoryFilters,
   CompanyDirectorySort,
   CustomerCompanyDirectoryItem,
@@ -70,6 +62,14 @@ import {
   type CustomerSortOption,
   type DiscoveryWorkplaceFilter,
 } from "../shared/jobs-discovery";
+import {
+  COMPANIES_DESCRIPTION,
+  companyDocumentTitle,
+  companyLead,
+  companyPageDescription,
+  companyPageTitle,
+  MIN_INDEXED_COMPANY_JOBS,
+} from "../shared/seo-text";
 
 function parseCompanyUrlFilters(
   params: URLSearchParams,
@@ -117,10 +117,11 @@ export function CompaniesDirectoryPage() {
 
   useCustomerDocumentMeta({
     title: "Companies",
-    description:
-      "Browse verified employers whose public job openings are collected directly from official career pages.",
+    description: COMPANIES_DESCRIPTION,
     canonicalPath: "/companies",
-    robots: "noindex, follow",
+    // The server's own tag stays: open to search engines, but not a search
+    // or filter, which would be an endless number of addresses.
+    robots: null,
   });
 
   const { draftQ, setDraftQ, markCommitted } = useUrlSyncedQuery(
@@ -129,10 +130,19 @@ export function CompaniesDirectoryPage() {
       commitFilters({ ...filters, q: clean });
     },
   );
+  // From the page's own HTML when a guest opened it directly (page-data.ts):
+  // the list without a search or filter.
+  const [first] = useState(() =>
+    searchParams.size
+      ? null
+      : readPageData<CustomerCompanyDirectoryResponse>("/companies"),
+  );
   const [response, setResponse] =
-    useState<CustomerCompanyDirectoryResponse | null>(null);
-  const [items, setItems] = useState<CustomerCompanyDirectoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
+    useState<CustomerCompanyDirectoryResponse | null>(first);
+  const [items, setItems] = useState<CustomerCompanyDirectoryItem[]>(
+    first?.items ?? [],
+  );
+  const [loading, setLoading] = useState(!first);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
@@ -153,7 +163,10 @@ export function CompaniesDirectoryPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
+    // The list from the HTML stays on screen while a fresh one loads, and when
+    // the API doesn't answer: search engines can't open it.
+    const hasFirst = first !== null && !queryKey && reloadNonce === 0;
+    if (!hasFirst) setLoading(true);
     setError(null);
     setLoadMoreError(null);
 
@@ -164,6 +177,7 @@ export function CompaniesDirectoryPage() {
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
+        if (hasFirst) return;
         setError(
           err instanceof Error
             ? err.message
@@ -175,7 +189,7 @@ export function CompaniesDirectoryPage() {
       });
 
     return () => controller.abort();
-  }, [queryKey, filters, reloadNonce]);
+  }, [queryKey, filters, reloadNonce, first]);
 
   async function handleLoadMore() {
     if (!response?.next_cursor || loadingMore) return;
@@ -249,21 +263,20 @@ export function CompaniesDirectoryPage() {
   }
 
   const filterForm = (
-    surface: "sidebar" | "drawer",
     target: CompanyDirectoryFilters,
     onChange: (next: CompanyDirectoryFilters) => void,
   ) => (
     <div className="grid gap-4 text-left">
       <div className="flex items-center gap-2.5">
         <Checkbox
-          id={`comp-${surface}-has-jobs`}
+          id="comp-has-jobs"
           checked={target.hasJobs}
           onCheckedChange={(checked) =>
             onChange({ ...target, hasJobs: checked === true })
           }
         />
         <Label
-          htmlFor={`comp-${surface}-has-jobs`}
+          htmlFor="comp-has-jobs"
           className="min-w-0 cursor-pointer text-left leading-5"
         >
           With open jobs only
@@ -272,13 +285,13 @@ export function CompaniesDirectoryPage() {
 
       <div className="grid min-w-0 gap-1.5">
         <Label
-          htmlFor={`comp-${surface}-industry-select`}
+          htmlFor="comp-industry-select"
           className="block text-left leading-5"
         >
           Industry
         </Label>
         <SelectField
-          id={`comp-${surface}-industry-select`}
+          id="comp-industry-select"
           aria-label="Filter by industry"
           value={target.industry ?? ""}
           onValueChange={(val) =>
@@ -296,13 +309,13 @@ export function CompaniesDirectoryPage() {
 
       <div className="grid min-w-0 gap-1.5">
         <Label
-          htmlFor={`comp-${surface}-country-select`}
+          htmlFor="comp-country-select"
           className="block text-left leading-5"
         >
           Headquarters country
         </Label>
         <SelectField
-          id={`comp-${surface}-country-select`}
+          id="comp-country-select"
           aria-label="Filter by headquarters country"
           value={target.country ?? ""}
           onValueChange={(val) => onChange({ ...target, country: val || null })}
@@ -319,13 +332,13 @@ export function CompaniesDirectoryPage() {
       {(response?.facets.sizes.length ?? 0) > 0 && (
         <div className="grid min-w-0 gap-1.5">
           <Label
-            htmlFor={`comp-${surface}-size-select`}
+            htmlFor="comp-size-select"
             className="block text-left leading-5"
           >
             Company size
           </Label>
           <SelectField
-            id={`comp-${surface}-size-select`}
+            id="comp-size-select"
             aria-label="Filter by company size"
             value={target.size ?? ""}
             onValueChange={(val) => onChange({ ...target, size: val || null })}
@@ -384,7 +397,6 @@ export function CompaniesDirectoryPage() {
           />
         </div>
         <Button type="submit" className="shrink-0 gap-2">
-          <Search className="size-4" aria-hidden="true" />
           Search
         </Button>
       </form>
@@ -392,23 +404,23 @@ export function CompaniesDirectoryPage() {
       <div className="space-y-3">
         <Card padding="toolbar">
           <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-12 min-h-12 gap-2 lg:hidden"
-              onClick={() => {
-                setDraftFilters(filters);
-                setDrawerOpen(true);
+            <FilterPanel
+              title="Filter companies"
+              description="Filter employers by industry, headquarters, size, or open jobs."
+              count={activeChips.length}
+              open={drawerOpen}
+              onOpenChange={(next) => {
+                if (next) setDraftFilters(filters);
+                setDrawerOpen(next);
               }}
+              clearLabel="Reset"
+              onClear={() =>
+                setDraftFilters(parseCompanyUrlFilters(new URLSearchParams()))
+              }
+              onApply={() => commitFilters(draftFilters)}
             >
-              <SlidersHorizontal className="size-4" aria-hidden="true" />
-              Filters
-              {activeChips.length > 0 && (
-                <Badge variant="secondary" className="ml-0.5 tabular-nums">
-                  {activeChips.length}
-                </Badge>
-              )}
-            </Button>
+              {filterForm(draftFilters, setDraftFilters)}
+            </FilterPanel>
 
             <p className="text-sm text-muted-foreground">
               {loading ? (
@@ -472,135 +484,144 @@ export function CompaniesDirectoryPage() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        <aside
-          aria-label="Company filters"
-          className="hidden lg:col-span-4 lg:block xl:col-span-3"
-        >
-          <Card padding="none">
-            <CardHeader divided className="block px-4 py-4">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <SlidersHorizontal className="size-4" aria-hidden="true" />
-                Filters
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4">
-              {filterForm("sidebar", filters, commitFilters)}
-            </CardContent>
-          </Card>
-        </aside>
+      <section aria-label="Companies list" className="min-w-0 space-y-4">
+        {error ? (
+          <ErrorState
+            title="Unable to load companies"
+            description={error}
+            onRetry={() => setReloadNonce((n) => n + 1)}
+          />
+        ) : loading ? (
+          <LoadingSkeleton rows={4} />
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={CompanyIcon}
+            title={
+              activeChips.length > 0
+                ? "No companies match your active filters"
+                : "No active public companies available yet"
+            }
+            description={
+              activeChips.length > 0
+                ? "Try removing a filter or searching another company name."
+                : "Active employer profiles connected to ApplyStraight appear here."
+            }
+            action={
+              activeChips.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={clearFilters}
+                >
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <>
+            <div className="grid gap-4 md:grid-cols-2">
+              {items.map((company) => (
+                <CompanyCard key={company.id} company={company} />
+              ))}
+            </div>
 
-        <section
-          aria-label="Companies list"
-          className="min-w-0 space-y-4 lg:col-span-8 xl:col-span-9"
-        >
-          {error ? (
-            <ErrorState
-              title="Unable to load companies"
-              description={error}
-              onRetry={() => setReloadNonce((n) => n + 1)}
-            />
-          ) : loading ? (
-            <LoadingSkeleton rows={4} />
-          ) : items.length === 0 ? (
-            <EmptyState
-              icon={Building2}
-              title={
-                activeChips.length > 0
-                  ? "No companies match your active filters"
-                  : "No active public companies available yet"
-              }
-              description={
-                activeChips.length > 0
-                  ? "Try removing a filter or searching another company name."
-                  : "Active employer profiles connected to ApplyStraight appear here."
-              }
-              action={
-                activeChips.length > 0 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11"
-                    onClick={clearFilters}
-                  >
-                    Clear filters
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <>
-              <div className="grid gap-4 md:grid-cols-2">
-                {items.map((company) => (
-                  <CompanyCard key={company.id} company={company} />
-                ))}
+            {loadMoreError && (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{loadMoreError}</AlertDescription>
+              </Alert>
+            )}
+
+            {response?.has_more && response.next_cursor && (
+              <div className="flex justify-center pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-12 min-h-12 px-6"
+                  disabled={loadingMore}
+                  onClick={() => void handleLoadMore()}
+                >
+                  {loadingMore
+                    ? "Loading more companies…"
+                    : "Load more companies"}
+                </Button>
               </div>
-
-              {loadMoreError && (
-                <Alert variant="destructive" role="alert">
-                  <AlertDescription>{loadMoreError}</AlertDescription>
-                </Alert>
-              )}
-
-              {response?.has_more && response.next_cursor && (
-                <div className="flex justify-center pt-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-12 min-h-12 px-6"
-                    disabled={loadingMore}
-                    onClick={() => void handleLoadMore()}
-                  >
-                    {loadingMore
-                      ? "Loading more companies…"
-                      : "Load more companies"}
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      </div>
-
-      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent
-          side="bottom"
-          className="h-4/5 rounded-t-2xl p-0 data-[state=closed]:duration-control data-[state=open]:duration-control sm:mx-auto sm:max-w-lg"
-        >
-          <SheetHeader className="border-b border-border px-4 py-4">
-            <SheetTitle>Filter companies</SheetTitle>
-            <SheetDescription>
-              Filter employers by industry, headquarters, size, or open jobs.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="flex-1 overflow-y-auto px-4 py-4">
-            {filterForm("drawer", draftFilters, setDraftFilters)}
-          </div>
-          <SheetFooter className="flex-row gap-3 border-t border-border px-4 py-3">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-12 min-h-12 flex-1"
-              onClick={() =>
-                setDraftFilters(parseCompanyUrlFilters(new URLSearchParams()))
-              }
-            >
-              Reset
-            </Button>
-            <Button
-              type="button"
-              className="h-12 min-h-12 flex-1"
-              onClick={() => {
-                commitFilters(draftFilters);
-                setDrawerOpen(false);
-              }}
-            >
-              Apply filters
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+            )}
+          </>
+        )}
+      </section>
     </CustomerPageContainer>
+  );
+}
+
+/** "acme-labs" -> "Acme Labs": the tab title until the company has loaded. */
+const nameFromSlug = (slug: string) =>
+  slug
+    .split("-")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ") || "Company";
+
+/** A short list of links as pills. Role pages are not screens of the app. */
+function AboutLinks({
+  title,
+  links,
+}: {
+  title: string;
+  links: CompanyAbout["roles"];
+}) {
+  if (!links.length) return null;
+  return (
+    <div>
+      <SectionHeader title={title} />
+      <ul className="flex flex-wrap gap-2">
+        {links.map((item) => (
+          <li key={item.href}>
+            <Button asChild variant="outline" className="min-h-11">
+              {item.href.startsWith("/companies/") ? (
+                <Link to={item.href}>{item.label}</Link>
+              ) : (
+                <a href={item.href}>{item.label}</a>
+              )}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The same questions, answers and links as in the page's own HTML. */
+function CompanyAboutSection({
+  name,
+  about,
+}: {
+  name: string;
+  about: CompanyAbout;
+}) {
+  return (
+    <section aria-label={`About jobs at ${name}`} className="space-y-8">
+      <div>
+        <SectionHeader title={`Questions about ${name}`} />
+        <Card>
+          <CardContent className="space-y-5 p-5 sm:p-6">
+            {about.faqs.map((item) => (
+              <div key={item.q}>
+                <h3 className="font-medium">{item.q}</h3>
+                <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">
+                  {item.a}
+                </p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+      <AboutLinks title="Roles it hires for" links={about.roles} />
+      {about.similar && (
+        <AboutLinks title={about.similar.title} links={about.similar.links} />
+      )}
+    </section>
   );
 }
 
@@ -626,9 +647,28 @@ export function CompanyProfilePage() {
       });
     },
   );
-  const [company, setCompany] = useState<CustomerCompanyProfile | null>(null);
-  const [feed, setFeed] = useState<CustomerFeedResponse | null>(null);
-  const [jobs, setJobs] = useState<CustomerJobCardItem[]>([]);
+  // From the page's own HTML when it was opened directly (page-data.ts). It
+  // has the unfiltered list.
+  const [first] = useState(() =>
+    searchParams.size
+      ? null
+      : readPageData<
+          CustomerFeedResponse & {
+            company: CustomerCompanyProfile;
+            about?: CompanyAbout | null;
+          }
+        >(`/companies/${slug}`),
+  );
+  const [company, setCompany] = useState<CustomerCompanyProfile | null>(
+    first?.company ?? null,
+  );
+  const [about, setAbout] = useState(first?.about ?? null);
+  const [feed, setFeed] = useState<CustomerFeedResponse | null>(first);
+  const [jobs, setJobs] = useState<CustomerJobCardItem[]>(first?.items ?? []);
+  /** When the newest job was found; only the unfiltered list knows. */
+  const [newest, setNewest] = useState(first?.items[0]?.discovered_at ?? null);
+  /** The filters the list on screen belongs to. */
+  const [shownKey, setShownKey] = useState(first ? "" : null);
   const [facets, setFacets] = useState<CustomerFilterFacets | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -655,8 +695,11 @@ export function CompanyProfilePage() {
     fetchPublicCompanyJobs(slug, parsedFilters, controller.signal)
       .then((res) => {
         setCompany(res.company);
+        setAbout(res.about ?? null);
         setFeed(res);
         setJobs(res.items);
+        setShownKey(queryKey);
+        if (!queryKey) setNewest(res.items[0]?.discovered_at ?? null);
         if (slug !== res.company.slug) {
           navigate(
             `/companies/${res.company.slug}${queryKey ? `?${queryKey}` : ""}`,
@@ -686,18 +729,23 @@ export function CompanyProfilePage() {
   }, [slug, queryKey, parsedFilters, reloadNonce, navigate]);
 
   useCustomerDocumentMeta({
-    title: company ? company.name : notFound ? "Company not found" : "Company",
+    title: company
+      ? companyDocumentTitle(company.name, company.active_job_count)
+      : notFound
+        ? "Company not found"
+        : companyPageTitle(nameFromSlug(slug)),
     description: company
-      ? (
-          company.description?.slice(0, 155) ||
-          `Explore open jobs and company overview for ${company.name} on ApplyStraight.`
-        )
-          .replace(/\s+/g, " ")
-          .trim()
+      ? companyPageDescription(company.name, company.active_job_count)
       : "Public company profile on ApplyStraight.",
     canonicalPath: company ? `/companies/${company.slug}` : undefined,
-    // Company pages are for people using the app, not for search engines.
-    robots: notFound ? "noindex, nofollow" : "noindex, follow",
+    // While loading, or when the API doesn't answer, the server's tag stays.
+    robots: company
+      ? company.active_job_count >= MIN_INDEXED_COMPANY_JOBS
+        ? "index, follow"
+        : "noindex, follow"
+      : notFound
+        ? "noindex, nofollow"
+        : null,
   });
 
   function updateJobParams(mutator: (next: URLSearchParams) => void) {
@@ -744,12 +792,12 @@ export function CompanyProfilePage() {
       <CustomerPageContainer className="space-y-6">
         <Button asChild variant="ghost" className="min-h-11 gap-2">
           <Link to="/companies">
-            <ArrowLeft className="size-4" aria-hidden="true" />
+            <BackIcon />
             All companies
           </Link>
         </Button>
         <EmptyState
-          icon={Building2}
+          icon={CompanyIcon}
           title="Company not found"
           description="This employer profile is currently unavailable on ApplyStraight."
           action={
@@ -779,6 +827,7 @@ export function CompanyProfilePage() {
   const hq = [company.headquarters_city, company.headquarters_country]
     .filter(Boolean)
     .join(", ");
+  // All three are left out by the server without Premium.
   const websiteHref = safeExternalUrl(company.website_url);
   const careersHref = safeExternalUrl(company.careers_url);
   const linkedinHref = safeExternalUrl(company.linkedin_url);
@@ -788,7 +837,7 @@ export function CompanyProfilePage() {
       <div>
         <Button asChild variant="ghost" className="min-h-11 gap-2 px-2.5">
           <Link to="/companies">
-            <ArrowLeft className="size-4" aria-hidden="true" />
+            <BackIcon />
             All companies
           </Link>
         </Button>
@@ -801,14 +850,15 @@ export function CompanyProfilePage() {
             <div className="flex min-w-0 items-start gap-4">
               <Avatar name={company.name} src={company.logo_url} size="lg" />
               <div className="min-w-0 space-y-2">
-                <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                  {company.name}
-                </h1>
+                <h1 className="page-title">{companyPageTitle(company.name)}</h1>
+                <p className="text-sm text-muted-foreground">
+                  {companyLead(company.name, company.active_job_count, newest)}
+                </p>
                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   {company.industry && <span>{company.industry}</span>}
                   {hq && (
                     <span className="inline-flex items-center gap-1">
-                      <MapPin className="size-3.5" aria-hidden="true" />
+                      <LocationIcon size="sm" />
                       {hq}
                     </span>
                   )}
@@ -825,7 +875,7 @@ export function CompanyProfilePage() {
               variant={company.active_job_count > 0 ? "secondary" : "outline"}
               className="shrink-0 gap-1.5 self-start"
             >
-              <BriefcaseBusiness className="size-3.5" aria-hidden="true" />
+              <JobIcon size="sm" />
               <span>
                 {company.active_job_count === 0
                   ? "No current openings"
@@ -842,47 +892,56 @@ export function CompanyProfilePage() {
             </p>
           )}
 
-          <div className="flex flex-wrap gap-2.5">
-            {websiteHref && (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="min-h-11 gap-1.5"
-              >
-                <a href={websiteHref} target="_blank" rel="noopener noreferrer">
-                  <Globe className="size-4" aria-hidden="true" />
-                  <span>Official website</span>
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
-              </Button>
-            )}
-            {careersHref && (
-              <Button asChild size="sm" className="min-h-11 gap-1.5">
-                <a href={careersHref} target="_blank" rel="noopener noreferrer">
-                  <span>Official career page</span>
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
-              </Button>
-            )}
-            {linkedinHref && (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="min-h-11 gap-1.5"
-              >
-                <a
-                  href={linkedinHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
+          {(websiteHref || careersHref || linkedinHref) && (
+            <div className="flex flex-wrap gap-2.5">
+              {websiteHref && (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 gap-1.5"
                 >
-                  <span>LinkedIn</span>
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
-              </Button>
-            )}
-          </div>
+                  <a
+                    href={websiteHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Official website</span>
+                    <ExternalIcon size="sm" />
+                  </a>
+                </Button>
+              )}
+              {careersHref && (
+                <Button asChild size="sm" className="min-h-11 gap-1.5">
+                  <a
+                    href={careersHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Official career page</span>
+                    <ExternalIcon size="sm" />
+                  </a>
+                </Button>
+              )}
+              {linkedinHref && (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 gap-1.5"
+                >
+                  <a
+                    href={linkedinHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>LinkedIn</span>
+                    <ExternalIcon size="sm" />
+                  </a>
+                </Button>
+              )}
+            </div>
+          )}
 
           <Alert className="bg-muted/40 py-2.5">
             <AlertDescription className="text-xs text-muted-foreground">
@@ -996,11 +1055,11 @@ export function CompanyProfilePage() {
           </CardContent>
         </Card>
 
-        {loading ? (
+        {loading && shownKey !== queryKey ? (
           <LoadingSkeleton rows={3} />
         ) : jobs.length === 0 ? (
           <EmptyState
-            icon={BriefcaseBusiness}
+            icon={JobIcon}
             title={
               company.active_job_count === 0
                 ? `No current openings listed for ${company.name}`
@@ -1008,7 +1067,7 @@ export function CompanyProfilePage() {
             }
             description={
               company.active_job_count === 0
-                ? "There are currently no published customer-eligible jobs for this employer on ApplyStraight. You can still check their official career page directly."
+                ? `There are currently no published customer-eligible jobs for this employer on ApplyStraight.${careersHref ? " You can still check their official career page directly." : ""}`
                 : "Try clearing filters or viewing all available openings at this company."
             }
             action={
@@ -1039,7 +1098,7 @@ export function CompanyProfilePage() {
                       rel="noopener noreferrer"
                     >
                       <span>Visit {company.name} careers</span>
-                      <ExternalLink className="size-4" aria-hidden="true" />
+                      <ExternalIcon />
                     </a>
                   </Button>
                 )}
@@ -1069,6 +1128,8 @@ export function CompanyProfilePage() {
           </div>
         )}
       </section>
+
+      {about && <CompanyAboutSection name={company.name} about={about} />}
     </CustomerPageContainer>
   );
 }

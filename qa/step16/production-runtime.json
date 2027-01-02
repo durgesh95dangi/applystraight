@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-22T09:08:53.482Z",
+  "started_at": "2026-12-27T04:58:52.697Z",
   "environment": "Disposable PostgreSQL; built Vite assets; real Node production adapter; email transport stub",
   "checks": [
     {
@@ -39,19 +39,47 @@
       "status": "passed"
     },
     {
+      "name": "Real 404, prerendered pages, noindex private screens and favicon",
+      "status": "passed"
+    },
+    {
       "name": "Real signup/sign-in, HTTPS cookies, role-change session revocation, fresh admin login and CSRF through Node HTTP",
       "status": "passed"
     },
     {
       "name": "Administrator company write, public ID/slug projection and company SEO through the same Node server",
       "status": "passed"
+    },
+    {
+      "name": "Step 15 job search, detail SEO, sitemap, clicks, reports and customer onboarding work through standalone Node",
+      "status": "passed"
+    },
+    {
+      "name": "Worker and scheduler CLI run and shut down with a dedicated PostgreSQL login",
+      "status": "passed"
+    },
+    {
+      "name": "HTTP ingress body-size bound",
+      "status": "passed"
+    },
+    {
+      "name": "All restored/new schema constraints are validated",
+      "status": "passed"
+    },
+    {
+      "name": "Structured request logs exclude tested passwords, secrets, cookies and email addresses",
+      "status": "passed"
+    },
+    {
+      "name": "Graceful HTTP and database pool shutdown",
+      "status": "passed"
+    },
+    {
+      "name": "npm start serves frontend documents and backend APIs together",
+      "status": "passed"
     }
   ],
-  "error": {
-    "code": "ERR_ASSERTION",
-    "message": "The expression evaluated to a falsy value:\n\n  assert(publicSearchJson.items.some((item) => item.id === createdJob.job.id))\n"
-  },
-  "completed_at": "2026-12-22T09:08:59.015Z",
-  "duration_ms": 5533,
-  "status": "failed"
+  "completed_at": "2026-12-27T04:59:21.048Z",
+  "duration_ms": 28351,
+  "status": "passed"
 }

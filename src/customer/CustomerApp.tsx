@@ -27,6 +27,7 @@ import {
   RoleStep,
 } from "./OnboardingFlow";
 import { JobDetailsOverlay } from "./JobDetailsOverlay";
+import { SavedJobsPage } from "./SavedJobsPage";
 import { WelcomePage } from "./WelcomePage";
 import {
   draftNextStep,
@@ -216,6 +217,10 @@ function PublicOrCustomer({ children }: { children: ReactNode }) {
   const { status, data, signOut } = useCustomerSession();
   const location = useLocation();
   const session = status === "authenticated" ? data : null;
+  // The server already sends an administrator away (server/admin-home.ts);
+  // this covers links followed inside the app.
+  if (session?.profile.role === "admin")
+    return <Navigate to="/admin/dashboard" replace />;
   const redirect = onboardingRedirect(
     session,
     location.pathname,
@@ -297,6 +302,14 @@ export default function CustomerApp() {
             element={
               <ProtectedCustomer>
                 <AccountSettingsPage />
+              </ProtectedCustomer>
+            }
+          />
+          <Route
+            path="/saved"
+            element={
+              <ProtectedCustomer>
+                <SavedJobsPage />
               </ProtectedCustomer>
             }
           />

@@ -446,24 +446,7 @@
   color: var(--adm-muted);
 }
 
-/* Jobs table: one line per fact so a row stays about three lines tall. */
-.adm-theme .cmp-table.job-table th {
-  white-space: nowrap;
-  overflow-wrap: normal;
-}
-.adm-theme .cmp-table.job-table td {
-  overflow-wrap: break-word;
-}
-.adm-theme .cmp-table.job-table th:first-child {
-  width: 27%;
-}
-.adm-theme .cmp-table.job-table th:nth-child(2) {
-  width: 13%;
-}
-.adm-theme .cmp-table.job-table th:nth-child(3),
-.adm-theme .cmp-table.job-table th:nth-child(4) {
-  width: 9%;
-}
+/* Jobs table: column widths come from DataTable (JobList.tsx). */
 .job-table td small {
   display: block;
   margin-top: var(--dimension-9);

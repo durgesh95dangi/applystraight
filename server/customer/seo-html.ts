@@ -3,7 +3,8 @@
  * escaping, structured data, and the page frame with the homepage's header,
  * footer and styles (marketing-site/styles.css + pages.css).
  */
-import { POPULAR_SEARCHES } from "../../src/shared/seo-text.ts";
+import { search as searchIcon } from "../../src/shared/icon-paths.ts";
+import { GUIDE_LINKS, POPULAR_SEARCHES } from "../../src/shared/seo-text.ts";
 
 export function escapeXml(raw: string): string {
   return raw
@@ -71,20 +72,18 @@ export function breadcrumbJsonLd(crumbs: Crumb[], origin: string) {
   };
 }
 
-const CHEVRON =
-  '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>';
+/** The logo mark: dark green on light backgrounds, lime on dark ones. */
+const LOGO = (size: number, color = "#05291C") =>
+  `<span class="logo" aria-hidden="true"><svg viewBox="6 6 88 88" width="${size}" height="${size}"><circle cx="18" cy="74" r="10" fill="${color}"/><rect x="72" y="64" width="20" height="20" rx="3" fill="${color}"/><path d="M18 58V52A32 32 0 0 1 82 52V48" stroke="${color}" stroke-width="9" fill="none"/><path d="M73 48L91 48L82 58Z" fill="${color}"/></svg></span>`;
 
-const LOGO = (size: number) =>
-  `<span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="${size}" height="${size}"><rect width="32" height="32" rx="8" fill="#2347E8"/><path d="M11 21L21 11M13 11h8v8" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
-
-export const button = (href: string, label: string, kind = "btn-blue") =>
-  `<a class="btn btn-lg ${kind}" href="${esc(href)}">${esc(label)} ${CHEVRON}</a>`;
+export const button = (href: string, label: string, kind = "btn-lime") =>
+  `<a class="btn btn-lg ${kind}" href="${esc(href)}">${esc(label)}</a>`;
 
 export function faqSection(faqs: Faq[], heading = "Common questions") {
   if (!faqs.length) return "";
   return `<section class="pg-sec" aria-labelledby="faq-h">
   <h2 id="faq-h">${esc(heading)}</h2>
-  <div class="pg-faq">${faqs
+  <div class="pg-in pg-faq">${faqs
     .map((item) => `<div><h3>${esc(item.q)}</h3><p>${esc(item.a)}</p></div>`)
     .join("")}</div>
 </section>`;
@@ -112,7 +111,7 @@ export function linkList(
 
 /** Role links on every public page ("Popular searches"). */
 export function popularSearches() {
-  return `<nav class="wrap foot-popular" aria-label="Popular searches"><h4>Popular searches</h4><ul>${POPULAR_SEARCHES.map(
+  return `<nav class="wrap foot-popular" aria-label="Popular searches"><h2>Popular searches</h2><ul>${POPULAR_SEARCHES.map(
     ([href, label]) => `<li><a href="${esc(href)}">${esc(label)}</a></li>`,
   ).join("")}</ul></nav>`;
 }
@@ -121,14 +120,16 @@ const FOOTER = `<footer class="footer">
   ${popularSearches()}
   <div class="wrap foot-grid">
     <div class="foot-brand">
-      <a class="brand" href="/" aria-label="ApplyStraight home">${LOGO(28)}<span>ApplyStraight</span></a>
+      <a class="brand" href="/" aria-label="ApplyStraight home">${LOGO(28, "#A3F53D")}<span>ApplyStraight</span></a>
       <p>Tech and design jobs, read straight from company careers pages. You apply on the company’s own site.</p>
+      <a class="foot-badge" href="https://peerpush.com/p/applystraight" target="_blank" rel="noopener"><img src="https://peerpush.com/p/applystraight/badge.png" alt="ApplyStraight on PeerPush" width="230" height="65" loading="lazy" /></a>
     </div>
-    <nav class="foot-col" aria-label="Jobs"><h4>Jobs</h4><a href="/jobs">All roles</a><a href="/explore?pick=role">Find jobs</a><a href="/pricing">Pricing</a></nav>
-    <nav class="foot-col" aria-label="Guides"><h4>Guides</h4><a href="/guides/why-am-i-not-seeing-enough-jobs">Not seeing enough jobs</a><a href="/guides/best-job-sites-for-designers">Job sites for designers</a><a href="/guides/find-jobs-before-linkedin">Before LinkedIn</a><a href="/alternatives/hiring-cafe">vs HiringCafe</a><a href="/alternatives/wellfound">vs Wellfound</a></nav>
-    <nav class="foot-col" aria-label="Company"><h4>ApplyStraight</h4><a href="/about">About</a><a href="/how-it-works">How it works</a><a href="/blog">Blog</a><a href="mailto:${CONTACT_EMAIL}">Contact</a></nav>
-    <nav class="foot-col" aria-label="Legal"><h4>Legal</h4><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/refund-policy">Refund Policy</a></nav>
+    <nav class="foot-col" aria-label="Jobs"><h2>Jobs</h2><a href="/jobs">All roles</a><a href="/explore?pick=role">Find jobs</a><a href="/pricing">Pricing</a><a href="/login?next=%2Fexplore">Sign in</a><a href="/signup?next=%2Fexplore">Create account</a></nav>
+    <nav class="foot-col" aria-label="Company"><h2>Company</h2><a href="/about">About</a><a href="/how-it-works">How it works</a><a href="/blog">Blog</a><a href="mailto:${CONTACT_EMAIL}">hello@<wbr>applystraight.com</a></nav>
+    <nav class="foot-col foot-guides" aria-label="Guides"><h2>Guides</h2>${GUIDE_LINKS.map(([href, label]) => `<a href="${esc(href)}">${esc(label)}</a>`).join("")}</nav>
+    <nav class="foot-col" aria-label="Legal"><h2>Legal</h2><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/refund-policy">Refund and Cancellation Policy</a></nav>
   </div>
+  <p class="foot-word" aria-hidden="true">ApplyStraight</p>
   <div class="wrap foot-bottom"><span>© <span id="year">2026</span> ApplyStraight. All rights reserved.</span></div>
 </footer>`;
 
@@ -153,7 +154,42 @@ export type PublicPage = {
   ogType?: "website" | "article";
   index?: boolean;
   cta?: { href: string; label: string };
+  /** Job lists: the app's header with the search box, as on /explore. */
+  searchHeader?: boolean;
 };
+
+const SITE_HEADER = `<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/" aria-label="ApplyStraight home">${LOGO(28)}<span>ApplyStraight</span></a>
+    <nav class="nav-links" id="navLinks" aria-label="Primary">
+      <a href="/jobs">Jobs</a>
+      <a href="/how-it-works">How it works</a>
+      <a href="/blog">Guides</a>
+      <a href="/pricing">Pricing</a>
+      <a class="nav-signin-m" href="/login?next=%2Fexplore">Sign in</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="link" href="/login?next=%2Fexplore">Sign in</a>
+      <a class="btn btn-ink" href="/explore?pick=role">Find jobs</a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
+    </div>
+  </div>
+</header>`;
+
+/** Works like CustomerHeader in the app (CustomerNavigation.tsx). */
+const SEARCH_HEADER = `<header class="pg-top">
+  <div class="wrap pg-top-in">
+    <a class="brand" href="/" aria-label="ApplyStraight home">${LOGO(28)}<span>ApplyStraight</span></a>
+    <form class="pg-search" role="search" action="/explore" method="get">
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path d="${searchIcon}"/></svg>
+      <input type="search" name="q" maxlength="120" autocomplete="off" required aria-label="Search jobs" placeholder="Search jobs, companies, or skills…" />
+    </form>
+    <div class="pg-top-cta">
+      <a class="link" href="/login?next=%2Fexplore">Sign in</a>
+      <a class="btn btn-ink" href="/signup?next=%2Fexplore">Create account</a>
+    </div>
+  </div>
+</header>`;
 
 export function renderPage(page: PublicPage, origin: string): string {
   const title = pageTitle(page.title);
@@ -173,12 +209,12 @@ export function renderPage(page: PublicPage, origin: string): string {
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script async src="/google-tag.js"></script>
+<script type="module" async src="/site.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(page.description)}" />
 <meta name="robots" content="${page.index === false ? "noindex, follow" : "index, follow, max-image-preview:large"}" />
-<meta name="theme-color" content="#F5F6F8" />
+<meta name="theme-color" content="#E8E8E2" />
 <link rel="canonical" href="${esc(url)}" />
 <meta property="og:site_name" content="ApplyStraight" />
 <meta property="og:type" content="${page.ogType ?? "website"}" />
@@ -193,32 +229,15 @@ export function renderPage(page: PublicPage, origin: string): string {
 <meta name="twitter:description" content="${esc(page.description)}" />
 <meta name="twitter:image" content="${esc(origin)}/og.png" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="/home/styles.css?v=14" />
-<link rel="stylesheet" href="/home/pages.css?v=1" />
+<link rel="stylesheet" href="/home/styles.css?v=57" />
+<link rel="stylesheet" href="/home/pages.css?v=8" />
 <script type="application/ld+json">${safeJsonLd(graph)}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="nav" id="nav">
-  <div class="wrap nav-in">
-    <a class="brand" href="/" aria-label="ApplyStraight home">${LOGO(30)}<span>ApplyStraight</span></a>
-    <nav class="nav-links" id="navLinks" aria-label="Primary">
-      <a href="/jobs">Jobs</a>
-      <a href="/how-it-works">How it works</a>
-      <a href="/blog">Guides</a>
-      <a href="/pricing">Pricing</a>
-      <a class="nav-signin-m" href="/login?next=%2Fexplore">Sign in</a>
-    </nav>
-    <div class="nav-cta">
-      <a class="link" href="/login?next=%2Fexplore">Sign in</a>
-      <a class="btn btn-blue" href="/explore?pick=role">Find jobs ${CHEVRON}</a>
-      <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
-    </div>
-  </div>
-</header>
+${page.searchHeader ? SEARCH_HEADER : SITE_HEADER}
 <main id="main" class="wrap pg">
 <nav class="pg-crumbs" aria-label="Breadcrumb"><ol>${crumbs
     .map((crumb, index) =>
@@ -227,16 +246,16 @@ export function renderPage(page: PublicPage, origin: string): string {
         : `<li><a href="${esc(crumb.path)}">${esc(crumb.name)}</a></li>`,
     )
     .join("")}</ol></nav>
-<header class="pg-head">
+<header class="pg-head${page.h1.length > 34 ? " pg-long" : ""}">
 <h1>${esc(page.h1)}</h1>
-<p>${esc(page.lead)}</p>
-${button(cta.href, cta.label)}
+<div><p>${esc(page.lead)}</p>
+${button(cta.href, cta.label)}</div>
 </header>
 ${page.body}
 ${faqSection(page.faqs ?? [])}
 </main>
 ${FOOTER}
-<script src="/home/app.js?v=12" defer></script>
+<script src="/home/app.js?v=15" defer></script>
 </body>
 </html>
 `;

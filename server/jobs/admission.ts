@@ -11,6 +11,10 @@ import {
 } from "../../src/shared/jobs-discovery.ts";
 import { publicationTimestamp } from "../normalization/values.ts";
 import { rulesFromIntelligence } from "../roles/repository.ts";
+import { techSignal } from "../roles/tech-title.ts";
+import { loadConfiguration } from "../intelligence/repository.ts";
+import { titleKey } from "./listings.ts";
+import type { Pool } from "pg";
 
 const DAY_MS = 86_400_000;
 
@@ -35,11 +39,87 @@ export function publicationWindowDecision(
 }
 
 export type AdmissionOptions = {
-  /** True on a board's first successful sync: use the shorter baseline age. */
+  /** True on a board's first successful sync: use the baseline age. */
   baseline?: boolean;
+  /** Longer than NEW_JOB_MAX_AGE_DAYS after a gap in full scans (scan-plan.ts). */
+  maxAgeDays?: number;
+  /** When the listing index first saw this job. */
+  firstSeenAt?: Date | string | null;
 };
 
-export function createAdmissionPolicy(config: IntelligenceConfig) {
+/** A job is judged on the day we first saw it for this long, so one whose page
+ * failed, or whose title was marked tech later, is not lost. */
+const FIRST_SEEN_GRACE_DAYS = 7;
+
+/**
+ * The age limit for a job not stored yet. A posting date without a time counts
+ * to the end of its day: "28 Dec" may mean late on the 28th.
+ */
+export function newJobWindow(
+  value: unknown,
+  now: number,
+  options: AdmissionOptions = {},
+): PublicationWindow {
+  const published = publicationTimestamp(value);
+  const seen = options.firstSeenAt
+    ? new Date(options.firstSeenAt).getTime()
+    : NaN;
+  // No date: known for longer than the grace days is not new. Without this a
+  // job deleted at 30 days would be added again.
+  if (!published)
+    return now - seen > FIRST_SEEN_GRACE_DAYS * DAY_MS
+      ? "outsideWindow"
+      : "unknownDate";
+  if (options.baseline)
+    return publicationWindowDecision(published, now, BASELINE_MAX_AGE_DAYS);
+  const at =
+    seen < now && now - seen <= FIRST_SEEN_GRACE_DAYS * DAY_MS ? seen : now;
+  const dateOnly = Date.parse(published) % DAY_MS === 0;
+  return publicationWindowDecision(
+    published,
+    at,
+    (options.maxAgeDays ?? NEW_JOB_MAX_AGE_DAYS) + (dateOnly ? 1 : 0),
+  );
+}
+
+/**
+ * Titles marked tech in public.title_tech_checks (by the AI or an
+ * administrator), as listing title keys.
+ */
+export async function loadTechTitles(db: Pick<Pool, "query">) {
+  try {
+    const result = await db.query<{ title_key: string }>(
+      "select title_key from public.title_tech_checks where is_tech",
+    );
+    return new Set(result.rows.map((row) => row.title_key));
+  } catch (error) {
+    // Before the migration the table does not exist: words still apply.
+    if ((error as { code?: string }).code === "42P01") return new Set<string>();
+    throw error;
+  }
+}
+
+/** The admission policy with the tech titles loaded. */
+export async function loadAdmissionPolicy(db: Pick<Pool, "query">) {
+  const [config, techTitles] = await Promise.all([
+    loadConfiguration(db),
+    loadTechTitles(db),
+  ]);
+  return createAdmissionPolicy(config, techTitles);
+}
+
+export function createAdmissionPolicy(
+  config: IntelligenceConfig,
+  techTitles: ReadonlySet<string> = new Set(),
+) {
+  /**
+   * Durga, 30 Dec 2026: never miss a tech job. A title with a clear tech word,
+   * or one the AI or an administrator marked tech, is imported even when it
+   * matches no import role (the role is then found by the AI or in review).
+   */
+  const isTechTitle = (title: string | null | undefined) =>
+    techSignal(title ?? "") === "strong" ||
+    techTitles.has(titleKey(title ?? ""));
   const enabled = new Set(
     config.roles
       .filter(
@@ -81,11 +161,20 @@ export function createAdmissionPolicy(config: IntelligenceConfig) {
   function roleDecision(source: NormalizationInput, company: string) {
     if (!enabled.size) return "roleMismatch";
     const result = classifySource(source, company);
-    if (result.status === "review") return "review";
-    return result.status === "classified" &&
+    if (
+      result.status === "classified" &&
       result.assigned.some((role) => enabled.has(role.role_id))
-      ? "admit"
-      : "roleMismatch";
+    )
+      return "admit";
+    // Unsure between roles, and one of them is an import role: keep the job
+    // (it waits in review for the AI or an administrator) instead of dropping it.
+    if (
+      result.status === "review" &&
+      result.candidates.some((c) => c.score > 0 && enabled.has(c.role_id))
+    )
+      return "admit";
+    if (isTechTitle(source.title)) return "admit";
+    return result.status === "review" ? "review" : "roleMismatch";
   }
   return {
     /** Editable title rules (server/roles/role-rules.config.ts) for role tags. */
@@ -93,6 +182,8 @@ export function createAdmissionPolicy(config: IntelligenceConfig) {
     enabledCount: enabled.size,
     /** Import-enabled role IDs; the extractor uses them to skip details for indexed titles. */
     enabledRoleIds: enabled as ReadonlySet<string>,
+    /** Clear tech word, or marked tech by the AI or an administrator. */
+    isTechTitle,
     roleDecision,
     /**
      * The job's role from Job Intelligence: the single source of a job's role.
@@ -125,11 +216,7 @@ export function createAdmissionPolicy(config: IntelligenceConfig) {
       now: number,
       options: AdmissionOptions = {},
     ) {
-      const window = publicationWindowDecision(
-        source.source_published_at,
-        now,
-        options.baseline ? BASELINE_MAX_AGE_DAYS : NEW_JOB_MAX_AGE_DAYS,
-      );
+      const window = newJobWindow(source.source_published_at, now, options);
       return window === "outsideWindow"
         ? window
         : roleDecision(source, company);

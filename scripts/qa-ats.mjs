@@ -98,9 +98,6 @@ if (live) {
         checked_records: checked.length,
         descriptions: jobs.filter((job) => job.description_text).length,
         published_dates: jobs.filter((job) => job.source_published_at).length,
-        missing_internal_ids: jobs.filter(
-          (job) => job.source_internal_job_id === null,
-        ).length,
         preview_rows: preview.jobs.length,
         preview_bytes: Buffer.byteLength(JSON.stringify(preview)),
       };

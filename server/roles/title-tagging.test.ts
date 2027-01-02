@@ -45,6 +45,20 @@ describe("cleanTitle", () => {
   });
 });
 
+describe("only real frontend jobs (Durga, 2 Jan 2027)", () => {
+  for (const title of [
+    "Assistant Manager, Guest Service and Front End",
+    "Front End Maintenance Supervisor",
+    "ASIC Front End Design Engineer",
+    "RTL Design Engineer, Front-End",
+  ])
+    it(`${title} is not a Frontend Developer`, () =>
+      assert.notEqual(role(title).role_id, "frontend-developer"));
+  for (const title of ["Frontend Engineer", "Front End Developer (React)"])
+    it(`${title} is one`, () =>
+      assert.equal(role(title).role_id, "frontend-developer"));
+});
+
 describe("rule matching", () => {
   it("Senior Graphic Designer is not a Product Designer", () => {
     const tag = role("Senior Graphic Designer");

@@ -1,116 +1,59 @@
-import type {
-  CustomerSearchFilters,
-  DiscoveredWindow,
-  DiscoveryWorkplaceFilter,
-} from "../../shared/jobs-discovery";
-import type {
-  CustomerExperienceLevel,
-  CustomerWorkplaceType,
-  PreferredLocationInput,
-} from "../../shared/customer";
-import { fetchPublicJobs } from "./discovery";
-import { experienceBandFromLevel } from "./experience";
+import type { CustomerPreferences } from "../../shared/customer";
+import {
+  filtersFromAnswers,
+  type JobAnswers,
+} from "../../shared/job-preferences";
 import type { CustomerJobCardItem } from "../../shared/jobs-discovery";
+import { fetchPublicJobs } from "./discovery";
 
 /**
- * "We found N <role> jobs this week": the onboarding answers turned into the
- * public job search (/api/jobs) with discovered=7d, so N is the number of
- * customer-visible jobs we first found in the last 7 days (jobs.first_seen_at)
- * for those roles, work style and places. Used by the sign-up screen (from
- * the answers kept in the browser) and by /welcome (from saved preferences).
+ * The sign-up answers turned into a number for the questions, the matches
+ * screen and /welcome: the open jobs that fit all the answers, counted by the
+ * jobs list itself with the filters the jobs page opens with. So the number
+ * during sign-up is the number after it (Durga, 2 Jan 2027).
  */
 
-export type WeeklyJobsAnswers = {
+export type WeeklyJobsAnswers = Omit<JobAnswers, "roles"> & {
   roles: {
     normalized_role_id: string | null;
     custom_role_text: string | null;
     label: string;
   }[];
-  workplace_types: CustomerWorkplaceType[];
-  locations: PreferredLocationInput[];
-  /** The saved experience level; leaves out jobs that clearly don't fit. */
-  experience_level?: CustomerExperienceLevel | null;
 };
 
-export type WeeklyJobs = {
-  total: number;
-  latest: CustomerJobCardItem[];
-};
-
-const WORKPLACES: DiscoveryWorkplaceFilter[] = ["remote", "hybrid", "onsite"];
-
-export function weeklyJobsFilters(
-  answers: WeeklyJobsAnswers,
-  limit: number,
-  window: DiscoveredWindow = "7d",
-): Partial<CustomerSearchFilters> {
-  const roles = answers.roles
-    .map((r) => r.normalized_role_id)
-    .filter((id): id is string => Boolean(id));
-  // A role typed in free text has no id: search its words instead.
-  const custom = answers.roles.find((r) => !r.normalized_role_id);
-  const remoteOnly =
-    answers.workplace_types.length > 0 &&
-    answers.workplace_types.every((w) => w === "remote");
-  const places = remoteOnly ? [] : answers.locations;
+export function answersFromPreferences(
+  prefs: CustomerPreferences,
+): WeeklyJobsAnswers {
   return {
-    roles,
-    q: roles.length ? "" : (custom?.custom_role_text ?? ""),
-    workplaces: WORKPLACES.filter((w) =>
-      (answers.workplace_types as string[]).includes(w),
-    ),
-    cities: places
-      .filter((p) => p.location_type === "city" && p.city)
-      .map((p) => p.city as string),
-    regions: places
-      .filter((p) => p.location_type === "region" && p.state_or_region)
-      .map((p) => p.state_or_region as string),
-    countries: places
-      .filter((p) => p.location_type === "country")
-      .map((p) => p.country_code),
-    experience: experienceBandFromLevel(answers.experience_level),
-    discovered: window,
-    sort: "discovered",
-    limit,
+    roles: prefs.roles.map((r) => ({
+      normalized_role_id: r.normalized_role_id ?? null,
+      custom_role_text: r.custom_role_text ?? null,
+      label: r.role_name ?? r.custom_role_text ?? "",
+    })),
+    workplace_types: prefs.workplace_types,
+    locations: prefs.locations,
+    experience_level: prefs.experience_level,
+    employment_types: prefs.employment_types,
   };
-}
-
-export async function fetchWeeklyJobs(
-  answers: WeeklyJobsAnswers,
-  limit: number,
-  signal?: AbortSignal,
-): Promise<WeeklyJobs> {
-  const feed = await fetchPublicJobs(weeklyJobsFilters(answers, limit), signal);
-  return { total: feed.total, latest: feed.items.slice(0, limit) };
 }
 
 export type MatchCounts = {
-  /** Open jobs that match the answers, found at any time. */
+  /** Open jobs that fit all the answers. */
   total: number;
-  /** Of those, first found in the last 7 days. */
-  thisWeek: number;
-  /** The newest few matches (this week's when there are any). */
+  /** The first few of them, in the order of the jobs page. */
   latest: CustomerJobCardItem[];
 };
 
-/**
- * The aha screen's numbers: every open match, and the ones posted this
- * week, both from the public job search with the same answers.
- */
 export async function fetchMatchCounts(
-  answers: WeeklyJobsAnswers,
+  answers: JobAnswers,
   latest: number,
   signal?: AbortSignal,
 ): Promise<MatchCounts> {
-  const [all, week] = await Promise.all([
-    fetchPublicJobs(weeklyJobsFilters(answers, latest, "any"), signal),
-    fetchPublicJobs(weeklyJobsFilters(answers, latest, "7d"), signal),
-  ]);
-  return {
-    total: all.total,
-    thisWeek: week.total,
-    latest: (week.items.length ? week.items : all.items).slice(0, latest),
-  };
+  const open = await fetchPublicJobs(
+    { ...filtersFromAnswers(answers), limit: latest },
+    signal,
+  );
+  return { total: open.total, latest: open.items.slice(0, latest) };
 }
 
 /** "Product Designer", "Product Designer and UX Designer", "3 roles". */
@@ -122,26 +65,16 @@ export function rolesPhrase(answers: WeeklyJobsAnswers): string {
   return `${labels.length} roles`;
 }
 
-/** The sentence under the big number, such as "remote Product Designer jobs". */
-export function weeklyJobsHeadline(
+/** The words after the number: "open Product Designer jobs fit you". */
+export function roleJobsPhrase(
   answers: WeeklyJobsAnswers,
   total: number,
 ): string {
-  const remoteOnly =
-    answers.workplace_types.length > 0 &&
-    answers.workplace_types.every((w) => w === "remote");
   const roles = rolesPhrase(answers);
-  const manyRoles = answers.roles.length > 2;
   const noun = total === 1 ? "job" : "jobs";
-  const what = manyRoles
-    ? `${remoteOnly ? "remote " : ""}${noun} for your ${roles}`
-    : `${remoteOnly ? "remote " : ""}${roles} ${noun}`;
-  const places = remoteOnly ? [] : answers.locations;
-  const where =
-    places.length === 1
-      ? ` in ${places[0].city ?? places[0].state_or_region ?? places[0].country_name}`
-      : places.length > 1
-        ? ` in your ${places.length} places`
-        : "";
-  return `${what}${where}`;
+  const fit = total === 1 ? "fits you" : "fit you";
+  if (!roles) return `open ${noun} ${fit}`;
+  return answers.roles.length > 2
+    ? `open ${noun} for your ${roles} ${fit}`
+    : `open ${roles} ${noun} ${fit}`;
 }

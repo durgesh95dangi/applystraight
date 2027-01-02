@@ -189,8 +189,13 @@ test("local geographic dictionaries preserve ambiguity, multiple job locations a
     { ...source, location_raw: "Boston, MA" },
     fixed,
   );
-  expect(ambiguousState.locations[0].country_code).toBeNull();
-  expect(ambiguousState.locations[0].normalization_status).toBe("needs_review");
+  // 29 Dec 2026: "City, ST" is a US state (MA is Massachusetts, not Morocco),
+  // and a known country is enough to publish.
+  expect(ambiguousState.locations[0]).toMatchObject({
+    state_or_region: "Massachusetts",
+    country_code: "US",
+    normalization_status: "normalized",
+  });
 
   for (const [raw, city, code] of [
     ["Bangalore, IN", "Bengaluru", "IN"],
@@ -269,12 +274,6 @@ test("workplace negation and independent employment, contract and department fie
       fixed,
     ).workplace_type,
   ).toBe("unknown");
-  const permanent = n.normalizeJob(
-    { ...source, employment_type_raw: "Permanent" },
-    fixed,
-  );
-  expect(permanent.contract_type).toBe("permanent");
-  expect(permanent.working_hours_type).toBe("unknown");
   const full = n.normalizeJob(
     {
       ...source,
@@ -283,10 +282,15 @@ test("workplace negation and independent employment, contract and department fie
     },
     fixed,
   );
+  for (const removed of [
+    "teams_normalized",
+    "contract_type",
+    "working_hours_type",
+    "source_internal_job_id",
+  ])
+    expect(full).not.toHaveProperty(removed);
   expect(full).toMatchObject({
     employment_type: "full_time",
-    working_hours_type: "full_time",
-    contract_type: "fixed_term",
     departments_original: ["Eng", "People Ops"],
     departments_normalized: ["Engineering", "Human Resources"],
   });

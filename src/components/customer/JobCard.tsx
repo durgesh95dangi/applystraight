@@ -1,15 +1,19 @@
 import {
-  ArrowRight,
-  BriefcaseBusiness,
-  Clock3,
-  Lock,
-  MapPin,
-  ThumbsDown,
-} from "lucide-react";
+  CheckIcon,
+  HideIcon,
+  type Icon,
+  JobIcon,
+  LocationIcon,
+  NotRelevantIcon,
+  SaveIcon,
+  TimeIcon,
+} from "@/components/ui/icons";
 import { useContext, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { useOptionalCustomerSession } from "@/lib/customer/session";
+import { useOpenedJob } from "@/lib/customer/opened-jobs";
 import {
+  markJob,
   markJobNotRelevant,
   undoJobNotRelevant,
 } from "@/lib/customer/discovery";
@@ -22,43 +26,76 @@ import {
   type ApplicationSourceContext,
 } from "../../shared/customer-completion";
 import type { CustomerJobCardItem } from "../../shared/jobs-discovery";
-import { applyOpensIn } from "../../shared/apply-access";
+import { jobPlaceNames, jobWhere } from "../../shared/job-text";
 import { Avatar } from "./Feedback";
 import { JobDetailsContext } from "./JobDetailsContext";
 import { formatEnumLabel, formatRelativeTime } from "./Formatting";
+import { NewBadge } from "./NewBadge";
 
-/** "Not relevant" on job cards is hidden for now (19 Dec 2026); set to true to bring it back. */
-const SHOW_NOT_RELEVANT = false;
+/** What the person did with the card's own buttons. */
+type Mark = "none" | "hidden" | "flagged";
 
 export function JobCard({
   job,
   density = "comfortable",
   onApply,
-  preview = false,
+  home,
+  showWhy = false,
+  actions = false,
+  onRemoved,
 }: {
   job: CustomerPublicJob | CustomerJobCardItem;
   sourceContext?: ApplicationSourceContext;
   density?: "comfortable" | "compact";
   /** Called when Apply is pressed, before the details open. */
   onApply?: () => void;
-  /** Onboarding preview (MatchesPage): no button on the card. */
-  preview?: boolean;
+  /** The reader's countries: "Remote, India allowed". */
+  home?: string[];
+  /** The line that says why this job is in the list. */
+  showWhy?: boolean;
+  /** Save, Hide and Not relevant, for a signed-in person. */
+  actions?: boolean;
+  /** The job left the list (true) or came back (false). */
+  onRemoved?: (removed: boolean) => void;
 }) {
-  const [flag, setFlag] = useState<"idle" | "saving" | "flagged" | "error">(
-    "idle",
+  const [mark, setMark] = useState<Mark>("none");
+  const [saved, setSaved] = useState(
+    Boolean((job as Partial<CustomerJobCardItem>).saved),
   );
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const openDetails = useContext(JobDetailsContext);
   const session = useOptionalCustomerSession();
+  const [opened, markOpened] = useOpenedJob(job.id);
   const card = job as Partial<CustomerJobCardItem>;
   const companySlug = card.company_slug;
   const slug = card.slug || buildJobSlug(job.title, job.company_name, job.id);
   const jobPath = "/jobs/" + slug;
   const date = job.discovered_at;
   const employment = formatEnumLabel(job.employment_type);
-  const workplace = cardWorkplace(job);
-  const places = cardPlaces(job, workplace === "Remote");
+  const signedIn = session?.status === "authenticated";
+
+  async function run(request: () => Promise<unknown>, done: () => void) {
+    setSaving(true);
+    setFailed(false);
+    try {
+      await request();
+      done();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+  const roleId =
+    session?.data?.preferences.roles[0]?.normalized_role_id ?? null;
+  const change = (next: Mark) => () => {
+    setMark(next);
+    onRemoved?.(next !== "none");
+  };
 
   function showDetails(event: MouseEvent<HTMLAnchorElement>) {
+    markOpened();
     if (
       !openDetails ||
       event.defaultPrevented ||
@@ -73,8 +110,49 @@ export function JobCard({
     openDetails(slug, job.title, event.currentTarget);
   }
 
+  // A middle click opens the job in a new tab.
+  function openInNewTab(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button === 1) markOpened();
+  }
+
+  if (mark !== "none")
+    return (
+      <Card padding="none" className="min-w-0 bg-muted">
+        <CardContent className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-3">
+          <p className="min-w-0 text-sm text-muted-foreground" role="status">
+            {mark === "hidden"
+              ? `Hidden: ${job.title}`
+              : "Thanks, we will show fewer jobs like this."}
+            {failed && " Could not undo. Try again."}
+          </p>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            disabled={saving}
+            onClick={() =>
+              void run(
+                () =>
+                  mark === "hidden"
+                    ? markJob(job.id, "hidden", false)
+                    : undoJobNotRelevant(job.id),
+                change("none"),
+              )
+            }
+          >
+            Undo
+          </Button>
+        </CardContent>
+      </Card>
+    );
+
   return (
-    <Card variant="interactive" padding="none" className="h-full min-w-0">
+    <Card
+      variant="interactive"
+      padding="none"
+      data-opened={opened || undefined}
+      className={cn("h-full min-w-0", opened && "bg-muted")}
+    >
       <CardContent
         className={cn(
           "flex min-w-0 flex-wrap items-start gap-3 p-4 sm:flex-nowrap",
@@ -83,18 +161,22 @@ export function JobCard({
       >
         <Avatar name={job.company_name} src={job.company_logo_url} />
         <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="line-clamp-2 text-base leading-snug font-semibold break-words">
-            <Link
-              to={jobPath}
-              onClick={showDetails}
-              aria-haspopup={openDetails ? "dialog" : undefined}
-              className="rounded-sm hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              {job.title}
-            </Link>
-          </h3>
+          <div className="flex items-start gap-2">
+            <h3 className="line-clamp-2 min-w-0 text-base leading-snug font-semibold break-words">
+              <Link
+                to={jobPath}
+                onClick={showDetails}
+                onAuxClick={openInNewTab}
+                aria-haspopup={openDetails ? "dialog" : undefined}
+                className={cn("hover:link", opened && "text-muted-foreground")}
+              >
+                {job.title}
+              </Link>
+            </h3>
+            <NewBadge foundAt={date} />
+          </div>
           <p className="truncate text-sm text-foreground/80">
-            {companySlug && session?.status === "authenticated" ? (
+            {companySlug && signedIn ? (
               <Link
                 to={`/companies/${companySlug}`}
                 className="hover:underline"
@@ -105,246 +187,266 @@ export function JobCard({
               job.company_name
             )}
           </p>
-          <JobMeta
-            places={places}
-            workplace={workplace}
-            employment={employment}
-            date={date}
-            opensIn={job.apply_locked ? applyOpensIn(job.discovered_at) : null}
-          />
-          {SHOW_NOT_RELEVANT && session?.status === "authenticated" && (
-            <NotRelevantButton
-              state={flag}
-              title={job.title}
-              onFlag={async () => {
-                setFlag("saving");
-                try {
-                  await markJobNotRelevant(
-                    job.id,
-                    session.data?.preferences.roles[0]?.normalized_role_id ??
-                      null,
-                  );
-                  setFlag("flagged");
-                } catch {
-                  setFlag("error");
+          <JobMeta job={job} home={home} employment={employment} />
+          {showWhy && <WhyLine job={card} />}
+          {actions && signedIn && (
+            <div className="-ml-2 flex flex-wrap items-center pt-1">
+              <CardAction
+                icon={saved ? CheckIcon : SaveIcon}
+                label={saved ? "Saved" : "Save"}
+                about={`${saved ? "Remove from saved jobs" : "Save"}: ${job.title}`}
+                pressed={saved}
+                disabled={saving}
+                onClick={() =>
+                  void run(
+                    () => markJob(job.id, "saved", !saved),
+                    () => setSaved(!saved),
+                  )
                 }
-              }}
-              onUndo={async () => {
-                setFlag("saving");
-                try {
-                  await undoJobNotRelevant(job.id);
-                  setFlag("idle");
-                } catch {
-                  setFlag("error");
+              />
+              <CardAction
+                icon={HideIcon}
+                label="Hide"
+                about={`Hide: ${job.title}`}
+                disabled={saving}
+                onClick={() =>
+                  void run(
+                    () => markJob(job.id, "hidden", true),
+                    change("hidden"),
+                  )
                 }
-              }}
-            />
+              />
+              <CardAction
+                icon={NotRelevantIcon}
+                label="Not relevant"
+                about={`Not relevant to me: ${job.title}`}
+                disabled={saving}
+                onClick={() =>
+                  void run(
+                    () => markJobNotRelevant(job.id, roleId),
+                    change("flagged"),
+                  )
+                }
+              />
+              {failed && (
+                <p role="alert" className="px-2 text-xs text-destructive">
+                  Could not save. Try again.
+                </p>
+              )}
+            </div>
           )}
         </div>
         {/* Apply opens the job details first; the official apply link
             (with click tracking) lives inside the details view. */}
-        {!preview && (
-          <Button
-            asChild
-            size="sm"
-            className="min-h-11 w-full shrink-0 basis-full sm:min-h-9 sm:w-auto sm:basis-auto"
+        <Button
+          asChild
+          size="sm"
+          variant={opened ? "secondary" : "default"}
+          className={cn(
+            "w-full shrink-0 basis-full sm:w-auto sm:basis-auto",
+            opened && "text-muted-foreground",
+          )}
+        >
+          <Link
+            to={jobPath}
+            onClick={(event) => {
+              onApply?.();
+              showDetails(event);
+            }}
+            onAuxClick={openInNewTab}
+            aria-haspopup={openDetails ? "dialog" : undefined}
+            aria-label={`View job: ${job.title} at ${job.company_name}${opened ? " (opened before)" : ""}`}
           >
-            <Link
-              to={jobPath}
-              onClick={(event) => {
-                onApply?.();
-                showDetails(event);
-              }}
-              aria-haspopup={openDetails ? "dialog" : undefined}
-              aria-label={`View job: ${job.title} at ${job.company_name}`}
-            >
-              {/* Opens our job page; "Apply directly" there goes to the company. */}
-              View job
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
-        )}
+            {/* Opens our job page; "Apply directly" there goes to the company. */}
+            View job
+          </Link>
+        </Button>
       </CardContent>
     </Card>
   );
 }
 
-/** Small "Not relevant" flag: tells us this job does not fit the chosen role. */
-function NotRelevantButton({
-  state,
-  title,
-  onFlag,
-  onUndo,
+/** The inside of a card in JobStack: company, full title, facts. No links. */
+export function JobSummary({
+  job,
+  home,
 }: {
-  state: "idle" | "saving" | "flagged" | "error";
-  title: string;
-  onFlag: () => void;
-  onUndo: () => void;
+  job: CustomerPublicJob;
+  home?: string[];
 }) {
-  if (state === "flagged")
-    return (
-      <p
-        className="flex items-center gap-1 text-xs text-muted-foreground"
-        role="status"
-      >
-        Thanks, we will show fewer jobs like this.
-        <Button type="button" variant="link" size="xs" onClick={onUndo}>
-          Undo
-        </Button>
-      </p>
-    );
+  return (
+    <>
+      <div className="flex min-w-0 items-center gap-3">
+        <Avatar name={job.company_name} src={job.company_logo_url} />
+        <p className="min-w-0 flex-1 truncate text-sm text-foreground/80">
+          {job.company_name}
+        </p>
+        <NewBadge foundAt={job.discovered_at} />
+      </div>
+      <h3 className="text-lg leading-snug font-semibold break-words">
+        {job.title}
+      </h3>
+      <div className="mt-auto">
+        <JobMeta
+          job={job}
+          home={home}
+          employment={formatEnumLabel(job.employment_type)}
+        />
+      </div>
+    </>
+  );
+}
+
+/** One job as a short row, for the welcome screen: title, then the facts. */
+export function JobRow({
+  job,
+  home,
+}: {
+  job: CustomerPublicJob | CustomerJobCardItem;
+  home?: string[];
+}) {
+  const facts = [
+    job.company_name,
+    jobWhere(job, home),
+    job.discovered_at && `Found ${formatRelativeTime(job.discovered_at)}`,
+  ].filter(Boolean);
+  const slug =
+    (job as Partial<CustomerJobCardItem>).slug ||
+    buildJobSlug(job.title, job.company_name, job.id);
+  return (
+    <li className="flex min-w-0 items-center gap-3 py-4">
+      <Avatar name={job.company_name} src={job.company_logo_url} />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex items-center gap-2">
+          <h3 className="min-w-0 truncate text-base leading-snug font-semibold">
+            <Link to={"/jobs/" + slug} className="hover:link">
+              {job.title}
+            </Link>
+          </h3>
+          <NewBadge foundAt={job.discovered_at} />
+        </div>
+        <p className="text-sm text-muted-foreground">{facts.join(" · ")}</p>
+      </div>
+    </li>
+  );
+}
+
+/** A small button under a job's facts: Save, Hide, Not relevant. */
+function CardAction({
+  icon: ActionIcon,
+  label,
+  about,
+  pressed,
+  disabled,
+  onClick,
+}: {
+  icon: Icon;
+  label: string;
+  about: string;
+  pressed?: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
   return (
     <Button
       type="button"
       variant="ghost"
       size="xs"
-      className="-ml-2 min-h-11 font-normal text-muted-foreground sm:min-h-0"
-      disabled={state === "saving"}
-      onClick={onFlag}
-      aria-label={`Mark ${title} as not relevant to your role`}
+      className={cn(
+        "min-h-11 font-normal text-muted-foreground sm:min-h-8",
+        pressed && "font-medium text-foreground",
+      )}
+      aria-pressed={pressed}
+      aria-label={about}
+      disabled={disabled}
+      onClick={onClick}
     >
-      <ThumbsDown aria-hidden="true" />
-      {state === "error" ? "Could not save. Try again" : "Not relevant"}
+      <ActionIcon />
+      {label}
     </Button>
+  );
+}
+
+/** "Matches: Frontend Developer, 3 to 5 years. Not given: which countries." */
+function WhyLine({ job }: { job: Partial<CustomerJobCardItem> }) {
+  const reasons = job.match_reasons ?? [];
+  const gaps = job.match_gaps ?? [];
+  return (
+    <p className="pt-1 text-sm text-foreground/80">
+      {reasons.length
+        ? `Matches: ${reasons.join(", ")}.`
+        : "One of the newest jobs we found."}
+      {gaps.length > 0 && (
+        <span className="text-muted-foreground">
+          {" "}
+          The company does not say: {gaps.join(", ")}.
+        </span>
+      )}
+    </p>
   );
 }
 
 // One fact chip: white (card) background, grey border, small text.
 const metaChip =
-  "inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-chip border border-border bg-card px-2.5 text-xs text-muted-foreground";
+  "inline-flex min-h-7 max-w-full min-w-0 items-center gap-1 rounded-md border border-border bg-popover px-2 py-0.5 text-xs text-muted-foreground";
 
-/**
- * Work type for the card. A job that can be done remotely shows only
- * "Remote", even when it also lists offices or is marked hybrid/onsite or
- * unknown: any of its locations being remote ("Remote", "Remote, USA") wins.
- */
-function cardWorkplace(
-  job: Pick<CustomerPublicJob, "workplace_type" | "locations">,
-): string | null {
-  // By the location's own words: the importer also tags a location written
-  // just "Hybrid" as location_type "remote", so that field is not used here.
-  const remoteLocation = job.locations.some((loc) =>
-    /\bremote\b/i.test(loc.original_location ?? ""),
-  );
-  if (remoteLocation) return "Remote";
-  return formatEnumLabel(job.workplace_type);
-}
-
-// Location entries that only name a work type, not a place.
-const WORK_TYPE_ONLY = /^(remote|hybrid|on-?site|office|in office)$/i;
-
-/**
- * Places for the location chip, most important first, no repeats.
- * Remote jobs: the countries people may work from ("Portugal", "Germany").
- * Hybrid, office and unknown: the offices themselves ("Austin, United States
- * of America", or the job's own wording when it was not matched to a city).
- */
-function cardPlaces(
-  job: Pick<CustomerPublicJob, "locations">,
-  remote: boolean,
-): string[] {
-  const names = job.locations.map((loc) => {
-    const country = (loc.country ?? "").trim();
-    if (remote) return country;
-    const original = (loc.original_location ?? "").trim();
-    if (WORK_TYPE_ONLY.test(original)) return "";
-    // "City, Country": the matched city, else the first part of the job's own
-    // wording ("London, England" → "London"), so one office is named once.
-    const city = (loc.city ?? original.split(",")[0] ?? "").trim();
-    if (!city) return country;
-    return country && country.toLowerCase() !== city.toLowerCase()
-      ? `${city}, ${country}`
-      : city;
+/** "3 Dec", with the year when it is not this year. */
+function shortDate(iso: string): string {
+  const date = new Date(iso);
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(date.getFullYear() === new Date().getFullYear()
+      ? {}
+      : { year: "numeric" }),
   });
-  return [...new Set(names.filter((name) => name.length > 0))];
-}
-
-// Longest first-place name shown in the location chip; longer ones end in
-// "…". The "+N" and the work type after it are always shown in full.
-const PLACE_CHAR_LIMIT = 24;
-
-// Common long names written the way people say them.
-const SHORT_PLACE_NAMES: [RegExp, string][] = [
-  [/United States of America/g, "USA"],
-  [/United Kingdom/g, "UK"],
-];
-
-function shortenPlace(fullPlace: string): string {
-  const place = SHORT_PLACE_NAMES.reduce(
-    (text, [long, short]) => text.replace(long, short),
-    fullPlace,
-  );
-  return place.length > PLACE_CHAR_LIMIT
-    ? `${place.slice(0, PLACE_CHAR_LIMIT - 1).trimEnd()}…`
-    : place;
 }
 
 /**
- * The job's facts as chips: location (first place, "+N" more, and the work
- * type, e.g. "Portugal +5 · Remote" or "London, UK +2 · Hybrid"), job type,
- * age. Hovering a shortened location shows every place.
+ * The job's facts as chips: where, job type, and both dates: when the company
+ * posted it (if it says) and when we found it (Durga, 2 Jan 2027: an old job
+ * must not look new).
  */
 function JobMeta({
-  places,
-  workplace,
+  job,
+  home,
   employment,
-  date,
-  opensIn,
 }: {
-  places: string[];
-  workplace: string | null;
+  job: CustomerPublicJob | CustomerJobCardItem;
+  home?: string[];
   employment: string | null;
-  date: string | null;
-  /** "in 5 hours": the apply link is Premium until then. */
-  opensIn: string | null;
 }) {
-  const [first, ...rest] = places;
-  if (!first && !workplace && !employment && !date) return null;
-  const more = rest.length ? ` +${rest.length}` : "";
-  const fullLocation = [places.join("; "), workplace]
-    .filter(Boolean)
-    .join(" · ");
-  const shortLocation = [first && shortenPlace(first) + more, workplace]
-    .filter(Boolean)
-    .join(" · ");
+  const where = jobWhere(job, home);
+  const names = jobPlaceNames(job);
   return (
     // Chips wrap to a new row on narrow screens.
     <ul className="flex min-w-0 flex-wrap items-center gap-1.5 pt-2">
-      {fullLocation && (
+      {where && (
         <li
           className={metaChip}
-          title={shortLocation !== fullLocation ? fullLocation : undefined}
+          title={names.length > 1 ? names.join("; ") : undefined}
         >
-          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-          {shortLocation !== fullLocation ? (
-            <>
-              <span aria-hidden="true" className="truncate">
-                {shortLocation}
-              </span>
-              <span className="sr-only">{fullLocation}</span>
-            </>
-          ) : (
-            <span className="truncate">{fullLocation}</span>
+          <LocationIcon size="sm" />
+          <span className="min-w-0 break-words">{where}</span>
+          {names.length > 1 && (
+            <span className="sr-only">: {names.join("; ")}</span>
           )}
         </li>
       )}
       {employment && (
         <li className={metaChip}>
-          <BriefcaseBusiness className="size-3.5 shrink-0" aria-hidden="true" />
+          <JobIcon size="sm" />
           {employment}
         </li>
       )}
-      {date && (
+      {(job.source_published_at || job.discovered_at) && (
         <li className={metaChip}>
-          <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="sr-only">Found </span>
-          {formatRelativeTime(date)}
-        </li>
-      )}
-      {opensIn && (
-        <li className={metaChip}>
-          <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">Free to apply {opensIn}</span>
+          <TimeIcon size="sm" />
+          <span>
+            {job.source_published_at &&
+              `Posted ${shortDate(job.source_published_at)} · `}
+            Found {formatRelativeTime(job.discovered_at)}
+          </span>
         </li>
       )}
     </ul>

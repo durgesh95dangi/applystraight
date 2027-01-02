@@ -42,47 +42,6 @@ const db = new EmbeddedPostgres({
   onLog: () => {},
 });
 
-/** The related jobs query as it was before this change (commit 28124eb). */
-const OLD_RELATED_SQL = `
-  with candidates as (
-    select
-      ${CARD_PROJECTION_SQL},
-      (
-        (case when $2::text is not null and e.normalized_role_id = $2::text then 50 else 0 end)
-        + (case when $3::text is not null and r.role_family = $3::text then 28 else 0 end)
-        + (case when e.job_category_id = $4 then 18 else 0 end)
-        + (case when e.workplace_type = $5 then 10 else 0 end)
-        + (case when e.employment_type = $6 then 6 else 0 end)
-        + (case when cardinality($7::text[]) > 0 and (
-            coalesce(e.remote_eligibility, j.remote_eligibility) = 'worldwide'
-            or exists (
-              select 1 from public.job_effective_locations l
-              where l.job_id = j.id and l.country_code = any($7::text[])
-            )
-          ) then 14 else 0 end)
-        + (case when j.first_seen_at >= now() - interval '7 days' then 4 else 0 end)
-      ) as rel_score
-    from public.jobs j
-    join public.companies c on c.id = j.company_id
-    join public.job_effective_values e on e.job_id = j.id
-    join public.job_categories cat on cat.id = e.job_category_id
-    left join public.job_roles r on r.id = e.normalized_role_id
-    where j.id <> $1
-      and j.company_id <> $8
-      and ${CUSTOMER_ELIGIBLE_SQL}
-      and (
-        ($2::text is not null and e.normalized_role_id = $2::text)
-        or ($3::text is not null and r.role_family = $3::text)
-        or e.job_category_id = $4
-      )
-  )
-  select *
-  from candidates
-  where rel_score >= 18
-  order by rel_score desc, discovered_at desc, id desc
-  limit 6
-`;
-
 /** Made-up jobs with descriptions long enough to be stored out of line. */
 async function seed(pool) {
   const client = await pool.connect();
@@ -175,66 +134,51 @@ async function seed(pool) {
   await pool.query("analyze");
 }
 
+/** Same role, other companies, at most two each, and quickly. */
 async function verifyRelatedJobs(owner, pool) {
-  // Four jobs of every role, plus jobs without one.
+  // Four jobs of every role tag.
   const { rows: samples } = await owner.query(`
     select * from (
-      select j.id, j.company_id, e.normalized_role_id, r.role_family,
-        e.job_category_id, e.workplace_type, e.employment_type, l.country_code,
-        row_number() over (partition by e.normalized_role_id order by j.id) as pick
+      select j.id, j.company_id, rt.role_id,
+        row_number() over (partition by rt.role_id order by j.id) as pick
       from public.jobs j
       join public.companies c on c.id = j.company_id and c.status = 'active'
-      join public.job_effective_values e on e.job_id = j.id
-      join public.job_effective_locations l on l.job_id = j.id
-      left join public.job_roles r on r.id = e.normalized_role_id
+      join public.job_role_tags rt on rt.job_id = j.id
       where j.is_customer_eligible
-    ) x where pick <= 4 order by normalized_role_id nulls last, pick
+    ) x where pick <= 4 order by role_id, pick
   `);
-  assert.ok(samples.length >= 28);
-  let relatedSql;
-  const recording = {
-    query: (sql, params) => {
-      if (String(sql).includes("rel_score")) relatedSql = sql;
-      return pool.query(sql, params);
-    },
-  };
-  const times = { old: [], new: [] };
+  assert.ok(samples.length >= 24);
+  const times = [];
   for (const job of samples) {
-    const params = [
-      job.id,
-      job.normalized_role_id,
-      job.role_family,
-      job.job_category_id,
-      job.workplace_type,
-      job.employment_type,
-      [job.country_code],
-      job.company_id,
-    ];
-    const detail = await getPublicJobDetail(recording, job.id);
-    const old = await pool.query(OLD_RELATED_SQL, params);
-    assert.equal(old.rows.length, 6);
-    assert.deepEqual(
-      detail.related_jobs,
-      old.rows.map(mapRowToCustomerJobCard),
-      `related jobs differ for ${job.normalized_role_id} ${job.id}`,
+    const start = performance.now();
+    const { related_jobs: related } = await getPublicJobDetail(pool, job.id);
+    times.push(performance.now() - start);
+    const label = `${job.role_id} ${job.id}`;
+    assert.equal(related.length, 6, label);
+    assert.equal(new Set(related.map((item) => item.id)).size, 6, label);
+    assert.ok(!related.some((item) => item.id === job.id), label);
+    const perCompany = new Map();
+    for (const item of related)
+      perCompany.set(
+        item.company_id,
+        (perCompany.get(item.company_id) ?? 0) + 1,
+      );
+    assert.ok(!perCompany.has(job.company_id), label);
+    assert.ok(Math.max(...perCompany.values()) <= 2, label);
+    const { rows: tags } = await owner.query(
+      "select distinct role_id from public.job_role_tags where job_id = any($1::uuid[])",
+      [related.map((item) => item.id)],
     );
-    // Turns take the lead, so a warm cache doesn't favour one side.
-    const order = job.pick % 2 ? ["old", "new"] : ["new", "old"];
-    for (const which of order) {
-      const start = performance.now();
-      await pool.query(which === "old" ? OLD_RELATED_SQL : relatedSql, params);
-      times[which].push(performance.now() - start);
-    }
+    assert.deepEqual(
+      tags.map((tag) => tag.role_id),
+      [job.role_id],
+      label,
+    );
   }
-  const median = (list) =>
-    Math.round([...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]);
-  const max = (list) => Math.round(Math.max(...list));
+  times.sort((a, b) => a - b);
   console.log(
-    `Related jobs: ${samples.length} of ${samples.length} identical. ` +
-      `Old median ${median(times.old)} ms, max ${max(times.old)} ms. ` +
-      `New median ${median(times.new)} ms, max ${max(times.new)} ms.`,
+    `Related jobs: ${samples.length} job pages, all the same role. Whole page: median ${Math.round(times[Math.floor(times.length / 2)])} ms, max ${Math.round(times.at(-1))} ms.`,
   );
-  return samples.find((job) => job.normalized_role_id === "frontend-developer");
 }
 
 async function verifyCatalogue(owner, pool, job) {

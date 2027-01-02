@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -26,7 +26,7 @@ export function InfoTip({
               className="adm-info-trigger"
               aria-label={"About " + title}
             >
-              <Info className="adm-info-icon" size={16} aria-hidden="true" />
+              <InfoIcon className="adm-info-icon" />
             </Button>
           }
         />

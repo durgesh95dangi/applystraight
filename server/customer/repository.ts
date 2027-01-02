@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import english from "i18n-iso-countries/langs/en.json" with { type: "json" };
 import type { AuthenticatedUser } from "../authorization.ts";
+import { cleanLocations } from "../../src/shared/job-text.ts";
 import {
   CustomerError,
   type CustomerExperienceLevel,
@@ -29,29 +30,31 @@ const ISO_COUNTRIES: { code: string; name: string }[] = Object.entries(
   }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-export function createCustomerRepository(pool: Pool) {
-  async function withCustomerTx<T>(
-    userId: string,
-    fn: (client: PoolClient) => Promise<T>,
-  ): Promise<T> {
-    const client = await pool.connect();
-    try {
-      await client.query("begin");
-      await client.query(
-        "select set_config('directapply.customer_id', $1, true)",
-        [userId],
-      );
-      const value = await fn(client);
-      await client.query("commit");
-      return value;
-    } catch (error) {
-      await client.query("rollback");
-      throw error;
-    } finally {
-      client.release();
-    }
+/** One transaction that can only see this person's rows. */
+export async function withCustomerTx<T>(
+  pool: Pool,
+  userId: string,
+  fn: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query(
+      "select set_config('directapply.customer_id', $1, true)",
+      [userId],
+    );
+    const value = await fn(client);
+    await client.query("commit");
+    return value;
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
   }
+}
 
+export function createCustomerRepository(pool: Pool) {
   async function ensureRecords(client: PoolClient, userId: string) {
     await client.query(
       `insert into public.customer_profiles (user_id) values ($1)
@@ -311,7 +314,7 @@ export function createCustomerRepository(pool: Pool) {
   async function getFullState(
     user: AuthenticatedUser,
   ): Promise<CustomerOnboardingData> {
-    return withCustomerTx(user.id, async (client) => ({
+    return withCustomerTx(pool, user.id, async (client) => ({
       profile: await loadProfile(client, user),
       preferences: await loadPreferences(client, user.id),
     }));
@@ -321,7 +324,7 @@ export function createCustomerRepository(pool: Pool) {
     user: AuthenticatedUser,
     input: ProfileUpdateInput,
   ): Promise<CustomerProfile> {
-    return withCustomerTx(user.id, async (client) => {
+    return withCustomerTx(pool, user.id, async (client) => {
       await ensureRecords(client, user.id);
       const sets: string[] = [];
       const values: unknown[] = [user.id];
@@ -367,7 +370,7 @@ export function createCustomerRepository(pool: Pool) {
     user: AuthenticatedUser,
     input: PreferencesUpdateInput,
   ): Promise<CustomerPreferences> {
-    return withCustomerTx(user.id, async (client) => {
+    return withCustomerTx(pool, user.id, async (client) => {
       const before = await loadPreferences(client, user.id);
       await writePreferencesInTx(client, user.id, input);
       const after = await loadPreferences(client, user.id);
@@ -380,7 +383,7 @@ export function createCustomerRepository(pool: Pool) {
     user: AuthenticatedUser,
     input: PreferencesUpdateInput,
   ): Promise<CustomerOnboardingData> {
-    return withCustomerTx(user.id, async (client) => {
+    return withCustomerTx(pool, user.id, async (client) => {
       await writePreferencesInTx(client, user.id, input);
       const step = input.onboarding_current_step;
       await client.query(
@@ -402,7 +405,7 @@ export function createCustomerRepository(pool: Pool) {
     user: AuthenticatedUser,
     input?: PreferencesUpdateInput,
   ): Promise<CustomerOnboardingData> {
-    return withCustomerTx(user.id, async (client) => {
+    return withCustomerTx(pool, user.id, async (client) => {
       if (input) {
         await writePreferencesInTx(client, user.id, input);
       }
@@ -526,11 +529,20 @@ export function createCustomerRepository(pool: Pool) {
     for (const row of rows) {
       const countryObj = ISO_COUNTRIES.find((c) => c.code === row.country_code);
       const countryName = countryObj?.name ?? row.country_name;
-      const cityName = typeof row.city === "string" ? row.city.trim() : null;
-      const regionName =
-        typeof row.state_or_region === "string"
-          ? row.state_or_region.trim()
-          : null;
+      // As on the job cards: "Bangalore" is Bengaluru, and a street address
+      // or "Bangalore or Pune" is not a city to pick.
+      const [place] = cleanLocations([
+        {
+          original_location: "",
+          city: row.city,
+          state_or_region: row.state_or_region,
+          country: countryName,
+          country_code: row.country_code,
+        },
+      ]);
+      const cityName = place?.city ?? null;
+      const regionName = place?.state_or_region ?? null;
+      if (row.location_type === "city" && !cityName) continue;
       const redundantRegion =
         regionName &&
         ((cityName && regionName.toLowerCase() === cityName.toLowerCase()) ||
@@ -551,8 +563,8 @@ export function createCustomerRepository(pool: Pool) {
         label: parts.join(", "),
         country_code: row.country_code,
         country_name: countryName,
-        state_or_region: row.state_or_region,
-        city: row.city,
+        state_or_region: regionName,
+        city: cityName,
         location_type: row.location_type === "region" ? "region" : "city",
         normalized_location_id: key,
       });
@@ -662,7 +674,7 @@ export function createCustomerRepository(pool: Pool) {
     user: AuthenticatedUser,
     input: OnboardingStepInput,
   ): Promise<CustomerOnboardingData> {
-    return withCustomerTx(user.id, async (client) => {
+    return withCustomerTx(pool, user.id, async (client) => {
       await ensureRecords(client, user.id);
       const advance = (step: number) =>
         client.query(

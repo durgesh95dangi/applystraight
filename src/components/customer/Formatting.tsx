@@ -1,8 +1,13 @@
 import type { CustomerPublicJob } from "../../shared/customer";
-import type { CustomerJobCardItem } from "../../shared/jobs-discovery";
+import {
+  formatJobLocationHeadline,
+  formatSingleLocation,
+} from "../../shared/job-location";
 
 export function formatEnumLabel(value: string): string | null {
   if (!value || value === "unknown") return null;
+  if (value === "full_time") return "Full-time";
+  if (value === "part_time") return "Part-time";
   return value
     .replaceAll("_", " ")
     .replace(/\b\w/g, (char) => char.toUpperCase());
@@ -20,45 +25,7 @@ export function safeExternalUrl(raw: string | null | undefined): string | null {
   }
 }
 
-export function formatSingleLocation(
-  loc: CustomerPublicJob["locations"][number],
-): string {
-  return (
-    [loc.city, loc.state_or_region, loc.country].filter(Boolean).join(", ") ||
-    loc.original_location
-  );
-}
-
-export function formatJobLocationHeadline(
-  job: Pick<
-    CustomerJobCardItem,
-    "locations" | "workplace_type" | "remote_label"
-  >,
-): string {
-  const locs = job.locations ?? [];
-  if (job.workplace_type === "remote") {
-    if (job.remote_label) return job.remote_label;
-    if (locs.length === 1) return `Remote, ${formatSingleLocation(locs[0])}`;
-    if (locs.length > 1) {
-      return `Remote, ${formatSingleLocation(locs[0])} (+${locs.length - 1} more)`;
-    }
-    return "Remote, location limits not given";
-  }
-
-  const prefix =
-    job.workplace_type === "hybrid"
-      ? "Hybrid, "
-      : job.workplace_type === "onsite"
-        ? "Onsite, "
-        : "";
-
-  if (!locs.length) return "Location not specified";
-  if (locs.length === 1) return `${prefix}${formatSingleLocation(locs[0])}`;
-  if (locs.length === 2) {
-    return `Multiple locations: ${formatSingleLocation(locs[0])} and ${formatSingleLocation(locs[1])}`;
-  }
-  return `Multiple locations: ${formatSingleLocation(locs[0])} (+${locs.length - 1} more)`;
-}
+export { formatJobLocationHeadline, formatSingleLocation };
 
 export function formatJobCardLocation(
   locations: CustomerPublicJob["locations"],
@@ -148,15 +115,4 @@ export function formatRoleMeta(
   if (!fam || cat.toLowerCase() === fam.toLowerCase()) return cat;
   if (!cat) return fam;
   return `${cat} · ${fam}`;
-}
-
-export function formatLastCheckedLabel(isoString: string): string {
-  const ms = Date.parse(isoString);
-  if (Number.isNaN(ms)) return "";
-  const diffHours = Math.max(0, Math.floor((Date.now() - ms) / 3_600_000));
-  if (diffHours < 24) return "Last checked today";
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return "Last checked yesterday";
-  if (diffDays <= 30) return `Last checked ${diffDays} days ago`;
-  return `Last checked on ${new Date(ms).toLocaleDateString()}`;
 }

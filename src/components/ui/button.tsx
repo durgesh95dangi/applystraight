@@ -4,32 +4,43 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { Slot } from "radix-ui";
-import { LoaderCircle } from "lucide-react";
+import { LoadingIcon } from "@/components/ui/icons";
 
+// States, the same for every variant: rest, hover (mouse only), pressed,
+// keyboard focus (theme.css), open or chosen (aria), loading, off.
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-bold whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent text-sm font-semibold whitespace-nowrap transition-colors select-none aria-disabled:pointer-events-none aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary-hover",
+        default:
+          "border-line bg-action text-action-foreground hover:bg-action-hover active:bg-action-press aria-disabled:not-aria-busy:border-border aria-disabled:not-aria-busy:bg-muted aria-disabled:not-aria-busy:text-muted-foreground",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive/20",
+          "border-destructive bg-destructive text-destructive-foreground hover:border-destructive-hover hover:bg-destructive-hover active:bg-destructive-press aria-disabled:not-aria-busy:opacity-50",
         outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground",
+          "border-line bg-popover text-foreground hover:bg-foreground hover:text-background hover:**:text-inherit active:border-primary-hover active:bg-primary-hover active:text-primary-foreground active:**:text-inherit aria-disabled:not-aria-busy:border-border aria-disabled:not-aria-busy:text-muted-foreground data-[state=open]:bg-foreground data-[state=open]:text-background data-[state=open]:**:text-inherit",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border-border bg-secondary text-secondary-foreground hover:border-primary hover:bg-accent active:bg-press aria-disabled:not-aria-busy:opacity-50 data-[state=open]:border-primary data-[state=open]:bg-accent",
+        ghost:
+          "text-foreground hover:bg-accent hover:text-accent-foreground active:bg-press aria-disabled:not-aria-busy:opacity-50 data-[state=open]:bg-accent",
+        link: "text-primary underline underline-offset-4 hover:text-primary-hover hover:decoration-2 active:text-foreground aria-disabled:not-aria-busy:opacity-50",
+        // An answer or filter choice. Chosen (aria-pressed or aria-checked) is
+        // light green with an ink line.
+        choice:
+          "rounded-md border-input bg-popover font-medium text-foreground hover:border-primary hover:bg-muted active:bg-press aria-checked:border-primary aria-checked:bg-accent aria-checked:active:bg-press aria-disabled:not-aria-busy:opacity-50 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:active:bg-press",
       },
+      // On touch screens every size grows to a 44px target.
       size: {
-        default: "h-11 px-4 py-2 has-[>svg]:px-3",
-        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
+        default: "h-11 px-4 py-2 has-[>svg]:px-3.5",
+        xs: "h-7 gap-1 px-2 text-xs has-[>svg]:px-1.5 pointer-coarse:min-h-11 [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-9 gap-1.5 px-3 has-[>svg]:px-2.5 pointer-coarse:min-h-11",
+        lg: "h-12 px-6 text-base has-[>svg]:px-5",
         icon: "size-11",
-        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8",
-        "icon-lg": "size-10",
+        "icon-xs":
+          "size-6 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm":
+          "size-8 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5",
+        "icon-lg": "size-12",
       },
     },
     defaultVariants: {
@@ -63,10 +74,7 @@ function Button({
       ? React.cloneElement(children, {
           children: (
             <>
-              <LoaderCircle
-                className="size-4 animate-spin"
-                aria-hidden="true"
-              />
+              <LoadingIcon className="animate-spin" />
               {children.props.children}
             </>
           ),
@@ -95,9 +103,7 @@ function Button({
         content
       ) : (
         <>
-          {loading && (
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          )}
+          {loading && <LoadingIcon className="animate-spin" />}
           {children}
         </>
       )}

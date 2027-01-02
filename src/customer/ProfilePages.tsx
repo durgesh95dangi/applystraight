@@ -1,11 +1,11 @@
 import {
-  ArrowLeft,
-  CheckCircle2,
-  KeyRound,
-  LogOut,
-  Mail,
-  Trash2,
-} from "lucide-react";
+  BackIcon,
+  DeleteIcon,
+  MailIcon,
+  PasswordIcon,
+  SignOutIcon,
+  SuccessIcon,
+} from "@/components/ui/icons";
 import {
   useEffect,
   useMemo,
@@ -55,6 +55,11 @@ import {
 } from "@/lib/live-search";
 import { useCustomerDocumentMeta } from "@/lib/customer/seo";
 import { useCustomerSession } from "@/lib/customer/session";
+import {
+  experienceBandFromLevel,
+  EXPERIENCE_OPTIONS,
+  experienceLevelFromBand,
+} from "@/lib/customer/experience";
 import { BUSINESS } from "./LegalPages";
 import {
   customerEmploymentLabels,
@@ -62,6 +67,7 @@ import {
   customerWorkplaceDetails,
   customerWorkplaceTypes,
   type CustomerEmploymentType,
+  type CustomerExperienceLevel,
   type CustomerLocationOption,
   type CustomerPreferences,
   type CustomerProfile,
@@ -117,7 +123,8 @@ function SectionCardHeader({
   );
 }
 
-type PrefPanel = "roles" | "locations" | "workplace" | "employment";
+type PrefPanel =
+  "roles" | "locations" | "workplace" | "experience" | "employment";
 
 /** Durga (16 Dec): a preference can be switched but never emptied. */
 const KEEP_ONE: Record<PrefPanel, string> = {
@@ -125,6 +132,7 @@ const KEEP_ONE: Record<PrefPanel, string> = {
   locations:
     "Keep at least one location, or tick No location preference. Add another to switch.",
   workplace: "Keep at least one workplace. Pick another to switch.",
+  experience: "",
   employment: "Keep at least one job type. Pick another to switch.",
 };
 
@@ -135,11 +143,16 @@ const PANEL_TEXT: Record<PrefPanel, { title: string; description: string }> = {
   },
   locations: {
     title: "Preferred locations",
-    description: "Countries, regions or cities where you want to work.",
+    description:
+      "Your country and city first. Remote jobs are shown when they are open to your country; hybrid and office jobs when they are in your city.",
   },
   workplace: {
     title: "Workplace",
     description: "Where you want to work from. Pick one or more.",
+  },
+  experience: {
+    title: "Experience",
+    description: "We leave out jobs that clearly aren’t your level.",
   },
   employment: {
     title: "Job type",
@@ -256,6 +269,9 @@ export function ProfilePage() {
   const [employments, setEmployments] = useState<CustomerEmploymentType[]>(
     data?.preferences.employment_types ?? [],
   );
+  const [experience, setExperience] = useState<CustomerExperienceLevel>(
+    data?.preferences.experience_level ?? "open",
+  );
   // Job preferences show only the chosen options; each Edit opens that one
   // preference in a side panel.
   const [panel, setPanel] = useState<PrefPanel | null>(null);
@@ -279,7 +295,9 @@ export function ProfilePage() {
       .then((roles) => {
         if (active) setAllRoles(roles);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setAllRoles([]);
+      });
     return () => {
       active = false;
     };
@@ -406,6 +424,7 @@ export function ProfilePage() {
     locations: locations.map((l) => l.key),
     workplaces: [...workplaces].sort(),
     employments: [...employments].sort(),
+    experience,
   });
   const [savedSnapshot, setSavedSnapshot] = useState(currentSnapshot);
   const prefsDirty = currentSnapshot !== savedSnapshot;
@@ -420,6 +439,8 @@ export function ProfilePage() {
   function closePanel() {
     discardPrefs();
     setError("");
+    setRoleQuery("");
+    setLocationQuery("");
     setPanel(null);
   }
 
@@ -431,6 +452,7 @@ export function ProfilePage() {
     setLocations(toLocationItems(prefs));
     setWorkplaces(prefs?.workplace_types ?? []);
     setEmployments(prefs?.employment_types ?? []);
+    setExperience(prefs?.experience_level ?? "open");
   }
 
   function discardChanges() {
@@ -489,6 +511,7 @@ export function ProfilePage() {
             })),
             workplace_types: workplaces,
             employment_types: employments,
+            experience_level: experience,
           }),
         });
         preferences = res.preferences;
@@ -513,12 +536,17 @@ export function ProfilePage() {
   const [signingOut, setSigningOut] = useState(false);
   // null until known; false for code/Google accounts with no password yet.
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
+  const [google, setGoogle] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void customerRequest<{ has_password: boolean }>("/api/customer/password")
+    void customerRequest<{ has_password: boolean; google: boolean }>(
+      "/api/customer/password",
+    )
       .then((res) => {
-        if (active) setHasPassword(res.has_password);
+        if (!active) return;
+        setHasPassword(res.has_password);
+        setGoogle(res.google);
       })
       .catch(() => {});
     return () => {
@@ -562,7 +590,7 @@ export function ProfilePage() {
   }
 
   const iconBox =
-    "flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground";
+    "flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-foreground";
 
   return (
     <CustomerPageContainer className="max-w-3xl space-y-6">
@@ -571,10 +599,10 @@ export function ProfilePage() {
           asChild
           variant="outline"
           size="icon"
-          className="size-11 shrink-0 rounded-full"
+          className="size-11 shrink-0 rounded-md"
         >
           <Link to="/explore" aria-label="Back to jobs">
-            <ArrowLeft className="size-4" aria-hidden="true" />
+            <BackIcon />
           </Link>
         </Button>
         <Avatar name={profileName} src={data.profile.avatar_url} size="lg" />
@@ -614,7 +642,7 @@ export function ProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-3 py-4">
               <div className="flex min-w-0 items-center gap-3">
                 <span className={iconBox}>
-                  <Mail className="size-4" aria-hidden="true" />
+                  <MailIcon />
                 </span>
                 <div className="min-w-0">
                   <p className="text-caption">Email</p>
@@ -635,35 +663,40 @@ export function ProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
               <div className="flex min-w-0 items-center gap-3">
                 <span className={iconBox}>
-                  <KeyRound className="size-4" aria-hidden="true" />
+                  <PasswordIcon />
                 </span>
                 <div className="min-w-0">
                   <p className="text-caption">Sign-in method</p>
                   <p className="text-sm font-medium text-foreground">
                     {hasPassword === null
                       ? "Checking…"
-                      : hasPassword
-                        ? "Email and password"
-                        : "Email code"}
+                      : [
+                          ...(google ? ["Google"] : []),
+                          ...(hasPassword ? ["Password"] : []),
+                          "Email code",
+                        ].join(", ")}
                   </p>
                   {hasPassword === false && (
                     <p className="text-caption">
-                      Set a password to sign in without waiting for a code.
+                      You have no password yet. Create one to sign in without
+                      waiting for a code.
                     </p>
                   )}
                 </div>
               </div>
-              <Button asChild variant="outline" className="min-h-11 gap-2">
-                {hasPassword === false ? (
-                  <Link to="/set-password?next=%2Fprofile%2Fsettings">
-                    Set password
-                  </Link>
-                ) : (
-                  <Link to="/account/change-password?next=%2Fprofile%2Fsettings">
-                    Change password
-                  </Link>
-                )}
-              </Button>
+              {hasPassword !== null && (
+                <Button asChild variant="outline" className="min-h-11 gap-2">
+                  {hasPassword ? (
+                    <Link to="/account/change-password?next=%2Fprofile%2Fsettings">
+                      Change password
+                    </Link>
+                  ) : (
+                    <Link to="/set-password?next=%2Fprofile%2Fsettings">
+                      Create password
+                    </Link>
+                  )}
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -710,6 +743,16 @@ export function ProfilePage() {
                 onEdit={() => setPanel("workplace")}
               />
               <SummaryRow
+                title="Experience"
+                labels={[
+                  EXPERIENCE_OPTIONS.find(
+                    (option) =>
+                      option.value === experienceBandFromLevel(experience),
+                  )?.label ?? "Any level",
+                ]}
+                onEdit={() => setPanel("experience")}
+              />
+              <SummaryRow
                 title="Job type"
                 labels={employments.map(
                   (e) => customerEmploymentLabels[e] ?? e,
@@ -736,10 +779,7 @@ export function ProfilePage() {
                 </>
               ) : saved ? (
                 <>
-                  <CheckCircle2
-                    className="size-4 text-success"
-                    aria-hidden="true"
-                  />
+                  <SuccessIcon className="text-success" />
                   Changes saved
                 </>
               ) : null}
@@ -773,7 +813,14 @@ export function ProfilePage() {
           if (!open) closePanel();
         }}
       >
-        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
+        <SheetContent
+          side="right"
+          className="w-full gap-0 p-0 sm:max-w-md"
+          // A stray click outside must not throw away unsaved picks.
+          onInteractOutside={(event) => {
+            if (prefsDirty) event.preventDefault();
+          }}
+        >
           <SheetHeader className="border-b border-border px-5 py-4">
             <SheetTitle>{panel ? PANEL_TEXT[panel].title : ""}</SheetTitle>
             <SheetDescription>
@@ -812,6 +859,7 @@ export function ProfilePage() {
                   }))}
                   selectedKeys={new Set(roles.map((r) => r.key))}
                   onSelect={toggleRole}
+                  loading={allRoles === null}
                   allowCustomLabel="Add custom role"
                   onAddCustom={addCustomRole}
                   aside={
@@ -921,6 +969,26 @@ export function ProfilePage() {
                 />
               </>
             )}
+            {panel === "experience" && (
+              <PreferenceSelector
+                legend="Experience"
+                multiple={false}
+                selected={[experienceBandFromLevel(experience) ?? "open"]}
+                onToggle={(value) =>
+                  setExperience(
+                    value === "open" ? "open" : experienceLevelFromBand(value),
+                  )
+                }
+                options={[
+                  ...EXPERIENCE_OPTIONS,
+                  {
+                    value: "open" as const,
+                    label: "Any level",
+                    description: "Show jobs of every level.",
+                  },
+                ]}
+              />
+            )}
             {panel === "employment" && (
               <>
                 <PreferenceSelector
@@ -999,7 +1067,7 @@ export function ProfilePage() {
             onClick={() => setConfirmSignOut(true)}
             className="min-h-11 gap-2"
           >
-            <LogOut className="size-4" aria-hidden="true" />
+            <SignOutIcon />
             Sign out
           </Button>
         </CardContent>
@@ -1030,9 +1098,9 @@ export function ProfilePage() {
             type="button"
             variant="outline"
             onClick={() => setConfirmDelete(true)}
-            className="min-h-11 gap-2 text-destructive hover:text-destructive"
+            className="gap-2 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
           >
-            <Trash2 className="size-4" aria-hidden="true" />
+            <DeleteIcon />
             Delete account
           </Button>
         </CardContent>

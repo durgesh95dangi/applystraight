@@ -4,7 +4,7 @@ import { Label } from "@/components/ui/label";
 import { SelectField, SelectOption } from "@/components/ui/select-field";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
-import { RotateCw } from "lucide-react";
+import { SyncIcon } from "@/components/ui/icons";
 import { Button } from "../../components/ui/button";
 import {
   employmentTypes,
@@ -392,7 +392,7 @@ export default function JobFilters({
             onClick={onRefresh}
             aria-label="Refresh jobs"
           >
-            <RotateCw size={16} aria-hidden="true" />
+            <SyncIcon />
           </Button>
           <Button asChild>
             <Link

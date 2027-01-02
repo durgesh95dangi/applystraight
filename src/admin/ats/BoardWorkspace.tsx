@@ -11,30 +11,17 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable } from "../components/DataTable";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import {
-  CheckCircle2,
-  CircleDashed,
-  Plug,
-  Plus,
-  TriangleAlert,
-} from "lucide-react";
+import { AddIcon, ExternalIcon } from "@/components/ui/icons";
 
 import {
   boardStatusIds,
+  boardStatusHelp,
   boardStatusLabels,
   providers,
   type BoardList,
@@ -65,7 +52,10 @@ import { BoardSyncSettings } from "../SynchronizationPage";
 
 export function BoardConnectionBadge({ board }: { board: CompanyBoard }) {
   return (
-    <StatusBadge tone={board.status === "connected" ? "success" : "neutral"}>
+    <StatusBadge
+      tone={board.status === "connected" ? "success" : "neutral"}
+      title={boardStatusHelp[board.status] ?? boardStatusHelp.not_verified}
+    >
       {boardStatusLabels[board.status] ?? "Not verified"}
     </StatusBadge>
   );
@@ -191,7 +181,7 @@ function BoardFilters({
             )}
           </FilterDrawer>
           <Button type="button" onClick={onAdd}>
-            <Plus size={16} aria-hidden="true" />
+            <AddIcon />
             Add ATS Board
           </Button>
         </div>
@@ -344,10 +334,10 @@ export default function BoardWorkspace({
     }
   }
   const stats = [
-    ["Configured boards", "total", Plug],
-    ["Connected", "connected", CheckCircle2],
-    ["Disconnected", "disconnected", TriangleAlert],
-    ["Not verified", "not_verified", CircleDashed],
+    ["Configured boards", "total"],
+    ["Connected", "connected"],
+    ["Disconnected", "disconnected"],
+    ["Not verified", "not_verified"],
   ] as const;
   return (
     <div className="ats-workspace">
@@ -388,13 +378,12 @@ export default function BoardWorkspace({
       )}
       {result && <ConnectionResultPanel result={result} />}
       <div className="adm-stats-grid">
-        {stats.map(([title, key, icon]) => (
+        {stats.map(([title, key]) => (
           <StatCard
             key={key}
             title={title}
             value={resource.data?.summary[key] ?? null}
             loading={resource.loading}
-            icon={icon}
             supporting="Connection tests, shared extraction and permanent ingestion"
           />
         ))}
@@ -475,202 +464,208 @@ export default function BoardWorkspace({
               onAdd={() => setForm("new")}
             />
             {resource.data.items.length ? (
-              <div
-                className="cmp-table-scroll"
-                role="region"
-                aria-label="ATS board records"
-                tabIndex={0}
-              >
-                <Table
-                  containerClassName="contents"
-                  className="cmp-table ats-table"
-                >
-                  <TableCaption className="adm-sr-only">
-                    ATS board configurations and connection tests
-                  </TableCaption>
-                  <TableHeader>
-                    <TableRow>
-                      {[
-                        ...(!company ? ["Company"] : []),
-                        "Board",
-                        "Provider",
-                        "Connection",
-                        "Stored jobs",
-                        "Actions",
-                      ].map((title) => (
-                        <TableHead key={title} scope="col">
-                          {title}
-                        </TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {resource.data.items.map((board) => (
-                      <TableRow key={board.id}>
-                        {!company && (
-                          <TableCell>
+              <DataTable
+                label="ATS board records"
+                caption="ATS board configurations and connection tests"
+                className="ats-table"
+                rows={resource.data.items}
+                rowKey={(board) => board.id}
+                columns={[
+                  ...(!company
+                    ? [
+                        {
+                          id: "company",
+                          header: "Company",
+                          width: "auto" as const,
+                          cell: (
+                            board: (typeof resource.data.items)[number],
+                          ) => (
                             <Link
                               className="adm-text-link"
                               to={`/admin/companies/${board.company_id}?tab=ats`}
                             >
                               {board.company_name}
                             </Link>
-                          </TableCell>
+                          ),
+                        },
+                      ]
+                    : []),
+                  {
+                    id: "board",
+                    header: "Board",
+                    kind: company ? "text" : "identifier",
+                    width: company ? ("auto" as const) : undefined,
+                    title: (board) => board.board_name,
+                    cell: (board) => (
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        className="adm-text-link"
+                        onClick={() => setView(board)}
+                      >
+                        {board.board_name}
+                      </Button>
+                    ),
+                  },
+                  {
+                    id: "provider",
+                    header: "Provider",
+                    kind: "provider",
+                    wrap: "wrap",
+                    cell: (board) => (
+                      <>
+                        {providers[board.provider].label}
+                        {!providers[board.provider].extractionEndpoint && (
+                          <small className="ats-extraction-hint">
+                            Extraction unavailable
+                          </small>
                         )}
-                        <TableCell>
-                          <Button
-                            variant="ghost"
-                            type="button"
-                            className="adm-text-link"
-                            onClick={() => setView(board)}
-                          >
-                            {board.board_name}
-                          </Button>
-                        </TableCell>
-                        <TableCell>
-                          {providers[board.provider].label}
-                          {!providers[board.provider].extractionEndpoint && (
-                            <small className="ats-extraction-hint">
-                              Extraction unavailable
-                            </small>
-                          )}
-                        </TableCell>
-
-                        <TableCell>
-                          <BoardConnectionBadge board={board} />
-                        </TableCell>
-
-                        <TableCell>
-                          <Link
-                            className="adm-text-link"
-                            to={
-                              "/admin/jobs?board_id=" +
-                              board.id +
-                              "&company_id=" +
-                              board.company_id
-                            }
-                          >
-                            {board.stored_job_count ?? 0} stored jobs
-                          </Link>
-                        </TableCell>
-
-                        <TableCell>
-                          <RowActions
-                            view={{
-                              onClick: () => setView(board),
-                              label: `View ${board.board_name}`,
-                              title: "View configuration",
-                            }}
-                            edit={{
-                              onClick: () => setForm(board),
-                              label: `Edit ${board.board_name}`,
-                              title: "Edit configuration",
-                            }}
-                            remove={{
-                              onClick: () => {
-                                setError("");
-                                setSelected(board);
-                              },
-                              isInactive: !board.is_enabled,
-                              label: `${board.is_enabled ? "Disable" : "Enable"} ${board.board_name}`,
-                              title: board.is_enabled
-                                ? "Disable board"
-                                : "Enable board",
-                            }}
-                            more={{
-                              id: "board-actions-" + board.id,
-                              label: `Actions for ${board.board_name}`,
-                              disabled: !!busy,
-                              children: (
-                                <>
-                                  <DropdownMenuItem
-                                    className="adm-menu-item"
-                                    onSelect={() => setSyncBoard(board)}
-                                  >
-                                    Synchronization settings / Sync Now
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem asChild>
-                                    <Link
-                                      className="adm-menu-item"
-                                      to={
-                                        "/admin/jobs?board_id=" +
-                                        board.id +
-                                        "&company_id=" +
-                                        board.company_id
-                                      }
-                                    >
-                                      View stored jobs
-                                    </Link>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem asChild>
-                                    <Link
-                                      className="adm-menu-item"
-                                      to={
-                                        "/admin/companies/" +
-                                        board.company_id +
-                                        "?tab=sync"
-                                      }
-                                    >
-                                      View ingestion history
-                                    </Link>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    className="adm-menu-item"
-                                    disabled={!!busy}
-                                    onSelect={() => void test(board)}
-                                  >
-                                    Test connection
-                                  </DropdownMenuItem>
-                                  {providers[board.provider]
-                                    .extractionEndpoint && (
-                                    <DropdownMenuItem
-                                      className="adm-menu-item"
-                                      disabled={
-                                        !board.is_enabled ||
-                                        !board.last_successful_test_at ||
-                                        board.company_status !== "active"
-                                      }
-                                      onSelect={() =>
-                                        void extraction.start(board)
-                                      }
-                                    >
-                                      Fetch Jobs
-                                    </DropdownMenuItem>
-                                  )}
-                                  {providers[board.provider]
-                                    .extractionEndpoint && (
-                                    <DropdownMenuItem
-                                      className="adm-menu-item"
-                                      disabled={
-                                        !board.is_enabled ||
-                                        !board.last_successful_test_at ||
-                                        board.company_status !== "active"
-                                      }
-                                      onSelect={() => ingestion.open(board)}
-                                    >
-                                      Import Jobs
-                                    </DropdownMenuItem>
-                                  )}
-                                  <DropdownMenuItem asChild>
-                                    <a
-                                      className="adm-menu-item"
-                                      href={board.board_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                    >
-                                      Open official board ↗
-                                    </a>
-                                  </DropdownMenuItem>
-                                </>
-                              ),
-                            }}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                      </>
+                    ),
+                  },
+                  {
+                    id: "connection",
+                    header: "Connection",
+                    kind: "status",
+                    wrap: "nowrap",
+                    cell: (board) => <BoardConnectionBadge board={board} />,
+                  },
+                  {
+                    id: "stored",
+                    header: "Stored jobs",
+                    kind: "number",
+                    width: 140,
+                    align: "left",
+                    cell: (board) => (
+                      <Link
+                        className="adm-text-link"
+                        to={
+                          "/admin/jobs?board_id=" +
+                          board.id +
+                          "&company_id=" +
+                          board.company_id
+                        }
+                      >
+                        {board.stored_job_count ?? 0} stored jobs
+                      </Link>
+                    ),
+                  },
+                  {
+                    id: "actions",
+                    header: "Actions",
+                    kind: "actions",
+                    actions: 4,
+                    cell: (board) => (
+                      <RowActions
+                        view={{
+                          onClick: () => setView(board),
+                          label: `View ${board.board_name}`,
+                          title: "View configuration",
+                        }}
+                        edit={{
+                          onClick: () => setForm(board),
+                          label: `Edit ${board.board_name}`,
+                          title: "Edit configuration",
+                        }}
+                        remove={{
+                          onClick: () => {
+                            setError("");
+                            setSelected(board);
+                          },
+                          isInactive: !board.is_enabled,
+                          label: `${board.is_enabled ? "Disable" : "Enable"} ${board.board_name}`,
+                          title: board.is_enabled
+                            ? "Disable board"
+                            : "Enable board",
+                        }}
+                        more={{
+                          id: "board-actions-" + board.id,
+                          label: `Actions for ${board.board_name}`,
+                          disabled: !!busy,
+                          children: (
+                            <>
+                              <DropdownMenuItem
+                                className="adm-menu-item"
+                                onSelect={() => setSyncBoard(board)}
+                              >
+                                Synchronization settings / Sync Now
+                              </DropdownMenuItem>
+                              <DropdownMenuItem asChild>
+                                <Link
+                                  className="adm-menu-item"
+                                  to={
+                                    "/admin/jobs?board_id=" +
+                                    board.id +
+                                    "&company_id=" +
+                                    board.company_id
+                                  }
+                                >
+                                  View stored jobs
+                                </Link>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem asChild>
+                                <Link
+                                  className="adm-menu-item"
+                                  to={
+                                    "/admin/companies/" +
+                                    board.company_id +
+                                    "?tab=sync"
+                                  }
+                                >
+                                  View ingestion history
+                                </Link>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="adm-menu-item"
+                                disabled={!!busy}
+                                onSelect={() => void test(board)}
+                              >
+                                Test connection
+                              </DropdownMenuItem>
+                              {providers[board.provider].extractionEndpoint && (
+                                <DropdownMenuItem
+                                  className="adm-menu-item"
+                                  disabled={
+                                    !board.is_enabled ||
+                                    !board.last_successful_test_at ||
+                                    board.company_status !== "active"
+                                  }
+                                  onSelect={() => void extraction.start(board)}
+                                >
+                                  Fetch Jobs
+                                </DropdownMenuItem>
+                              )}
+                              {providers[board.provider].extractionEndpoint && (
+                                <DropdownMenuItem
+                                  className="adm-menu-item"
+                                  disabled={
+                                    !board.is_enabled ||
+                                    !board.last_successful_test_at ||
+                                    board.company_status !== "active"
+                                  }
+                                  onSelect={() => ingestion.open(board)}
+                                >
+                                  Import Jobs
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem asChild>
+                                <a
+                                  className="adm-menu-item"
+                                  href={board.board_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  Open official board <ExternalIcon />
+                                </a>
+                              </DropdownMenuItem>
+                            </>
+                          ),
+                        }}
+                      />
+                    ),
+                  },
+                ]}
+              />
             ) : (
               <EmptyState
                 title={

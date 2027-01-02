@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/ui/brand-mark";
 import {
   SheetClose,
   SheetContent,
@@ -12,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 import { Link } from "react-router-dom";
-import { MoveUpRight, X } from "lucide-react";
+import { CloseIcon } from "@/components/ui/icons";
 import { AdminNavigation } from "./AdminNavigation";
 
 function Brand() {
@@ -23,7 +24,7 @@ function Brand() {
       aria-label="ApplyStraight admin home"
     >
       <span className="adm-brand-icon">
-        <MoveUpRight size={21} aria-hidden="true" />
+        <BrandMark className="size-8" />
       </span>
       <span className="adm-brand-copy">
         Apply<span>Straight</span>
@@ -73,7 +74,7 @@ export function AdminMobileDrawer({ onNavigate }: { onNavigate: () => void }) {
             className="adm-icon-button"
             aria-label="Close navigation"
           >
-            <X size={20} aria-hidden="true" />
+            <CloseIcon />
           </Button>
         </SheetClose>
       </div>

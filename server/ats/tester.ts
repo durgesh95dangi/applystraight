@@ -14,6 +14,7 @@ import {
 } from "./http.ts";
 import { jsonApi } from "./extraction/json-api.ts";
 import { htmlPage, jsonLdPostings } from "./extraction/html-page.ts";
+import { testCareerSite } from "./extraction/successfactors-site.ts";
 import type { BoardSource } from "./extraction/types.ts";
 import {
   publicHttpsUrl,
@@ -85,7 +86,8 @@ export async function detectHtmlPage(
   const listUrl = publicHttpsUrl(rawUrl, "Careers page URL");
   const page = new URL(listUrl),
     rules = await fetchRobots(page.origin, fetcher);
-  if (!robotsAllows(rules, page)) throw new ProviderError("ROBOTS_DISALLOWED", null);
+  if (!robotsAllows(rules, page))
+    throw new ProviderError("ROBOTS_DISALLOWED", null);
   const response = await requestPublicPage(page.href, fetcher, {
     accept: "html",
     timeoutMs: 10000,
@@ -178,7 +180,7 @@ async function testHtmlPage(
 export async function testConnection(
   config: BoardConfig,
   fetcher: AtsFetch = fetch,
-  options: { timeoutMs?: number; maxBytes?: number } = {},
+  options: { timeoutMs?: number; maxBytes?: number; paceMs?: number } = {},
 ): Promise<ConnectionResult> {
   const json = config.provider === "json_api";
   const endpoint = new URL(
@@ -186,7 +188,10 @@ export async function testConnection(
         ? providers.json_api.extractionEndpoint!(config)
         : config.provider === "html_page"
           ? providers.html_page.extractionEndpoint!(config)
-          : apiEndpoint(config),
+          : config.provider === "rippling"
+            ? // Grouped list: the count is jobs, not job-and-location rows.
+              providers.rippling.extractionEndpoint!(config)
+            : apiEndpoint(config),
     ),
     start = performance.now();
   let http: number | null = null,
@@ -230,12 +235,44 @@ export async function testConnection(
       ...(suggestion ? { suggestion } : {}),
     };
   }
+  if (config.provider === "successfactors_site") {
+    // Finds the list (sitemap, RSS, search, JSON) and counts it, all countries.
+    try {
+      const read = await testCareerSite(
+        { ...config, id: "", company_id: "" },
+        fetcher,
+        options,
+      );
+      http = read.http;
+      count = read.count;
+      preview = read.preview;
+    } catch (error) {
+      if (!(error instanceof ProviderError)) throw error;
+      failure = error;
+      http = error.http;
+    }
+    return {
+      provider: config.provider,
+      board_identifier: config.board_identifier,
+      status: failure ? "failed" : "connected",
+      http_status: http,
+      job_count: count,
+      response_time_ms: Math.round(performance.now() - start),
+      tested_at: new Date().toISOString(),
+      error_code: failure?.code ?? null,
+      error_message: failure?.message ?? null,
+      ...(preview ? { preview } : {}),
+    };
+  }
   try {
     if (config.provider === "lever") {
       endpoint.searchParams.set("skip", "0");
       endpoint.searchParams.set("limit", String(leverPageSize));
     }
     const response = await requestAtsJson(endpoint.href, fetcher, {
+      // Same size limit as a real fetch (16 MB): large boards (Ashby with
+      // descriptions) passed the fetch but failed a 5 MB test.
+      maxBytes: 16 * 1024 * 1024,
       ...options,
       publicHost: json,
     });

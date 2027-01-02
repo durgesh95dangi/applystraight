@@ -2,6 +2,7 @@ import english from "i18n-iso-countries/langs/en.json" with { type: "json" };
 import { buildJobSlug } from "../../src/shared/customer-completion.ts";
 import { companyDisplayName } from "../../src/shared/company-display.ts";
 import type { CustomerJobCardItem } from "../../src/shared/jobs-discovery.ts";
+import { cleanJobTitle, cleanLocations } from "../../src/shared/job-text.ts";
 
 const ISO_COUNTRY_NAMES: Record<string, string> = Object.fromEntries(
   Object.entries(english.countries)
@@ -125,14 +126,16 @@ export function mapRowToCustomerJobCard(
     updatedAt.getTime() - publishedAt.getTime() > 6 * 3600 * 1000 &&
     Date.now() - updatedAt.getTime() <= 14 * 86400 * 1000;
 
+  const locations = cleanLocations(row.locations);
   return {
     id: String(row.id),
+    // From the company's own title, so a job's address never changes.
     slug: buildJobSlug(
       String(row.title),
       String(row.company_name),
       String(row.id),
     ),
-    title: String(row.title),
+    title: cleanJobTitle(String(row.title), locations),
     company_id: String(row.company_id),
     // Never a web address or page title (Dec 14 review).
     company_name: companyDisplayName(String(row.company_name), null),
@@ -154,7 +157,7 @@ export function mapRowToCustomerJobCard(
           (d): d is string => typeof d === "string" && d.length > 0,
         )
       : [],
-    locations: Array.isArray(row.locations) ? row.locations : [],
+    locations,
     workplace_type: row.workplace_type ?? "unknown",
     remote_eligibility: row.remote_eligibility ?? "unknown",
     remote_eligible_countries: countries,
@@ -179,6 +182,12 @@ export function mapRowToCustomerJobCard(
     apply_url: applyUrl,
     ...(Array.isArray(row.match_reasons)
       ? { match_reasons: row.match_reasons as string[] }
+      : {}),
+    ...(Array.isArray(row.match_gaps)
+      ? { match_gaps: row.match_gaps as string[] }
+      : {}),
+    ...(typeof row.location_count === "number"
+      ? { location_count: row.location_count }
       : {}),
     ...(typeof row.match_score === "number"
       ? { match_score: row.match_score }

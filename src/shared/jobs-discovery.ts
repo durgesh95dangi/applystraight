@@ -24,10 +24,19 @@ export const discoverySeniorityFilterValues = [...seniorities] as const;
 export const customerExperienceBands = ["fresher", "1-3", "3-5", "5+"] as const;
 export type CustomerExperienceBand = (typeof customerExperienceBands)[number];
 
+export const EXPERIENCE_BAND_LABELS: Record<CustomerExperienceBand, string> = {
+  fresher: "Fresher",
+  "1-3": "1 to 3 years",
+  "3-5": "3 to 5 years",
+  "5+": "5+ years",
+};
+
 /**
- * Job levels kept for each answer. "unknown" is always kept: about 6 in 10
- * jobs carry no level, and dropping them would hide most matches. "mid" is
- * kept wherever it could fit (few jobs are tagged mid today).
+ * Job levels kept for each answer. "unknown" is always kept: about half of
+ * the jobs carry no level, and dropping them would hide most matches. "mid"
+ * is kept wherever it could fit (few jobs are tagged mid today). Senior jobs
+ * are only for "5+" (Durga, 2 Jan 2027); server/customer/search.ts also
+ * leaves out jobs without a level whose title says senior or lead.
  */
 export const EXPERIENCE_BAND_LEVELS: Record<
   CustomerExperienceBand,
@@ -35,7 +44,7 @@ export const EXPERIENCE_BAND_LEVELS: Record<
 > = {
   fresher: ["internship", "entry", "junior", "unknown"],
   "1-3": ["entry", "junior", "mid", "unknown"],
-  "3-5": ["mid", "senior", "unknown"],
+  "3-5": ["mid", "unknown"],
   "5+": [
     "mid",
     "senior",
@@ -59,8 +68,12 @@ export const discoveredWindowValues = [
 ] as const;
 export type DiscoveredWindow = (typeof discoveredWindowValues)[number];
 
-/** Explore's date window when the address names none ("This week"). */
-export const EXPLORE_DEFAULT_WINDOW: DiscoveredWindow = "7d";
+/**
+ * Explore's date window when the address names none. Any date since 2 Jan 2027
+ * (it was this week): the number on the sign-up screens is then the number
+ * the list shows, and the newest jobs still come first.
+ */
+export const EXPLORE_DEFAULT_WINDOW: DiscoveredWindow = "any";
 
 export const DAILY_JOB_CUTOFF_HOUR = 9;
 /**
@@ -70,7 +83,7 @@ export const DAILY_JOB_CUTOFF_HOUR = 9;
  * than BASELINE_MAX_AGE_DAYS on a board's first sync (so adding a company does
  * not flood "new" with its back catalogue). Unknown dates are admitted.
  */
-export const NEW_JOB_MAX_AGE_DAYS = 30;
+export const NEW_JOB_MAX_AGE_DAYS = 2;
 export const BASELINE_MAX_AGE_DAYS = 7;
 /** "New" feeds and counters look back this many hours on first_seen_at. */
 export const NEW_JOB_LOOKBACK_HOURS = 24;
@@ -167,6 +180,8 @@ export function getFixedDailyWindow(
 
 export const sortOptionValues = [
   "relevance",
+  /** Best fit for the person's filters first, then newest. */
+  "match",
   "discovered",
   "company",
   "salary_desc",
@@ -198,8 +213,14 @@ export type CustomerJobCardItem = CustomerPublicJob & {
   remote_label: string | null;
   source_updated_at: string | null;
   recently_updated: boolean;
+  /** Why this job is in the list: "Frontend Developer", "Remote from India". */
   match_reasons?: string[];
+  /** What was asked for but the company does not say. */
+  match_gaps?: string[];
   match_score?: number;
+  /** One job posted for several places is one card; 1 when it is one place. */
+  location_count?: number;
+  saved?: boolean;
 };
 
 export type CustomerMatchingWeights = {

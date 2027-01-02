@@ -2,7 +2,8 @@ import { createAuthClient } from "better-auth/react";
 import { adminClient, emailOTPClient } from "better-auth/client/plugins";
 
 export const authClient = createAuthClient({
-  baseURL: window.location.origin,
+  // No window while the pricing and policy pages are prerendered.
+  baseURL: typeof window === "undefined" ? undefined : window.location.origin,
   plugins: [adminClient(), emailOTPClient()],
 });
 

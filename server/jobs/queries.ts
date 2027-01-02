@@ -5,7 +5,10 @@ import {
   type StoredJobsList,
 } from "../../src/shared/jobs.ts";
 import { runColumns, runDto } from "./runs.ts";
-import { createManagementQueries } from "./management-queries.ts";
+import {
+  createManagementQueries,
+  type PeriodScope,
+} from "./management-queries.ts";
 export const uuid = (value: string) =>
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 const invalid = () => {
@@ -81,8 +84,11 @@ export function createJobQueries(pool: Pool) {
       page_size: size,
     };
   }
-  async function statistics(company?: string): Promise<JobStatistics> {
-    return createManagementQueries(pool).statistics(company);
+  async function statistics(
+    company?: string,
+    scope?: PeriodScope,
+  ): Promise<JobStatistics> {
+    return createManagementQueries(pool).statistics(company, scope);
   }
   async function list(params: URLSearchParams): Promise<StoredJobsList> {
     return createManagementQueries(pool).list(params);

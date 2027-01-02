@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { CloseIcon } from "@/components/ui/icons";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 export function FeedbackNotice({
@@ -34,7 +34,7 @@ export function FeedbackNotice({
           onDismiss?.();
         }}
       >
-        <X className="size-4" aria-hidden="true" />
+        <CloseIcon />
       </Button>
     </Alert>
   );

@@ -7,6 +7,8 @@ import {
   type APIRequestContext,
 } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { Pool } from "pg";
 import { createBoardRepository } from "../server/ats/repository";
 import { createJobRepository } from "../server/jobs/repository";
@@ -125,7 +127,6 @@ function source(
     location_raw: "London; Berlin",
     description_html: "<p>Build software safely.</p><script>unsafe()</script>",
     source_departments: [{ name: "Engineering" }],
-    teams_raw: ["Platform"],
     salary_ranges_raw: [
       {
         min: 100000,
@@ -222,6 +223,141 @@ test("canonical hashes ignore clocks and set ordering; source field presence dis
       "greenhouse",
     ),
   ).toThrow();
+});
+test("only the apply deadline of the provider's own record is stored, and removed fields never mark a stored job as updated", async ({
+  context,
+}) => {
+  const { actor, board } = await setup(context),
+    raw = {
+      application_deadline: "2027-01-04 22:59:59 UTC",
+      private_token: "private-source-only",
+    },
+    first = source(board, "kept", { raw_source_data: raw }),
+    again = () => ({ ...first, extracted_at: new Date().toISOString() });
+  await importDirect(board, actor, [first]);
+  const [job] = await rows(board);
+  const payload = async () =>
+    (
+      await db.query(
+        "select * from directapply_auth.job_source_payloads where job_id=$1",
+        [job.id],
+      )
+    ).rows[0];
+  expect((await payload()).raw_source_data).toEqual({
+    application_deadline: raw.application_deadline,
+  });
+  // A record as saved before 29 Dec 2026: the whole provider record, a team, a
+  // second id, and a hash that counted them.
+  const client = await db.connect();
+  try {
+    await client.query("begin");
+    await client.query("set local session_replication_role=replica");
+    await client.query(
+      "update public.jobs set source_content_hash=repeat('a',64),source_internal_job_id='77',contract_type='permanent',normalized_content_hash=repeat('b',64) where id=$1",
+      [job.id],
+    );
+    await client.query(
+      "insert into public.job_departments(job_id,kind,original_names,normalized_name) values($1,'team',array['Platform'],'Platform')",
+      [job.id],
+    );
+    await client.query(
+      "update public.jobs set departments_hash=repeat('c',64) where id=$1",
+      [job.id],
+    );
+    await client.query(
+      `update directapply_auth.job_source_payloads set raw_source_data=$2,payload_hash=repeat('d',64),source_content_hash=repeat('a',64),accepted_input=accepted_input||'{"teams_raw":["Platform"],"source_internal_job_id":"77"}' where job_id=$1`,
+      [job.id, JSON.stringify({ ...raw, id: 77 })],
+    );
+    await client.query("commit");
+  } finally {
+    client.release();
+  }
+  expect(await importDirect(board, actor, [again()])).toMatchObject({
+    updated_jobs: 0,
+    normalization_only_updates: 1,
+  });
+  const [after] = await rows(board);
+  expect(after.last_content_change_at).toEqual(job.last_content_change_at);
+  expect(after).toMatchObject({
+    contract_type: "unknown",
+    working_hours_type: "unknown",
+  });
+  expect(
+    (
+      await db.query(
+        "select kind from public.job_departments where job_id=$1",
+        [job.id],
+      )
+    ).rows,
+  ).toEqual([{ kind: "department" }]);
+  const stored = await payload();
+  expect(stored.raw_source_data).toEqual({
+    application_deadline: raw.application_deadline,
+  });
+  expect(stored.accepted_input).not.toHaveProperty("teams_raw");
+  expect(stored.accepted_input).not.toHaveProperty("source_internal_job_id");
+  // Still unchanged on the next scan, and a real change still counts.
+  expect(await importDirect(board, actor, [again()])).toMatchObject({
+    updated_jobs: 0,
+    unchanged_jobs: 1,
+  });
+  expect(
+    await importDirect(board, actor, [
+      { ...again(), description_html: "<p>New responsibilities.</p>" },
+    ]),
+  ).toMatchObject({ updated_jobs: 1 });
+});
+test("the clean-up of saved records changes nothing without --apply and keeps the apply deadline", async ({
+  context,
+}) => {
+  const { actor, board } = await setup(context),
+    raw = {
+      application_deadline: "2027-01-04 22:59:59 UTC",
+      private_token: "private-source-only",
+    },
+    input = source(board, "trim", { raw_source_data: raw });
+  await importDirect(board, actor, [input]);
+  const [job] = await rows(board);
+  await db.query(
+    "update directapply_auth.job_source_payloads set raw_source_data=$2,payload_hash=repeat('d',64),accepted_input=accepted_input||'{\"teams_raw\":[\"Platform\"]}' where job_id=$1",
+    [job.id, JSON.stringify(raw)],
+  );
+  const run = (...args: string[]) =>
+    promisify(execFile)(
+      process.execPath,
+      [
+        "--experimental-strip-types",
+        "scripts/trim-job-source-data.mjs",
+        ...args,
+      ],
+      {
+        env: {
+          ...process.env,
+          DATABASE_URL: `postgresql://postgres:${process.env.DIRECTAPPLY_TEST_DB_PASSWORD}@127.0.0.1:${testDatabasePort}/postgres`,
+        },
+      },
+    );
+  const payload = async () =>
+    (
+      await db.query(
+        "select raw_source_data,accepted_input,payload_hash from directapply_auth.job_source_payloads where job_id=$1",
+        [job.id],
+      )
+    ).rows[0];
+  expect((await run()).stdout).toContain("nothing written");
+  expect((await payload()).raw_source_data).toEqual(raw);
+  await run("--apply");
+  const trimmed = await payload();
+  expect(trimmed.raw_source_data).toEqual({
+    application_deadline: raw.application_deadline,
+  });
+  expect(trimmed.accepted_input).not.toHaveProperty("teams_raw");
+  expect(
+    await importDirect(board, actor, [
+      { ...input, extracted_at: new Date().toISOString() },
+    ]),
+  ).toMatchObject({ unchanged_jobs: 1, updated_jobs: 0 });
+  expect((await payload()).payload_hash).toBe(trimmed.payload_hash);
 });
 test("role admission previews and imports enabled design roles and updates known jobs when all roles are disabled", async ({
   context,
@@ -383,7 +519,7 @@ test("atomic source upserts preserve identity, discovery, visibility and childre
         [before.id],
       )
     ).rows[0].n,
-  ).toBe(2);
+  ).toBe(1);
   const noop = await importDirect(board, actor, [
     { ...input, extracted_at: new Date().toISOString() },
   ]);
@@ -1380,13 +1516,12 @@ test("provided example: 1000 stored and 500 incoming yield 100 new, 40 updated, 
   });
 });
 
-test("Step 8 audit fixes distinguish department/team swaps, preserve timestamp watermarks and reject changed empty boards", async ({
+test("Step 8 audit fixes update a changed department, preserve timestamp watermarks and reject changed empty boards", async ({
   context,
 }) => {
   const { actor, board } = await setup(context),
     first = source(board, "audit", {
       source_departments: [{ name: "Alpha" }],
-      teams_raw: ["Beta"],
       raw_source_data: null,
     });
   await importDirect(board, actor, [first]);
@@ -1394,7 +1529,6 @@ test("Step 8 audit fixes distinguish department/team swaps, preserve timestamp w
     {
       ...first,
       source_departments: [{ name: "Beta" }],
-      teams_raw: ["Alpha"],
       source_updated_at: "2026-03-01T00:00:00Z",
       extracted_at: new Date().toISOString(),
     },
@@ -1405,15 +1539,11 @@ test("Step 8 audit fixes distinguish department/team swaps, preserve timestamp w
       [board.id],
     )
   ).rows;
-  expect(children).toEqual([
-    { kind: "department", normalized_name: "Beta" },
-    { kind: "team", normalized_name: "Alpha" },
-  ]);
+  expect(children).toEqual([{ kind: "department", normalized_name: "Beta" }]);
   await importDirect(board, actor, [
     {
       ...first,
       source_departments: [{ name: "Beta" }],
-      teams_raw: ["Alpha"],
       source_updated_at: null,
       extracted_at: new Date().toISOString(),
     },

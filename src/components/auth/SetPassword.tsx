@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { sanitizeCustomerRedirect } from "@/shared/customer";
@@ -8,9 +7,10 @@ import { AuthCard } from "./AuthCard";
 import { PasswordInput } from "./PasswordInput";
 
 /**
- * From Settings, for accounts with no password yet (older email-code
- * accounts; new ones set it during onboarding, PasswordStep). "Not now"
- * goes back to `next`. Customers sign in at /login with this password.
+ * "Create a password": offered once right after sign-up with an email code
+ * (`new=1`) and from the profile, for accounts with no password yet. Always
+ * optional (Durga, 2 Jan 2027): skipping goes on to `next`, and an email code
+ * keeps working at /login either way.
  */
 
 const MIN_LENGTH = 12;
@@ -32,6 +32,7 @@ export async function needsPassword(): Promise<boolean> {
 export function SetPassword() {
   const [params] = useSearchParams();
   const next = sanitizeCustomerRedirect(params.get("next"), "/explore");
+  const justSignedUp = params.get("new") === "1";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(true);
@@ -102,8 +103,11 @@ export function SetPassword() {
 
   return (
     <AuthCard
-      title="Set a password"
-      subtitle="Next time, sign in with your email and password instead of waiting for a code. You can still use a code whenever you like."
+      title="Create a password"
+      subtitle={
+        (justSignedUp ? "You’re in. This one is optional. " : "") +
+        "With a password you can sign in without waiting for a code. You can still use a code whenever you like."
+      }
       showSubtitle
       footer={
         <div className="auth-links">
@@ -114,7 +118,7 @@ export function SetPassword() {
             disabled={busy}
             onClick={() => window.location.replace(next)}
           >
-            Not now
+            {justSignedUp ? "Skip for now" : "Not now"}
           </Button>
         </div>
       }
@@ -156,7 +160,6 @@ export function SetPassword() {
         />
         <Button type="submit" disabled={busy || checking}>
           {busy ? "Saving…" : "Save password"}
-          <ArrowRight size={17} />
         </Button>
       </form>
     </AuthCard>

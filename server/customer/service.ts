@@ -11,7 +11,9 @@ import {
 import { createCustomerRepository } from "./repository.ts";
 import { getPersonalizedRecommendations } from "./matching.ts";
 import { removeRelevanceFlag, saveRelevanceFlag } from "../roles/flags.ts";
-import { recordCustomerSearchEvent } from "./search.ts";
+import { recordCustomerSearchEvent, searchPublicJobs } from "./search.ts";
+import { loadJobSignals, markJob } from "./signals.ts";
+import { parseCustomerSearchParams } from "../../src/shared/jobs-discovery.ts";
 import { adminAudit } from "../imports/repository.ts";
 
 /** Ban reason stored when a customer closes their own account. */
@@ -255,6 +257,45 @@ export function createCustomerService(
             adjacent: ["1", "true"].includes(params.get("adjacent") ?? ""),
           }),
           { headers: { "Cache-Control": "private, no-store" } },
+        );
+      }
+
+      // Saved jobs that are still on our list, newest first.
+      if (path === "/api/customer/jobs/saved" && request.method === "GET") {
+        const signals = await loadJobSignals(pool, user.id);
+        const feed = signals.saved.size
+          ? await searchPublicJobs(
+              pool,
+              {
+                ...parseCustomerSearchParams(new URLSearchParams()),
+                limit: 50,
+              },
+              { signals: { ...signals, hidden: [] }, only: [...signals.saved] },
+            )
+          : { items: [], total: 0 };
+        return Response.json(
+          { items: feed.items, total: feed.total, saved: signals.saved.size },
+          { headers: { "Cache-Control": "private, no-store" } },
+        );
+      }
+
+      // Save and Hide on a job card: PUT sets, DELETE undoes.
+      const marked = path.match(
+        /^\/api\/customer\/jobs\/([0-9a-f-]{36})\/(saved|hidden)$/i,
+      );
+      if (marked) {
+        if (request.method !== "PUT" && request.method !== "DELETE")
+          return Response.json(
+            { error: "Method not allowed" },
+            { status: 405, headers: { Allow: "PUT, DELETE" } },
+          );
+        const on = request.method === "PUT";
+        const kind = marked[2].toLowerCase() as "saved" | "hidden";
+        if (!(await markJob(pool, user.id, marked[1], kind, on)))
+          throw new CustomerError(404, "JOB_NOT_FOUND", "Job not found.");
+        return Response.json(
+          { [kind]: on },
+          { headers: { "Cache-Control": "no-store" } },
         );
       }
 

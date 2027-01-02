@@ -11,6 +11,7 @@ import {
   EXPLORE_DEFAULT_WINDOW,
   parseCustomerSearchParams,
 } from "../../src/shared/jobs-discovery.ts";
+import { companyAbout } from "./company-about.ts";
 import {
   getPublicCompanyProfile,
   listPublicCompanies,
@@ -21,13 +22,14 @@ import {
   recordJobApplyClick,
   submitCustomerJobReport,
 } from "./job-detail.ts";
+import { peekSeoCatalogue } from "./seo-catalogue.ts";
+import { loadJobSignals } from "./signals.ts";
 import {
+  countJobsEverFound,
   getPublicFilterFacets,
   getPublicSuggestions,
   searchPublicJobs,
 } from "./search.ts";
-
-const ROLE_ID_RE = /^[a-z0-9][a-z0-9_.:-]{0,119}$/i;
 
 export function createPublicJobsService(
   pool: Pool,
@@ -171,8 +173,14 @@ export function createPublicJobsService(
 
       if (path === "/api/jobs") {
         const filters = parseCustomerSearchParams(params);
+        const viewer = request.headers.has("cookie")
+          ? await options?.resolveOptionalUser?.(request).catch(() => null)
+          : null;
         return Response.json(
-          await searchPublicJobs(pool, filters, { logAnalytics: true }),
+          await searchPublicJobs(pool, filters, {
+            logAnalytics: true,
+            signals: viewer ? await loadJobSignals(pool, viewer.id) : null,
+          }),
         );
       }
 
@@ -209,17 +217,28 @@ export function createPublicJobsService(
       }
 
       if (path === "/api/jobs/filters") {
-        const roles = (params.get("role") ?? "")
-          .split(",")
-          .map((value) => value.trim())
-          .filter((value) => ROLE_ID_RE.test(value))
-          .slice(0, 20);
+        // The same parameters as /api/jobs, so counts are for that list.
         return Response.json(
-          await getPublicFilterFacets(pool, {
-            roles,
-            adjacent: params.get("adjacent") === "1",
-          }),
+          await getPublicFilterFacets(pool, parseCustomerSearchParams(params)),
         );
+      }
+
+      if (path === "/api/jobs/found") {
+        const roles = params.getAll("role");
+        const titles = params.getAll("title").map((title) => title.trim());
+        if (
+          roles.length + titles.length > 10 ||
+          [...roles, ...titles].some(
+            (value) => value.length < 2 || value.length > 100,
+          ) ||
+          /\u0000/.test([...roles, ...titles].join(""))
+        )
+          throw new CustomerError(
+            400,
+            "INVALID_QUERY",
+            "Give up to 10 roles of 2 to 100 characters.",
+          );
+        return Response.json(await countJobsEverFound(pool, roles, titles));
       }
 
       const jobDetailMatch = /^\/api\/jobs\/([^/]+)$/.exec(path);
@@ -251,7 +270,8 @@ export function createPublicJobsService(
         const filters = parseCustomerSearchParams(params);
         filters.companies = [company.slug];
         const feed = await searchPublicJobs(pool, filters);
-        return Response.json({ company, ...feed });
+        const about = companyAbout(peekSeoCatalogue(pool), company);
+        return Response.json({ company, about, ...feed });
       }
 
       const compProfileMatch = /^\/api\/companies\/([^/]+)$/.exec(path);

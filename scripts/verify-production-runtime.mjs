@@ -11,6 +11,8 @@ import { migrate } from "./migrate.mjs";
 import { startWebRuntime } from "../server/web-runtime.mjs";
 import { webConfiguration } from "../server/runtime-config.mjs";
 import { provisionRuntimeLogins } from "./provision-runtime-logins.mjs";
+import { SAMPLE_TESTIMONIALS } from "./sample-testimonials.mjs";
+import { TESTIMONIALS } from "../src/shared/reviews.ts";
 
 const started = Date.now(),
   root = await mkdtemp(join(tmpdir(), "directapply-step16-runtime-"));
@@ -157,6 +159,10 @@ try {
   assert.equal(home.status, 200);
   assert(!html.includes("/@vite/client"));
   assert(!html.includes("untrusted.example.test"));
+  // Made-up testimonials are for `npm run dev` only; no entry may be one.
+  assert(!TESTIMONIALS.some((item) => item.sample));
+  assert(!/sample preview/i.test(html));
+  assert(!SAMPLE_TESTIMONIALS.some((item) => html.includes(item.text)));
   const asset = (await readdir("dist/assets")).find((name) =>
     name.endsWith(".js"),
   );
@@ -195,6 +201,30 @@ try {
   for (const file of ["/og.png", "/logo.png", "/home/pages.css"])
     assert.equal((await fetch(network + file)).status, 200, file);
   passed("Role pages, content pages, llms.txt, robots, sitemaps and images");
+  const missing = await fetch(network + "/no-such-page-xyz");
+  assert.equal(missing.status, 404);
+  assert((await missing.text()).includes("This page isn’t here"));
+  assert.equal((await fetch(network + "/prerender.json")).status, 404);
+  for (const path of ["/pricing", "/terms", "/privacy", "/refund-policy"]) {
+    const response = await fetch(network + path);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("x-robots-tag"), null, path);
+    assert.match(await response.text(), /<h1[ >]/, path);
+  }
+  for (const path of ["/login", "/welcome", "/onboarding", "/admin/login"]) {
+    const response = await fetch(network + path);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("x-robots-tag"), "noindex", path);
+  }
+  for (const path of ["/index.html", "/home/index.html"]) {
+    const copy = await fetch(network + path, { redirect: "manual" });
+    assert.equal(copy.status, 301, path);
+    assert.equal(copy.headers.get("location"), "/", path);
+  }
+  const favicon = await fetch(network + "/favicon.ico");
+  assert.equal(favicon.status, 200);
+  assert.equal(favicon.headers.get("content-type"), "image/x-icon");
+  passed("Real 404, prerendered pages, noindex private screens and favicon");
   const email = randomUUID() + "@example.test",
     accountPassword = randomBytes(24).toString("hex") + "Aa1!";
   async function post(path, body, cookie, requestOrigin = origin) {
@@ -282,6 +312,14 @@ try {
     "https://untrusted.example.test",
   );
   assert.equal(csrf.status, 403);
+  for (const path of ["/", "/explore", "/login", "/pricing"]) {
+    const sent = await fetch(network + path, {
+      redirect: "manual",
+      headers: { cookie },
+    });
+    assert.equal(sent.status, 302, path);
+    assert.equal(sent.headers.get("location"), "/admin/dashboard", path);
+  }
   passed(
     "Real signup/sign-in, HTTPS cookies, role-change session revocation, fresh admin login and CSRF through Node HTTP",
   );
@@ -325,7 +363,7 @@ try {
     {
       company_id: company.id,
       input: {
-        title: "Standalone Product Engineer",
+        title: "Standalone Software Engineer",
         description_html:
           "<p>Build core PostgreSQL pipelines.<script>window.__xss=1</script></p>",
         location_raw: "Austin, United States",
@@ -368,7 +406,7 @@ try {
   const seoJobDoc = await fetch(network + `/jobs/${detailJson.job.slug}`);
   assert.equal(seoJobDoc.status, 200);
   const seoJobHtml = await seoJobDoc.text();
-  // Under 2 days old: no Google for Jobs data yet.
+  // Applying needs Premium: no Google for Jobs data.
   assert(!seoJobHtml.includes('"@type":"JobPosting"'));
   assert(!seoJobHtml.includes("STANDALONE_PRIVATE_JOB_NOTE"));
   const outdatedJobRedirect = await fetch(

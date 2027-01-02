@@ -1,6 +1,5 @@
 import { LIVE_SEARCH_DELAY_MS, useLiveSearch } from "@/lib/live-search";
-import { Check, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AppliedFilter } from "@/components/ui/filter-panel";
 import { SearchField } from "@/components/ui/search-field";
 
 export function SearchInput({
@@ -51,48 +50,20 @@ export function useUrlSyncedQuery(
 
 export function FilterChip({
   label,
-  selected = false,
-  onClick,
   onRemove,
   disabled = false,
 }: {
   label: string;
-  selected?: boolean;
-  onClick?: () => void;
-  onRemove?: () => void;
+  onRemove: () => void;
   disabled?: boolean;
 }) {
-  if (onRemove) {
-    return (
-      <span className="inline-flex h-7 items-center gap-1 rounded-full border border-primary/30 bg-accent py-0 pr-1 pl-2.5 text-xs font-medium text-accent-foreground">
-        <span>{label}</span>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          type="button"
-          disabled={disabled}
-          onClick={onRemove}
-          aria-label={`Remove ${label}`}
-          className="size-5 rounded-full hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          <X className="size-3" aria-hidden="true" />
-        </Button>
-      </span>
-    );
-  }
-
   return (
-    <Button
-      type="button"
-      variant={selected ? "default" : "outline"}
-      size="sm"
+    <AppliedFilter
+      removeLabel={`Remove ${label}`}
+      onRemove={onRemove}
       disabled={disabled}
-      aria-pressed={selected}
-      onClick={onClick}
-      className="min-h-10 rounded-full px-3.5"
     >
-      {selected && <Check className="size-3.5" aria-hidden="true" />}
-      <span>{label}</span>
-    </Button>
+      {label}
+    </AppliedFilter>
   );
 }

@@ -94,10 +94,10 @@ test.describe("Customer Step 13 Foundation", () => {
       await expect(page).toHaveURL(/\/login\?next=/);
     }
 
-    // Without a code waiting, /verify goes back to sign-up, which asks the
-    // onboarding questions first.
+    // Without a code waiting, /verify goes to the sign-in page, which can
+    // send a new code and leads to sign-up.
     await page.goto("/verify");
-    await expect(page).toHaveURL(/\/onboarding\/role$/);
+    await expect(page).toHaveURL(/\/login$/);
 
     await page.goto("/login?next=https://evil.test/phish");
     await expect(
@@ -232,7 +232,7 @@ test.describe("Customer Step 13 Foundation", () => {
 
     // Signing back in with the password goes straight to jobs, same account.
     await signInWithPassword(page, userEmail, password!);
-    await expect(page).toHaveURL(/\/explore$/);
+    await expect(page).toHaveURL(/\/explore(\?role=|$)/);
     await page.goto("/profile");
     await expect(
       page.getByRole("heading", { name: /Alex Morgan/i }),
@@ -251,7 +251,7 @@ test.describe("Customer Step 13 Foundation", () => {
       roleSearch: "Software Engineer",
       skipPreferences: true,
     });
-    await expect(page).toHaveURL(/\/explore$/);
+    await expect(page).toHaveURL(/\/explore(\?role=|$)/);
 
     // Responsive check across 320px, 360px, 768px, 1024px, 1440px, 1920px
     for (const vp of [
@@ -264,7 +264,7 @@ test.describe("Customer Step 13 Foundation", () => {
     ]) {
       await page.setViewportSize(vp);
       await page.goto("/home");
-      await expect(page).toHaveURL(/\/explore$/);
+      await expect(page).toHaveURL(/\/explore(\?role=|$)/);
       await expect(
         page.getByRole("heading", { name: "Your jobs", level: 1 }),
       ).toBeVisible();
@@ -279,7 +279,9 @@ test.describe("Customer Step 13 Foundation", () => {
     await expect(
       page.getByRole("navigation", { name: "Customer mobile navigation" }),
     ).toHaveCount(0);
-    const homeLink = page.getByRole("link", { name: "ApplyStraight home" });
+    const homeLink = page
+      .getByRole("banner")
+      .getByRole("link", { name: "ApplyStraight home" });
     const accountMenu = page.getByRole("button", { name: "Account menu" });
     await expect(homeLink).toBeVisible();
     await expect(accountMenu).toBeVisible();

@@ -10,13 +10,7 @@ import {
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import {
-  Building2,
-  CheckCircle2,
-  CirclePause,
-  ExternalLink,
-  Globe,
-} from "lucide-react";
+import { ExternalIcon } from "@/components/ui/icons";
 import type { Company, CompanySummary } from "../../shared/companies";
 
 import { StatusBadge, LoadingSkeleton } from "../components/Page";
@@ -90,7 +84,7 @@ export function ExternalCompanyLink({
       referrerPolicy="no-referrer"
     >
       {children}
-      <ExternalLink size={13} aria-hidden="true" />
+      <ExternalIcon size="sm" />
       <span className="adm-sr-only"> (opens in a new tab)</span>
     </a>
   );
@@ -98,25 +92,28 @@ export function ExternalCompanyLink({
 export function CompanyStats({
   summary,
   loading,
+  addedTitle,
 }: {
   summary?: CompanySummary;
   loading: boolean;
+  /** "Added this week": shows the companies added in the chosen period. */
+  addedTitle?: string;
 }) {
   return (
     <div className="adm-stats-grid">
       {(
         [
-          ["Total companies", "total", Building2],
-          ["Active companies", "active", CheckCircle2],
-          ["Inactive companies", "inactive", CirclePause],
-          ["With career pages", "with_careers", Globe],
+          ["Total companies", "total"],
+          ["Active companies", "active"],
+          ["Inactive companies", "inactive"],
+          ["With career pages", "with_careers"],
+          ...(addedTitle ? ([[addedTitle, "added_in_period"]] as const) : []),
         ] as const
-      ).map(([title, key, icon]) => (
+      ).map(([title, key]) => (
         <StatCard
           key={key}
           title={title}
           value={summary?.[key] ?? null}
-          icon={icon}
           loading={loading}
           supporting={
             summary
@@ -188,7 +185,7 @@ export function CompanyRowActions({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Visit official website ↗
+                Visit official website <ExternalIcon />
               </a>
             </DropdownMenuItem>
             {company.careers_url && (
@@ -199,7 +196,7 @@ export function CompanyRowActions({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Visit career page ↗
+                  Visit career page <ExternalIcon />
                 </a>
               </DropdownMenuItem>
             )}

@@ -17,15 +17,15 @@ import { createNormalizationService } from "./normalization/service.ts";
 import { createIntelligenceService } from "./intelligence/service.ts";
 import { createCustomerService } from "./customer/service.ts";
 import { createPublicJobsService } from "./customer/public-service.ts";
+import { createEventProxy, EVENT_PROXY_PATH } from "./event-proxy.ts";
 import { recordOnboardingEvent } from "./customer/onboarding-events.ts";
 import {
   ANONYMOUS_ID_PATTERN,
   cleanOnboardingEvent,
 } from "../src/shared/onboarding-events.ts";
 import { invalidatePublicDiscoveryCache } from "./customer/cache.ts";
-import { jobFirstSeen } from "./customer/job-detail.ts";
 import { renderHomepage } from "./customer/seo-pages.ts";
-import { withEarlyApplyLock } from "./customer/premium-access.ts";
+import { withApplyLock } from "./customer/premium-access.ts";
 import {
   isPublicSeoPath,
   renderDynamicSitemapResponse,
@@ -37,10 +37,12 @@ import { createJobManagementService } from "./jobs/management-service.ts";
 import { NormalizationError } from "../src/shared/normalization.ts";
 import type { AtsFetch } from "./ats/tester.ts";
 import { createBillingService, type BillingOptions } from "./billing/dodo.ts";
+import { withTrialDays } from "./customer/trial-days.ts";
 import {
   AccessError,
   createAudit,
   isAdminPath,
+  noindexResponse,
   requestPath,
   secureResponse,
 } from "./security.ts";
@@ -63,8 +65,12 @@ export type ApiOptions = {
   google?: { clientId: string; clientSecret: string } | null;
   /** Dodo Payments; off when config is null (see server/billing/dodo.ts). */
   billing?: BillingOptions;
+  /** Where page views and events are passed on to; off when not set. */
+  posthogHost?: string | null;
   /** The homepage file; its live job counts are filled in here. */
   serveHomepage?: (request: Request) => Promise<Response>;
+  /** Pricing and policy pages as HTML, by path (src/prerender.tsx). */
+  prerendered?: (path: string) => Promise<string | null | undefined>;
 };
 export type SendMail = (message: AuthMail) => Promise<void>;
 
@@ -261,7 +267,10 @@ export function createApi(
       : {}),
     session: {
       cookieCache: { enabled: false },
-      expiresIn: 60 * 60 * 24 * 7,
+      // A customer stays signed in on this browser for a year, counted again
+      // from each visit (Durga, 2 Jan 2027). Administrators keep 7 days: see
+      // ADMIN_IDLE_DAYS in authorization.ts.
+      expiresIn: 60 * 60 * 24 * 365,
       updateAge: 60 * 60 * 24,
     },
     databaseHooks: {
@@ -386,8 +395,14 @@ export function createApi(
           name: user.name,
           to: user.email,
           subject: "Reset your ApplyStraight password",
+          // An administrator returns to the admin login afterwards.
           url:
-            origin + "/auth/reset-password#token=" + encodeURIComponent(token),
+            origin +
+            ((user as { role?: unknown }).role === "admin"
+              ? "/forgot"
+              : "/auth/reset-password") +
+            "#token=" +
+            encodeURIComponent(token),
         }),
     },
     emailVerification: {
@@ -435,7 +450,17 @@ export function createApi(
       ).rows.length > 0;
     if (request.method === "GET")
       return Response.json(
-        { has_password: await hasPassword() },
+        {
+          has_password: await hasPassword(),
+          google:
+            (
+              await pool.query(
+                `select 1 from directapply_auth.account
+                 where "userId" = $1 and "providerId" = 'google' limit 1`,
+                [user.id],
+              )
+            ).rows.length > 0,
+        },
         { headers: { "Cache-Control": "no-store" } },
       );
     if (request.method !== "POST")
@@ -477,11 +502,15 @@ export function createApi(
     return Response.json({ has_password: true });
   }
 
-  const companiesApi = createCompanyServices(pool, async (request) => {
-    const user = await authorization.requireAdmin(request.headers);
-    await checkOrigin(request);
-    return user;
-  });
+  const companiesApi = createCompanyServices(
+    pool,
+    async (request) => {
+      const user = await authorization.requireAdmin(request.headers);
+      await checkOrigin(request);
+      return user;
+    },
+    atsFetch,
+  );
   const boardsApi = createBoardServices(
     pool,
     async (request) => {
@@ -555,32 +584,32 @@ export function createApi(
         }),
       ),
   );
-  // The apply link of a job under 2 days old is for Premium, admins
-  // and accounts still in the old no-card trial, or for everyone while payments are off
-  // (customer/premium-access.ts). Company names are public.
-  const earlyApplyLock = {
+  // The apply link is for Premium, admins and accounts in their free trial,
+  // or for everyone while payments are off (customer/premium-access.ts).
+  // Company names are public.
+  const applyLock = {
     resolveUser: (request: Request) =>
       authorization.requireAuth(request.headers).catch(() => null),
     hasFullAccess: billing.hasFullAccess,
-    firstSeen: (idOrSlug: string) => jobFirstSeen(pool, idOrSlug),
   };
-  const customerApi = withEarlyApplyLock(
+  const customerApi = withApplyLock(
     createCustomerService(pool, async (request) => {
       const user = await authorization.requireAuth(request.headers);
       await checkOrigin(request);
       return user;
     }),
-    earlyApplyLock,
+    applyLock,
   );
-  const publicJobsApi = withEarlyApplyLock(
+  const publicJobsApi = withApplyLock(
     createPublicJobsService(pool, {
       resolveOptionalUser: (request) =>
         authorization.requireAuth(request.headers).catch(() => null),
       checkOrigin,
       analyticsSalt: secret,
     }),
-    earlyApplyLock,
+    applyLock,
   );
+  const passEvent = createEventProxy(options.posthogHost ?? null);
   async function route(request: Request) {
     const path = requestPath(request);
     let result: Response;
@@ -599,6 +628,7 @@ export function createApi(
         path,
         origin,
         serveAdminDocument,
+        options.prerendered,
       );
     }
     if (isAdminPath(path)) {
@@ -613,7 +643,7 @@ export function createApi(
         });
       if (path === "/admin")
         return Response.redirect(new URL("/admin/dashboard", origin), 302);
-      return serveAdminDocument(request);
+      return noindexResponse(await serveAdminDocument(request));
     }
     if (path === "/api/admin" || path.startsWith("/api/admin/")) {
       if (
@@ -622,6 +652,7 @@ export function createApi(
         path.startsWith("/api/admin/monitoring") ||
         path.startsWith("/api/admin/users") ||
         path === "/api/admin/settings" ||
+        path === "/api/admin/free-trial" ||
         path === "/api/admin/audit-logs" ||
         path.startsWith("/api/admin/exports/")
       )
@@ -722,6 +753,8 @@ export function createApi(
         code_minutes: SIGN_IN_CODE_MINUTES,
       });
     }
+    if (path.startsWith(`${EVENT_PROXY_PATH}/`))
+      return passEvent(request, path);
     if (path === "/api/events") {
       // Sign-up and onboarding funnel events from the browser.
       if (request.method !== "POST")
@@ -771,6 +804,9 @@ export function createApi(
               query: { disableCookieCache: true },
             })
           : null;
+      // Before this call can renew it.
+      if (path === "/api/auth/get-session")
+        await authorization.endIdleAdminSessions();
       result = await auth.handler(request);
       if (
         path === "/api/auth/sign-in/email" ||
@@ -818,7 +854,7 @@ export function createApi(
 
   async function handle(request: Request): Promise<Response> {
     try {
-      const response = await route(request);
+      const response = await withTrialDays(pool, await route(request));
       if (
         !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
         requestPath(request).startsWith("/api/admin/")

@@ -1,9 +1,12 @@
 import { Pool } from "pg";
 import { createApi, type AuthMail } from "./auth";
+import { POSTHOG_HOST } from "./event-proxy";
 import { renderAuthEmail } from "./auth-email";
+import { isPrivateAppPath } from "../src/shared/app-routes";
 import { isPublicSeoPath } from "./customer/seo";
-import { exploreRedirect, homeGate } from "./home-gate";
-import { isAdminPath, requestPath } from "./security";
+import { notFound } from "./customer/seo-pages";
+import { exploreRedirect, homeCopyRedirect, homeGate } from "./home-gate";
+import { isAdminPath, noindexResponse, requestPath } from "./security";
 
 type Env = {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -44,6 +47,8 @@ export default {
     }
     // "/" : signed-in visitors go to the job feed, guests get the homepage.
     // "/home/" (not /home/index.html) avoids the assets trailing-slash redirect.
+    const copy = homeCopyRedirect(path);
+    if (copy) return copy;
     const gate = homeGate(request);
     if (gate === "explore") return exploreRedirect();
     const homepage = () =>
@@ -56,8 +61,15 @@ export default {
       path !== "/api" &&
       !path.startsWith("/api/") &&
       !isPublicSeoPath(path)
-    )
-      return env.ASSETS.fetch(request);
+    ) {
+      if (path === "/prerender.json")
+        return new Response("Not found", { status: 404 });
+      // A file, such as /robots.txt or /assets/index.js.
+      if (/\.[^/]+$/.test(path)) return env.ASSETS.fetch(request);
+      return isPrivateAppPath(path)
+        ? noindexResponse(await env.ASSETS.fetch(request))
+        : notFound(new URL(request.url).origin, path);
+    }
     if (
       !env.BETTER_AUTH_URL ||
       !env.DATABASE_URL ||
@@ -88,7 +100,18 @@ export default {
             new Request(new URL("/index.html", document.url), document),
           ),
         undefined,
-        { serveHomepage: homepage },
+        {
+          serveHomepage: homepage,
+          posthogHost: POSTHOG_HOST,
+          prerendered: async (page) => {
+            const pages: Record<string, string> = await env.ASSETS.fetch(
+              new Request(new URL("/prerender.json", request.url)),
+            )
+              .then((file) => file.json())
+              .catch(() => ({}));
+            return pages[page];
+          },
+        },
       );
       return await handle(request);
     } finally {

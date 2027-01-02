@@ -3,7 +3,7 @@ import type { Provider } from "./ats";
 // How a scheduled run avoided re-extracting jobs it already holds.
 export type IncrementalStats = {
   /** listing_index: a newest-first list checked against public.job_listings. */
-  strategy: "greenhouse_light_list" | "listing_index";
+  strategy: "greenhouse_light_list" | "listing_index" | "date_filter";
   /** The run stopped paging at a page whose jobs were all known or stale. */
   early_stopped?: boolean;
   /** Pages not read because of the early stop (from the total, else the page cap). */
@@ -49,7 +49,6 @@ export type ExtractionSummary = {
 };
 export type PreviewJob = {
   locations?: string[];
-  teams?: string[];
   workplace_type_raw?: string | null;
   employment_type_raw?: string | null;
   salary_raw?: string | null;

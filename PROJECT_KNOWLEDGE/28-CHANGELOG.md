@@ -1,11 +1,521 @@
 # Evidence-based changelog
 
+## 2 January 2027 · Logged-in jobs page without chips for the person's own answers
+
+Durga: "if user already logged in dont need to show filter until he select it should be personalised", and "remove show all jobs for logged in user". See the Jobs page entry in [Customer application](14-CUSTOMER-APPLICATION.md). Cities named "Remote" (written so by some career pages) left the city list. Filters kept in the browser before this change are forgotten once. Not live until released.
+
+## 2 January 2027 · Company pages were slow
+
+Since the release of 13:29 UTC (one card per opening), a list filtered by company took 20 to 40 seconds on the live site, so company pages did too. `search.ts` now looks up the company first and filters by `j.company_id`: the same query took 0.5 seconds on the live database, against more than 45 before. Results are the same.
+
+## 2 January 2027 · SEO, GEO and AEO plan
+
+Live 2 January 2027, release `20270102141908-41201db290cd`. Role pages for every role in 19 places with dated answers, pay and questions; questions and links on company pages; four guides with live numbers and a RemJobs comparison; one count of jobs on every page; the plan's short addresses redirect. Also fixed: broken quotation marks in the homepage's "A real example". What was left out and why: [Public pages](SEO-PUBLIC-PAGES.md).
+
+## 2 January 2027 · Phone: filter chips are in the Filters sheet
+
+Durga: "In mobile don't show chips of filter, show on modal or bottom sheet which open on filter click". See [Customer application](14-CUSTOMER-APPLICATION.md). Desktop is unchanged. Live in release `20270102141908-41201db290cd`.
+
+## 2 January 2027 · Fixes from Durga's test as a new user
+
+Live 2 January 2027 13:29 UTC, release `20270102132130-b53f98cd4772`. Durga tested sign-up as a Frontend Developer, remote, 3 to 5 years, India, and asked for seven parts in order, plus "make onboarding a little gamify".
+
+- **Sign-in:** `/login` has "Email me a code" next to the password. Sign-up asks the full name. After the code a new account is offered a password and can skip it (`/set-password?new=1`). Profile shows "Create password" or "Change password".
+- **Questions:** role, work type (several allowed), country and city, experience; four questions, with the count of jobs left after each answer. The number on the matches, sign-up and `/welcome` screens is the `total` of the list the person opens afterwards, not every job ever found. With few or no jobs the screen says so. `GET /api/jobs/found` is no longer used by these screens.
+- **Jobs page:** saved answers are the first filters and the filters stay after a reload. The Remote only switch shows its real state. Old jobs leave the screen while new ones load. Best fit first, then newest. Each card says where a remote job is open, how many places it has and why it is shown. Details: [Search and matching](18-SEARCH-MATCHING.md).
+- **Save, hide, "Not relevant":** new buttons for signed-in people and `/saved`. Words of refused titles move similar jobs down (`server/customer/signals.ts`).
+- **Job page:** description open, both dates, other open places, and related jobs of the same role from other companies only (`relatedJobs` in `job-detail.ts`).
+- **Homepage:** the price in one line, newest real jobs, "Why not LinkedIn?", who it is for, and a table of what is free, in the trial and paid (`server/customer/homepage-jobs.ts`). `/pricing` has a working "Start free trial" for visitors. This replaces the 26 December rule of no prices and no jobs on the homepage.
+- **Stay signed in:** a year on the same browser after the last visit, for customers only; administrators keep 7 days.
+- **Daily job email:** built, then taken out again before any release (Durga, 2 Jan 2027: "for now"). No code or table of it is left.
+- Migration `20270102010000_saved_jobs.sql` (`saved_jobs_v1`). Role rules changed, so stored jobs need the normal retagging after a release (21,378 jobs locally).
+- `npm run dev:local` keeps every email in the local inbox.
+
+## 2 January 2027 · Server clean-up
+
+Disk 91% to 63% used. `release.sh` keeps 3 database backups instead of 10, and the server logs have size limits. Details: [Deployment](21-DEPLOYMENT-INFRASTRUCTURE.md).
+
+## 2 January 2027 · Admin Users shows the sign-up answers
+
+Durga: "show the user selection, like what kind of job he wants". The Customers list and each account page now show work type, role and experience next to the name and email, newest sign-up first. To keep the Manage button on screen, the list no longer shows the account role (always "user" here), Suspended and active sessions; they are on the account page, and the Status filter still finds suspended accounts. No database change. Not live until released.
+
+## 2 January 2027 · Visits counted without cookies, PostHog only
+
+Durga: "remove the cookie question and the cookies themselves ... Remove Google Analytics and use PostHog only". Not live until released.
+
+- Everyone is counted on every page, including the homepage, `/jobs`, `/about` and the blog, which had no PostHog before, with referrer and UTM tags. Nothing is asked and nothing is saved in the browser.
+- Events go through our own address, `/api/s` ([server/event-proxy.ts](../server/event-proxy.ts)). Only the sign-in cookie is left.
+- Removed: Google Analytics, Tag Manager, the cookie question, screen recordings, click capture and the link between events and accounts. What they saved in browsers is deleted on the next visit.
+- `/privacy`: "How we learn what to improve" and "Cookies" rewritten; the cookie button is gone.
+- `tests/consent.spec.ts` is replaced by `tests/page-views.spec.ts`; its footer and address tests are now in `tests/public-footer.spec.ts`.
+- Details: [Product analytics](ANALYTICS-POSTHOG.md).
+
+## 31 December 2026 · Admin dashboard answers at once
+
+The dashboard took about 1.5 seconds on every load: 17 method-card counts ran one after another and the sync counts (about 3 seconds) ran again every 30 seconds. The method cards are now one grouped count kept for 30 seconds, every dashboard part runs at the same time, and `server/short-cache.ts` gives a kept answer at once for up to 10 minutes past its time while one fresh query runs in the background. Tests: `server/short-cache.test.ts`.
+
+## 31 December 2026 · New jobs clear review in minutes
+
+Title-rule roles now count for publishing, the local AI defers role definitions to the quiet hours and checks tech titles a little more widely, and 10 career sites give each job its description and apply link. Details: [Job pipeline](JOB-PIPELINE.md). Not live until released.
+
+## 30 December 2026 · Admin top header is white
+ admin top bar (sidebar button and breadcrumbs) uses the card colour, white in light mode, instead of the page background (`src/admin/desktop.css`).
+
+## 30 December 2026 · Only US, India and remote jobs are stored
+
+New jobs that are not remote and whose every known place is outside the US and India are no longer stored; jobs with no readable country are kept. Details and measurements: [Job pipeline](JOB-PIPELINE.md). Not live until released.
+## 30 December 2026 · Smart scan: read only what is new
+
+Durga: "use etag then date filter ... build complete system which scrape less and still get last 24 hour posted jobs", then "once its done test and deploy". In the 24 hours before, scans made about 85,000 requests and downloaded 6.4 GB; SmartRecruiters alone made 48,179 requests, while reading all its lists takes about 1,900.
+
+Live since 30 December 2026, release `20261230142551-0d1d5c5d7c31`.
+
+- `server/sync/scan-plan.ts`: ETag for Greenhouse, Ashby and Teamtailor, a date filter for SmartRecruiters, an early stop for Workday, SuccessFactors and custom boards, a full list every 72 hours. Migration `20261230070000_smart_scan.sql` (`public.board_list_state`).
+- Job pages are opened only for new, recent, role-matching jobs, on BambooHR too.
+- New jobs are added when posted in the last 2 days (30 before), longer after a gap in full reads.
+- A clean early stop or filtered scan now counts as a success for "overdue" boards; "outdated observations" counts from 4 days.
+- Details: [Job pipeline](JOB-PIPELINE.md). Tests: `npm run test:smart-scan`.
+
+## 30 December 2026 · Jobs deleted at 30 days, and sync logs
+
+Local only: not committed, not deployed. Durga: "if a job is 30 days old delete it", open or closed, no re-check. Also 14 days of sync events and 30 days of run history. No full list is read again to look for closed jobs. On live, sync events grew by about 217,000 rows a day with 6.1 GB of disk free.
+
+- Migration `20261230060000_retention_cleanup.sql` (`job_retention_v1`): the three settings, an index on job age, and the functions `prune_old_jobs` and `prune_sync_runs`.
+- `server/sync/worker.ts` calls both in its maintenance step and clears old events and results in larger batches. Details: [Job pipeline](JOB-PIPELINE.md), [Workers](17-WORKERS-SYNCHRONIZATION.md).
+- Deleted rows free space inside the database for reuse; the files on disk do not shrink by themselves.
+- Tests: `npm run test:sync` (cases in `scripts/verify-sync-edges.mjs`).
+
+## 30 December 2026 · Smart scan: read only what is new
+
+Durga: "use etag then date filter ... build complete system which scrape less and still get last 24 hour posted jobs", then "once its done test and deploy". In the 24 hours before, scans made about 85,000 requests and downloaded 6.4 GB; SmartRecruiters alone made 48,179 requests, while reading all its lists takes about 1,900.
+
+Live since 30 December 2026, release `20261230142551-0d1d5c5d7c31`.
+
+- `server/sync/scan-plan.ts`: ETag for Greenhouse, Ashby and Teamtailor, a date filter for SmartRecruiters, an early stop for Workday, SuccessFactors and custom boards, a full list every 72 hours. Migration `20261230070000_smart_scan.sql` (`public.board_list_state`).
+- Job pages are opened only for new, recent, role-matching jobs, on BambooHR too.
+- New jobs are added when posted in the last 2 days (30 before), longer after a gap in full reads.
+- A clean early stop or filtered scan now counts as a success for "overdue" boards; "outdated observations" counts from 4 days.
+- Details: [Job pipeline](JOB-PIPELINE.md). Tests: `npm run test:smart-scan`.
+
+## 30 December 2026 · Admin faster: shared counts, quieter refreshes, Ollama last
+
+Durga: "my admin is so slow now" and "reduce the load". Both processors were 90 to 96% busy with a load of 14: 16 identical admin dashboard counts over every job ran at once, about 9 seconds each, and Ollama used most of a core.
+
+- `server/short-cache.ts`: callers asking for the same slow count share one query while it runs and reuse the answer for a short time. Used for the jobs dashboard counts (60 s), data quality summary (60 s), synchronization statistics (30 s) and the Job Intelligence overview (30 s).
+- The Synchronization page and Job Intelligence overview refresh only while their tab is on screen (overview every 30 s instead of 5 s).
+- On scraper-1, `systemctl set-property`: directapply-web CPUWeight 300, directapply-sync and directapply-sync-priority 100, ollama CPUWeight 10 with CPUQuota 60%. The website comes first when the processors are busy and Ollama last. Stored under `/etc/systemd/system.control/`.
+
+## 30 December 2026 · Review button for AI role suggestions
+
+Durga: "After waiting for you, give a button called Review ... It's completely the same role form (add role form) ... we can autofill that." Each open suggestion under Job Intelligence, AI roles, has a Review button. It opens the Add role form filled in from the AI (name, definition), with category and family left for the administrator, On, Shown in onboarding and Import new jobs switches, and Approve or Reject. Approve creates the role and adds its name and example titles as its job titles, so stored jobs with those titles get the role in the background; Reject is the old Dismiss.
+
+## 30 December 2026 · Clearer on/off switches in admin
+
+Durga: "make them proper toggle now i have proplem as visiblity". The shared switch (`src/components/ui/switch.tsx`, used for role On, In onboarding and Import, and auto-publish) now has a white knob that sits left when off on a grey track and moves right on a dark green track when on, plus a focus ring for keyboard use. Before, the knob was grey on a lime track and hard to read.
+
+## 30 December 2026 · The reason is optional when an admin reviews or corrects a job
+
+Durga: "when someone review a job make correction reason as optional".
+
+- The correction reason on the job edit page and the reason in the confirm dialog (publish, unpublish, hide, mark as fixed, ignore, bulk actions) are optional. Left empty, the server saves "No reason given", so the history still has a row (`reason()` in `server/jobs/management-validation.ts`).
+
+## 30 December 2026 · New jobs in the administrator's Telegram
+
+Live 30 December 2026, 12:05 UTC (5:35 PM India time), release `20261230115931-b8bb593beb25`, approved by Durga ("YES RELEASE"). Durga: "whenever a new job is posted, it should come to the Telegram as well" and "this for admin only".
+
+- The web server sends each newly listed job once to one private Telegram chat. Off until the bot token and chat id are set. Migration `20261230030000_telegram_new_jobs.sql` adds two small tables.
+- `npm run telegram:connect` links the chat by a link or a typed code, and keeps waiting when a connection to Telegram drops. The bot is connected and its test message was sent.
+- The server had 1.3 GB free, too little for a release. With Durga's approval ("YES DELETE") the releases `20261228035257-ff7acaeb98b8` and `20261228044520-466394997cbc` and their database backups were deleted. 3.0 GB was free after this release; each release takes about 1.5 GB.
+- Checks: `npm run test:telegram` on a throwaway database with a pretend Telegram, and the type check. On the live site the first real job message was accepted by Telegram at 12:09 UTC. Details: [New jobs in Telegram](TELEGRAM-NEW-JOBS.md).
+
+## 30 December 2026 · SAP career sites by domain
+
+Local only: not committed, not deployed. New board type "SAP Career Site (by domain)": the admin types the careers domain, for example careers.ey.com, and jobs in India are kept. How it works: [Extraction methods](EXTRACTION-METHODS.md).
+
+- Migration `20261230040000_sap_career_site.sql` allows the type and adds `career_site_job_checks`. Run it before the release goes live.
+- Live runs from this PC, nothing stored: Standard Chartered lists 1,037 jobs, 204 in India by link, and 37 matched a role and were read in one run. EY lists 9,911, 3,731 in India by link (its own search says 3,733), and 129 matched and were read in the first two runs of about 711 pages to read. HCLTech lists 13,467, its links name no city, and 64 of the 71 pages read in the first two runs were in India, of about 3,458 to read; its pages show no posting date. No site blocked these requests.
+- Checks: `npm run test:career-site` 11 of 11; the admin form test on desktop and mobile; type check; the migration twice in a rolled-back transaction. In `tests/ats.spec.ts` and `tests/providers.spec.ts` 3 tests fail (each on desktop and mobile), and they fail without this change too: Greenhouse embed detection, the shared connection tester's Workday case, and the 9 AM IST posting date window. Not checked: a full worker run that stores jobs, and requests from the live server.
+
+## 30 December 2026 · Rippling boards sync again
+
+Local only: not committed, not deployed. Every Rippling board failed with HTTP 403.
+
+- Cause: the fetcher called `ats.rippling.com/api/v2/...`, which sits behind a Cloudflare challenge (`cf-mitigated: challenge`) for anything that is not a browser. The fetcher now calls Rippling's public no-key API on `api.rippling.com`, with the same plain request and no attempt to pass the challenge.
+- The list asks for `groupJobsByLocation=true`: one row per job with all its locations. Rippling's own board gives 425 jobs instead of 739 repeated rows, so its runs are complete and locations are no longer lost.
+- Migration `20261230020000_rippling_public_api.sql` allows the new API address, keeps the old one valid, and moves saved Rippling boards to it. Run it before the new release goes live.
+- Checks: `npm run test:rippling` 4 of 4; type check; the migration on a throwaway PostgreSQL; live runs of the app's own fetcher from this PC: Root (`joinroot`) 13 of 13 jobs with descriptions and dates, Rippling 425 of 425 (list only). Not checked: the live server's own IP and the other six boards.
+## 30 December 2026 · Tech jobs only, without missing any
+
+Live 30 December 2026, about 2:45 PM India time, release `20261230090605-18f917ed3d2e`. Durga: "if we catch a job with a non-technical title ... we should not store it", "I don't want to miss any tech job just because of some error and bugs", "construction is not technical ... just consider the IT one", and for AI roles "make it auto-publish. If still not, then give a button. Also, in the job table, give a button to unpublish any job".
+
+- New listings with no import role are no longer all dropped: a clear tech word in any of nine languages always imports (`server/roles/tech-title.ts`), and Ollama decides maybe-tech titles. Jobs the rules are unsure about are kept when one candidate is an import role. Measured on 23 to 30 Dec live titles: 1,520 tech titles a week that were dropped before are now imported.
+- New table `public.title_tech_checks` and an admin list "Possibly missed tech titles" (Job Intelligence, AI roles) with "This is tech" and "Not tech".
+- After the AI sets a role, the company is scanned again soon so complete jobs publish; "Approve and publish" for the rest. The jobs table shows an Unpublish button on published jobs.
+- Infrastructure Commissioning Manager (Construction) is no longer imported. Fixed a broken AI role name ("Level Backend Platform Developer") and the "Page not found" tab title on the AI roles page.
+- `scripts/hide-non-tech-jobs.ts` hides old open jobs with no tech role and no tech word, with undo. Run on live 30 Dec 2026 at about 2:50 PM India time with Durga's yes: 15,327 jobs hidden (8,539 were published), batch `hide_non_tech_2026-12-30` in `public.jobs_visibility_backup`.
+- Tests: `npm run test:roles` 38 of 38 (70 real tech titles must stay imported), `npm run test:sync` all checks, type check. Details: [Role rules](ROLE-RULES.md).
+
+## 30 December 2026 · AI role mapping moved from Google Gemini to Ollama on our own server
+
+Live 30 December 2026, about 08:14 UTC (1:44 PM India time), release `20261230081011-001165dc1535`. Durga: "can we use Ollama", "scraping and this one should go parallelly", "Remove the Google one and its logic" and "Test it and then deploy it, and also push it to GitHub".
+
+- The Gemini step, its key script `scripts/deploy/set-gemini-key.sh` and its settings are removed. Google never ran: the key's project had no prepaid credit (HTTP 402).
+- Ollama runs on the live server (CPU-only, `127.0.0.1` only, lower priority than scans) with the open `qwen2.5:1.5b` and `all-minilm` models. No key, no daily limit, no job data sent outside.
+- The model only answers yes or no on the closest role, after a test on real titles showed that picking from a list put delivery drivers and store managers into tech roles. Unmatched jobs suggest a new role named after their cleaned title, with a one-sentence definition.
+- It runs in its own loop beside the scans: new jobs within about a minute, the older backlog only from midnight to 7 AM India time. Details: [Role rules](ROLE-RULES.md).
+- Tests: `server/roles/ai-classifier.test.ts` (6), `npm run test:roles` 34 of 34, `npm run test:sync` all checks.
+## 30 December 2026 · New logo: "The Skip"
+
+Local only: not committed, not deployed. Durga: "add new logo to website too".
+
+- The new mark replaces the arrow in every header and footer (public pages, app, sign-in, admin): dark green on light backgrounds, lime on dark ones, with no box behind it.
+- `favicon.svg`, `favicon.ico`, `logo.png` and the share image `og.png` are redrawn. New: `apple-touch-icon.png` for phone home screens. No words changed.
+- PeerPush badge in the footer of every public page and app screen with the footer (Durga: "Add to footer"). The image loads from peerpush.com, so `public/_headers` allows that host for images.
+- Details: [Design system](19-DESIGN-SYSTEM.md).
+
+## 29 December 2026 · After payment, people land on the jobs home
+
+Live 29 December 2026, 19:30 UTC, release `20261229192429-70385c5975fa`, approved by Durga ("deploy and push the code"). Durga: "after payment user is redirecting to profile but her eshould redirect to home".
+
+- Checkout returns to `/explore?billing=done` instead of the profile. The confirmation messages moved there with it; a failed payment now says so. Details: [Payments](PAYMENTS-DODO.md).
+- Job cards: once a customer opens a job from its card (View job or the title), the card and its button turn a little grey, like a visited link. Durga: "if user clicked on apply button of any card make it a little grey". Kept per account in that browser only (`src/lib/customer/opened-jobs.ts`, last 1,000 jobs); nothing is sent to the server.
+- Tests: `tests/billing.spec.ts`, `tests/onboarding.spec.ts`.
+
+## 29 December 2026 · AI role check on the free Gemini Flash tier, with new-role suggestions
+
+Live 29 December 2026, about 18:05 UTC, release `20261229175335-680a22197bb6`. Durga: "add gemini flash for now" and "also if we found new role it should define it".
+
+- The AI role check can use Gemini (`ROLE_AI_PROVIDER=gemini`, `GEMINI_API_KEY`), 20 titles per request, at most 500 requests a day by default. On live 3,425 open jobs wait for a role (29 Dec), about 170 requests.
+- An AI role now counts as the job's role for review and auto-publishing (before, it only changed what customers filter on). Its review reason clears at once; the job publishes at its board's next scan.
+- When no role fits, the AI names and defines a new role. Suggestions are saved in `public.role_suggestions` (migration `role_suggestions_v1`) with a job count and example titles, and listed with `npm run roles:suggestions`. Nothing is created automatically.
+- Only role mapping, and only for jobs in review with no role (Durga: "it should be only use for role mapping and job which needs to review for now").
+- Admin: Job Intelligence, "AI roles" tab with the suggested roles (Dismiss) and the latest jobs whose role was set by the AI (Durga: "also define the ai role in admin").
+- The key is saved on live in `/etc/directapply/worker.env` (29 Dec, 17:5x UTC; not printed anywhere). Google currently refuses it: its project is on prepaid billing with no credits (HTTP 402), so the step pauses until that is fixed.
+- Tests: `server/roles/ai-classifier.test.ts` (4, in `npm run test:roles`, 32/32) and a new step 5b in `scripts/verify-role-tags.mjs`, which passes. Earlier steps of that check already fail on the committed code (stale role-rule expectations), unchanged here.
+- Details: [Role rules](ROLE-RULES.md), "AI for unclear titles".
+## 29 December 2026 · Dashboard: no rolling 24-hour card by default
+
+Live 29 December 2026, release `20261229163149-138de821f78b`. Durga: "dont show found 24 horu defual it should come when user choose today and also with which timezone we are checking".
+
+- All time shows four cards; "Found <period>" appears once Today, This week, This month or This year is chosen, and links to the jobs list for that period.
+- The dates under the period filter now end with ", India time" (Asia/Kolkata), instead of only in a tooltip.
+- Test: `tests/job-management.spec.ts (rolling 24-hour KPI test now checks both views).
+
+## 29 December 2026 · Unneeded job fields removed, 14-field manual job form, no per-scan id log
+
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`. Run on live after it: `scripts/trim-job-source-data.mjs --apply` trimmed 29,097 saved jobs (245 MB of text, 49 deadlines kept), then `vacuum full` took `job_source_payloads` from 541 MB to 212 MB. Durga: "Keep only the required one or important one. Whatever can be removed, just remove."
+
+- No longer collected, saved, shown or correctable: team, the provider's second (internal) job id, contract type, working hours, and the provider's whole record. Of that record only the last day to apply is saved (Greenhouse `application_deadline`, Recruitee `close_at`), because job pages show it. Details: [Job pipeline](JOB-PIPELINE.md), "Fields we keep".
+- The columns stay (no migration) and are written empty, so older values clear when a job is next saved. Removing a field never marks a stored job as updated.
+- The manual job form asks for 14 fields in one step; a draft needs only the company and the title. Corrections to fetched jobs work as before. Details: [Admin application](13-ADMIN-APPLICATION.md).
+- Matching no longer gives a contract job with full-time hours a partial score for people who want full time.
+- The sync worker no longer writes `public.sync_observations` (the ids every scan saw). Nothing read it, and it was the largest table on live: 3.2 GB of 7.5 GB.
+- `scripts/trim-job-source-data.mjs` trims what is already saved (dry run unless `--apply`). Not run on live.
+- Tests: `ingestion`, `job-management`, `providers`, `normalization`, `extraction` updated, with new tests for the trimmed record, the clean-up and the short form. 13 other tests in the job, ingestion, provider, normalization and synchronization files fail the same way on commit 3e236c9: they expect posting date rules or page parts that changed earlier. Two `desktop-admin` tests (collapsed sidebar, admin tables) are among the known ones listed below. At phone size the manual form test fails before and after this change because the test click does not reach the save buttons; the form itself lays out without overlap at 412 px.
+
+## 29 December 2026 · No free trial, plan cards side by side, no cookie banner
+
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`. `FREE_TRIAL_ENDED_AT` is 29 Dec 2026 16:00 UTC. Durga: "also remove 7 days free trail we are not giving any free trail now", "from landing page and all other pages"; "show plan card side by side where show mobnth one is recommended"; "remove cookinmg and whiote space afgter footer".
+
+- Accounts created from `FREE_TRIAL_ENDED_AT` on get no free trial; running trials last until their date. **Set that constant to the release time when this goes live.** Details: [Payments](PAYMENTS-DODO.md).
+- Every mention of the trial is gone from the homepage, pricing, terms, refund policy, job pages, guides, comparisons and llms.txt. The homepage buttons say "Find jobs"; the notes "No credit card" and "Cancel anytime" under the hero button are gone. Only people whose trial is running still read about it.
+- Monthly and Weekly are side by side from 640 px; the badge on Monthly says "Recommended" (was "Best value"). `/welcome` is wider (`max-w-2xl`) so both fit, and on phones the room for its button bar is inside the footer.
+- The cookie question no longer opens by itself, only from `/privacy`, whose text now says so. PostHog and Google Analytics stay off without a yes. Details: [Google Analytics](ANALYTICS-GOOGLE.md).
+- The empty band under the footer was the space kept for that box. A page shorter than the window keeps its footer at the bottom.
+- Tests: `billing`, `seo-pages`, `consent`, `customer-completion` updated; `consent.spec.ts` also checks the footer at 1440 x 6000 and 2560 x 1300.
+
+## 29 December 2026 · One admin table component and light borders from the primary colour
+
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`.
+
+- Durga: "for the first column, you can keep auto width ... for another column, you can fix the width ... the first column, you keep the minimum width ... Define table as a component", and "I want a light gray ... from the primary color ... a light gray-green", "Define this as a component or token".
+- New `src/admin/components/DataTable.tsx`: fixed layout from a colgroup, one auto column (default the first, at least 240 px), fixed widths by column kind, one-line values with "…" and a tooltip, selection, detail rows, empty/loading/error states, sortable headers and column resizing (saved per page and table). All 24 admin tables use it, including Configured ATS boards, where board names broke one letter per line. `npm run ui:check` refuses raw table parts in admin. The earlier content-sized column rules and the resize code in the shared shadcn Table were removed.
+- Borders: `--border-subtle`, `--border` and `--border-strong` in `src/theme.css` are mixed from `--primary` (light: #d2ddd2, #c0d3c5, #58886f at 4.07:1 for fields). `--line` and `--input` alias them; hover and chosen states use `--primary`; ink borders in buttons, choice cards, tabs, cards, customer pages and public pages became tokens. `scripts/check-design-tokens.mjs` refuses ink, black or hex border colours in CSS and in class names. See 19-DESIGN-SYSTEM.md, Borders.
+- Evidence: `outputs/border-colour/` (before and after) and `outputs/admin-table-fix/datatable/` (every admin page at 1536 and 1920).
+
+## 29 December 2026 · Admin period filter: Today, This week, This month, This year
+
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`.
+
+- Jobs, Companies and Dashboard have one filter: All time, Today, This week (from Monday), This month, This year, in India time, from the period's start to now. The dates covered show beside it; the choice is kept in the URL (`?period=week`) and remembered per page.
+- Jobs: list, count and cards cover jobs found in the period, or with "Posted on career page" the career page's posted date (jobs without one are left out, with a note saying how many).
+- Companies: an "Added <period>" card, "Jobs · <period>" column, "Most jobs" sorts by it, and "Only companies with jobs <period>".
+- Dashboard: cards, sync runs ok/failed, Needs attention, Recent activity and per-method runs follow the period.
+- Insights: a Year view with 12 monthly columns.
+- One helper `src/shared/period.ts`; existing indexes cover the date ranges (no migration). Details: [Admin application](13-ADMIN-APPLICATION.md).
+
+## 29 December 2026 · Admin tables: first column takes the spare width, actions on the right, resizable columns
+
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`. Durga: "keep last action column right aligned and give all remaining width to first column", then "give an option to drag column width and resize it".
+
+- Every admin table: columns other than the first are as narrow as their content, the first takes the rest, and the last (actions) is right aligned. Long-text columns wrap at 200 px or more; on smaller screens headers wrap, then the table scrolls sideways.
+- Every admin table header can be dragged to resize (or Left/Right on the focused handle); double-click fits, "Reset columns" clears; widths are kept per page and table in the browser. Details: [13-ADMIN-APPLICATION](13-ADMIN-APPLICATION.md), "Page width and tables".
+- Checked: new `tests/admin-column-resize.spec.ts` passes; 20 admin pages at 1280, 1536, 1920 (`outputs/admin-table-fix/`); ui:check 0 admin violations; tsc clean. The same 3 admin layout tests as before fail for reasons outside this change (dashboard "About Synchronization" button removed on 27 Dec; two sidebar tests).
+
+## 29 December 2026 · Admin portal: full width, no overlapping table columns
+
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`. Durga: "fix this overlapping of column in table and use full width space, for admin portal", then "not this, for all table and section" and "don't put fixed width to pages".
+
+- Every admin page now uses the full width (no max width). Admin tables size columns to their content and scroll sideways when the screen is too narrow, so badges and text no longer run into the next column.
+- Jobs table shows method names ("SAP SuccessFactors") instead of ids. Details: [13-ADMIN-APPLICATION](13-ADMIN-APPLICATION.md), "Page width and tables".
+- Checked: 20 admin pages at 1280, 1536, 1920 (`outputs/admin-table-fix/`), ui:check 0 admin violations, tsc clean. In `tests/desktop-admin.spec.ts` and `tests/admin-foundation.spec.ts`, 13 pass and 3 fail: the tables test stops at the dashboard looking for an "About Synchronization" button that the 27 Dec dashboard change removed, and two sidebar tests fail on navigation not touched here.
+
+## 29 December 2026 · Fewer jobs held for review: remote or a known country is enough
+
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`. The data scripts were only dry-run on live (they wait for Durga's yes): `renormalize-locations.mjs` would give 8,582 of 27,950 open jobs new locations; `backfill-ats-boards.ts` finds 11 companies with an ATS link and no board, and `--waiting` 20 Not verified boards to retest. Durga: "fix all … if we get country or remote then publish it; if job is remote then don't check country or city", then "remove city strict rule".
+
+- Location rule: a job publishes when it is remote or any location has a country. The city list is never required; it only helps find a lone city's country. US states and Canadian provinces give the country ("Rollins Fork, VA", "Toronto, ON"). Details: [JOB-PIPELINE](JOB-PIPELINE.md), "Location rule".
+- Review count: jobs of inactive companies are no longer counted or listed as needing review. Nothing about them changed.
+- SmartRecruiters: details only for new role-matching jobs and jobs missing a description, with a 120 s / 1,500-detail budget and the resumable cursor. SAP SuccessFactors: the job page gives the description, and the job page is the apply link. Details: [EXTRACTION-METHODS](EXTRACTION-METHODS.md).
+- Local database: `scripts/renormalize-locations.mjs` re-read the locations of 21,377 open jobs never edited by an admin (6,463 rewritten over 2 passes) and refreshed every open job. Under the old rule 0 drafts passed the location check; now 2,058 drafts are ready for their company's next sync run to publish (the local sync worker is not running, so none were published yet), and 190 drafts of active companies stay held for location. Drafts counted as needing review went from 8,817 to 3,395.
+- Live estimate (read-only): of 4,770 drafts from active companies, about 2,571 would pass the location rule (0 under the old rule), 274 stay held for location, 1,474 lack a description or apply link, 451 have no matched role. The 6,456 drafts of inactive companies leave the review count.
+- Tests: `tests/location-rule.spec.ts` (7), `tests/detail-selection.spec.ts` (3); `tests/normalization.spec.ts` now expects "Boston, MA" to be Massachusetts, US. 11 tests in ingestion, job-management, normalization-integration and providers fail the same way on a clean copy of the last commit.
+
+## 29 December 2026 · A signed-in administrator only sees the admin site
+
+Live 29 December 2026, 15:47 UTC, release `20261229154057-a0a2106f0f06`, branch `release/seo-gaps`.
+
+- While an administrator is signed in, the homepage and every customer page go straight to `/admin/dashboard` (Durga). The password and email-link pages stay open. Guests and customers see no change. Details: chapter 16.
+- Test: `tests/admin-home.spec.ts`.
+
+## 28 December 2026 · Only one administrator
+
+Live 28 December 2026. Database change only (`only_admin_v1`), run by hand on the live database; no release.
+
+- Durga's account is the only administrator. The role was taken from the old administrator account, and its sessions were signed out. No account or data was deleted.
+- The database refuses the role for every other account, also for `scripts/admin-role.mjs` and SQL. How it works and how to move to another email: chapter 16, "Only one administrator".
+- Checked live: giving the old administrator the role is refused (42501, rolled back). `npm run test:only-admin` passes (7 checks).
+
+## 28 December 2026 · Every public page open to search engines
+
+Live 28 December 2026, 04:59 UTC, release `20261228044520-466394997cbc`, branch `release/index-fixes`.
+
+Durga forwarded a Search Console notice (noindex, duplicate with another canonical, redirect) and asked for every public page to be indexed.
+
+- `/explore` and `/companies` are `index, follow`, in `/sitemaps/static.xml` and linked from the homepage's footer ("Newest jobs", "Companies"). A guest's plain address has the list in its HTML, with its data for the app, as job pages do. The list is kept for a minute, and up to 15 minutes while a new one loads, so the page doesn't wait for the query each time.
+- A search or filter of those two (`?q=`, `?role=`) is `noindex, follow` with the plain address as canonical, so there is no endless number of addresses. Campaign tags such as `utm_source` don't count as a search.
+- Company pages are indexed from 1 open job (was 3), and a role's own page from 1 job (was 5). Role pages with a place or level still need 5.
+- `/index.html` and `/home/index.html` go to `/` (301). They were copies of the homepage; the first had no canonical.
+- Job pages say the place in the title and description: "Data Engineer at Acme, London", "London and 2 more places", "Remote, India (Pune)" (`jobDocumentTitle`). Of 424 groups of jobs with the same company, title and text, 397 now have a different title for every job. Heading, address and canonical are unchanged. The line under the heading is the same in the server's HTML and the app (`src/shared/job-location.ts`), without doubled names.
+- Pages of closed jobs took 8 s or more: the query for similar open jobs read every open job's stored text. It ranks on ids first now; the same four jobs in 1.2 s on the live database.
+- The scan log cleanup finds old runs through an index. It read all 21 million rows of `sync_observations` each time and found nothing, because nothing is 90 days old before 9 March 2027. No new index, and the same rows are deleted as before.
+- Left out on purpose: sign-in, account, onboarding and admin screens, closed jobs, and companies and roles without open jobs. Redirects from `www` and `http` are right as they are.
+- Tests: seo-pages, billing, public-search, customer and customer-completion pass on desktop and phone, `test:sync`, `test:listing`, `test:customer`, and `npm run test:runtime` (19 checks). The 4 tests in customer-discovery fail on both, the same way without this change.
+
+## 28 December 2026 · Admin forgot password at /forgot
+
+Live 28 December 2026, release `20261228035257-ff7acaeb98b8`.
+
+- `/forgot` resets an administrator's password by email and returns to `/admin/login`. The admin login page no longer shows "Forgot your password?" (Durga).
+- Tests: `tests/admin-forgot.spec.ts`, auth, auth-design, admin and seo-pages pass.
+
+## 27 December 2026 · A short job page without Premium
+
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
+
+- Guests and Free accounts now read about two lines about a job, for example "Example has a full time opening for Senior Designer. Remote, only for people in the United States." (Durga). Title, company, place, work type, job type, level, department and found date stay.
+- Locked for them: the full description, pay, skills, visa line, posted date, last day to apply, contract type, working hours, and the link to the original. The page lists these under "Full job details". The trial and Premium see everything as before.
+- Locked too: the company's website, careers page and LinkedIn links, on job and company pages, because they led around Premium. The line "You can still check their official career page directly." shows only with the link.
+- All of it is left out on the server: not in the API, the job lists or the page's HTML. Search engines get the same short page.
+- Every open job keeps the "Apply with Premium" button. It leads to sign-up (guests) or the plans (Free accounts), never to the job.
+- Share is now a white icon button next to Apply, both in one line on phone and desktop, for everyone. The price and trial text under "Apply with Premium" is gone, and the company card in the green header is white (Durga).
+- Job page, five clean-ups (Durga): no "Role details" box, no "About company" box (the company card opens the company page, which has the website and careers links), no place tag when the line above already says it, no "Last checked", and the link to the role page is now at the bottom, also in the server's HTML. Contract type and hours moved from the box to the tags at the top, so Premium still shows them; only "Field" is gone.
+- Matches screen and `/welcome`: the number is every job ever found for the picked roles, open or closed, without the work type, experience or date (`/api/jobs/found`). It was the open jobs that fit all the answers, and this week's on `/welcome`. The sign-up title no longer has a number, and the event `weekly_count_viewed` is gone.
+- Sign-up progress circle counts answered questions: 0% until a role is picked (was 33% with nothing picked).
+- Homepage: no grey band between the green "How it works" section and the white testimonials (Durga).
+- New local command `npm run dev:plans` with `/__preview` to see the site as a visitor, Free, trial or Premium account (PAYMENTS-DODO.md).
+- Changed texts, now saying "full details and apply link": the plan list and line on `/pricing`, the refund policy, Terms, the plan box in the profile, the homepage question "Is it free?", the comparison pages and `llms.txt`.
+- Tests: billing, seo-pages, public-search, onboarding and customer-completion pass on desktop and phone; runtime check 19 of 19.
+
+## 26 December 2026 · The apply link is only for the free trial and Premium
+
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
+
+- Durga: "free user can see jobs only". The rule that opened the apply link to everyone after 2 days is gone, with `src/shared/apply-access.ts` and its countdown. Guests and Free accounts see every job without its link, on screen, in the API and in the page's HTML.
+- Job pages carry no JobPosting data any more, and the Google Indexing API stays off (`JOB_PAGES_HAVE_JOB_DATA`). Pages stay open to normal search. See [Public pages](SEO-PUBLIC-PAGES.md).
+- Changed texts: the bottom bar, the job page, the plan box in the profile, `/welcome`, `/pricing`, Terms, Refund policy, the homepage questions "Is it free?" and "Why do I need Premium to apply?" (was "Why do I have to wait 2 days to apply to some jobs?"), How it works, the guide to design job sites, both comparison pages and `llms.txt`.
+- Tests: billing, seo-pages, public-search, onboarding, customer-completion, auth-design and design-system pass on desktop and phone; runtime check 19 of 19. `customer-completion.spec.ts` now expects the quiz after sign-in. `customer-discovery.spec.ts` still fails its 4 old tests.
+- Checked at the same time: the scan schedule did not change. Every active company at least every 24 hours; grades A, B and C every 4, 8 and 12 hours by default.
+
+## 26 December 2026 · Job cards on the matches screen
+
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
+
+- The 3 rows under "Newest for you" are now a stack of 3 job cards (Durga, with a picture for the style): one in front, the others tilted behind it (`JobStack.tsx`). Each card has the company, the full job title, the "New" label, and location, work type and found time as tags.
+- Swipe or click the stack, press one of the dots, or use the left and right arrow keys on the dots. It never moves by itself. With 1 or 2 jobs it shows 1 or 2 cards; a single one has no dots.
+- The welcome screen after sign-up keeps its rows (`JobRow`).
+
+## 26 December 2026 · New testimonial section
+
+Live 27 December 2026, release `20261227050112-b35d21abed02`. Hidden on the live site until `TESTIMONIALS` in `src/shared/reviews.ts` has real entries.
+
+- Layout from a picture Durga sent, on white: three columns of cards at different heights, fading out at the top and bottom. A card has a quote mark, title, text, picture, name, job role and a small tag for the field. Without a picture it shows a plain person outline. No stars or rating.
+- The columns move slowly and stop on hover and focus. With reduced motion, or fewer than 6 testimonials, they stand still. On narrow and touch screens the cards are one row to swipe.
+- New line under the title: "From people who look for jobs with ApplyStraight."
+- `npm run dev` fills it with 9 made-up testimonials in natural words, as Durga asked for the preview, with avatars drawn for this project. They live in `scripts/sample-testimonials.mjs`, which the live server never runs. Each is marked `sample: true`: the section then says "Sample preview", the live homepage leaves the entry out, and `npm run test:runtime` fails if one is in `reviews.ts` or on the homepage.
+- The arrow on the guide cards is now the shared Phosphor icon; it was the last hand-drawn one.
+
+## 26 December 2026 · "New" label on jobs
+
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
+
+- A job shows a blue "New" label (`--new`, `Badge variant="new"`) for exactly 24 hours after we first found it (Durga), then the label goes by itself, also on a page that stays open. It counts from `jobs.first_seen_at`, not from the company's posted date, and a later scan of the same job doesn't start it again. Rule: `src/shared/new-job.ts`.
+- Where: job cards (job list, company page, similar jobs), the rows on the matches and welcome screens, the job page and the job panel, and the role pages for search engines (`NewBadge.tsx`, `jobItem` in `seo-pages.ts`).
+- When a company is added, all its open jobs are new to us, so they show "New" for a day, even if the company posted them earlier.
+
+## 26 December 2026 · One icon set
+
+Live 27 December 2026, release `20261227050112-b35d21abed02`. Rules: [Design system, Icons](19-DESIGN-SYSTEM.md#icons).
+
+- Every icon in the homepage, public pages, sign-up, app and admin is now a Phosphor outline icon (Durga: one open source library with rounded, professional outline icons, "and use that one only across the whole app"). `lucide-react` is removed. `@phosphor-icons/core` is a development package; only the icons in the list are in the site.
+- One line weight and three sizes, set in one place.
+- Same meaning, same icon: links that leave the site had two different arrows and a typed "↗"; warnings had a clock or a triangle; "no jobs" had a compass, sparkles, a clock or a bag.
+- Different meaning, different icon: Office no longer shares the company icon, and Normalization no longer shares the Filters icon.
+- Dropped because they repeated the words beside them: arrows in buttons ("Unlock all the jobs", "Send code", "View job", pay buttons), the search icon in Search buttons, the globe beside website links, the envelope above "Check your email", and icons beside "About {company}", "Your preferences" and "Popular job categories". Admin stat cards no longer take an icon, because they never showed it.
+- The red crosses and green checks in the homepage comparison are outlined instead of filled, and the checks on `/pricing` have no box, like on `/welcome`.
+
+## 26 December 2026 · More white space in the sign-up journey
+
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
+
+- `/welcome` (Durga: "looks so crowded add some whitespace"): 32px between its parts instead of 16px, more space around the title, inside the job rows and inside the trial and plan cards. Same words.
+- The same rule on every screen from the role question to the welcome screen (Durga: "add some white space in onvboarding whole flow", "keep consistency"): 8px from title to hint and from label to field, 12px between the items of a group, 24px between groups and above and below the content of a card, 20px at the sides on phones. Rules: [Design system](19-DESIGN-SYSTEM.md#states-the-same-for-every-control).
+
+## 26 December 2026 · White header in the sign-up card
+
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
+
+- The top part of the sign-up card (questions and matches) is white instead of green, with a light line under it (Durga). The hint is grey like on the sign-up card, and the unfilled part of the progress circle is light green so it shows on white.
+
+## 26 December 2026 · No Google button on the email step
+
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
+
+- Sign-up: after "Sign up with email", the Google button is gone (Durga). A Back button at the top of the card shows both choices again. The line under the title is then "Your answers are saved.", because there is nothing left to pick. After a failed Google sign-in both choices show. `/login` still has Google and email together, because it has no choice step.
+
+## 26 December 2026 · No footer on onboarding
+
+Live 27 December 2026, release `20261227050112-b35d21abed02`.
+
+- The onboarding screens (`/onboarding/*`: the questions and the matches) have no site footer (Durga). `/welcome` keeps it, because the plans are sold there and the pricing and policy links must be on that page (Dodo Payments review).
+
+## 26 December 2026 · Job pages and company pages for search engines
+
+Live 26 December 2026, release `20261226141838-41b1ef90f8ea`. Details: [Public pages](SEO-PUBLIC-PAGES.md).
+
+- Job pages (Durga): our own summary first ("In short", with skills, posted date and a link to the original), then the company's full text folded under "Read full description". Both are in the server's HTML. The same in the job panel over a list. This shows the company's posted date to customers again on the job page (it was admin-only since 16 December); job lists still show only the found date.
+- Fixed: when Google ran the page's scripts, the app could replace the job with an error and `noindex`, because `robots.txt` blocks `/api/`. The page now carries its own data.
+- JobPosting: `validThrough` when the company gives a last day to apply, and no data after that day.
+- Company pages (Durga): "{Company} jobs" with a first line about its open jobs, in search engines and `/sitemaps/companies.xml` from 3 open jobs. Visitors who are not signed in now get links to company pages too.
+- Google Indexing API for new and closed jobs, off until there is a key. New table `google_indexing_log`.
+- Tests that were out of date and are corrected: pay text with a dash and two job titles that the role rule doesn't list (`tests/customer-completion.spec.ts`, `scripts/verify-production-runtime.mjs`). The first test in `customer-completion.spec.ts` still fails at its last part: it expects the job page right after sign-in, but the app opens the quiz first.
+
+## 26 December 2026 · Homepage hero
+
+Live 26 December 2026, release `20261226141838-41b1ef90f8ea`.
+
+- The Live badge says "13K+ pages checked in the last 24 hours" (`roundedCount`, rounded down to whole thousands, so it turns into "15K+" by itself once 15,000 are checked) instead of the new jobs of the week (Durga). The number is real: different boards in `sync_runs` with a completed or partial run in the last 24 hours, counted when the public job data reloads (about every 5 minutes) in `server/customer/seo-catalogue.ts`. On 26 December that was 13,460 of 13,587 active boards. The badge never shows a job count (Durga). If none were checked (a local copy) or the count fails, the file's own "13K+" text shows, so keep that number true.
+- The headline has no background highlights any more: "fresh jobs." has a hand-drawn lime circle and "Apply straight" a yellow arrow line under it (`--sun`, `#ffd35c`, used only there). Same words (Durga).
+- The hero button says "Start 7 days free trial" (was "See jobs for my role") and still opens the quiz. Under it, "No credit card" and "Cancel anytime" have clearly different icons in place of the three ticks: a card struck through, and a clock with a turn-back arrow, drawn as one set with the same size, line and colors (Durga).
+- **Free trial (Durga):** a new account gets Premium for 7 days from sign-up, without a card, then moves to the free plan. Accounts from before 21 December 2026 13:00 UTC keep their 14 days. Accounts made between then and the launch count 7 days from their own sign-up. `FREE_TRIAL_DAYS` in `src/shared/premium-plans.ts`, `trialEndsAt` in `server/billing/dodo.ts`.
+- **The $1 first week is off for now (Durga):** weekly is $5 from the first payment. One switch, `WEEKLY_INTRO_ENDED_AT`, brings it back. Checkout sends `trial_period_days: 0` for everyone; the Dodo product is unchanged.
+- Texts that follow from this: homepage pricing and "Is it free?", `/pricing`, Terms, Refund policy, `/welcome`, the note under "Apply with Premium" for visitors, the guides' FAQ answer, `llms.txt` and the pricing description for search engines.
+- The panel under the hero ("Browse jobs by role" with 20 role links, "See all roles", and 10 newest jobs) is gone, and nothing replaces it (Durga: "remove this cards no dynamic jobs"). "What you get" ("One list of open jobs, newest on top.", 5 cards with real job samples) and its menu link are gone too (Durga), so the homepage shows no jobs at all; the live count stays.
+- "Why direct" ("Why not just use the big job sites?") and its menu link are gone (Durga): the new comparison says the same. The menu is now How it works, Pricing, FAQ.
+- Job cards no longer show the lock chip "Free to apply in 6 hours" (Durga). The 2-day rule is unchanged, and the job page still says when the job opens for everyone, under "Apply with Premium" (`JobCard.tsx`). The countdown code on the cards and `apply_opens_at`, which nothing read, are gone too.
+- "How it works, in 3 steps." has the hero's dark green background with light text and lines and lime step numbers (Durga); words and layout are the same (`.how`).
+- Sign-up steps 2 and 3 (Durga): picking an answer moves on, so there is no Continue button, and Back is at the top of the box. An answer picked before is shown and can be picked again. Arrow keys never pick one, and a double click answers one question only. Step 1 keeps Continue, because several roles can be picked. This replaces the 23 Dec rule that only Continue moves on.
+- Smaller sign-up box (Durga): on step 1 the job numbers, the "Numbers show every job…" note, the green "New … jobs show up every week" box and the visible "Search roles" label are gone. "Your role", "Work type" and "Experience" at the top right are gone. All steps have a narrower box (`max-w-lg`), a smaller title (`--public-flow-title`), the same gap under the green header, and smaller buttons, 44px on touch screens. `role_totals` and its query in `/api/jobs/filters` are gone, because nothing else read them.
+- Sign-up progress (Durga): a circle with 33%, 67% or 100% replaces the bar and "Step 1 of 3" (kept for screen readers). A new start has nothing picked on steps 2 and 3.
+- Matches screen (Durga): in the same card as the questions. Removed: "Your matches are ready", "N found this week", "Taken straight from each company's own careers page. You apply on their site." and "Change my answers" (now a small Edit button). "Sign up to see my jobs" is now "Unlock all the jobs".
+- Phones (Durga): the main button of the role, matches, email and welcome screens stays at the bottom of the screen, above the keyboard and the cookie question. `/welcome` shows the 3 newest jobs as short rows without "View job"; the title opens the job.
+- No prices on the homepage (Durga): the pricing section is gone, the menu's Pricing opens `/pricing`, and the "Is it free?" answer (page and search data) points to the pricing page. `/pricing` is unchanged.
+- "Our rules" ("How we run ApplyStraight.", 3 cards) is gone, and so are the two checks and the "Find jobs" button under the three steps (Durga).
+- "The problem" is now "The problem, and our fix" (Durga): two cards side by side, "Other job sites" with a cross on each of the three problems and "ApplyStraight" with a check mark on each fix, in the same order. The trial button is below them. The section is plain white, with red crosses and green checks (Durga). The three small drawings (late job, same job three times, You/Agency/Company) are gone. Fixes: "See it while it’s new", "One job, shown once", "Straight to the company".
+- The strip "Tech and design jobs, read from company careers pages" with the 8 field tags is gone (Durga). The tags were not links; the FAQ still names the fields.
+- Review strip with stars under the hero (Durga), empty for now: add real reviews to `src/shared/reviews.ts` and it appears. Never put made-up reviews, names or ratings there. The same file has `TESTIMONIALS`, longer quotes with optional stars, for a "What people say." section above the questions; it is also left out while empty (Durga). `npm run dev` fills it with clear placeholders ("Sample testimonial text goes here.") from `scripts/dev.mjs`, which the live server never runs; `npm run test:runtime` fails if one shows up in the production homepage.
+- 5 role pages were linked only from that panel (data analyst, security engineer, engineering manager, forward deployed engineer, systems engineer). The first three are now in "Popular searches" in the footer of every public page. The last two exist only in the live role list (added in admin), so they are reached from "All roles" (`/jobs`).
+
+Release checks for `20261226141838-41b1ef90f8ea`: runtime check 19 of 19; browser tests for billing, sign-in, sign-up, SEO pages and search passed except out-of-date tests: `customer-completion.spec.ts` (above), four in `customer-discovery.spec.ts` (they fail the same way on the release before) and one in `consent.spec.ts` (expects an "operated by" line that the pricing page did not have before either). `npm run lint` fails on style rules, unused imports and formatting.
+
+## 24 December 2026 · One design system for the whole app
+
+Live 24 December 2026, release `20261224072729-13b45eba5447`.
+
+- The look of the public pages is now the design system of the whole product: sign-in, quiz, job list, job details, profile, settings, payment and all admin pages. Colors, fonts and states are set once in `src/theme.css` and `src/components/ui`. Rules in the admin css that fought the shared components are gone. Wording and features stay the same, except what is listed here.
+- `/design-system` shows every control at rest, on hover, pressed, focused, chosen, off, loading and with an error (`src/DesignStates.tsx`), read from the app's own styles.
+- Filters work the same on every page (`filter-panel.tsx`). Changed: the Companies page had its filters in a side column, and Job reports, Company import, Monitoring and Normalization had their own rows of fields; all now use the Filters button and panel.
+- Filter buttons are white and search boxes very light grey (Durga).
+- Phones: table rows become blocks with the column name beside each value, so admin lists need no sideways scrolling. Admin number cards sit two in a row.
+- Footer (Durga): one design on every page, lined up on one left edge. All links stay. New: a one-line description, Find jobs, Sign in and Create account when signed out, and "All rights reserved".
+- Homepage hero (Durga: more promising, conversion ready, readable): the background lines stay at the sides, the headline is in normal case with room around the two highlights. New words: "We check company careers pages every day and show you the newest jobs for your role.", button "See jobs for my role", ticks "Only 3 quick questions", "Free to look", "No agency ads".
+- Every public page speaks as "we", the ApplyStraight team, and doesn't name Durga (Durga). The name stays on Terms, Privacy and Refund. About, the rules section, FAQ, How it works, guides and comparisons are reworded, and the hidden author of blog posts is ApplyStraight.
+- Checked: 21 automated tests still fail, and the same 21 fail on the last commit.
+- Share image, `logo.png`, `favicon.svg` and `favicon.ico` use the new look.
+- Fixed: Job reports in admin never went past page 1. The Location filter no longer says "Nothing to pick yet." when Remote can be picked. "Fetch Methods" stays marked in the admin menu on "How each method works".
+
+## 24 December 2026 · Less text, all-time role numbers, and fixes from using the site like a visitor
+
+Live 24 December 2026, release `20261224072729-13b45eba5447`.
+
+- Homepage (Durga): the headline highlights "fresh jobs" and "Apply straight" in lime; intros, cards, steps and rules are one line on a computer. The Free plan card is gone from the homepage and pricing page, so Premium's list starts with "Every open job, your matches and all filters". What people can do without paying is unchanged. `/jobs`, role pages, blog, About, How it works, pricing's intro and the quiz are shorter too. Articles, FAQ answers and policies keep their text.
+- Quiz role step (Durga): the number on a role is every published job found so far, open and closed (`role_totals` in `/api/jobs/filters`, `server/customer/search.ts`), without drafts and repeats. The popular roles are still the ones with the most open jobs.
+- Quiz: a refresh or Back keeps picked roles and the work type; Back from experience goes one question back; picked roles stay in sight while searching.
+- Job panel over a list (`JobDetailsOverlay.tsx`): the browser's Back closes it and stays on the list (it left the list before); a refresh keeps it open.
+- Header search: after Escape, a click in the box shows the suggestions again.
+- Profile panels: the role and place lists stay open; a click outside no longer drops unsaved picks.
+- Explore: when only this week is empty it says "No new jobs this week" with "Show older jobs" (it said "No jobs yet").
+
+## 23 December 2026 · New design for the pages before sign-in
+
+Live 24 December 2026, release `20261224072729-13b45eba5447`.
+
+- Homepage, `/jobs` and role pages, job pages, About, How it works, blog, guides, comparisons, pricing, policies and the 404 page share one look, measured from the reference Durga picked (uxpilot.ai) and drawn in green: warm grey paper, dark green ink, a lime button, dashed frame lines, square white panels, uppercase Familjen Grotesk headings, Instrument Sans text and Space Mono labels (all open source, from Google Fonts). The words, jobs and mark are ApplyStraight's own. Spec: [DESIGN.md](../marketing-site/DESIGN.md) v13. An earlier version from the same day (v11) was never live.
+- Content stays Durga's: the homepage keeps its text, lists and sections in the new look. New on it: the 10 newest jobs beside "Browse jobs by role" (moved up under the search box), one intro line above the rules, and weekly and monthly shown side by side with the pricing page's words. `scripts/check-homepage-text.mjs` lists every text a change adds or removes.
+- The homepage headline is "Get fresh jobs. Apply straight to the company." (Durga; it was "Find fresh jobs"). The share image says the same.
+- One main button on the homepage (Durga): "Find jobs" opens the quiz at `/onboarding/role` (role, work type, experience, then matching jobs). The search box with role suggestions made earlier the same day is gone. Other pages still use `/explore?pick=role`.
+- "For your search" is off the homepage (Durga). In "Why direct" the ApplyStraight card stands out with a lime title bar and a green shadow.
+- Claims that don't fit the product are gone (Durga): every "no card needed" (there is no free trial), "Takes about a minute", and pricing's "location and job type", which the quiz doesn't ask. The check times (every 4 hours, once a day) were compared with the scan schedule and stay.
+- Pricing, policies and job pages change only while nobody is signed in (`.public-site`). The signed-in app, admin, sign-in and `/explore` are unchanged.
+- The quiz, its results, sign-up, the emailed code and the plan screen (`/onboarding/*`, `/signup`, `/verify`, `/welcome`) have the same look, signed in or not (`.public-flow`). The quiz header has one link, "Sign in"; each screen opens at its top.
+- Fixed: popular roles no longer disappear when you click or Tab outside the role card. The "Selected roles" view that replaced them is gone; picked roles stay marked in the list.
+- Wording in that flow that didn't fit the product: "We'll send them to you" (there are no job emails) is "You'll see them at the top of your list"; "posted this week" is "found this week" (that is what is counted); "Checking thousands of company careers pages" is "Looking through jobs from company careers pages"; "as soon as companies post them" is "as soon as we find them"; "No card needed" is off the plan screen; "1 jobs" is "1 job".
+- Pricing, policies and job pages keep their text.
+- Addresses, titles, descriptions, structured data and the sitemap are unchanged.
+
+## 23 December 2026 · Fixes from the test of the live site
+
+Live 24 December 2026, release `20261224072729-13b45eba5447`.
+
+- Pricing (approved by Durga): Premium is "for people who want to apply to new jobs first"; the plan a visitor picks is still picked after sign-up; the postal address is on the policy pages only.
+- Cookie question: PostHog and Google Analytics start only after a yes. Details: [Google Analytics](ANALYTICS-GOOGLE.md).
+- One job posted twice is listed once, the search box understands places, and an empty search says so. Filter counts follow the search. Company search no longer matches the middle of a web address. Details: [Search](18-SEARCH-MATCHING.md).
+- Onboarding: Continue moves on, not the pick; design roles are among the popular roles; counts that cover close roles say "and similar". The homepage now names the questions onboarding asks.
+- "Popular searches" has no empty or nearly empty pages (Bengaluru, remote India, remote UX designer); remote Europe, San Francisco and backend developer are new.
+- Tab titles for sign-in, sign-up and password screens; company pages show the company's name while loading. The matches heading starts with a capital.
+- `/jobs` and role pages have the app's header with the search box.
+- Job page labels are "Role", "Field" and "Salary"; no salary row when there is none.
+- Phone: the onboarding slide no longer makes the page wider than the screen for a moment.
+- Tests: `npm run test:listing` (19 passed) and `tests/public-search.spec.ts` (4 passed) are new. SEO, onboarding, billing and sign-in suites pass, except tests that also fail or are outdated without these changes: 7 in customer-discovery, customer-completion and companies, the mobile 'several roles' test, two font checks that expect Inter, and test:worker, which stops at the confirm-email wording. First search after a cache reset, 10,000 jobs: 0.34 s before, 0.51 s now.
+
+## 23 December 2026 · Links from the homepage to every page
+
+- The homepage's footer now links the India post, the 3 guides and the 2 comparisons, which it didn't before. Every public page has the same links. No address redirects to the homepage. Live 23 December 2026 09:29 UTC, release `20261223091858-6570f4d409bb`.
+
+## 23 December 2026 · SEO gaps
+
+- Unknown addresses answer a real 404 with links, not the empty app page with 200. Private screens and `/admin` carry `X-Robots-Tag: noindex`; `robots.txt` lets search engines open the sign-in pages so they can read it.
+- `/pricing`, `/terms`, `/privacy` and `/refund-policy` have their H1 and full text in the HTML, rendered from the React pages at build time (`scripts/prerender.mjs`). `/pricing` has Product data for the two plans.
+- `/favicon.ico` (16, 32 and 48 px, from `favicon.svg`). Every URL in the static sitemap has a real `lastmod`.
+- JobPosting: `validThrough` is gone (it was the last check plus 30 days, not a date from the company); a place without a country, and a remote job with no country at all, are no longer sent.
+- Live 23 December 2026 09:29 UTC, release `20261223091858-6570f4d409bb`. `http` and `www` redirect to `https://applystraight.com` (308 and 301). Details: [Public pages](SEO-PUBLIC-PAGES.md).
+
 ## 23 December 2026 · Faster job pages
 
 - Cause, measured on the live server (read-only): the related jobs query built the full card, with each job's large stored text, for about 2,900 candidates to show 6 (6.3 s on one frontend job). Since 28124eb the job page also waited for the role page catalogue (8.0 s) after every 5 minutes or admin change.
 - `getPublicJobDetail` now ranks on ids and builds the card for the 6 winners only. Same jobs, order and content.
 - The role page catalogue loads in the background and at startup; job pages never wait for it. Details: [Public pages](SEO-PUBLIC-PAGES.md). Trade-off: after a quiet spell, the first visitor to a role page sees the last loaded list.
-- Tests: `npm run test:fast-jobs` (new) compares the old and new query on seeded jobs and checks the catalogue rules. Not deployed.
+- Tests: `npm run test:fast-jobs` (new) compares the old and new query on seeded jobs and checks the catalogue rules. Live 23 December 2026 06:37 UTC, release `20261223062415-88fa03a905da`. The same 15 jobs, opened one at a time: median 2.3 s before, 0.8 s after; slowest 6.3 s before, 1.3 s after.
 ## 23 December 2026 · Two plans: monthly and weekly
 
 - Premium is $14.99 a month (picked first, "Best value") or $1 for the first week, then $5 a week (Durga). The one $19 plan and the 7-day free trial, below, never went live. `PREMIUM_PLANS` in `src/shared/premium-plans.ts` has every number; the homepage has them as plain text and `tests/seo-pages.spec.ts` fails when the two differ.
