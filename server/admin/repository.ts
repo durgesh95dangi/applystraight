@@ -63,6 +63,56 @@ export function createAdministration(pool: Pool) {
       client.release();
     }
   }
+  /**
+   * What customers chose at sign-up: work type, roles and experience. These
+   * tables only show a customer's own rows (row security), so each account is
+   * read under its own id, in one read-only transaction.
+   */
+  async function withAnswers<T extends { id: string; role: string }>(
+    rows: T[],
+  ) {
+    const customers = rows.filter((row) => row.role !== "admin");
+    if (!customers.length) return rows;
+    const answers = new Map<string, unknown>(),
+      client = await pool.connect();
+    try {
+      await client.query("begin read only");
+      for (const { id } of customers) {
+        await client.query(
+          "select set_config('directapply.customer_id', $1, true)",
+          [id],
+        );
+        const found = (
+          await client.query(
+            `select j.experience_level, j.open_to_any_role,
+                    array(select coalesce(r.name, pr.custom_role_text)
+                            from public.customer_preferred_roles pr
+                            left join public.job_roles r on r.id = pr.normalized_role_id
+                           where pr.user_id = j.user_id
+                           order by pr.preference_priority, pr.created_at) roles,
+                    array(select w.workplace_type
+                            from public.customer_preferred_workplace_types w
+                           where w.user_id = j.user_id
+                           order by w.workplace_type) workplace_types
+               from public.customer_job_preferences j where j.user_id = $1`,
+            [id],
+          )
+        ).rows[0];
+        if (found) answers.set(id, found);
+      }
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+    return rows.map((row) =>
+      row.role === "admin"
+        ? row
+        : { ...row, answers: answers.get(row.id) ?? null },
+    );
+  }
   async function users(params: URLSearchParams) {
     const page = boundedPage(params),
       filters: string[] = [],
@@ -106,12 +156,14 @@ export function createAdministration(pool: Pool) {
     }
     const where = filters.length ? "where " + filters.join(" and ") : "";
     return {
-      items: (
-        await pool.query(
-          `select u.id,u.name,u.email,u.role,u."createdAt" created_at,u."emailVerified" verified,u.banned,u."banExpires" ban_expires,(select count(*)::int from directapply_auth.session s where s."userId"=u.id and s."expiresAt">clock_timestamp()) active_sessions from directapply_auth."user" u ${where} order by u."createdAt" desc,u.id limit 25 offset $${values.length + 1}`,
-          [...values, (page - 1) * 25],
-        )
-      ).rows,
+      items: await withAnswers(
+        (
+          await pool.query(
+            `select u.id,u.name,u.email,u.role,u."createdAt" created_at,u."emailVerified" verified,u.banned,u."banExpires" ban_expires,(select count(*)::int from directapply_auth.session s where s."userId"=u.id and s."expiresAt">clock_timestamp()) active_sessions from directapply_auth."user" u ${where} order by u."createdAt" desc,u.id limit 25 offset $${values.length + 1}`,
+            [...values, (page - 1) * 25],
+          )
+        ).rows,
+      ),
       total: (
         await pool.query(
           `select count(*)::int n from directapply_auth."user" u ${where}`,
@@ -132,7 +184,7 @@ export function createAdministration(pool: Pool) {
     ).rows[0];
     if (!row)
       throw new CompanyError(404, "USER_NOT_FOUND", "Account not found.");
-    return row;
+    return (await withAnswers([row]))[0];
   }
   async function userAction(actor: string, id: string, raw: unknown) {
     requireUuid(id);

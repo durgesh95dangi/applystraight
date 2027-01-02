@@ -47,21 +47,21 @@ DUMP="$BACKUPS/directapply-$RELEASE_ID.dump"
 sudo -u postgres pg_dump -Fc -d directapply -f "$DUMP"
 sudo -u postgres pg_restore --list "$DUMP" > /dev/null
 echo "Backup: $DUMP ($(du -h "$DUMP" | cut -f1))"
-# Keep the 10 newest backups.
-ls -1t "$BACKUPS"/directapply-*.dump | tail -n +11 | xargs -r rm -f
+# Keep the 3 newest backups (Durga, 2 Jan 2027).
+ls -1t "$BACKUPS"/directapply-*.dump | tail -n +4 | xargs -r rm -f
 
 echo "== 2/4 Build"
 install -d -o directapply -g directapply -m 755 "$RELEASE"
 tar -xzf "$TARBALL" -C "$RELEASE"
 chown -R directapply:directapply "$RELEASE"
 install -d -o directapply -g directapply -m 700 "$NPM_CACHE"
-# Public build settings (PostHog project key and host; they end up in the
-# browser bundle, so no secrets here). Only these two names are read.
+# Public build setting (PostHog project key; it ends up in the browser
+# bundle, so no secrets here). Only this name is read.
 BUILD_ENV=()
 if [[ -f /etc/directapply/build.env ]]; then
   while IFS='=' read -r name value; do
     case "$name" in
-      VITE_POSTHOG_KEY|VITE_POSTHOG_HOST) BUILD_ENV+=("$name=$value") ;;
+      VITE_POSTHOG_KEY) BUILD_ENV+=("$name=$value") ;;
     esac
   done < /etc/directapply/build.env
 fi

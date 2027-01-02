@@ -223,7 +223,27 @@ export type OllamaOptions = {
   embedModel: string;
   threads: number;
   minSimilarity: number;
+  /**
+   * False: a suggested role gets PENDING_DEFINITION instead of a model call,
+   * and the definition is written later (defineSuggestions, quiet hours).
+   */
+  defineNow?: () => boolean;
 };
+
+/**
+ * Placeholder for a suggested role whose definition is written later
+ * (31 Dec 2026: writing one definition per unmatched job took about half of
+ * the AI's time, so new jobs waited in review for hours).
+ */
+export const PENDING_DEFINITION =
+  "Definition pending: the AI writes it tonight.";
+
+/**
+ * A title with a tech word may be checked against a less close role: the
+ * yes/no question still decides (31 Dec 2026: "Lead I - Software Testing"
+ * at 0.47 from Test Automation Engineer was never asked).
+ */
+export const TECH_SIMILARITY_DISCOUNT = 0.1;
 
 const ollamaSame =
   "Answer yes only if the two job titles are the same occupation, so a person searching for the second title would want this job. A related job, a manager of that work, or a different field is no.";
@@ -349,6 +369,8 @@ const titleCase = (text: string) =>
       tidy(head) || tidy(title) || cleanTitle(input.title),
     ).slice(0, 80);
     if (!defined.has(name)) {
+      if (options.defineNow && !options.defineNow())
+        return newRole(name, PENDING_DEFINITION);
       const { parsed } = await chat(ollamaDefine, `Job title: ${name}`, {
         type: "object",
         properties: { definition: { type: "string" } },
@@ -370,8 +392,12 @@ const titleCase = (text: string) =>
     const hinted = ranked
       .filter((x) => input.hint.includes(x.role.id))
       .slice(0, 2);
+    const floor =
+      techSignal(input.title) === "none"
+        ? options.minSimilarity
+        : Math.max(0.3, options.minSimilarity - TECH_SIMILARITY_DISCOUNT);
     const candidates = (hinted.length ? hinted : ranked.slice(0, 1)).filter(
-      (x) => x.score >= options.minSimilarity,
+      (x) => x.score >= floor,
     );
     const checked: string[] = [];
     for (const { role, score } of candidates) {
@@ -455,6 +481,8 @@ function providerClassifier(
               embedModel: config.embedModel,
               threads: config.threads,
               minSimilarity: config.minSimilarity,
+              // Definitions only in the quiet hours; new jobs go first.
+              defineNow: () => inHours(config.backlogHours),
             }),
     };
   return cachedClassifier.classify;
@@ -597,12 +625,14 @@ export async function classifyUnclearJobs(
              job_count=role_suggestions.job_count+1,
              example_titles=case when $4::text=any(role_suggestions.example_titles) or cardinality(role_suggestions.example_titles)>=5
                then role_suggestions.example_titles else role_suggestions.example_titles||$4::text end,
+             definition=case when role_suggestions.definition=$5 then excluded.definition else role_suggestions.definition end,
              updated_at=clock_timestamp()`,
           [
             suggestionKey(answer.new_role.name),
             answer.new_role.name,
             answer.new_role.definition,
             String(row.title).slice(0, 200),
+            PENDING_DEFINITION,
           ],
         );
       }
@@ -784,6 +814,113 @@ export async function checkTechTitles(
   return { asked, tech, stopped, waiting: rows.length };
 }
 
+/**
+ * Write the definitions of suggested roles that were saved without one
+ * (PENDING_DEFINITION). Runs in the quiet hours, a few at a time.
+ */
+export async function defineSuggestions(
+  db: Queryable,
+  options: { limit?: number; define?: (name: string) => Promise<string> } = {},
+) {
+  const config = aiClassifierConfig();
+  const rows = (
+    await db.query(
+      "select key, name from public.role_suggestions where status='open' and definition=$1 order by job_count desc, updated_at desc limit $2",
+      [PENDING_DEFINITION, options.limit ?? 5],
+    )
+  ).rows as { key: string; name: string }[];
+  const define =
+    options.define ?? ((name: string) => askDefinition(name, config));
+  let written = 0,
+    stopped: string | null = null;
+  for (const row of rows) {
+    let text: string;
+    try {
+      text = await define(row.name);
+    } catch (error) {
+      if (error instanceof AiLimitError) {
+        stopped = error.message;
+        break;
+      }
+      throw error;
+    }
+    const role = newRole(row.name, text);
+    if (!role) continue;
+    await db.query(
+      "update public.role_suggestions set definition=$2, updated_at=clock_timestamp() where key=$1 and definition=$3",
+      [row.key, role.definition, PENDING_DEFINITION],
+    );
+    written++;
+  }
+  return { written, stopped, waiting: rows.length };
+}
+
+/** Ask the local model for a one-sentence definition of a job title. */
+async function askDefinition(name: string, config = aiClassifierConfig()) {
+  let response: Response;
+  try {
+    response = await fetch(`${config.ollamaUrl}/api/chat`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        model: config.model,
+        stream: false,
+        think: false,
+        keep_alive: "30m",
+        format: {
+          type: "object",
+          properties: { definition: { type: "string" } },
+          required: ["definition"],
+        },
+        options: {
+          temperature: 0,
+          num_thread: config.threads,
+          num_ctx: 512,
+          num_predict: 80,
+        },
+        messages: [
+          { role: "system", content: ollamaDefine },
+          { role: "user", content: `Job title: ${name}` },
+        ],
+      }),
+      signal: AbortSignal.timeout(300_000),
+    });
+  } catch {
+    throw new AiLimitError("OLLAMA_UNAVAILABLE");
+  }
+  if (!response.ok) throw new Error(`OLLAMA_HTTP_${response.status}`);
+  const body = (await response.json()) as { message?: { content?: string } };
+  try {
+    return String(JSON.parse(body.message?.content ?? "{}").definition ?? "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Jobs whose rule or AI role is set but whose effective values have no role
+ * yet (tagged after the last refresh, for example when a role was added):
+ * refresh them and scan their companies soon, so they publish.
+ */
+export async function refreshRoleGaps(pool: Pool, limit = 300) {
+  const ids = (
+    await pool.query(
+      `select t.job_id from public.job_role_tags t
+         join public.jobs j on j.id=t.job_id
+         join public.job_effective_values e on e.job_id=t.job_id
+         join public.job_roles r on r.id=t.role_id join public.job_categories c on c.id=r.category_id
+        where t.match_source in ('rule','ai') and r.is_enabled and c.is_enabled
+          and e.normalized_role_id is null and j.source_status='active' and j.visibility_status='draft'
+        order by j.first_seen_at desc limit $1`,
+      [limit],
+    )
+  ).rows.map((row) => row.job_id as string);
+  if (!ids.length) return 0;
+  await refreshAiRoles(pool, ids);
+  await scanSoon(pool, ids);
+  return ids.length;
+}
+
 /** Scan the companies of jobs that just got a role, so they publish soon. */
 async function scanSoon(db: Queryable, jobIds: string[]) {
   if (!jobIds.length) return;
@@ -847,6 +984,15 @@ export function startRoleAiLoop(
             limit: 5,
             recentHours: backlog ? null : 24,
           });
+          // Jobs with a known role that still wait in review: refresh them.
+          const healed = await refreshRoleGaps(pool);
+          if (healed)
+            log.info(
+              JSON.stringify({
+                event: "roles.role_gaps_refreshed",
+                jobs: healed,
+              }),
+            );
           if (result.assignedIds.length) {
             await refreshAiRoles(pool, result.assignedIds);
             // Publishing needs the scan's lease: scan these companies soon,
@@ -858,6 +1004,21 @@ export function startRoleAiLoop(
             !result.stopped && config.provider === "ollama"
               ? await checkTechTitles(pool, { limit: 5 })
               : { asked: 0, tech: 0, stopped: null, waiting: 0 };
+          // Quiet hours, nothing new waiting: write pending role definitions.
+          const definitions =
+            backlog &&
+            !result.classified &&
+            !titles.asked &&
+            config.provider === "ollama"
+              ? await defineSuggestions(pool, { limit: 5 })
+              : { written: 0, stopped: null, waiting: 0 };
+          if (definitions.written)
+            log.info(
+              JSON.stringify({
+                event: "roles.ai_definitions",
+                written: definitions.written,
+              }),
+            );
           if (titles.asked || titles.tech)
             log.info(
               JSON.stringify({
@@ -879,14 +1040,20 @@ export function startRoleAiLoop(
                 seconds: Math.round((Date.now() - started) / 1000),
               }),
             );
-          const paused = result.stopped ?? titles.stopped;
+          const paused =
+            result.stopped ?? titles.stopped ?? definitions.stopped;
           if (paused) {
             log.error(
               JSON.stringify({ event: "roles.ai_paused", code: paused }),
             );
             await sleep(300_000);
-          } else if (!result.classified && !titles.asked && !titles.tech)
-            await sleep(60_000);
+          } else if (
+            !result.classified &&
+            !titles.asked &&
+            !titles.tech &&
+            !definitions.written
+          )
+            await sleep(30_000);
         }
       } catch (error) {
         log.error(

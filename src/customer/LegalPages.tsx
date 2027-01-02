@@ -208,11 +208,12 @@ function PremiumAction({
   } else if (status !== "authenticated") {
     action = (
       <Button asChild className="min-h-12 w-full gap-2 text-base">
-        {/* Back here with the same plan picked, once they have an account. */}
+        {/* With the launch offer on, everyone starts with the free trial.
+            Without it, back here with the same plan picked, once they have an account. */}
         <Link
-          to={`/signup?next=${encodeURIComponent(`/pricing?plan=${plan}`)}`}
+          to={`/signup?next=${encodeURIComponent(FREE_TRIAL_ON ? "/explore" : `/pricing?plan=${plan}`)}`}
         >
-          {payLabel(plan, intro)}
+          {FREE_TRIAL_ON ? "Start free trial" : payLabel(plan, intro)}
         </Link>
       </Button>
     );
@@ -570,25 +571,21 @@ export function PrivacyPage() {
 
       <Section title="How we learn what to improve">
         <p>
-          PostHog and Google Analytics, described here, are off unless you say
-          yes to them under “Cookies” on this page.
+          We count visits without cookies. When you open a page, PostHog, our
+          product analytics service, gets the page, the site or link you came
+          from, and basic details about your browser and device. It also gets
+          what you do on ApplyStraight, such as what you search for, which jobs
+          you view and how far you get in sign-up.
         </p>
         <p>
-          We use PostHog, a product analytics service, to see how people use
-          ApplyStraight: which pages they open, what they search for, which jobs
-          they view and where they get stuck. Your account is linked by a random
-          id, never by your name or email.
+          To tell visitors apart, PostHog makes a code from your IP address and
+          browser that changes every day. It doesn’t keep the IP address, and it
+          saves nothing in your browser. Nothing we send it is linked to your
+          account, name or email, and we make no screen recordings.
         </p>
         <p>
-          PostHog may also record how you move through our pages, like a screen
-          recording, so we can fix confusing screens. Everything you type into
-          forms, plus your name and email, is hidden from these recordings. The
-          data is stored in the United States.
-        </p>
-        <p>
-          We also use Google Analytics and Google Tag Manager to count visits
-          and see which pages people open and how they found us. We don’t send
-          Google your name or email, and we keep its advertising features off.
+          This data goes through our own website to PostHog, which stores it in
+          the United States.
         </p>
       </Section>
 
@@ -621,18 +618,15 @@ export function PrivacyPage() {
 
       <Section title="Cookies">
         <p>
-          We use cookies and your browser’s local storage to keep you signed in
-          and save your sign-up progress. PostHog and Google Analytics use them
-          too, but only if you said yes. We don’t use advertising cookies.
+          We use cookies only to sign you in and keep you signed in. We don’t
+          use cookies to count visits or for advertising.
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => window.dispatchEvent(new Event("as-consent-open"))}
-        >
-          Change my cookie choice
-        </Button>
+        <p>
+          Your browser’s local storage also keeps your sign-up answers, the jobs
+          you opened and a random id. We use the id on our own server to see
+          which sign-up steps people reach. If you sign up, it is linked to your
+          account.
+        </p>
       </Section>
 
       <Section title="How long we keep your data">

@@ -57,8 +57,22 @@ export type JsonApiConfig = {
   exclude?: JsonApiExcludeRule[];
   /** Hosts whose job pages may be read for a structured posting date. */
   detail_hosts?: string[];
+  /**
+   * A per-job JSON request for what the list lacks (31 Dec 2026: Eightfold
+   * lists such as Qualcomm and Ford carry no description). url holds {id};
+   * its host is the list's host or a detail host. Read for new jobs only.
+   */
+  detail?: JsonApiDetail;
   /** newest_first lets a run stop paging once a page holds only known jobs. */
   sort?: "newest_first" | "unknown";
+};
+export type JsonApiDetail = {
+  url: string;
+  description_path: string;
+  /** Plain text instead of HTML. */
+  description_is_text?: boolean;
+  /** Public job page link, when the list has none or a relative one. */
+  url_path?: string;
 };
 export const jsonApiLimits = {
   pageSize: [1, 200] as const,
@@ -195,6 +209,7 @@ const allowedKeys = new Set([
   "fields",
   "exclude",
   "detail_hosts",
+  "detail",
   "sort",
 ]);
 
@@ -336,12 +351,69 @@ export function validateJsonApiConfig(raw: unknown): JsonApiConfig {
     });
     if (hosts.length) config.detail_hosts = [...new Set(hosts)];
   }
+  if (value.detail !== undefined && value.detail !== null) {
+    const d = value.detail as Record<string, unknown>;
+    if (typeof d !== "object" || Array.isArray(d))
+      throw new JsonApiConfigError("Enter the job detail settings.");
+    for (const key of Object.keys(d))
+      if (
+        ![
+          "url",
+          "description_path",
+          "description_is_text",
+          "url_path",
+        ].includes(key)
+      )
+        throw new JsonApiConfigError(`Unknown job detail setting: ${key}.`);
+    if (typeof d.url !== "string" || !d.url.includes("{id}"))
+      throw new JsonApiConfigError("The job detail URL must contain {id}.");
+    const sample = new URL(
+      publicHttpsUrl(d.url.replaceAll("{id}", "0"), "the job detail URL"),
+    );
+    const host = sample.hostname.toLowerCase();
+    if (
+      host !== new URL(config.list_url).hostname &&
+      !config.detail_hosts?.includes(host)
+    )
+      throw new JsonApiConfigError(
+        "The job detail URL must use the list's host or a job page host.",
+      );
+    config.detail = {
+      url: d.url.trim(),
+      description_path: parsePath(d.description_path as string).join("."),
+      ...(d.description_is_text === true ? { description_is_text: true } : {}),
+      ...(d.url_path
+        ? { url_path: parsePath(d.url_path as string).join(".") }
+        : {}),
+    };
+  }
   if (value.sort !== undefined && value.sort !== null && value.sort !== "") {
     if (value.sort !== "newest_first" && value.sort !== "unknown")
       throw new JsonApiConfigError("Order must be newest_first or unknown.");
     if (value.sort === "newest_first") config.sort = "newest_first";
   }
   return config;
+}
+
+/** The detail request URL of one job, or null when the board has none. */
+export function jsonApiDetailUrl(
+  config: JsonApiConfig | null | undefined,
+  id: string,
+) {
+  if (!config?.detail || !id || id.length > 200) return null;
+  return config.detail.url.replaceAll("{id}", encodeURIComponent(id));
+}
+
+/**
+ * A link field as an absolute https URL: a path such as "/careers/job/12"
+ * is read against the list's address (31 Dec 2026: Eightfold lists give
+ * paths, so those jobs had no apply link).
+ */
+export function jsonApiAbsoluteUrl(config: JsonApiConfig, value: unknown) {
+  if (typeof value !== "string") return value;
+  const raw = value.trim();
+  if (!raw.startsWith("/") || raw.startsWith("//")) return value;
+  return new URL(raw, config.list_url).href;
 }
 
 /** The URL of page `index` (0-based) of the jobs list. */

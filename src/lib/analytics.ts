@@ -1,76 +1,107 @@
-import posthog from "posthog-js";
+import posthog, { type CaptureResult } from "posthog-js";
 
 /**
- * Product analytics through PostHog (US cloud: the project lives there).
+ * Page views and product events through PostHog, without cookies.
+ * Docs: PROJECT_KNOWLEDGE/ANALYTICS-POSTHOG.md
  *
- * Off unless VITE_POSTHOG_KEY is set at build time; tests and the QA server
- * blank it (scripts/dev.mjs). Admin pages are never tracked, and an admin who
- * signs in to the customer app stops tracking in that browser.
+ * Nobody is asked anything, so nothing is saved in the browser, there are no
+ * screen recordings and no event is linked to an account (Durga, 2 Jan 2027).
+ * PostHog tells people apart with a code that changes every day ("Enable
+ * cookieless tracking" must stay on in the project).
  *
- * Nothing starts, and nothing is saved in the browser, until the visitor says
- * yes to the cookie question (public/consent.js).
+ * Events go to our own address (server/event-proxy.ts), which passes them on.
  *
- * Privacy: people are identified by their account id only, never by email
- * or name. Session replays mask every input and any element marked
- * `data-private`. Event properties must not carry emails, names or codes.
+ * Off unless VITE_POSTHOG_KEY is set at build time. Never on admin pages, nor
+ * in a browser where an admin signed in to the customer app. Event properties
+ * must not carry emails, names, account ids or codes.
  */
 
 const KEY = (import.meta.env.VITE_POSTHOG_KEY as string | undefined)?.trim();
-const HOST =
-  (import.meta.env.VITE_POSTHOG_HOST as string | undefined)?.trim() ||
-  "https://us.i.posthog.com";
+/** Set in browsers of staff. The old name keeps the ones already marked. */
+const STAFF = "as-google-off";
 
-let started = false;
-/** Signed in before the visitor said yes: linked once PostHog starts. */
-let signedIn: { userId: string; traits: AnalyticsProperties } | null = null;
-
-function hasConsent() {
-  try {
-    return localStorage.getItem("as-consent") === "yes";
-  } catch {
-    return false;
-  }
-}
+let on = false;
 
 function isAdminPath(path: string) {
   return path === "/admin" || path.startsWith("/admin/");
 }
 
-/** Starts PostHog now, or as soon as the visitor says yes to cookies. */
-export function startAnalytics(): void {
-  if (!KEY || typeof window === "undefined") return;
-  if (hasConsent()) start();
-  else window.addEventListener("as-consent", start, { once: true });
+function isStaff() {
+  try {
+    return localStorage.getItem(STAFF) === "1";
+  } catch {
+    return false;
+  }
 }
 
-/** Once, and never in the admin app. */
-function start(): void {
-  if (started || !KEY || isAdminPath(window.location.pathname)) return;
-  started = true;
+/** Once per page load, on every page. */
+export function startAnalytics(): void {
+  if (typeof window === "undefined") return;
+  forgetOldTracking();
+  if (on || !KEY || isStaff() || isAdminPath(window.location.pathname)) return;
+  on = true;
   try {
     posthog.init(KEY, {
-      api_host: HOST,
+      api_host: `${window.location.origin}/api/s`,
+      ui_host: "https://us.posthog.com",
+      cookieless_mode: "always",
+      person_profiles: "never",
       // Single-page app: a page view on every route change.
       capture_pageview: "history_change",
       capture_pageleave: true,
-      // Anonymous visitors are counted but get no person profile until sign-in.
-      person_profiles: "identified_only",
-      persistence: "localStorage+cookie",
-      session_recording: {
-        maskAllInputs: true,
-        maskTextSelector: "[data-private]",
-      },
-      before_send: (event) => {
+      // Sent at once, so someone who leaves right away is counted too.
+      request_batching: false,
+      autocapture: false,
+      rageclick: false,
+      capture_dead_clicks: false,
+      capture_heatmaps: false,
+      capture_performance: false,
+      capture_exceptions: false,
+      disable_session_recording: true,
+      disable_surveys: true,
+      advanced_disable_flags: true,
+      disable_external_dependency_loading: true,
+      before_send: (event) =>
         // Nothing from the admin app, even after an in-app navigation.
-        if (event && isAdminPath(window.location.pathname)) return null;
-        return event;
-      },
+        !event || !on || isAdminPath(window.location.pathname)
+          ? null
+          : withoutTokens(event),
     });
     posthog.register({ app_env: import.meta.env.DEV ? "local" : "production" });
   } catch {
     // Analytics never breaks the app.
   }
-  if (signedIn) identifyUser(signedIn.userId, signedIn.traits);
+}
+
+/**
+ * Deletes what Google Analytics, PostHog and the cookie question saved in this
+ * browser before January 2027.
+ */
+function forgetOldTracking() {
+  for (const area of ["localStorage", "sessionStorage"] as const)
+    try {
+      for (const key of Object.keys(window[area]))
+        if (/^(ph_|__ph_|as-consent$|as-ga-test$)/.test(key))
+          window[area].removeItem(key);
+    } catch {
+      // Storage unavailable: nothing was saved there.
+    }
+  const root = window.location.hostname.replace(/^www\./, "");
+  for (const part of document.cookie.split(";")) {
+    const name = part.split("=")[0].trim();
+    if (!/^(ph_|_ga)/.test(name)) continue;
+    for (const domain of ["", `; domain=${root}`])
+      document.cookie = `${name}=; path=/; max-age=0${domain}`;
+  }
+}
+
+/** Email links carry a one-time token in the address: it is not sent. */
+function withoutTokens(event: CaptureResult): CaptureResult {
+  for (const values of [event.properties, event.$set, event.$set_once])
+    for (const [key, value] of Object.entries(values ?? {}))
+      if (typeof value === "string" && /[?&#]token=/.test(value))
+        values![key] = value.replace(/([?&#]token=)[^&#]*/g, "$1hidden");
+  return event;
 }
 
 export type AnalyticsProperties = Record<
@@ -78,9 +109,9 @@ export type AnalyticsProperties = Record<
   string | number | boolean | null | undefined | string[]
 >;
 
-/** Records one product event. A no-op when analytics is off. */
+/** Records one product event. */
 export function capture(name: string, properties: AnalyticsProperties = {}) {
-  if (!started) return;
+  if (!on) return;
   try {
     posthog.capture(name, properties);
   } catch {
@@ -88,40 +119,11 @@ export function capture(name: string, properties: AnalyticsProperties = {}) {
   }
 }
 
-/** Links later events to the signed-in account (by id only). */
-export function identifyUser(
-  userId: string,
-  traits: AnalyticsProperties = {},
-): void {
-  signedIn = { userId, traits };
-  if (traits.role === "admin") {
-    try {
-      // Read by public/google-tag.js: no Google Analytics for staff.
-      localStorage.setItem("as-google-off", "1");
-    } catch {
-      // ignore
-    }
-  }
-  if (!started) return;
+/** Staff browsing the customer app are not customers: this browser stops. */
+export function stopForStaff(): void {
+  on = false;
   try {
-    if (traits.role === "admin") {
-      // Staff browsing the customer app are not customers.
-      posthog.opt_out_capturing();
-      return;
-    }
-    if (posthog.get_distinct_id() !== userId) posthog.identify(userId, traits);
-    else posthog.setPersonProperties(traits);
-  } catch {
-    // ignore
-  }
-}
-
-/** Forgets the signed-in account, so a shared computer is not mixed up. */
-export function resetAnalytics(): void {
-  signedIn = null;
-  if (!started) return;
-  try {
-    posthog.reset();
+    localStorage.setItem(STAFF, "1");
   } catch {
     // ignore
   }

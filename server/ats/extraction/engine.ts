@@ -55,7 +55,11 @@ import { extractCareerSite, type KnownSiteJob } from "./successfactors-site.ts";
 import { workday } from "./workday.ts";
 import { rippling } from "./rippling.ts";
 import { gem } from "./gem.ts";
-import { jsonApi } from "./json-api.ts";
+import { applyJsonApiDetail, jsonApi } from "./json-api.ts";
+import {
+  jsonApiDetailUrl,
+  type JsonApiConfig,
+} from "../../../src/shared/json-api.ts";
 import { htmlPage } from "./html-page.ts";
 // SAP Career Site boards have their own run (successfactors-site.ts).
 export const adapters: Record<
@@ -571,6 +575,60 @@ export async function extractJobs(
                   ": " +
                   error.code,
               );
+            }
+          }
+        }
+        // JSON API detail request (board setting "detail"): new jobs, or stored
+        // ones still missing a description, on the board's own hosts only.
+        const jsonDetailUrl =
+          config.provider === "json_api" && !job.description_text
+            ? jsonApiDetailUrl(
+                config.source_config as JsonApiConfig | null,
+                job.external_job_id,
+              )
+            : null;
+        if (
+          jsonDetailUrl &&
+          options.needsDetail &&
+          (await options.needsDetail(job))
+        ) {
+          const remainingBytes = 32 * 1024 * 1024 - result.response_bytes!;
+          if (
+            detailRequests >= maxDetailRequests ||
+            performance.now() >= deadline ||
+            remainingBytes <= 0
+          ) {
+            if (!jobPageBudgetWarned) {
+              jobPageBudgetWarned = true;
+              warn(
+                "Detail fetching reached the extraction budget; some descriptions may be incomplete.",
+              );
+            }
+          } else {
+            detailRequests++;
+            result.request_count!++;
+            const tick = performance.now();
+            try {
+              const response = await requestAtsJson(jsonDetailUrl, fetcher, {
+                timeoutMs: Math.max(
+                  1,
+                  Math.min(options.timeoutMs ?? 8000, deadline - tick),
+                ),
+                maxBytes: Math.min(remainingBytes, 2 * 1024 * 1024),
+                publicHost: true,
+              });
+              result.response_bytes! += response.bytes;
+              job = applyJsonApiDetail(job, response.data, board);
+            } catch (error) {
+              if (!(error instanceof ProviderError)) throw error;
+              warn(
+                "Job details unavailable for job " +
+                  job.external_job_id +
+                  ": " +
+                  error.code,
+              );
+            } finally {
+              result.retrieval_ms! += performance.now() - tick;
             }
           }
         }

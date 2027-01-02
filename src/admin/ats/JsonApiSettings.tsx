@@ -32,6 +32,8 @@ export type JsonApiDraft = {
   fields: Partial<Record<JsonApiField, string>>;
   exclude?: JsonApiExcludeRule[];
   detail_hosts?: string[];
+  /** Per-job detail request; set outside this form, kept when it is saved. */
+  detail?: JsonApiConfig["detail"];
   sort?: "newest_first" | "unknown";
 };
 
@@ -84,6 +86,7 @@ export function cleanJsonApiDraft(draft: JsonApiDraft) {
     fields,
     ...(draft.exclude?.length ? { exclude: draft.exclude } : {}),
     ...(draft.detail_hosts?.length ? { detail_hosts: draft.detail_hosts } : {}),
+    ...(draft.detail ? { detail: draft.detail } : {}),
     ...(draft.sort === "newest_first" ? { sort: "newest_first" } : {}),
   } as unknown as JsonApiConfig;
 }

@@ -6,6 +6,7 @@ import {
   checkTechTitles,
   createOllamaClassifier,
   inHours,
+  PENDING_DEFINITION,
   suggestionKey,
 } from "./ai-classifier.ts";
 import { compileRules } from "./title-tagging.ts";
@@ -100,6 +101,54 @@ test("Ollama: a no keeps the job unmatched", async () => {
   assert.equal(answer.new_role, null, "no definition, no suggestion");
   assert.match(answer.raw, /graphic-designer 1\.00 no/);
 });
+test("Ollama: in the day a new role is saved without a definition call", async () => {
+  const asked: string[] = [];
+  const classify = createOllamaClassifier(
+    rules,
+    { ...options, defineNow: () => false },
+    async (url, init) => {
+      const body = JSON.parse(String(init?.body));
+      if (String(url).endsWith("/api/embed"))
+        return json({ embeddings: body.input.map(vector) });
+      asked.push(body.messages[1].content);
+      return json({ message: { content: '{"definition":"x"}' } });
+    },
+  );
+  const driver = await classify(input("Delivery Driver"));
+  assert.deepEqual(driver.new_role, {
+    name: "Delivery Driver",
+    definition: PENDING_DEFINITION,
+  });
+  assert.deepEqual(asked, [], "no model call for the definition");
+});
+
+test("Ollama: a title with a tech word is checked against a less close role", async () => {
+  const asked: string[] = [];
+  // 0.45 closeness: below the 0.5 floor, above it less the tech discount.
+  const near = (text: string) =>
+    /^graphic designer/i.test(text)
+      ? [1, 0, 0]
+      : /^product designer/i.test(text)
+        ? [0, 1, 0]
+        : [0.45, 0, Math.sqrt(1 - 0.45 ** 2)];
+  const fetcher = async (url: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    if (String(url).endsWith("/api/embed"))
+      return json({ embeddings: body.input.map(near) });
+    asked.push(body.messages[1].content);
+    return json({ message: { content: '{"same":"no"}' } });
+  };
+  const classify = createOllamaClassifier(
+    rules,
+    { ...options, defineNow: () => false },
+    fetcher,
+  );
+  await classify(input("Illustration Lead"));
+  assert.equal(asked.length, 0, "no tech word: the 0.5 floor holds");
+  await classify(input("UI Software Engineer"));
+  assert.equal(asked.length, 1, "tech word: asked yes or no");
+});
+
 test("Ollama: not running stops the run quietly", async () => {
   const classify = createOllamaClassifier(rules, options, async () => {
     throw new TypeError("fetch failed");

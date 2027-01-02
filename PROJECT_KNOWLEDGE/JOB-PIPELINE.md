@@ -12,6 +12,14 @@ Durga: "just follow simple rule if a job is 30 days old delete it", with no chec
 - No list is read again to see whether a job is open. A list that is read whole anyway (Greenhouse, Ashby, Teamtailor, Lever, Workable and other one-request lists) still closes its missing jobs at no cost. On SmartRecruiters over 100 jobs, Workday, SuccessFactors and custom boards a filled job stays visible until day 30.
 - A deleted job's page is unknown to the site, so the closed page and the later 410 in `server/customer/seo.ts` apply only until then. Totals of "every job found" count stored jobs, so they fall too.
 
+## New jobs clear review in minutes (31 December 2026)
+
+Durga: "If we get a job, it should not go under review. If it goes, it should get clear within the next 5 minutes." On 31 Dec, of 4,900 jobs found in 24 hours still in review: about 900 had a title-rule role that the publish step ignored, about 3,000 waited on or were refused by the AI role check, and about 1,000 had no description or apply link. Fixes, keeping the local Ollama model (Durga: "Don't change the AI"):
+
+1. **Title-rule role counts.** `refreshEffectiveJobs` uses a `job_role_tags` role with `match_source` rule or ai (enabled role in an enabled category) when Job Intelligence has no primary mapping. `refreshRoleGaps` (AI loop, every pass) refreshes open drafts whose tag has a role but whose effective values do not, and scans their companies soon so they publish.
+2. **AI about twice as fast and less strict.** Writing a definition for each suggested role took about half the AI's time; outside the quiet hours a suggestion is saved with `PENDING_DEFINITION` and `defineSuggestions` writes it in the quiet hours. A title with a tech word is asked yes/no against its closest role at 0.10 lower closeness (0.45 instead of 0.55); the yes/no answer still decides. The loop checks again every 30 s when idle (was 60 s).
+3. **Descriptions and apply links from 10 career sites.** JSON API boards can have a per-job `detail` request and relative links are made absolute ([Extraction methods](EXTRACTION-METHODS.md)). `scripts/fix-board-details.ts` sets it for Qualcomm, Ford, Lockheed Martin, Northrop Grumman, Ericsson, Netflix and HSBC, maps the list description for UST and EPAM, and turns on job pages for Tata Elxsi. Stored jobs without a description are read again at their board's next scan.
+
 ## Fields we keep (29 December 2026)
 
 Fetched and saved: title, description, locations, workplace, employment type, seniority, departments, salary, job link, apply link, posted and updated dates, requisition id, and what the role and location rules derive.

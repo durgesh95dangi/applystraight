@@ -42,6 +42,7 @@
     "sync:local": "node scripts/sync-local.mjs",
     "sync:local:health": "node scripts/sync-local.mjs --health",
     "telegram:connect": "node --experimental-strip-types scripts/telegram-connect.mjs",
+    "test:event-proxy": "node --experimental-strip-types --test server/event-proxy.test.ts",
     "test:telegram": "node --experimental-strip-types scripts/verify-telegram-jobs.mjs",
     "test:career-site": "node --experimental-strip-types --test server/ats/extraction/successfactors-site.test.ts",
     "test:rippling": "node --experimental-strip-types --test server/ats/extraction/rippling.test.ts",

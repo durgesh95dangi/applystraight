@@ -15,9 +15,50 @@ Local only: not committed, not deployed, waiting for Durga's yes. Durga tested s
 - Migration `20270102010000_saved_jobs.sql` (`saved_jobs_v1`). Role rules changed, so stored jobs need the normal retagging after a release (21,378 jobs locally).
 - `npm run dev:local` keeps every email in the local inbox.
 
+## 2 January 2027 · Server clean-up
+
+Disk 91% to 63% used. `release.sh` keeps 3 database backups instead of 10, and the server logs have size limits. Details: [Deployment](21-DEPLOYMENT-INFRASTRUCTURE.md).
+
+## 2 January 2027 · Admin Users shows the sign-up answers
+
+Durga: "show the user selection, like what kind of job he wants". The Customers list and each account page now show work type, role and experience next to the name and email, newest sign-up first. To keep the Manage button on screen, the list no longer shows the account role (always "user" here), Suspended and active sessions; they are on the account page, and the Status filter still finds suspended accounts. No database change. Not live until released.
+
+## 2 January 2027 · Visits counted without cookies, PostHog only
+
+Durga: "remove the cookie question and the cookies themselves ... Remove Google Analytics and use PostHog only". Not live until released.
+
+- Everyone is counted on every page, including the homepage, `/jobs`, `/about` and the blog, which had no PostHog before, with referrer and UTM tags. Nothing is asked and nothing is saved in the browser.
+- Events go through our own address, `/api/s` ([server/event-proxy.ts](../server/event-proxy.ts)). Only the sign-in cookie is left.
+- Removed: Google Analytics, Tag Manager, the cookie question, screen recordings, click capture and the link between events and accounts. What they saved in browsers is deleted on the next visit.
+- `/privacy`: "How we learn what to improve" and "Cookies" rewritten; the cookie button is gone.
+- `tests/consent.spec.ts` is replaced by `tests/page-views.spec.ts`; its footer and address tests are now in `tests/public-footer.spec.ts`.
+- Details: [Product analytics](ANALYTICS-POSTHOG.md).
+
+## 31 December 2026 · Admin dashboard answers at once
+
+The dashboard took about 1.5 seconds on every load: 17 method-card counts ran one after another and the sync counts (about 3 seconds) ran again every 30 seconds. The method cards are now one grouped count kept for 30 seconds, every dashboard part runs at the same time, and `server/short-cache.ts` gives a kept answer at once for up to 10 minutes past its time while one fresh query runs in the background. Tests: `server/short-cache.test.ts`.
+
+## 31 December 2026 · New jobs clear review in minutes
+
+Title-rule roles now count for publishing, the local AI defers role definitions to the quiet hours and checks tech titles a little more widely, and 10 career sites give each job its description and apply link. Details: [Job pipeline](JOB-PIPELINE.md). Not live until released.
+
+## 30 December 2026 · Admin top header is white
+ admin top bar (sidebar button and breadcrumbs) uses the card colour, white in light mode, instead of the page background (`src/admin/desktop.css`).
+
 ## 30 December 2026 · Only US, India and remote jobs are stored
 
 New jobs that are not remote and whose every known place is outside the US and India are no longer stored; jobs with no readable country are kept. Details and measurements: [Job pipeline](JOB-PIPELINE.md). Not live until released.
+## 30 December 2026 · Smart scan: read only what is new
+
+Durga: "use etag then date filter ... build complete system which scrape less and still get last 24 hour posted jobs", then "once its done test and deploy". In the 24 hours before, scans made about 85,000 requests and downloaded 6.4 GB; SmartRecruiters alone made 48,179 requests, while reading all its lists takes about 1,900.
+
+Live since 30 December 2026, release `20261230142551-0d1d5c5d7c31`.
+
+- `server/sync/scan-plan.ts`: ETag for Greenhouse, Ashby and Teamtailor, a date filter for SmartRecruiters, an early stop for Workday, SuccessFactors and custom boards, a full list every 72 hours. Migration `20261230070000_smart_scan.sql` (`public.board_list_state`).
+- Job pages are opened only for new, recent, role-matching jobs, on BambooHR too.
+- New jobs are added when posted in the last 2 days (30 before), longer after a gap in full reads.
+- A clean early stop or filtered scan now counts as a success for "overdue" boards; "outdated observations" counts from 4 days.
+- Details: [Job pipeline](JOB-PIPELINE.md). Tests: `npm run test:smart-scan`.
 
 ## 30 December 2026 · Jobs deleted at 30 days, and sync logs
 

@@ -5,7 +5,7 @@
  */
 export const PAGE_UPDATED = {
   "/pricing": "2026-12-30",
-  "/privacy": "2026-12-29",
+  "/privacy": "2027-01-02",
   "/terms": "2026-12-30",
   "/refund-policy": "2026-12-30",
 } as const;

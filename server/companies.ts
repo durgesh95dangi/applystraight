@@ -29,7 +29,7 @@ export function createCompanyServices(
   ): Promise<Response> {
     const actor = await authorize(request);
     if (path === "/api/admin/dashboard" && request.method === "GET") {
-      const customerMetrics = await (async () => {
+      const customerMetricsLoad = (async () => {
         const client = await pool.connect();
         try {
           await client.query("begin read only");
@@ -55,52 +55,72 @@ export function createCompanyServices(
       const since = scope.start;
       const inPeriod = (row: { created_at: string | Date }) =>
         !since || new Date(row.created_at) >= since;
-      const overview = await repository.dashboard();
-      const added = (
-        await pool.query(
-          "select count(*)::int n from public.companies where $1::timestamptz is null or created_at>=$1::timestamptz",
-          [since],
-        )
-      ).rows[0].n as number;
-      const boards = await createBoardRepository(pool).overview();
-      const methodPeriod = since
-        ? Object.fromEntries(
-            (
-              await pool.query(
+      // All parts at once, not one after another (31 Dec 2026: the dashboard
+      // numbers took 1 to 2 seconds to show).
+      const [
+        overview,
+        added,
+        boards,
+        methodPeriod,
+        jobs,
+        synchronization,
+        operations,
+        admin_activity,
+        extraction_activity,
+      ] = await Promise.all([
+        repository.dashboard(),
+        pool
+          .query(
+            "select count(*)::int n from public.companies where $1::timestamptz is null or created_at>=$1::timestamptz",
+            [since],
+          )
+          .then((r) => r.rows[0].n as number),
+        createBoardRepository(pool).overview(),
+        since
+          ? pool
+              .query(
                 "select provider,count(*) filter(where status='completed')::int ok,count(*) filter(where status='failed')::int failed from public.sync_runs where completed_at>=$1::timestamptz group by provider",
                 [since],
               )
-            ).rows.map((row) => [
-              row.provider,
-              { ok: row.ok, failed: row.failed },
-            ]),
+              .then((r) =>
+                Object.fromEntries(
+                  r.rows.map((row) => [
+                    row.provider,
+                    { ok: row.ok, failed: row.failed },
+                  ]),
+                ),
+              )
+          : Promise.resolve(null),
+        createJobQueries(pool).statistics(undefined, scope),
+        createSyncRepository(pool).statistics(since),
+        pool
+          .query(
+            "select (select jsonb_build_object('overall',data->'overall','quality',jsonb_build_object('summary',data->'quality'->'summary')) from public.monitoring_snapshots where id) monitoring,(select sampled_at from public.monitoring_snapshots where id) sampled_at,(select count(*)::int from public.operational_alerts where status<>'resolved' and ($1::timestamptz is null or last_detected_at>=$1::timestamptz)) open_alerts,(select count(*)::int from public.company_import_batches where status in ('validating','pending','running')) active_imports",
+            [since],
           )
-        : null;
+          .then((r) => r.rows[0]),
+        pool
+          .query(
+            "select id,created_at,action,actor_name from directapply_auth.admin_audit_events where $1::timestamptz is null or created_at>=$1::timestamptz order by created_at desc,id limit 5",
+            [since],
+          )
+          .then((r) => r.rows),
+        pool
+          .query("select * from directapply_auth.recent_extractions()")
+          .then((r) => r.rows.filter(inPeriod)),
+      ]);
+      const customerMetrics = await customerMetricsLoad;
       return Response.json({
         ...overview,
         summary: { ...overview.summary, added_in_period: added },
         recent: overview.recent.filter(inPeriod),
         period: { key: scope.period, start: since?.toISOString() ?? null },
         boards: { ...boards, period: methodPeriod },
-        jobs: await createJobQueries(pool).statistics(undefined, scope),
-        synchronization: await createSyncRepository(pool).statistics(since),
-        operations: (
-          await pool.query(
-            "select (select jsonb_build_object('overall',data->'overall','quality',jsonb_build_object('summary',data->'quality'->'summary')) from public.monitoring_snapshots where id) monitoring,(select sampled_at from public.monitoring_snapshots where id) sampled_at,(select count(*)::int from public.operational_alerts where status<>'resolved' and ($1::timestamptz is null or last_detected_at>=$1::timestamptz)) open_alerts,(select count(*)::int from public.company_import_batches where status in ('validating','pending','running')) active_imports",
-            [since],
-          )
-        ).rows[0],
-        admin_activity: (
-          await pool.query(
-            "select id,created_at,action,actor_name from directapply_auth.admin_audit_events where $1::timestamptz is null or created_at>=$1::timestamptz order by created_at desc,id limit 5",
-            [since],
-          )
-        ).rows,
-        extraction_activity: (
-          await pool.query(
-            "select * from directapply_auth.recent_extractions()",
-          )
-        ).rows.filter(inPeriod),
+        jobs,
+        synchronization,
+        operations,
+        admin_activity,
+        extraction_activity,
         ...(customerMetrics ? { customer_metrics: customerMetrics } : {}),
       });
     }
