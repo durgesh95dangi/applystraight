@@ -47,8 +47,8 @@ DUMP="$BACKUPS/directapply-$RELEASE_ID.dump"
 sudo -u postgres pg_dump -Fc -d directapply -f "$DUMP"
 sudo -u postgres pg_restore --list "$DUMP" > /dev/null
 echo "Backup: $DUMP ($(du -h "$DUMP" | cut -f1))"
-# Keep the 10 newest backups.
-ls -1t "$BACKUPS"/directapply-*.dump | tail -n +11 | xargs -r rm -f
+# Keep the 3 newest backups (Durga, 2 Jan 2027).
+ls -1t "$BACKUPS"/directapply-*.dump | tail -n +4 | xargs -r rm -f
 
 echo "== 2/4 Build"
 install -d -o directapply -g directapply -m 755 "$RELEASE"

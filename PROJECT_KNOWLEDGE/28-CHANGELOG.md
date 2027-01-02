@@ -1,5 +1,9 @@
 # Evidence-based changelog
 
+## 2 January 2027 · Server clean-up
+
+Disk 91% to 63% used. `release.sh` keeps 3 database backups instead of 10, and the server logs have size limits. Details: [Deployment](21-DEPLOYMENT-INFRASTRUCTURE.md).
+
 ## 2 January 2027 · Admin Users shows the sign-up answers
 
 Durga: "show the user selection, like what kind of job he wants". The Customers list and each account page now show work type, role and experience next to the name and email, newest sign-up first. To keep the Manage button on screen, the list no longer shows the account role (always "user" here), Suspended and active sessions; they are on the account page, and the Status filter still finds suspended accounts. No database change. Not live until released.
